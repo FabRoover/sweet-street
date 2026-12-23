@@ -2,6 +2,7 @@ import Phaser from 'phaser'
 import QRCode from 'qrcode'
 import {Client,type Room} from '@colyseus/sdk'
 import type {Place,Town} from '../shared/types'
+import {lookup} from '../shared/places'
 import {DURATION,names,type Seat,type Frame,type Lobby,type Move,type Notice} from '../shared/play'
 import {View} from './view'
 
@@ -109,13 +110,23 @@ function readable(e:unknown){
   if(e instanceof Error&&e.name==='Error')return e.message
   return 'The game server didn’t respond. Please try again.'
 }
+async function searchPlaces(query:string){
+  if(location.protocol!=='https:'&&serverOrigin===location.origin){
+    return (await post<{results:Place[]}>('search',{query})).results
+  }
+  abort?.abort();abort=new AbortController()
+  const controller=abort
+  const timer=window.setTimeout(()=>controller.abort(),12000)
+  try{return await lookup(query,import.meta.env.VITE_PHOTON_URL||undefined,{signal:controller.signal})}
+  finally{window.clearTimeout(timer)}
+}
 async function find(){
   const id=++session
   const query=input('query').value.trim()
   input('query').blur()
   popup('loader','Finding your streets…')
   try{
-    const {results}=await post<{results:Place[]}>('search',{query})
+    const results=await searchPlaces(query)
     if(id!==session)return
     if(!results.length){error('No match found. Add the town and country, or try a nearby landmark.');return}
     if(results.length===1){void build(results[0]);return}

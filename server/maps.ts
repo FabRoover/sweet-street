@@ -3,61 +3,13 @@ import { PbfReader } from 'pbf'
 import type { Town, Place, Point } from '../shared/types.js'
 import { addShortcuts, clip, distance, network, polygon, type Segment } from './maps-graph.js'
 import coventGarden from './maps-example.json' with {type:'json'}
+import {lookup, supported} from '../shared/places.js'
 
 const headers = {'User-Agent':'SweetStreet/1.0 (two-player street chase game)'}
 const attribution = 'OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors'
-const publicSearch = 'https://photon.komoot.io/api/'
-const supported = (lat:number,lon:number) => Number.isFinite(lat) && Number.isFinite(lon) &&
-  Math.abs(lat)<=85 && Math.abs(lon)<=180
 
-type SearchResult = {
-  features:{properties:Record<string,string>; geometry:{coordinates:[number,number]}}[]
-}
-
-let nextSearch=0
-const recentSearches:number[]=[]
-
-// On explicit submission only. Never forward the game URL, room or user IP,
-// and do not write users' searches or resolved addresses to disk.
-export async function search(query:string):Promise<Place[]> {
-  const q = query.trim().replace(/\s+/gu,' ')
-  if (q.length < 2 || q.length > 180) throw Error('Enter a place or address of 2 to 180 characters.')
-  const coord=q.match(/^([+-]?\d{1,2}(?:\.\d+)?)\s*,\s*([+-]?\d{1,3}(?:\.\d+)?)$/)
-  if (coord) {
-    const lat=+coord[1], lon=+coord[2]
-    if (!supported(lat,lon)) throw Error('Coordinates are outside the street map.')
-    return [{label:q,lat,lon}]
-  }
-  const backend=process.env.PHOTON_URL || publicSearch
-  if (backend===publicSearch) {
-    const now=Date.now()
-    while (recentSearches.length && recentSearches[0]<now-3600000) recentSearches.shift()
-    if (recentSearches.length >= 40) throw Error('Address search needs a break. Try coordinates or the example map.')
-    if (now<nextSearch) throw Error('Please wait a moment before searching again.')
-    nextSearch=now+1500
-    recentSearches.push(now)
-  }
-  try {
-    const url = new URL(backend)
-    url.searchParams.set('q',q.replace(/\bU\.?K\.?$/i,'United Kingdom'))
-    url.searchParams.set('limit','7')
-    url.searchParams.set('lang','en')
-    const r = await fetch(url,{headers,signal:AbortSignal.timeout(8500)})
-    if (!r.ok) throw Error()
-    const results = await r.json() as SearchResult
-    const places:Place[]=[]
-    for (const feature of results.features) {
-      const [lon,lat]=feature.geometry.coordinates, p=feature.properties
-      if (!supported(lat,lon)) continue
-      const parts=[p.name,[p.housenumber,p.street].filter(Boolean).join(' '),p.street && p.city ? '' : p.district,
-        p.city || p.county,p.state,p.postcode,p.country]
-      const label = [...new Set(parts.filter(v=>typeof v==='string' && v.trim()))].join(', ').slice(0,200)
-      if (label && !places.some(other=>other.label===label || (other.lat===lat && other.lon===lon))) places.push({label,lat,lon})
-    }
-    return places.slice(0,5)
-  } catch {
-    throw Error('Place search is unavailable. Try again, enter latitude, longitude or use the example map.')
-  }
+export function search(query:string):Promise<Place[]> {
+  return lookup(query,process.env.PHOTON_URL || undefined,{headers,signal:AbortSignal.timeout(8500)})
 }
 
 // A versioned tile URL comes from TileJSON. Cache whole tiles by ID in memory,
@@ -224,3 +176,4 @@ export async function makeTown(lat:number,lon:number):Promise<Town> {
 export async function example():Promise<Town> {
   return structuredClone(coventGarden) as Town
 }
+
