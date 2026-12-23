@@ -1,6 +1,6 @@
 import { VectorTile } from '@mapbox/vector-tile'
 import { PbfReader } from 'pbf'
-import type { Town, Place } from '../shared/types.js'
+import type { Town, Place, Point } from '../shared/types.js'
 import {extract,type Tile} from './map-data.js'
 import coventGarden from './maps-example.json' with {type:'json'}
 import {lookup, supported} from '../shared/places.js'
@@ -63,6 +63,17 @@ async function getTile(x:number,y:number) {
   return new VectorTile(new PbfReader(bytes))
 }
 
+// A large block or park can put the only real junction just off the board.
+// Count road length rather than vertices, which mostly measure how curvy a
+// street is. Weight routes near the address more than those at the edge.
+export function streetCoverage(town:Town){
+  const weight=(a:Point,b:Point)=>
+    Math.hypot(a.x-b.x,a.y-b.y)/(1+Math.hypot(a.x+b.x,a.y+b.y)/300)
+  let inside=0,outside=0
+  for(const e of town.edges)if(e.name&&(e.width||0)>=5)inside+=weight(town.nodes[e.a],town.nodes[e.b])
+  for(const e of town.context||[])if(e.name&&e.width>=5)outside+=weight(e.a,e.b)
+  return {inside,outside}
+}
 export async function makeTown(lat:number,lon:number):Promise<Town> {
   if (!supported(lat,lon)) throw Error('Choose a location within the street map.')
   const phi=lat*Math.PI/180
@@ -71,8 +82,9 @@ export async function makeTown(lat:number,lon:number):Promise<Town> {
   const tiles=new Map<string,Tile>()
   // Try the local block, then widen only when there are too few turns.
   const max=Math.min(520,Math.floor(width*.98))
-  const radii=[...new Set([220,350,520].map(r=>Math.min(max,r)))]
+  const radii=[...new Set([220,280,350,520].map(r=>Math.min(max,r)))]
   let best:Town|undefined
+  let checkJoin=false
   for (const radius of radii) {
     const span=radius/width, jobs:Promise<void>[]=[]
     for (let tx=Math.floor(x-span);tx<=Math.floor(x+span);tx++) {
@@ -96,8 +108,17 @@ export async function makeTown(lat:number,lon:number):Promise<Town> {
     } catch {
       throw Error('Could not read these streets. Try a nearby place or the example map.')
     }
+    if(checkJoin&&best){
+      const prior=streetCoverage(best),next=streetCoverage(town)
+      if(town.edges.length<=1500&&next.inside>prior.inside+75&&next.outside<prior.outside*.8)best=town
+      break
+    }
     if (!best || town.nodes.length>=best.nodes.length) best=town
-    if (town.nodes.length>=17 && town.edges.length-town.nodes.length+1>=2) break
+    if (town.nodes.length>=17 && town.edges.length-town.nodes.length+1>=2){
+      const {inside,outside}=streetCoverage(town)
+      checkJoin=radius===220&&town.edges.length<950&&outside>Math.max(120,inside*.55)
+      if(!checkJoin)break
+    }
   }
   if (!best || best.nodes.length<8) throw Error('Too few mapped streets here. Try a nearby town or a busier road.')
   return best

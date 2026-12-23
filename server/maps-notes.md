@@ -4,7 +4,7 @@ The host can search for a public landmark, postcode, road or full address. Inclu
 
 ## What the game builds
 
-The server reads [OpenFreeMap](https://openfreemap.org/) vector tiles at zoom 14. It clips each tile to its own bounds and projects the results into local metres relative to the pin. The usual map is a 440 m square. Very dense centres can shrink to 340 m across. Sparsely mapped areas can expand to 700 m or 1,040 m across. At high latitudes the maximum varies with tile size.
+The server reads [OpenFreeMap](https://openfreemap.org/) vector tiles at zoom 14. It clips each tile to its own bounds and projects the results into local metres relative to the pin. The usual map is a 440 m square. The server tries 560 m if a nearby junction could connect more of the neighbourhood. Very dense centres can shrink to 340 m across. Sparsely mapped areas can expand to 700 m or 1,040 m across. At high latitudes the maximum varies with tile size.
 
 The game follows mapped street and path centre lines in either direction. It splits same-level crossings, joins vertices within 55 cm to compensate for tile rounding and allows turns onto bridge approaches. It preserves narrow streets, short dead ends and curves. Orange routes form a connected race network near the pin. Grey lines show other streets, some separate pavements and restricted routes. Very sparse places may require a nearby town. Tags, sweets and snacks use distance along the network.
 

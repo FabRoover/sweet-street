@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {example, makeTown, search} from '../build/server/maps.js'
+import {example, makeTown, search,streetCoverage} from '../build/server/maps.js'
 import {network, clip, polygon} from '../build/server/maps-graph.js'
 import {extract} from '../build/server/map-data.js'
 
@@ -59,6 +59,15 @@ test('a straight road remains a straight road on a sparse map',()=>{
   connected(graph)
   assert.equal(graph.edges.length,graph.nodes.length-1)
   assert.ok(graph.nodes.every(p=>p.y===0))
+})
+
+test('map coverage detects streets linked by an intersection just beyond the first crop',()=>{
+  const street=(x,y,x1,y1)=>segment(x,y,x1,y1,{name:'Side Street',width:6})
+  const lines=[street(-40,-200,-40,200),street(40,-200,40,200)]
+  const a=streetCoverage(network(lines,[]))
+  assert.ok(a.outside>120 && a.outside>a.inside*.55)
+  const b=streetCoverage(network([...lines,street(-40,200,-40,240),street(-40,240,40,240),street(40,240,40,200)],[]))
+  assert.ok(b.inside>a.inside+75 && b.outside===0)
 })
 
 test('a crossing in the middle of two vector lines is a playable four-way junction',()=>{
