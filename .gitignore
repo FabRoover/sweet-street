@@ -1,0 +1,9 @@
+node_modules/
+dist/
+build/
+.env*
+*.log
+playwright-report/
+output/
+.playwright-cli/
+

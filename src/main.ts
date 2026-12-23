@@ -1,0 +1,397 @@
+import Phaser from 'phaser'
+import QRCode from 'qrcode'
+import {Client,type Room} from '@colyseus/sdk'
+import type {Place,Town} from '../shared/types'
+import {DURATION,names,type Seat,type Frame,type Lobby,type Move,type Notice} from '../shared/play'
+import {View} from './view'
+
+type Mode='home'|'preview'|'waiting'|'play'|'result'
+type Board={town:Town;key:string;invite:string}
+const el=(id:string)=>document.getElementById(id)!
+const input=(id:string)=>el(id) as HTMLInputElement
+const btn=(id:string)=>el(id) as HTMLButtonElement
+const show=(id:string,on=true)=>el(id).hidden=!on
+const title=(id:string,s:string)=>{if(el(id).textContent!==s)el(id).textContent=s}
+const set=(id:string,s:string)=>{const node=el(id);if(node.innerHTML!==s)node.innerHTML=s}
+const muted=()=>{try{return localStorage.getItem('street.mute')==='y'}catch{return false}}
+const icons=(i:string)=>'<svg><use href="#'+i+'"></use></svg>'
+const serverOrigin=new URL((import.meta.env.VITE_RACE_URL||location.origin).replace(/^ws/,'http')).origin
+const client=new Client(serverOrigin)
+let board:Board|undefined,seat:Seat=0,view:View|undefined,room:Room|undefined,current:Frame|undefined
+let state:Mode='home',session=0,modal='',paused=false,turnAt=0,changed=0
+let notice=0,invite='',toastTimer=0,silent=muted()
+let lastCount='',hideBanner=0
+let engine:Phaser.Scene|undefined
+let abort:AbortController|undefined
+let keys=new Set<string>()
+const isTouch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0
+function fx(name:string,rate=1){
+  if(!silent&&engine?.cache.audio.exists(name))engine.sound.play(name,{volume:.38,rate})
+}
+function audio(){
+  set('audio',icons(silent?'muted':'sound'))
+  btn('audio').ariaLabel=silent?'Turn sound on':'Mute sound'
+}
+function toast(s:string,hold=false){
+  window.clearTimeout(toastTimer)
+  title('toast',s);show('toast',!!s)
+  if(!hold)toastTimer=window.setTimeout(()=>show('toast',false),2800)
+}
+function close(){
+  modal='';show('veil',false)
+}
+function popup(what:string,heading:string,message='',canClose=true){
+  modal=what;title('heading',heading);title('message',message)
+  for(const id of ['loader','places','enter','rules','about','result','cancel','confirm'])show(id,id===what)
+  show('close',canClose)
+  show('veil')
+  if(what==='enter')input('code').focus()
+}
+function error(message:string){
+  popup('confirm','One moment!',message)
+  title('confirm','Okay');btn('confirm').onclick=close
+}
+function mode(next:Mode){
+  state=next;document.body.dataset.state=state
+  for(const id of ['preview','waiting','play'])show(id,id===next)
+  show('world',next!=='home');show('attribution',next!=='home');show('exit',next==='play')
+  view?.invalidate()
+  close()
+}
+function leave(){
+  session++;abort?.abort()
+  const old=room;room=undefined
+  if(old){old.reconnection.enabled=false;void old.leave()}
+  current=undefined;board=undefined;paused=false;keys.clear();toast('')
+  select(0);mode('home')
+}
+function dismiss(){
+  if(modal==='loader'){session++;abort?.abort()}
+  close()
+}
+function setPaused(value:boolean){
+  paused=value
+  if(value){keys.clear();toast('Reconnecting… The game is paused.',true)}
+  else toast('')
+}
+// One readiness check on demand. A sleeping free instance can take a minute
+// to start, and a browser's cross-origin preflight may otherwise time out.
+let lastReady=0
+async function online(signal:AbortSignal){
+  if(serverOrigin===location.origin||Date.now()-lastReady<90_000)return
+  const original=el('message').textContent||''
+  const tip=setTimeout(()=>{if(!signal.aborted)title('message','Waking up the game server. This can take a minute.')},2200)
+  const until=Date.now()+105_000
+  try{
+    while(!signal.aborted&&Date.now()<until){
+      try{
+        const r=await fetch(serverOrigin+'/health',{signal,cache:'no-store'})
+        if(r.ok&&(await r.json()).ok===true){lastReady=Date.now();return}
+      }catch{if(signal.aborted)break}
+      await new Promise(resolve=>setTimeout(resolve,3500))
+    }
+    throw Error('The game server is still starting. Try again in a moment.')
+  }finally{clearTimeout(tip);if(!signal.aborted)title('message',original)}
+}
+async function post<T>(path:string,data:unknown){
+  abort?.abort();abort=new AbortController()
+  const controller=abort
+  const timer=window.setTimeout(()=>controller.abort(),serverOrigin===location.origin?37000:135000)
+  try{
+    await online(controller.signal)
+    const res=await fetch(serverOrigin+'/api/'+path,{method:'POST',body:JSON.stringify(data),headers:{'Content-Type':'application/json'},signal:controller.signal})
+    const payload=await res.json()
+    if(!res.ok)throw Error(payload.error||'Please try again.')
+    return payload as T
+  }finally{clearTimeout(timer)}
+}
+function readable(e:unknown){
+  if(e instanceof Error&&e.name==='Error')return e.message
+  return 'The game server didn’t respond. Please try again.'
+}
+async function find(){
+  const id=++session
+  const query=input('query').value.trim()
+  input('query').blur()
+  popup('loader','Finding your streets…')
+  try{
+    const {results}=await post<{results:Place[]}>('search',{query})
+    if(id!==session)return
+    if(!results.length){error('No match found. Add the town and country, or try a nearby landmark.');return}
+    if(results.length===1){void build(results[0]);return}
+    const list=el('places');list.replaceChildren()
+    for(const p of results){
+      const b=document.createElement('button')
+      b.textContent=p.label;b.onclick=()=>void build(p)
+      list.append(b)
+    }
+    popup('places','Which place?')
+  }catch(e){if(session===id)error(readable(e))}
+}
+async function build(place?:Place){
+  const id=++session
+  popup('loader','Building your town…','Laying out streets and planting trees.')
+  try{
+    const data=await post<Board>('build',place?{lat:place.lat,lon:place.lon}:{example:true})
+    if(session!==id)return
+    board=data
+    view??=new View()
+    view.setTown(board.town)
+    const label=place?.label.split(',').slice(0,2).join(',')||'Covent Garden, London'
+    title('placeName',label.length>54?label.slice(0,52)+'…':label)
+    const loops=data.town.edges.length-data.town.nodes.length+1
+    const extras=data.town.edges.some(e=>e.kind==='shortcut')
+    title('scale',data.town.radius*2+' m across · '+loops+' loop'+(loops===1?'':'s')+(extras?' · Mint paths are extra shortcuts':''))
+    mode('preview')
+    input('query').value=''
+    fx('pickup')
+  }catch(e){if(session===id)error(readable(e))}
+}
+function select(i:Seat){
+  seat=i
+  document.querySelectorAll('#choices button').forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)))
+}
+function invitation(r:Room){
+  const origin=board?.invite||location.origin
+  invite=origin+location.pathname+'#join='+r.roomId
+  title('roomCode',r.roomId)
+  input('url').value=invite;show('url',false)
+  title('connectionHint',location.protocol==='http:'?'On the same Wi-Fi, scan this or enter the code in Sweet Street.':'Send the link or code to your friend. They can also scan the QR code.')
+  QRCode.toCanvas(el('qr') as HTMLCanvasElement,invite,{width:256,margin:2,color:{dark:'#241344',light:'#FFFFFF'}}).catch(()=>show('qr',false))
+}
+async function share(){
+  try{
+    if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(invite)}
+    else{
+      show('url');input('url').select()
+      if(!document.execCommand('copy'))throw Error()
+      show('url',false)
+    }
+    toast('Invite copied!')
+  }catch{show('url');input('url').select();toast('Select and copy the link below the code.')}
+}
+function lobby(m:Lobby){
+  if(paused!==m.paused)setPaused(m.paused)
+  if(state==='result'){
+    const waiting=m.ready[seat]
+    title('again',waiting?'Waiting for '+names[1-seat]+'…':m.ready[1-seat]?'Accept rematch':'Race again')
+    btn('again').disabled=waiting;return
+  }
+  if(state!=='waiting')return
+  const pair=m.seats.every(Boolean)
+  title('waitingTitle',pair?'Ready to race?':'Invite a friend')
+  title('iam','You’re '+names[seat]+'.')
+  show('paired',pair);show('invite',!pair)
+  for(const i of [0,1])title('status'+i,m.ready[i]?'Ready!':i===seat?'You':'Getting ready')
+  btn('ready').disabled=m.ready[seat]
+  set('ready',m.ready[seat]?'Waiting for '+names[1-seat]+'…':'I’m ready '+icons('check'))
+  view?.invalidate()
+}
+async function connect(code?:string){
+  const id=++session
+  popup('loader',code?'Joining your friend…':'Creating your room…')
+  let left=false
+  const lost=(other=false)=>{
+    if(id!==session||left)return
+    left=true
+    const finished=state==='result'
+    if(finished){
+      room=undefined;btn('again').disabled=true
+      title('again','Friend left the room')
+      return
+    }
+    leave()
+    error(other?'Your friend left the room. Start a new game to play again.':'The connection ended. Start a new room to try again.')
+  }
+  try{
+    abort?.abort();abort=new AbortController()
+    const controller=abort
+    const timeout=setTimeout(()=>controller.abort(),110000)
+    try{await online(controller.signal)}finally{clearTimeout(timeout)}
+    if(id!==session)return
+    const r=code?await client.joinById(code):await client.create('chase',{key:board!.key,seat})
+    if(id!==session){void r.leave();return}
+    room=r;r.reconnection.minUptime=0
+    r.onMessage('welcome',({seat:i,town}:{seat:Seat;town:Town})=>{
+      if(session!==id)return
+      seat=i
+      if(code){view??=new View();view.setTown(town)}
+      mode('waiting');invitation(r)
+      lobby({seats:[!code&&i===0||!!code,!code&&i===1||!!code],ready:[false,false],paused:false})
+    })
+    r.onMessage('lobby',(m:Lobby)=>{if(session===id)lobby(m)})
+    r.onMessage('start',(f:Frame)=>{
+      if(session!==id)return
+      current=f;notice=0;keys.clear();changed=0;lastCount='';hideBanner=0
+      title('banner','');mode('play')
+      ;(document.activeElement as HTMLElement)?.blur()
+      view!.start(f,seat)
+      hud(f)
+    })
+    r.onMessage('frame',(f:Frame)=>{if(session===id&&state==='play'){current=f;hud(f)}})
+    r.onMessage('end',(f:Frame)=>{if(session===id)finish(f)})
+    r.onMessage('left',()=>lost(true))
+    r.onDrop(()=>{if(session===id)setPaused(true)})
+    r.onReconnect(()=>{if(session===id)setPaused(false)})
+    r.onLeave(()=>lost())
+    r.send('hello',{})
+  }catch{
+    if(session!==id)return
+    error(code?'That room is full, closed or unknown. Check the six-character code and the host’s game link.':'Couldn’t open a room. Please rebuild the map and try again.')
+  }
+}
+function finish(f:Frame){
+  current=f;keys.clear();mode('result')
+  const scores=f.players.map(g=>Math.round(g.score*100))
+  const winner=scores[0]===scores[1]?-1:scores[0]>scores[1]?0:1
+  popup('result',winner<0?'It’s a tie!':winner===seat?'You won!':names[winner]+' wins!','Time wearing the crown',false)
+  for(let i=0;i<2;i++)title('result'+i,(scores[i]/100).toFixed(2)+'s')
+  btn('again').disabled=false;title('again','Race again')
+  fx(winner===seat||winner<0?'win':'loss')
+}
+function event(e:Notice,f:Frame){
+  if(e.id<=notice)return
+  notice=e.id
+  const self=e.who===seat
+  const who=self?'You':names[e.who]
+  const text={grab:who+' got the crown!',steal:who+' stole it!',jump:'Crown jumped to '+(self?'you':who)+'!',drop:who+' dropped it!',hit:'Sugar stun!',save:'Shield saved you!',fruit:'Speed boost!',veg:'Shield up!',dash:''}[e.what]
+  const hit=e.what==='hit'||e.what==='drop'
+  const big=['steal','grab','drop','jump'].includes(e.what)
+  if((self||big)&&text){
+    title('banner',text);hideBanner=f.time+1.15
+    fx(hit?'hit':'pickup',big?1:1.25)
+  }
+  view?.burst(f.players[e.who],hit?'#ff684b':big?'#ffdf35':e.who?'#0cedef':'#ff63ae')
+}
+function hud(f:Frame){
+  for(let i=0;i<2;i++){
+    const a=el('p'+i)
+    a.classList.toggle('holder',f.holder===i)
+    const score=f.players[i].score.toFixed(1)+'s'
+    if(a.querySelector('b')!.textContent!==score)a.querySelector('b')!.textContent=score
+    const name=names[i]+(i===seat?' · YOU':'')
+    if(a.querySelector('small')!.textContent!==name)a.querySelector('small')!.textContent=name
+  }
+  const me=f.players[seat]
+  const left=Math.ceil(DURATION-Math.max(0,f.time))
+  title('timer',Math.floor(left/60)+':'+String(left%60).padStart(2,'0'))
+  const role=f.holder<0?'Grab the crown!':f.holder===seat?'Keep the crown!':'Tag '+names[f.holder]+'!'
+  title('objective',role+(f.holder<0?'':' · Jump in '+Math.ceil(f.jump)+'s'))
+  btn('objective').disabled=f.holder===seat
+  const count=f.time<-.03?String(Math.ceil(-f.time)):f.time<.65?'GO!':''
+  title('count',count)
+  if(count&&count!==lastCount)fx('pickup',count==='GO!'?1.55:.84)
+  lastCount=count
+  if(f.time>hideBanner)title('banner','')
+  title('street',me.street)
+  title('hint',changed||f.time>9?'':isTouch?'Tap a street or swipe to run':'Click a street or steer with arrows · Space to dash')
+  btn('dash').disabled=me.cooldown>0||f.time<0||me.stun>0
+  const dash=el('dash').querySelector('span')!
+  const label=me.cooldown>0?me.cooldown.toFixed(1)+'s':'Dash'
+  if(dash.textContent!==label)dash.textContent=label
+  for(const e of f.events)event(e,f)
+}
+function turn(m:Move){
+  if(state!=='play'||!room||paused||modal)return
+  room.send('move',m);changed++
+  if(m.type==='turn')view?.steering(m.x,m.y)
+}
+function steer(){
+  const down=(a:string,b:string)=>Number(keys.has(a)||keys.has(b))
+  const x=down('ArrowRight','KeyD')-down('ArrowLeft','KeyA')
+  const y=down('ArrowDown','KeyS')-down('ArrowUp','KeyW')
+  if(x||y)turn({type:'turn',x,y})
+  else view?.steering(0,0)
+  turnAt=performance.now()+130
+}
+let start:{x:number;y:number;id:number}|undefined
+const field=el('world')
+field.onpointerdown=e=>{
+  if(state!=='play'||modal||!e.isPrimary)return
+  start={x:e.clientX,y:e.clientY,id:e.pointerId}
+  field.setPointerCapture(e.pointerId)
+}
+field.onpointermove=e=>{
+  if(!start||e.pointerId!==start.id)return
+  const x=e.clientX-start.x,y=e.clientY-start.y
+  if(Math.hypot(x,y)>14&&performance.now()>=turnAt){
+    turn({type:'turn',x,y});turnAt=performance.now()+95
+  }
+}
+field.onpointerup=e=>{
+  if(!start||start.id!==e.pointerId||!current||!view)return
+  const x=e.clientX-start.x,y=e.clientY-start.y;start=undefined
+  if(Math.hypot(x,y)>12){turn({type:'turn',x,y});window.setTimeout(()=>view?.steering(0,0),400)}
+  else turn({type:'go',...view.aim(e.clientX,e.clientY,current)})
+}
+field.onpointercancel=()=>{start=undefined}
+window.addEventListener('blur',()=>{keys.clear();start=undefined})
+window.addEventListener('keydown',e=>{
+  if(e.code==='Escape'&&!e.repeat){
+    if(modal&&!el('close').hidden)dismiss()
+    else if(state==='play'&&!modal)btn('exit').click()
+    return
+  }
+  if(state!=='play'||modal)return
+  if(e.code==='Space'){e.preventDefault();if(!e.repeat)turn({type:'dash'})}
+  if(/^(Arrow(Up|Down|Left|Right)|Key[WASD])$/.test(e.code)){
+    e.preventDefault();if(!e.repeat){keys.add(e.code);steer()}
+  }
+})
+window.addEventListener('keyup',e=>{if(keys.delete(e.code))steer()})
+btn('dash').onclick=()=>turn({type:'dash'})
+btn('objective').onclick=()=>{
+  if(current&&view&&current.holder!==seat){
+    turn({type:'go',...view.chase(current)})
+  }
+}
+btn('exit').onclick=()=>{
+  keys.clear();popup('confirm','Leave the race?','This ends the round for both players.')
+  title('confirm','Leave game');btn('confirm').onclick=leave;show('cancel')
+}
+btn('help').onclick=()=>popup('rules','How to play')
+btn('credits').onclick=()=>popup('about','Game credits')
+btn('audio').onclick=()=>{
+  silent=!silent;audio()
+  try{localStorage.setItem('street.mute',silent?'y':'n')}catch{}
+  fx('pickup')
+}
+btn('close').onclick=dismiss
+document.querySelectorAll<HTMLButtonElement>('.dismiss').forEach(b=>b.onclick=dismiss)
+document.querySelectorAll<HTMLButtonElement>('.leave').forEach(b=>b.onclick=leave)
+document.querySelectorAll<HTMLButtonElement>('#choices button').forEach((b,i)=>b.onclick=()=>{select(i as Seat);fx('pickup',.93+.19*i)})
+btn('change').onclick=()=>{leave();select(0)}
+btn('demo').onclick=()=>void build()
+btn('create').onclick=()=>void connect()
+btn('join').onclick=()=>{input('code').value='';popup('enter','Join a game','Enter your friend’s six-character code.')}
+el('enter').onsubmit=e=>{
+  e.preventDefault()
+  const code=input('code').value.trim().toUpperCase()
+  if(!/^[A-Z2-9]{6}$/.test(code)){title('message','Use all six letters and numbers from the invitation.');return}
+  void connect(code)
+}
+el('search').onsubmit=e=>{e.preventDefault();void find()}
+btn('share').onclick=()=>void share()
+btn('ready').onclick=btn('again').onclick=()=>{
+  if(room&&!paused){room.send('ready',{});fx('pickup')}
+}
+audio()
+class Street extends Phaser.Scene{
+  preload(){for(const name of ['hit','loss','win','pickup'])this.load.audio(name,'./'+name+'.mp3')}
+  create(){engine=this}
+  update(t:number,ms:number){
+    if(state==='play'&&keys.size&&performance.now()>=turnAt)steer()
+    if(state!=='home'&&view)view.render(t/1000,Math.min(80,ms),current)
+  }
+}
+new Phaser.Game({type:Phaser.CANVAS,parent:'game-engine',width:1,height:1,transparent:true,banner:false,
+  scene:Street,input:{keyboard:false,mouse:false,touch:false},fps:{target:60,smoothStep:false}})
+function enterFromLink(){
+  const code=location.hash.match(/^#join=([a-z2-9]{6})$/i)?.[1]
+  if(!code||state!=='home'||room)return
+  history.replaceState(null,'',location.pathname+location.search)
+  void connect(code.toUpperCase())
+}
+window.addEventListener('hashchange',enterFromLink)
+enterFromLink()
+

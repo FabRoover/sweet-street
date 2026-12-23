@@ -1,0 +1,336 @@
+import * as T from 'three'
+import { makeTownView } from './town'
+import { makeFigure,type Kind } from './figures'
+import { drawFlat } from './flat'
+import { Roads,distance } from '../shared/roads'
+import { ANGLE,TILT,toScreen,fromScreen,names,type Frame,type Seat,type Piece } from '../shared/play'
+import type { Town,Point } from '../shared/types'
+
+const ice='#00e7eb', pink='#ff407c', gold='#ffe530', edge='#2b194a'
+const colours=[pink,ice]
+const angles=[Math.sin(ANGLE),Math.cos(ANGLE)]
+const center={x:0,y:0}
+const tau=2*Math.PI
+const ease=(ms:number,delay:number)=>1-Math.exp(-ms/delay)
+type Token=ReturnType<typeof makeFigure> & {shadow:T.Mesh;ring?:T.Mesh}
+const img=new Image();img.src='./icons/crown.png'
+const surface=document.getElementById('town') as HTMLCanvasElement
+const canvas=document.getElementById('overlay') as HTMLCanvasElement
+const ctx=canvas.getContext('2d')!
+const projectY=Math.cos(TILT)
+function circle(x:number,y:number,r:number,fill:string,outline?:string,weight=2){
+  ctx.beginPath();ctx.arc(x,y,r,0,tau);ctx.fillStyle=fill;ctx.fill()
+  if(outline){ctx.lineWidth=weight;ctx.strokeStyle=outline;ctx.stroke()}
+}
+function label(x:number,y:number,text:string,size:number,ink:string,bg:string){
+  ctx.font=size+'px "Lilita One", sans-serif';ctx.textAlign='center';ctx.textBaseline='middle'
+  const width=ctx.measureText(text).width+size*1.2,h=1.55*size
+  ctx.fillStyle=bg;ctx.strokeStyle=edge;ctx.lineWidth=2
+  ctx.beginPath();ctx.roundRect(x-width/2,y-h/2,width,h,h/2);ctx.fill();ctx.stroke()
+  ctx.fillStyle=ink;ctx.fillText(text,x,y+1)
+}
+function disk(r:number,colour:number,opacity:number,inner=0){
+  const mat=new T.MeshBasicMaterial({color:colour,transparent:true,opacity,depthWrite:false,side:T.DoubleSide})
+  const m=new T.Mesh(new T.RingGeometry(inner,r,40),mat)
+  m.rotation.x=-Math.PI/2
+  return m
+}
+
+export class View{
+  private renderer?:T.WebGLRenderer
+  private scene=new T.Scene()
+  private camera=new T.OrthographicCamera(-1,1,1,-1,.1,4200)
+  private target={x:0,y:0}
+  private town?:Town
+  private model?:T.Group
+  private roads?:Roads
+  private units:Token[]=[]
+  private tokens:T.Group=new T.Group()
+  private preview=true
+  private dirty=true
+  private w=0
+  private h=0
+  private ratio=1
+  private scale=1
+  private cx=0
+  private cy=0
+  private mx=0
+  private my=0
+  private mapSize=0
+  private mapScale=1
+  private seat:Seat=0
+  private route:Point[]=[]
+  private destination?:Point
+  private destinationAge=0
+  private particles:{x:number;y:number;dx:number;dy:number;life:number;ink:string}[]=[]
+  private markers:{p:Point;text:string}[]=[]
+  private pointer={x:0,y:0}
+  private touched=false
+  constructor(){
+    try{
+      if(new URLSearchParams(location.search).has('flat'))throw new Error('Canvas mode')
+      const context=surface.getContext('webgl2',{antialias:true,alpha:true,powerPreference:'high-performance'})
+      if(!context)throw new Error('No WebGL 2')
+      this.renderer=new T.WebGLRenderer({canvas:surface,context,antialias:true,alpha:true})
+      this.renderer.setClearColor(0,0)
+    }catch{surface.hidden=true}
+    const sun=new T.DirectionalLight(0xffecd3,2.12)
+    sun.position.set(-60,100,65)
+    this.scene.add(new T.HemisphereLight(0xfff8ff,0xffd6ec,1.94),sun,this.tokens)
+    window.addEventListener('resize',()=>this.dirty=true)
+    surface.addEventListener('webglcontextrestored',()=>this.dirty=true)
+    document.fonts.ready.then(()=>this.dirty=true)
+  }
+  setTown(town:Town){
+    this.town=town;this.roads=new Roads(town)
+    this.preview=true;this.dirty=true;this.tokens.visible=false
+    if(this.model){
+      this.scene.remove(this.model)
+      this.model.traverse(o=>{
+        if(o instanceof T.Mesh){o.geometry.dispose();o.material.dispose()}
+      })
+    }
+    if(this.renderer){
+      this.model=makeTownView(town)
+      this.scene.add(this.model)
+    }
+    const seen=new Set<string>();this.markers=[]
+    for(const {a,b,name} of town.edges){
+      if(!name||seen.has(name)||name.length>26)continue
+      seen.add(name)
+      this.markers.push({p:this.roads.point(a,b,.5),text:name})
+    }
+  }
+  start(frame:Frame,seat:Seat){
+    this.preview=false;this.dirty=true;this.seat=seat
+    this.route=[];this.destination=undefined;this.particles=[];this.touched=false
+    const focus=frame.players[seat];this.target={x:focus.x,y:focus.y}
+    this.tokens.visible=true
+    if(!this.renderer)return
+    const list=[...frame.players,...frame.pieces,{...frame.crown,kind:'crown'}]
+    for(const [i,p] of list.entries()){
+      if(!this.units[i]){
+        const fig=makeFigure(p.kind as Kind)
+        const shadow=disk(i<2?4.6:3.15,0x612528,.24)
+        const ring=i<2?disk(5.6,0xffffff,.98,4.35):undefined
+        this.tokens.add(fig.group,shadow)
+        if(ring)this.tokens.add(ring)
+        this.units.push({...fig,shadow,ring})
+      }
+      const obj=this.units[i]
+      obj.group.position.set(p.x,.45,p.y)
+      obj.group.rotation.y=ANGLE
+    }
+  }
+  private resize(){
+    const w=this.w=innerWidth,h=this.h=innerHeight
+    const d=this.ratio=Math.min(devicePixelRatio||1,2,Math.max(1,1900/Math.max(w,h)))
+    canvas.width=Math.round(w*d);canvas.height=Math.round(h*d)
+    ctx.setTransform(d,0,0,d,0,0)
+    this.renderer?.setPixelRatio(d)
+    this.renderer?.setSize(w,h,false)
+    this.cx=w*.5;this.cy=h*.53
+    if(this.preview){
+      const side=document.querySelector<HTMLElement>('.side:not([hidden])')?.getBoundingClientRect()
+      const left=w>h
+      const availableW=left?(side?.left||w*.6):w,availableH=left?h-24:(side?.top||h*.55)
+      this.cx=availableW/2;this.cy=availableH*.51
+      this.target={x:0,y:0}
+      const bound=(this.town!.radius+39)*2*(angles[0]+angles[1])
+      this.scale=Math.min(availableW*.95/bound,availableH*.9/(bound*Math.sin(TILT)+25))
+    }else{
+      this.scale=Math.max(2.85,Math.min(w/105,h/105,Math.sqrt(w*h)/129))
+      this.mapSize=Math.min(180,Math.max(88,Math.min(w,h)*.245))
+      this.mx=this.mapSize/2+14;this.my=h-this.mapSize/2-32
+      this.mapScale=this.mapSize/(this.town!.radius*2.96)
+    }
+    const c=this.camera
+    c.left=-this.cx/this.scale;c.right=(w-this.cx)/this.scale
+    c.top=this.cy/this.scale;c.bottom=-(h-this.cy)/this.scale
+    c.updateProjectionMatrix()
+    this.dirty=false
+  }
+  invalidate(){this.dirty=true}
+  private screen=(p:Point,height=0)=>{
+    const q=toScreen(p.x-this.target.x,p.y-this.target.y)
+    return {x:this.cx+q.x*this.scale,y:this.cy+(q.y-height*projectY)*this.scale}
+  }
+  aim(x:number,y:number,frame:Frame):Point{
+    const mini=Math.hypot(x-this.mx,y-this.my)<this.mapSize*.54
+    let q=mini?fromScreen((x-this.mx)/this.mapScale,(y-this.my)/this.mapScale*Math.sin(TILT)):fromScreen((x-this.cx)/this.scale,(y-this.cy)/this.scale)
+    if(!mini){q.x+=this.target.x;q.y+=this.target.y}
+    // Players often aim for the crown or the rival's head, above the road.
+    if(!mini){
+      const hits=[frame.crown,frame.players[1-this.seat],...frame.pieces.slice(4).filter(f=>!f.hidden)]
+      const close=hits.find(h=>distance({x,y},this.screen(h,5))<Math.max(18,this.scale*5))
+      if(close)q=close
+    }
+    return this.chase(frame,q)
+  }
+  chase(frame:Frame,q:Point=frame.crown){
+    const r=this.roads!,p=frame.players[this.seat]
+    const goal=r.nearest(q)
+    this.route=r.route(r.nearest(p),goal).slice(0,-1).map(i=>r.nodes[i])
+    this.destination=goal;this.destinationAge=0;this.touched=true
+    return {x:goal.x,y:goal.y}
+  }
+  steering(dx:number,dy:number){
+    this.route=[];this.destination=undefined
+    this.pointer={x:dx,y:dy};this.touched=false
+  }
+  burst(p:Point,colour:string){
+    const at=this.screen(p,7)
+    for(let i=0;i<17;i++){
+      const a=Math.random()*tau,r=45+Math.random()*105
+      this.particles.push({x:at.x,y:at.y,dx:r*Math.cos(a),dy:r*Math.sin(a)-70,life:.4+Math.random()*.4,ink:i%3===0?'white':colour})
+    }
+  }
+  private place(p:Piece,i:number,time:number,ms:number,f:Frame){
+    const obj=this.units[i],group=obj.group,g=group.position
+    const dx=p.x-g.x,dz=p.y-g.z,running=Math.hypot(dx,dz)>.12
+    const mix=distance(p,{x:g.x,y:g.z})>20?1:ease(ms,46)
+    g.x+=dx*mix;g.z+=dz*mix
+    group.visible=obj.shadow.visible=!p.hidden
+    if(p.hidden)return
+    const stunned=i<2&&f.players[i].stun>0
+    const desired=running?p.facing:group.rotation.y
+    group.rotation.y+=Math.atan2(Math.sin(desired-group.rotation.y),Math.cos(desired-group.rotation.y))*ease(ms,84)
+    group.rotation.z=stunned?.24*Math.sin(time*21):0
+    group.scale.setScalar(i<2?5.45:(i<6?6.5:5.55))
+    obj.shadow.position.set(g.x,.36,g.z)
+    if(obj.ring){
+      const ring=obj.ring as T.Mesh<T.BufferGeometry,T.MeshBasicMaterial>
+      ring.position.set(g.x,.41,g.z)
+      ring.material.color.set(f.holder===i&&f.grace>0?gold:colours[i])
+      ring.scale.setScalar(1+.045*Math.sin(time*7))
+    }
+    obj.animate(time+i*1.92,running&&!stunned)
+  }
+  private aerial(){
+    const centre=this.screen(center,2)
+    const y=centre.y-16
+    ctx.strokeStyle=edge;ctx.fillStyle='#fb496b';ctx.lineWidth=2.2
+    ctx.beginPath();ctx.arc(centre.x,y-4,11,Math.PI*.81,Math.PI*2.19);ctx.lineTo(centre.x,y+13);ctx.closePath();ctx.fill();ctx.stroke()
+    circle(centre.x,y-4,4,'white')
+    const used=[centre]
+    for(const m of this.markers){
+      const p=this.screen(m.p,7)
+      if(used.some(q=>Math.abs(p.x-q.x)<124&&Math.abs(p.y-q.y)<52)||m.text.length>18)continue
+      if(p.x<67||p.x>this.cx*2-67||p.y<62||p.y>this.cy*2-48)continue
+      label(p.x,p.y,m.text,12,'white','#34265cd9')
+      used.push(p)
+      if(used.length>4)break
+    }
+  }
+  private minimap(f:Frame){
+    const s=this.mapSize/2,x=this.mx,y=this.my
+    const local=(p:Point)=>{
+      const a=toScreen(p.x,p.y)
+      return{x:x+a.x*this.mapScale,y:y+a.y*this.mapScale/Math.sin(TILT)}
+    }
+    ctx.beginPath();ctx.roundRect(x-s,y-s,2*s,2*s,15)
+    ctx.fillStyle='#271b4ad9';ctx.fill();ctx.strokeStyle='#fffa';ctx.lineWidth=2;ctx.stroke()
+    ctx.beginPath()
+    for(const e of this.town!.edges){
+      const a=local(this.town!.nodes[e.a]),b=local(this.town!.nodes[e.b])
+      ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y)
+    }
+    ctx.lineCap='round';ctx.lineWidth=Math.max(1.55,s/34);ctx.strokeStyle='#d3c8f39e';ctx.stroke()
+    for(const p of f.pieces.slice(0,4))if(!p.hidden){
+      const m=local(p);circle(m.x,m.y,2.4,'#ff722e',edge,1)
+    }
+    for(const [i,p] of f.players.entries()){
+      const m=local(p)
+      circle(m.x,m.y,i===this.seat?5.3:4.3,colours[i],i===this.seat?'white':edge,1.8)
+    }
+    const c=local(f.crown)
+    if(img.naturalWidth)ctx.drawImage(img,c.x-9,c.y-17,18,18)
+  }
+  private waypoints(f:Frame,dt:number){
+    const p=f.players[this.seat]
+    if(this.destination){
+      this.destinationAge+=dt
+      const goal=this.destination
+      if(distance(p,goal)<3||this.destinationAge>9){this.destination=undefined;this.route=[];return}
+      if(this.route.length&&distance(p,this.route[0])<4)this.route.shift()
+      ctx.save();ctx.setLineDash([3,8]);ctx.lineCap='round';ctx.lineWidth=4
+      ctx.strokeStyle=colours[this.seat]
+      ctx.beginPath()
+      for(const w of [p,...this.route,goal]){
+        const m=this.screen(w);ctx.lineTo(m.x,m.y)
+      }
+      ctx.stroke();ctx.restore()
+      const pt=this.screen(goal)
+      circle(pt.x,pt.y,8,colours[this.seat],'white',3)
+    }
+    if(!this.touched&&Math.hypot(this.pointer.x,this.pointer.y)>0){
+      const here=this.screen(p)
+      ctx.save();ctx.translate(here.x,here.y);ctx.rotate(Math.atan2(this.pointer.y,this.pointer.x));ctx.translate(8*this.scale,0)
+      ctx.fillStyle='white';ctx.strokeStyle=edge;ctx.lineWidth=2
+      ctx.beginPath();ctx.moveTo(10,0);ctx.lineTo(-6,-8);ctx.lineTo(-3,0);ctx.lineTo(-6,8);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore()
+    }
+  }
+  private heads(f:Frame,t:number){
+    for(const [i,g] of f.players.entries()){
+      const h=f.holder===i?19:13.5
+      const a=this.screen(g,h)
+      if(g.guard||g.immune>0){
+        const pos=this.screen(g,5.5)
+        circle(pos.x,pos.y,6.75*this.scale,g.guard?'#83faff26':'#ffffff40',g.guard?'#adffff':'white',2.5)
+      }
+      const txt=g.stun>0?'Ouch!':g.guard?'Shield':g.boost>0?'Speed!':i===this.seat?'YOU':names[i]
+      if(i===this.seat||distance(...f.players)>15)
+        label(a.x,a.y-9+Math.sin(t*3)*1.5,txt,Math.min(16,Math.max(12,this.scale*2.2)),i===1?edge:'white',i===1?ice:'#d9155d')
+    }
+    const other=f.holder===this.seat
+    const goal=other?f.players[1-this.seat]:f.crown
+    const q=this.screen(goal,5)
+    const x=q.x-this.cx,y=q.y-this.cy
+    const k=Math.max(Math.abs(x)/(this.w*.46-18),Math.abs(y)/(this.h*.38-24))
+    if(k>1){
+      const tx=this.cx+x/k,ty=this.cy+y/k
+      ctx.save();ctx.translate(tx,ty);ctx.rotate(Math.atan2(y,x))
+      ctx.beginPath();ctx.moveTo(25,0);ctx.lineTo(11,-10);ctx.lineTo(11,10);ctx.closePath();ctx.lineWidth=3;ctx.strokeStyle=edge
+      ctx.fillStyle=other?colours[1-this.seat]:gold;ctx.fill();ctx.stroke();ctx.restore()
+      circle(tx,ty,16,edge,'white')
+      if(other)circle(tx,ty,9,colours[1-this.seat])
+      else if(img.naturalWidth)ctx.drawImage(img,tx-13,ty-13,26,26)
+    }
+  }
+  render(t:number,ms:number,f?:Frame){
+    if(!this.town||(!this.dirty&&this.preview))return
+    if(this.dirty||this.w!==innerWidth||this.h!==innerHeight)this.resize()
+    const dt=ms/1000
+    if(f&&!this.preview){
+      const g=f.players[this.seat],k=ease(ms,100)
+      this.target.x+=(g.x-this.target.x)*k;this.target.y+=(g.y-this.target.y)*k
+      if(this.renderer){
+        const list=[...f.players,...f.pieces]
+        for(const [i,p] of list.entries())this.place(p,i,t,ms,f)
+        const c=this.units[list.length],carried=f.holder>=0
+        const v=carried?this.units[f.holder].group.position:undefined
+        const x=v?.x??f.crown.x,z=v?.z??f.crown.y
+        c.group.position.set(x,(carried?12.65:2.6)+Math.sin(t*4)*.6,z)
+        c.group.scale.setScalar(carried?6.7:9.3);c.animate(t,false)
+        c.shadow.visible=!carried;c.shadow.position.set(x,.39,z)
+      }
+    }
+    const cam=this.camera
+    cam.position.set(this.target.x+angles[0]*1400,1400*Math.tan(TILT),this.target.y+angles[1]*1400)
+    cam.lookAt(this.target.x,0,this.target.y)
+    ctx.clearRect(0,0,this.w,this.h)
+    if(this.renderer)this.renderer.render(this.scene,cam)
+    else drawFlat(ctx,this.town,this.preview?undefined:f,this.screen,this.scale)
+    if(this.preview){this.aerial();return}
+    if(!f)return
+    this.waypoints(f,dt)
+    this.heads(f,t)
+    this.minimap(f)
+    for(const p of this.particles){
+      p.life-=dt;p.x+=p.dx*dt;p.y+=p.dy*dt;p.dy+=275*dt
+      if(p.life>0)circle(p.x,p.y,Math.min(4,p.life*13),p.ink)
+    }
+    this.particles=this.particles.filter(p=>p.life>0)
+  }
+}
+

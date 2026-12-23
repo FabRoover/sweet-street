@@ -1,0 +1,119 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { createServer } from 'node:net'
+import { spawn } from 'node:child_process'
+import { setTimeout as sleep } from 'node:timers/promises'
+import { Client } from '@colyseus/sdk'
+import { COUNTDOWN } from '../build/shared/play.js'
+import { distance } from '../build/shared/roads.js'
+
+const host = '127.0.0.1'
+
+async function until(read, description, timeout = 6500) {
+  const deadline = Date.now() + timeout
+  while (Date.now() < deadline) {
+    const value = read()
+    if (value) return value
+    await sleep(12)
+  }
+  assert.fail('Timed out waiting for ' + description)
+}
+
+async function startServer(t) {
+  const probe = createServer()
+  probe.listen(0, host)
+  await once(probe, 'listening')
+  const { port } = probe.address()
+  await new Promise(resolve => probe.close(resolve))
+  const server = spawn(process.execPath, [process.env.CHECK_BUNDLE ? 'sweet-street.mjs' : 'build/server/main.js'], {
+    cwd: process.env.CHECK_BUNDLE || new URL('../', import.meta.url), windowsHide: true,
+    env: { ...process.env, PORT: String(port), HOST: host },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  let logs = ''
+  server.stdout.on('data', chunk => { logs += chunk })
+  server.stderr.on('data', chunk => { logs += chunk })
+  const closed = once(server, 'close')
+  t.after(async () => {
+    if (server.exitCode === null && server.signalCode === null) server.kill('SIGKILL')
+    await closed
+  })
+  const address = host + ':' + port
+  await until(() => {
+    assert.equal(server.exitCode, null, logs)
+    return logs.includes('http://' + address + '/')
+  }, 'test server to listen')
+  const http = 'http://' + address
+  const health = await fetch(http + '/health')
+  assert.deepEqual(await health.json(), { ok: true })
+  return { http, client: () => new Client('ws://' + address) }
+}
+
+function track(room) {
+  // Reconnect explicitly below, so a failed assertion cannot leave a retry timer.
+  room.reconnection.enabled = false
+  const received = {}
+  room.onMessage('*', (type, message) => (received[type] ??= []).push(message))
+  const next = (type, condition = () => true) =>
+    until(() => received[type]?.find(condition), type + ' in ' + room.roomId)
+  room.send('hello', {})
+  return { room, received, next }
+}
+
+test('two Colyseus clients share a private map, countdown, movement, reconnect and leave', { timeout: 25000 }, async t => {
+  const { http, client } = await startServer(t)
+  const response = await fetch(http + '/api/build', {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"example":true}',
+  })
+  assert.equal(response.status, 200)
+  assert.equal(response.headers.get('cache-control'), 'no-store')
+  const { key, town } = await response.json()
+  assert.ok(key && town.nodes.length && town.edges.length)
+  const host = track(await client().create('chase', { key, seat: 1 }))
+  const roomId = host.room.roomId
+  assert.match(roomId, /^[A-Z2-9]{6}$/)
+  assert.deepEqual(await host.next('welcome'), { seat: 1, town })
+  assert.deepEqual((await host.next('lobby')).seats, [false, true])
+  host.room.send('ready', {})
+  await host.next('lobby', m => m.ready[1])
+  const guest = track(await client().joinById(roomId))
+  assert.deepEqual(await guest.next('welcome'), { seat: 0, town })
+  assert.deepEqual((await host.next('lobby', m => m.seats[0])).seats, [true, true])
+  await assert.rejects(client().joinById(roomId), /full|locked|capacity/i)
+  assert.equal(host.received.start, undefined)
+  guest.room.send('ready', {})
+  const start = await host.next('start')
+  assert.deepEqual(await guest.next('start'), start)
+  assert.equal(start.time, -COUNTDOWN)
+  assert.deepEqual(start.players.map(p => p.kind), ['curl', 'bob'])
+  guest.room.send('move', { type: 'go', ...start.crown })
+  const countdown = await host.next('frame', m => m.time < 0)
+  assert.deepEqual(countdown.players, start.players)
+  assert.deepEqual(countdown.pieces, start.pieces)
+  const moved = await host.next('frame', f => f.time >= .22)
+  assert.deepEqual(await guest.next('frame', f => f.time === moved.time), moved)
+  assert.ok(distance(moved.players[0], start.players[0]) > 1)
+  assert.equal(distance(moved.players[1], start.players[1]), 0)
+  host.room.send('move', { type: 'dash' })
+  const dash = await guest.next('frame', f => f.players[1].cooldown > 0)
+  assert.deepEqual(await host.next('frame', f => f.time === dash.time), dash)
+  assert.ok(distance(dash.players[1], start.players[1]) > 0)
+  assert.equal(dash.players[0].cooldown, 0)
+
+  // A temporary network loss pauses the clock instead of ending the round.
+  const token = guest.room.reconnectionToken
+  await guest.room.leave(false)
+  await host.next('lobby', m => m.paused)
+  const frozen = host.received.frame.at(-1)
+  await sleep(180)
+  assert.equal(host.received.frame.at(-1), frozen)
+  const restored = track(await client().reconnect(token))
+  assert.deepEqual(await restored.next('welcome'), { seat: 0, town })
+  const resumed = await host.next('frame', m => m.time > frozen.time)
+  assert.deepEqual(await restored.next('frame', f => f.time === resumed.time), resumed)
+  assert.equal(host.received.lobby.at(-1).paused, false)
+  await restored.room.leave()
+  await host.next('left')
+  await host.room.leave()
+})
