@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no"/>
   <meta name="theme-color" content="#379cec"/>
   <meta name="referrer" content="no-referrer">
-  <title>Sweet Street · Two-player crown tag</title>
+  <title>Sweet Street · Solo or two-player crown tag</title>
   <link rel="icon" href="./icons/crown.png"/>
-  <script type="module" crossorigin src="./assets/index-BjPYX6mw.js"></script>
+  <script type="module" crossorigin src="./assets/index-DvPFd4yE.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/phaser-Dk_jDRwk.js">
   <link rel="modulepreload" crossorigin href="./assets/three-CmtQH5CF.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-5IMPfldc.css">
+  <link rel="stylesheet" crossorigin href="./assets/index-CJDP5hnR.css">
 </head>
 <body data-state="home">
 <svg aria-hidden="true" style="display:none" xmlns="http://www.w3.org/2000/svg">
@@ -19,6 +19,7 @@
   <symbol id="sound" viewBox="0 0 24 24"><path fill="currentColor" d="M3 9h4l5-4v14l-5-4H3z"/><path d="M16 8q4 4 0 8m3-11q6 7 0 14"/></symbol>
   <symbol id="muted" viewBox="0 0 24 24"><path fill="currentColor" d="M3 9h4l5-4v14l-5-4H3z"/><path d="m16 9 6 6m0-6-6 6"/></symbol>
   <symbol id="x" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4.5" d="M8 5v14M16 5v14"/></symbol>
   <symbol id="pad" viewBox="0 0 24 24"><path d="M7 5h10c3 0 4 4 5 11 .6 4-2 5-4 3l-3-3H9l-3 3c-2 2-4.6 1-4-3C3 9 4 5 7 5Z"/><path d="M6 10.5h4M8 8.5v4m7-1h.1m2.6-2h.1"/></symbol>
   <symbol id="bolt" viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8 10-13h-7z" fill="currentColor"/></symbol>
   <symbol id="users" viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2Zm14-16q6 3 0 6.5m2 3q4 .5 4 6.5"/></symbol>
@@ -45,19 +46,21 @@
   <button id="help" class="round" aria-label="How to play">?</button>
   <button id="exit" class="round" aria-label="Leave game" hidden><svg><use href="#x"/></svg></button>
 </div>
-<div id="badge"><svg><use href="#users"/></svg>2 players · 2 devices</div>
+<div id="badge"><svg><use href="#users"/></svg>Solo or with a friend</div>
 <button id="credits" class="mini">Search via Photon · Credits</button>
 <div id="attribution" hidden><a href="https://openfreemap.org/" target="_blank">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap contributors</a></div>
 <section class="card side" id="preview" hidden>
   <h2 id="placeName"></h2>
   <p id="scale"></p>
-  <p class="privacy">Your friend will see this map and its centre. Share your code only with them.</p>
   <h3>Pick your runner</h3>
   <div id="choices">
     <button class="portrait pink" aria-pressed="true"><img src="./icons/curl.png" alt="">Poppy</button>
     <button class="portrait blue" aria-pressed="false"><img src="./icons/bob.png" alt="">Pip</button>
   </div>
-  <button class="action gold" id="create">Invite a friend <svg><use href="#arrow"/></svg></button>
+  <p id="opponent" aria-live="polite">The computer plays Pip in solo mode.</p>
+  <button class="action gold" id="solo"><svg><use href="#pad"/></svg>Play solo</button>
+  <button class="action ice" id="create"><svg><use href="#users"/></svg>Invite a friend</button>
+  <p class="privacy">Invited friends can see this map and its centre.</p>
   <button class="text" id="change">Choose another place</button>
 </section>
 <section class="card side" id="waiting" hidden>
@@ -107,6 +110,7 @@
   </form>
   <div id="places" hidden></div>
   <section id="rules" hidden>
+    <p><svg><use href="#pad"/></svg>Pick Poppy or Pip. Play solo against the computer or invite a friend on a second device.</p>
     <p><img src="./icons/crown.png" alt="">Most crown time in 90 seconds wins. Tag the wearer when the gold ring fades. After 12 seconds the crown jumps to the other girl.</p>
     <p><img src="./icons/choco.png" alt="">Angry sweets stun you and knock the crown loose.</p>
     <p><img src="./icons/apple.png" alt="">Catch fruit for four seconds of speed.</p>
@@ -124,8 +128,11 @@
   <section id="result" hidden>
     <div class="pair"><div class="portrait pink"><img src="./icons/curl.png" alt="">Poppy<b id="result0"></b></div><div class="portrait blue"><img src="./icons/bob.png" alt="">Pip<b id="result1"></b></div></div>
     <button class="action gold" id="again">Race again</button>
-    <button class="text leave">Leave room</button>
+    <button class="text leave" id="leaveRoom">Leave room</button>
   </section>
+  <button class="action gold dismiss" id="resume" hidden>Keep playing</button>
+  <button class="action ice" id="pick" hidden>Change runner</button>
+  <button class="text leave" id="quitSolo" hidden>Leave game</button>
   <button class="action ice" id="confirm" hidden>Okay</button>
   <button class="text dismiss" id="cancel" hidden>Keep playing</button>
 </section>
