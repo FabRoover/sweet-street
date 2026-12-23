@@ -180,8 +180,131 @@ function linkApproaches(locations:Map<string,Vertex[]>) {
   }
 }
 
-// Remove redundant points only on straight, uninterrupted stretches. Never
-// trim dead ends or remove corners of narrow blocks and small roundabouts.
+// Classify links after matching the name layer. A pavement may carry exactly
+// the same name as its road (or "Street A / Street B" at a crossing).
+function pathPriority(nodes:Vertex[]) {
+  const roads=new SpatialIndex(),priority=new Map<Link,number>()
+  const streets:(Segment&{link:Link})[]=[]
+  for(const a of nodes)for(const [b,link] of a.links){
+    if(priority.has(link))continue
+    priority.set(link,0)
+    const road=link.kind==='road'&&(link.width??6)>=4
+    const pedestrian=link.kind==='path'&&(link.width??2)>=4.5
+    // Paved service roads (including some bridges) can also have pavements.
+    if(road||pedestrian||link.kind==='road'&&(link.width??0)>=3.8)
+      roads.add({a,b,...link,rank:0,grade:a.grade})
+    if(!road&&!pedestrian)streets.push({a,b,...link,rank:1,grade:a.grade,link})
+  }
+  for(const s of streets){
+    const {link}=s
+    const mid=pointAt(s.a,s.b,.5)
+    let value=s.name?1:2
+    if(link.kind==='path')for(const road of roads.nearby(s,18)){
+      if(road.grade!==s.grade||offset(mid,road.a,road.b)>Math.max(13,(road.width??6)*1.7))continue
+      const duplicate=road.name&&s.name?.split(' / ').includes(road.name)
+      const alignment=parallel(s,road)
+      if(s.name&&!duplicate&&alignment<.96)continue
+      value=Math.max(value,alignment>.78?4:3)
+    }
+    priority.set(link,value)
+  }
+  return priority
+}
+
+// Treat the whole run between two decisions as a unit. A short segment can
+// be a bend on a long lane, or the only genuine connection into a park.
+function pathBetween(start:Vertex,next:Vertex,priority:Map<Link,number>,stopAtStreet=false){
+  const path=[start]
+  let length=0,rank=0,named=false
+  do{
+    const prev=path[path.length-1],link=prev.links.get(next)!
+    const d=distance(prev,next)
+    length+=d
+    rank+=d*priority.get(link)!
+    named ||= !!link.name
+    path.push(next)
+    if(next.links.size!==2||next===start)break
+    for(const v of next.links.keys())if(v!==prev){next=v;break}
+    if(stopAtStreet&&rank>0&&!priority.get(path.at(-1)!.links.get(next)!))break
+  }while(true)
+  return {path,length,rank:rank/length,named}
+}
+function erase(path:Vertex[]){
+  for(let i=1;i<path.length;i++){
+    path[i-1].links.delete(path[i])
+    path[i].links.delete(path[i-1])
+  }
+}
+
+function trimTips(nodes:Vertex[],priority:Map<Link,number>){
+  let changed=true
+  while(changed){
+    changed=false
+    for(const tip of nodes){
+      if(tip.links.size!==1)continue
+      const {path,length,rank,named}=pathBetween(tip,tip.links.keys().next().value!,priority,true)
+      const end=path[path.length-1]
+      if(end.links.size===1)continue // a single road or trail on a sparse map
+      const span=distance(tip,end)
+      // A long meandering rural trail is useful. A short anonymous path
+      // folding back alongside a market or an entrance adds a false choice.
+      const minimum=rank>=2.45?Infinity:rank>1.5&&!named?100:rank>.5?28:14
+      if((!named&&rank>1.5?span:length)<minimum){
+        erase(path)
+        changed=true
+      }
+    }
+  }
+}
+
+// A narrow loop is usually two pavements and their crossing, or a footway
+// beside a road. Measure area along the actual bends of both alternatives.
+// Only remove a path when a *still connected* alternate route exists.
+function redundant(path:Vertex[],length:number,rank:number){
+  const start=path[0],end=path[path.length-1]
+  const limit=rank>=2.8?650:rank>=1.5?230:90
+  const costs=new Map([[start,0]]),from=new Map<Vertex,Vertex>()
+  const queue=new Set([start])
+  for(const a of queue){
+    queue.delete(a)
+    for(const b of a.links.keys()){
+      if(a===start&&b===path[1])continue
+      const step=costs.get(a)!+distance(a,b)
+      if(step>limit||step>=(costs.get(end)??Infinity)||step>=(costs.get(b)??Infinity))continue
+      costs.set(b,step);from.set(b,a)
+      if(b!==end)queue.add(b)
+    }
+  }
+  const other=costs.get(end)
+  if(other===undefined)return false
+  const perimeter=length+other
+  if(perimeter<(rank>=1.5?95:55))return true
+  const cross=(a:Vertex,b:Vertex)=>a.x*b.y-a.y*b.x
+  let area=0
+  for(let i=1;i<path.length;i++)area+=cross(path[i-1],path[i])
+  for(let a=end;a!==start;a=from.get(a)!)area+=cross(a,from.get(a)!)
+  return Math.abs(area)/perimeter<(rank>=2.8?17:rank>=1.5?10:4)
+}
+
+function prune(nodes:Vertex[]){
+  const priority=pathPriority(nodes)
+  trimTips(nodes,priority)
+  const seen=new Set<Link>(),runs:ReturnType<typeof pathBetween>[]=[]
+  for(const a of nodes)if(a.links.size>2)for(const [b,link] of a.links){
+    if(seen.has(link))continue
+    const run=pathBetween(a,b,priority),path=run.path
+    seen.add(path.at(-1)!.links.get(path.at(-2)!)!)
+    if(run.rank>0&&path.at(-1)!.links.size>1)runs.push(run)
+  }
+  // Check pavements first, before crossings, then paths farther from a road.
+  runs.sort((a,b)=>b.rank-a.rank||b.length-a.length)
+  for(const {path,length,rank} of runs){
+    if(redundant(path,length,rank))erase(path)
+  }
+  trimTips(nodes,priority)
+}
+
+// Remove redundant points only on straight, uninterrupted stretches.
 function simplify(nodes:Vertex[]) {
   for (const node of nodes) {
     if (node.links.size!==2) continue
@@ -304,6 +427,7 @@ export function network(segments:Segment[], labels:Segment[]):Network {
     }
   }
   linkApproaches(locations)
+  prune(nodes)
   simplify(nodes)
   const connected=choose(nodes)
   const idx=new Map(connected.map((node,i)=>[node,i]))

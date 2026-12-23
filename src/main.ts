@@ -3,7 +3,7 @@ import QRCode from 'qrcode'
 import {Client,type Room} from '@colyseus/sdk'
 import type {Place,Town} from '../shared/types'
 import {lookup} from '../shared/places'
-import {DURATION,names,type Seat,type Frame,type Lobby,type Move,type Notice} from '../shared/play'
+import {DURATION,chargeLimit,names,type Seat,type Frame,type Lobby,type Move,type Notice} from '../shared/play'
 import {View} from './view'
 import {SoloRace} from './solo'
 import coventGarden from '../server/maps-example.json'
@@ -23,15 +23,31 @@ const serverOrigin=new URL((import.meta.env.VITE_RACE_URL||location.origin).repl
 const client=new Client(serverOrigin)
 let board:Board|undefined,seat:Seat=0,view:View|undefined,room:Room|undefined,current:Frame|undefined
 let solo:SoloRace|undefined
-let state:Mode='home',session=0,modal='',paused=false,turnAt=0,changed=0
+let state:Mode='home',session=0,modal='',paused=false,turnAt=0
 let notice=0,invite='',toastTimer=0,silent=muted()
 let lastCount='',hideBanner=0
+let tracking=-1,guideAt=0,launched=false,collected=0
 let engine:Phaser.Scene|undefined
 let abort:AbortController|undefined
 let keys=new Set<string>()
 const isTouch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0
 function fx(name:string,rate=1){
   if(!silent&&engine?.cache.audio.exists(name))engine.sound.play(name,{volume:.38,rate})
+}
+function chime(charge:number){
+  if(silent||!engine)return
+  const ctx=(engine.sound as Phaser.Sound.WebAudioSoundManager).context
+  if(!ctx?.createOscillator)return
+  const note=(frequency:number,delay:number)=>{
+    const osc=ctx.createOscillator(),gain=ctx.createGain(),at=ctx.currentTime+delay
+    osc.type='sine';osc.frequency.value=frequency
+    gain.gain.setValueAtTime(.0001,at)
+    gain.gain.exponentialRampToValueAtTime(.085,at+.008)
+    gain.gain.exponentialRampToValueAtTime(.0001,at+.22)
+    osc.connect(gain);gain.connect(ctx.destination);osc.start(at);osc.stop(at+.24)
+  }
+  note([523,659,784,880,1047][charge-1]||523,0)
+  if(charge===chargeLimit){note(1318,.08);note(1568,.15)}
 }
 function audio(){
   set('audio',icons(silent?'muted':'sound'))
@@ -265,7 +281,8 @@ async function connect(code?:string){
   }
 }
 function begin(f:Frame){
-  current=f;notice=0;keys.clear();start=undefined;changed=0;lastCount='';hideBanner=0;turnAt=0
+  tracking=-1;guideAt=0;launched=false;collected=0
+  current=f;notice=0;keys.clear();start=undefined;lastCount='';hideBanner=0;turnAt=0
   set('exit',icons(solo?'pause':'x'))
   btn('exit').ariaLabel=solo?'Pause game':'Leave game'
   title('banner','');mode('play')
@@ -295,6 +312,9 @@ function finish(f:Frame){
   const winner=scores[0]===scores[1]?-1:scores[0]>scores[1]?0:1
   popup('result',winner<0?'It’s a tie!':winner===seat?'You won!':names[winner]+' wins!','Time wearing the crown',false)
   for(let i=0;i<2;i++)title('result'+i,(scores[i]/100).toFixed(2)+'s')
+  const me=f.players[seat]
+  const total=(n:number,s:string)=>n+' '+s+(n===1?'':'s')
+  title('stats',me.collected===undefined?'':total(me.collected,'star')+'  ·  '+total(me.tags,'tag')+'  ·  '+total(me.smashes,'sweet')+' smashed')
   show('leaveRoom',!solo)
   btn('again').disabled=false;title('again','Race again')
   fx(winner===seat||winner<0?'win':'loss')
@@ -304,12 +324,12 @@ function event(e:Notice,f:Frame){
   notice=e.id
   const self=e.who===seat
   const who=self?'You':names[e.who]
-  const text={grab:who+' got the crown!',steal:who+' stole it!',jump:'Crown jumped to '+(self?'you':who)+'!',drop:who+' dropped it!',hit:'Sugar stun!',save:'Shield saved you!',fruit:'Speed boost!',veg:'Shield up!',dash:''}[e.what]
+  const text={grab:who+' got the crown!',steal:who+' stole it!',jump:'Crown jumped to '+(self?'you':who)+'!',drop:who+' dropped it!',hit:'Sugar stun!',save:'Shield saved you!',fruit:'Speed boost!',veg:'Shield up!',dash:'',super:'Super Dash!',smash:'Candy smash!'}[e.what]
   const hit=e.what==='hit'||e.what==='drop'
   const big=['steal','grab','drop','jump'].includes(e.what)
   if((self||big)&&text){
     title('banner',text);hideBanner=f.time+1.15
-    fx(hit?'hit':'pickup',big?1:1.25)
+    fx(hit?'hit':'pickup',big?1:e.what==='smash'?1.7:1.25)
   }
   view?.burst(f.players[e.who],hit?'#ff684b':big?'#ffdf35':e.who?'#0cedef':'#ff63ae')
 }
@@ -323,9 +343,20 @@ function hud(f:Frame){
     if(a.querySelector('small')!.textContent!==name)a.querySelector('small')!.textContent=name
   }
   const me=f.players[seat]
+  if(me.collected>collected){
+    collected=me.collected
+    chime(me.charge);view?.burst(me,'#28dfff',true)
+    if(me.charge===chargeLimit){
+      title('banner','Super Dash ready!');hideBanner=f.time+1.35
+    }
+  }
+  if(f.holder===seat)tracking=-1
+  const following=tracking>0&&tracking>f.time
   const left=Math.ceil(DURATION-Math.max(0,f.time))
+  el('timer').classList.toggle('final',left<=10)
   title('timer',Math.floor(left/60)+':'+String(left%60).padStart(2,'0'))
-  const role=f.holder<0?'Grab the crown!':f.holder===seat?'Keep the crown!':'Tag '+names[f.holder]+'!'
+  const role=f.starCrown?'Grab a gold star!':f.holder<0?'Grab the crown!':f.holder===seat?'Run!':(following?'Chasing ':'Chase ')+names[f.holder]+'!'
+  el('objective').classList.toggle('following',following)
   title('objective',role+(f.holder<0?'':' · Jump in '+Math.ceil(f.jump)+'s'))
   btn('objective').disabled=f.holder===seat
   const count=f.time<-.03?String(Math.ceil(-f.time)):f.time<.65?'GO!':''
@@ -334,20 +365,26 @@ function hud(f:Frame){
   lastCount=count
   if(f.time>hideBanner)title('banner','')
   title('street',me.street)
-  title('hint',changed||f.time>9?'':isTouch?'Tap a street or swipe to run':'Click a street or steer with arrows · Space to dash')
+  title('hint',el('banner').textContent?'':f.starCrown?'Next star gets the crown!':f.time<=1.6?(isTouch?'Tap a street or swipe to turn':'Click or steer with arrows · Space to dash'):
+    f.time<6&&me.charge<chargeLimit?'5 blue stars = Super Dash!':'')
   btn('dash').disabled=me.cooldown>0||f.time<0||me.stun>0
   const dash=el('dash').querySelector('span')!
-  const label=me.cooldown>0?me.cooldown.toFixed(1)+'s':'Dash'
+  const charged=me.charge===chargeLimit
+  const label=charged?'Super Dash':me.cooldown>0?me.cooldown.toFixed(1)+'s':'Dash'
+  btn('dash').classList.toggle('charged',charged)
+  for(let j=0;j<chargeLimit;j++)el('charge').children[j].classList.toggle('on',me.charge>j)
+  btn('dash').ariaLabel=(charged?'Super Dash':'Dash')+', '+(me.charge||0)+' of 5 stars'
   if(dash.textContent!==label)dash.textContent=label
   for(const e of f.events)event(e,f)
 }
-function turn(m:Move){
+function turn(m:Move,guided=false){
   if(state!=='play'||paused||modal)return
+  launched=true
+  if(!guided&&m.type!=='dash')tracking=-1
   if(m.type!=='dash')m={...m,north:view?.north===true}
   if(solo)solo.input(m)
   else if(room)room.send('move',m)
   else return
-  changed++
   if(m.type==='turn')view?.steering(m.x,m.y)
 }
 function steer(){
@@ -454,7 +491,11 @@ field.onpointerup=e=>{
   if(!start||start.id!==e.pointerId||!current||!view)return
   const x=e.clientX-start.x,y=e.clientY-start.y;start=undefined
   if(Math.hypot(x,y)>12){turn({type:'turn',x,y});window.setTimeout(()=>view?.steering(0,0),400)}
-  else turn({type:'go',...view.aim(e.clientX,e.clientY,current)})
+  else {
+    const point=view.aim(e.clientX,e.clientY,current)
+    if(current.holder!==seat&&Math.hypot(point.x-current.crown.x,point.y-current.crown.y)<1)followCrown()
+    else turn({type:'go',...point})
+  }
 }
 field.onpointercancel=e=>{start=undefined;tapPin=undefined;touches.delete(e.pointerId)}
 window.addEventListener('blur',()=>{keys.clear();start=undefined;touches.clear()})
@@ -484,11 +525,14 @@ window.addEventListener('keydown',e=>{
 })
 window.addEventListener('keyup',e=>{if(keys.delete(e.code))steer()})
 btn('dash').onclick=()=>turn({type:'dash'})
-btn('objective').onclick=()=>{
+function followCrown(){
   if(current&&view&&current.holder!==seat){
-    turn({type:'go',...view.chase(current)})
+    tracking=Math.max(0,current.time)+4
+    guideAt=Math.max(0,current.time)+.24
+    turn({type:'go',...view.chase(current)},true)
   }
 }
+btn('objective').onclick=followCrown
 btn('exit').onclick=()=>{
   if(solo){pauseSolo();return}
   keys.clear();popup('confirm','Leave the race?','This ends the round for both players.')
@@ -529,6 +573,14 @@ class Street extends Phaser.Scene{
   create(){engine=this}
   update(t:number,ms:number){
     if(state==='play'&&keys.size&&performance.now()>=turnAt)steer()
+    if(state==='play'&&view&&current&&!paused&&!modal){
+      if(!launched&&current.time>.8&&current.holder!==seat){
+        turn({type:'go',...view.chase(current)})
+      }else if(tracking>current.time&&current.time>=guideAt&&current.holder!==seat){
+        guideAt=current.time+.24
+        turn({type:'go',...view.chase(current)},true)
+      }
+    }
     if(solo&&state==='play'&&!modal&&!document.hidden){
       const f=solo.advance(ms)
       if(f){

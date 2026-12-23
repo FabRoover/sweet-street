@@ -2,6 +2,7 @@ import * as T from 'three'
 import type { Point, Town } from '../shared/types'
 import { Batch, District, Frame } from './town-geometry'
 import { buildings } from './buildings'
+import { tree, shrub } from './town-details'
 
 function polygon(f:Frame, ring:Point[], ink:number, y:number) {
   if (ring.length<3) return
@@ -12,18 +13,91 @@ function polygon(f:Frame, ring:Point[], ink:number, y:number) {
   for(const [i,j,k] of triangles) f.batch.index.push(start+i,start+j,start+k)
 }
 
-function stroke(f:Frame,a:Point,b:Point,width:number,color:number,y:number) {
-  const dx=b.x-a.x,dz=b.y-a.y,len=Math.hypot(dx,dz)
-  if(len<.001||!width)return
-  const g=new Frame(f.batch,(a.x+b.x)/2,(a.y+b.y)/2,dx/len,dz/len)
-  g.floor(color,0,y,0,len,width)
-  for(const x of [-len/2,len/2])g.disk(color,x,y,0,width/2,width/2,10)
+function lanes(ground:Frame,covered:Frame,town:Town) {
+  const joints=new Float32Array(town.nodes.length)
+  const paths=town.edges.map(e=>{
+    const a=town.nodes[e.a],b=town.nodes[e.b],dx=b.x-a.x,dz=b.y-a.y
+    const len=Math.hypot(dx,dz)||.001
+    const width=Math.min(10.2,Math.max(5.7,(e.width||4)+2.25))
+    joints[e.a]=Math.max(joints[e.a],width)
+    joints[e.b]=Math.max(joints[e.b],width)
+    return {a,b,len,width,c:dx/len,s:dz/len}
+  })
+  // One rounded join per junction. All carriageways share the same top
+  // surface so there are no seams or crossbars on short connecting edges.
+  function layer(f:Frame,color:number,y:number,pad:number){
+    for(const {a,b,len,width,c,s} of paths){
+      const g=new Frame(f.batch,(a.x+b.x)/2,(a.y+b.y)/2,c,s)
+      g.floor(color,0,y,0,len,width+pad)
+    }
+    for(const [i,p] of town.nodes.entries()){
+      if(joints[i])f.disk(color,p.x,y,p.y,(joints[i]+pad)*.5)
+    }
+  }
+  for(const f of [ground,covered]){
+    // Match exactly at both ends of a covered segment. Lift each overdraw
+    // layer by the same tiny amount so its depth test skips open ground.
+    const offset=f===ground ? 0 : .073
+    layer(f,0xfff4c8,.105+offset,1.6)
+    layer(f,0xdf773c,.135+offset,.85)
+    layer(f,0xffc14f,.16+offset,0)
+  }
+  return paths
+}
+
+function contains(x:number,y:number,ring:Point[]) {
+  let inside=false
+  for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+    const a=ring[i],b=ring[j]
+    if((a.y>y)!==(b.y>y)&&x<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x)inside=!inside
+  }
+  return inside
+}
+
+function parks(world:District,town:Town,paths:ReturnType<typeof lanes>){
+  if(!town.parks.length&&!town.water.length)return
+  const r=town.radius
+  // Sample cells tied to map coordinates, rather than to the order of the
+  // tile polygons. A repeated request keeps its trees in the same places.
+  const gx=town.grid?town.grid.x*town.grid.width:0
+  const gy=town.grid?town.grid.y*town.grid.width:0
+  const step=Math.max(10,r/26)
+  let count=0
+  for(let i=Math.floor((gx-r)/step);i*step<gx+r;i++){
+    for(let j=Math.floor((gy-r)/step);j*step<gy+r;j++){
+      let seed=Math.imul(i,19412339)^Math.imul(j,83492791)
+      const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
+      const x=(i+.15+.7*rnd())*step-gx, z=(j+.15+.7*rnd())*step-gy
+      if(Math.max(Math.abs(x),Math.abs(z))>r-5)continue
+      if(town.water.some(p=>contains(x,z,p))){
+        world.ground.floor(0xabf5ef,x,.067,z,2.2+rnd()*1.7,.31)
+        world.ground.floor(0xabf5ef,x+1.24,.067,z+.94,1.56,.31)
+        continue
+      }
+      if(!town.parks.some(p=>contains(x,z,p)))continue
+      if(paths.some(p=>{
+        const u=x-p.a.x,v=z-p.a.y,t=Math.min(p.len,Math.max(0,u*p.c+v*p.s))
+        return (u-p.c*t)**2+(v-p.s*t)**2<(p.width*.5+3.5)**2
+      }))continue
+      if(town.buildings.some(b=>contains(x,z,b)))continue
+      if(rnd()<.34||count>420){
+        const f=world.ground
+        f.disk(0x54c083,x,.064,z,1.35,.7,7)
+        f.disk(0xfffcd6,x+.67,.068,z+.45,.45,.45,6)
+        f.disk(0xffdc69,x-.75,.068,z-.21,.38,.38,6)
+        continue
+      }
+      count++
+      const f=world.at(x,z)
+      if(rnd()<.23)shrub(world,f,rnd)
+      else tree(world,f,5.27+2.28*rnd(),rnd)
+    }
+  }
 }
 
 // The tile ends at the map boundary, including the round caps of streets
 // cut by that boundary. There is no geometry or invented terrain beyond it.
-function trim(batch:Batch,r:number) {
-  const p=batch.position
+function trim(p:number[]|Float32Array,r:number) {
   for(let i=0;i<p.length;i+=3){
     p[i]=Math.max(-r,Math.min(r,p[i]))
     p[i+2]=Math.max(-r,Math.min(r,p[i+2]))
@@ -32,27 +106,22 @@ function trim(batch:Batch,r:number) {
 
 export function makeTownView(town:Town):T.Group {
   const world=new District(), ground=world.ground, r=town.radius
-  ground.floor(0xede8d9,0,0,0,2*r,2*r)
-  for (const shape of town.parks) polygon(ground,shape,0xaad89c,.02)
-  for (const shape of town.plazas??[]) polygon(ground,shape,0xf7f1e6,.034)
-  for (const shape of town.water) polygon(ground,shape,0x8acee8,.05)
-  for (const e of town.context??[])stroke(ground,e.a,e.b,e.width,0xf8f7f2,.10)
-
-  // Paths and streets remain at their map widths. A single continuous
-  // amber centre line identifies playable routes even in a crowded square.
+  ground.floor(0xbad9ad,0,0,0,2*r,2*r)
+  for (const shape of town.plazas??[]) polygon(ground,shape,0xedd6ae,.02)
+  // A broad pedestrian area can encompass whole gardens and lawns.
+  for (const shape of town.parks) polygon(ground,shape,0x70d98f,.034)
+  for (const shape of town.water) polygon(ground,shape,0x5ccbdf,.05)
   const covered=new Frame(new Batch(),0,0)
-  for(const e of town.edges){
-    const a=town.nodes[e.a], b=town.nodes[e.b], width=e.width||(e.kind==='path'?2.6:5.8)
-    const trace=Math.min(.96,width*.28)
-    stroke(ground,a,b,width,0xfffdf8,.15)
-    stroke(ground,a,b,trace,0xe99a37,.18)
-    stroke(covered,a,b,trace,0xe99a37,.30)
-  }
+  const paths=lanes(ground,covered,town)
+  parks(world,town,paths)
   buildings(world,town)
-  for(const batch of [ground.batch,covered.batch,world.shade])trim(batch,r)
+  for(const batch of [ground.batch,covered.batch,world.shade])trim(batch.position,r)
   const model=world.finish()
+  for(const mesh of model.children)if(mesh instanceof T.Mesh&&mesh.userData.building){
+    trim(mesh.geometry.attributes.position.array,r)
+  }
   // During a chase only, keep the trace legible under a covered arcade.
-  const material=new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.76,
+  const material=new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:1,
     depthFunc:T.GreaterDepth,depthWrite:false,side:T.DoubleSide})
   material.forceSinglePass=true
   const arcade=covered.batch.finish(material)

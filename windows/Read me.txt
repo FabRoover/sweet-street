@@ -5,9 +5,9 @@ Double-click Play Sweet Street.cmd on the Windows PC. This copy uses the Node.js
 
 1. Enter a place, street address, postcode or coordinates. Including a town and country helps. Try Covent Garden for a ready-made map without an internet connection.
 2. Pick Poppy or Pip. Select Play solo for a race against the computer. To play together, choose Invite a friend. The other player can scan the QR code or use Join with a code on the same home network. Both players press I'm ready.
-3. Tap a street or the little map to run there. Swipe, use the arrow keys or use WASD to steer. You keep running along the street. Tap the goal below the clock to run towards the crown's current location. Press Space or Dash for a burst every five seconds.
-4. Tag the wearer when her golden ring fades. The crown jumps after 12 seconds on one player, even if she drops and reclaims it. Most time in the crown at the end of 90 seconds wins.
-5. Angry sweets stun you and make you drop the crown. Fruit speeds you up and vegetables block one hit. Both players can choose Race again.
+3. Follow the golden streets. Tap a street or the little map to run there. Swipe, use the arrow keys or use WASD to steer. Tap the goal below the clock to follow the crown for four seconds. Steer to take over. Press Space or Dash for a burst every five seconds. Collect five blue stars, then use Super Dash to smash sweets.
+4. Tag the wearer when her golden ring fades. The crown jumps after 12 seconds on one player, even if she drops and reclaims it. Most time in the crown at the end of 60 seconds wins.
+5. Angry sweets stun you and make you drop the crown. Fruit speeds you up and vegetables block one hit. If the crown stays loose for three seconds, collect a gold star to claim it. Both players can choose Race again.
 
 Solo races run on your device. Use the pause button or Escape to take a break or change runners on the same map. In a two-player game, anyone on the same network with the room code can take an open seat. Don't share an invitation with strangers. If a connection drops, the round pauses for up to 18 seconds. Refreshing the page leaves your seat.
 

@@ -108,16 +108,16 @@
 <section id="play" hidden>
   <div id="scores">
     <div id="p0" class="score pink"><img src="./icons/curl.png" alt=""><div><small>Poppy</small><b>0.0s</b></div></div>
-    <div id="timer">1:30</div>
+    <div id="timer">1:00</div>
     <div id="p1" class="score blue"><img src="./icons/bob.png" alt=""><div><small>Pip</small><b>0.0s</b></div></div>
   </div>
-  <button id="objective" title="Run towards the crown"></button>
-  <button id="angle" aria-label="Switch to 3D">3D</button>
+  <button id="objective" title="Follow the crown for four seconds"></button>
+  <button id="angle" aria-label="Switch to Map">Map</button>
   <div id="street"></div>
   <div id="count"></div>
   <div id="banner" aria-live="polite"></div>
   <div id="hint"></div>
-  <button id="dash" class="gold" aria-label="Dash"><svg><use href="#bolt"/></svg><span>Dash</span></button>
+  <button id="dash" class="gold" aria-label="Dash"><svg><use href="#bolt"/></svg><span>Dash</span><div id="charge" aria-hidden="true"><i>★</i><i>★</i><i>★</i><i>★</i><i>★</i></div></button>
 </section>
 <div id="veil" hidden>
 <section class="card popup" role="dialog" aria-modal="true" aria-labelledby="heading">
@@ -132,12 +132,12 @@
   <div id="places" hidden></div>
   <section id="rules" hidden>
     <p><svg><use href="#pad"/></svg>Pick Poppy or Pip. Play solo against the computer or invite a friend on a second device.</p>
-    <p><img src="./icons/crown.png" alt="">Most crown time in 90 seconds wins. Tag the wearer when the gold ring fades. After 12 seconds the crown jumps to the other girl.</p>
+    <p><img src="./icons/crown.png" alt="">Most crown time in one minute wins. Tag the wearer when the gold ring fades. After 12 seconds the crown jumps to the other girl. Gold stars can claim a loose crown.</p>
+    <p><svg><use href="#bolt"/></svg>Collect five blue stars. Then tap Super Dash or hit Space to smash through sweets!</p>
     <p><img src="./icons/choco.png" alt="">Angry sweets stun you and knock the crown loose.</p>
     <p><img src="./icons/apple.png" alt="">Catch fruit for four seconds of speed.</p>
     <p><img src="./icons/broccoli.png" alt="">Eat a vegetable to block one sweet.</p>
-    <p><svg><use href="#mapIcon"/></svg>Follow the orange lines. Tap 3D or Map to change your view. Before you play, use Explore map to move the pin.</p>
-    <p><svg><use href="#bolt"/></svg>Tap a street, swipe or use the arrows or WASD. Tap the goal under the timer to run towards the crown. Dash with the button or Space.</p>
+    <p><svg><use href="#mapIcon"/></svg>Follow the golden streets. Tap, swipe or use the arrows or WASD. Tap the goal below the clock to chase for four seconds. Steer to take over.</p>
     <button class="action gold dismiss">Got it!</button>
   </section>
   <section id="about" hidden>
@@ -150,6 +150,7 @@
   </section>
   <section id="result" hidden>
     <div class="pair"><div class="portrait pink"><img src="./icons/curl.png" alt="">Poppy<b id="result0"></b></div><div class="portrait blue"><img src="./icons/bob.png" alt="">Pip<b id="result1"></b></div></div>
+    <div id="stats"></div>
     <button class="action gold" id="again">Race again</button>
     <button class="text leave" id="leaveRoom">Leave room</button>
   </section>

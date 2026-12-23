@@ -112,7 +112,7 @@ test('north-up reversals use map bearings and switching back restores isometric 
   assert.equal(p.b,1)
 })
 
-test('countdown freezes actors but accepts steering, then awards only crown time and stops at 90 s', () => {
+test('countdown freezes actors but accepts steering, then awards only crown time and stops at 60 s', () => {
   const game = fixture()
   game.time = -COUNTDOWN
   const start = game.frame()
@@ -134,7 +134,7 @@ test('countdown freezes actors but accepts steering, then awards only crown time
   assert.equal(second.score, 0)
   step(game, DURATION / dt)
   const end = game.frame()
-  assert.equal(end.time, 90)
+  assert.equal(end.time, 60)
   near(first.score+second.score, DURATION - 45 * dt + previous)
   game.input(0, { type: 'dash' })
   step(game, 5)
@@ -232,6 +232,8 @@ test('veg absorbs one sweet, brief immunity prevents double hits, next hit stuns
 
 test('tap routing, screen-relative turns, reversing, dash cooldown and invalid input', () => {
   const game = fixture()
+  // Exercise uncharged dashes in isolation.
+  game.stars=[]
   const p = game.girls[0]
   for (const bad of [null, { type: 'go', x: 1e8, y: 0 }, { type: 'turn', x: NaN, y: 1 }]) {
     game.input(0, bad)
@@ -260,6 +262,83 @@ test('tap routing, screen-relative turns, reversing, dash cooldown and invalid i
   game.input(0, { type: 'dash' })
   assert.equal(p.cooldown, dashDelay)
   assert.equal(game.events.filter(e => e.what === 'dash').length, 2)
+})
+
+test('five stars recharge a dash and let the runner smash through a sweet',()=>{
+  const game=fixture()
+  const p=game.girls[0]
+  assert.ok(game.stars.length>5)
+  game.input(0,{type:'go',x:59,y:0})
+  game.input(0,{type:'dash'})
+  for(let i=0;i<155&&p.charge<5;i++)step(game)
+  assert.equal(p.charge,5)
+  assert.equal(p.cooldown,0)
+  assert.equal(game.frame().emptyStars.length,5)
+  assert.ok(game.time<dashDelay)
+  game.input(0,{type:'dash'})
+  assert.equal(p.charge,0)
+  assert.equal(p.collected,5)
+  assert.ok(p.superTime>1)
+  const candy=encounter(game,'candy')
+  assert.ok(candy.rest>0)
+  assert.equal(p.smashes,1)
+  assert.equal(p.stun,0)
+  assert.equal(game.events.at(-1).what,'smash')
+  p.moving=false
+  step(game,300)
+  assert.equal(game.frame().emptyStars.length,0)
+  assert.equal(p.superTime,0)
+  encounter(game,'choco')
+  assert.ok(p.stun>0)
+})
+
+test('a shared star can only be scooped once, and stays on its own street',()=>{
+  const game=fixture()
+  const mid=game.roads.point(0,1,.5)
+  game.stars=[mid]
+  for(const p of game.girls)Object.assign(p,mid,{moving:true})
+  step(game,2)
+  assert.equal(game.girls[0].charge+game.girls[1].charge,1)
+  const replay=new Chase(junction,seeded(41))
+  for(const star of replay.stars)near(distance(star,replay.roads.nearest(star)),0)
+})
+
+test('a runner can recover an unattended crown with a star even at full charge',()=>{
+  for(const seat of [0,1]){
+    const game=fixture()
+    const p=game.girls[seat]
+    p.charge=5
+    step(game,119)
+    assert.equal(game.frame().starCrown,false)
+    step(game,2)
+    assert.equal(game.frame().starCrown,true)
+    game.stars=[game.roads.point(p.a,p.b,.1)]
+    Object.assign(p,game.stars[0],{moving:true})
+    assert.ok(distance(p,game.crown)>15)
+    step(game)
+    assert.equal(game.holder,seat)
+    assert.equal(game.frame().starCrown,false)
+    assert.equal(p.charge,5)
+  }
+})
+
+test('a tag separates the runners, then the pursuer can close a long gap',()=>{
+  const game=fixture()
+  game.stars=[]
+  const [a,b]=game.girls
+  game.holder=1
+  for(const p of game.girls)Object.assign(p,game.roads.point(0,1,.24),{moving:true})
+  step(game)
+  assert.equal(game.holder,0)
+  assert.equal(a.tags,1)
+  step(game,36)
+  assert.ok(a.x-b.x>8)
+  game.grace=0
+  Object.assign(a,game.roads.point(0,1,.72))
+  Object.assign(b,game.roads.point(0,1,.12))
+  const gap=a.x-b.x
+  step(game,24)
+  assert.ok(a.x-b.x<gap-6)
 })
 
 test('both villains approach their assigned players and unguarded contact costs movement', () => {

@@ -77,7 +77,7 @@ export class Atlas {
       totals.set(name,length+(totals.get(name)||0))
     }
     for(const e of town.edges)add(e.name,town.nodes[e.a],town.nodes[e.b],e.width||4)
-    for(const e of town.context||[])add(e.name,e.a,e.b,e.width)
+    for(const e of town.context||[])if(e.name&&e.width>=5)add(e.name,e.a,e.b,e.width)
     for(const c of this.candidates)c.weight=c.length+Math.min(180,totals.get(c.name)!)*.5+c.width*17
     this.candidates.sort((a,b)=>b.weight-a.weight)
   }
@@ -146,13 +146,7 @@ export class Atlas {
       used.add(c.name)
       if(++count>=(race?(small?3:7):preview?(small?3:8):42))break
     }
-    if(race){
-      const {x,y}=centre
-      if(!collision(x,y,5,5)){
-        ctx.beginPath();ctx.arc(x,y,5,0,Math.PI*2)
-        ctx.fillStyle='#fb496b';ctx.fill();ctx.strokeStyle='white';ctx.lineWidth=2;ctx.stroke()
-      }
-    }else{
+    if(!race){
       const {x,y}=centre
       ctx.strokeStyle=ink;ctx.fillStyle='#fb496b';ctx.lineWidth=2.2
       ctx.beginPath();ctx.arc(x,y-20,11,Math.PI*.81,Math.PI*2.19);ctx.lineTo(x,y);ctx.closePath();ctx.fill();ctx.stroke()

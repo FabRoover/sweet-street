@@ -3,6 +3,7 @@ import { makeTownView } from './town'
 import { makeFigure,type Kind } from './figures'
 import { drawFlat,drawRunners } from './flat'
 import type { StreetMap } from './basemap'
+import { Sparkles } from './sparkles'
 import { position } from '../shared/mercator'
 import { Atlas,plan } from './atlas'
 import { Roads,distance } from '../shared/roads'
@@ -55,6 +56,7 @@ export class View{
   private h=0
   private ratio=1
   private scale=1
+  private raceScale=1
   private cx=0
   private cy=0
   private mx=0
@@ -68,7 +70,8 @@ export class View{
   private particles:{x:number;y:number;dx:number;dy:number;life:number;ink:string}[]=[]
   private atlas?:Atlas
   private basemap?:StreetMap
-  north=true
+  private sparkles?:Sparkles
+  north=false
   routes=true
   editingPin=false
   private mapMode?:'plan'|'model'
@@ -96,8 +99,9 @@ export class View{
     if(this.town===town)return
     this.basemap?.dispose()
     this.basemap=undefined
-    this.north=true
+    this.north=false
     this.town=town;this.roads=new Roads(town)
+    this.sparkles=new Sparkles(this.roads)
     if(this.model){
       this.scene.remove(this.model)
       this.model.traverse(o=>{
@@ -117,7 +121,7 @@ export class View{
     if(!mode||!this.mapMode||this.editingPin){this.zoom=1;this.target={x:0,y:0}}
     this.mapMode=mode
     this.editingPin=false
-    if(mode)this.north=mode==='plan'
+    this.north=mode==='plan'
     this.routes=true
     this.dirty=true
   }
@@ -143,9 +147,11 @@ export class View{
     this.zoom=z
   }
   start(frame:Frame,seat:Seat){
+    this.north=false
+    this.sparkles?.reset()
     this.preview=false;this.dirty=true;this.seat=seat
     this.route=[];this.destination=undefined;this.particles=[];this.touched=false;this.pointer={x:0,y:0}
-    const focus=frame.players[seat];this.target={x:focus.x,y:focus.y}
+    const focus=frame.players[seat];this.target={x:focus.x*.67+frame.crown.x*.33,y:focus.y*.67+frame.crown.y*.33}
     this.tokens.visible=true
     if(!this.renderer)return
     const list=[...frame.players,...frame.pieces,{...frame.crown,kind:'crown'}]
@@ -189,20 +195,24 @@ export class View{
       this.scale=this.north?Math.min(availableW*.89,availableH*.84)/(2*this.town!.radius):
         Math.min(availableW*.95/bound,availableH*.9/(bound*Math.sin(TILT)+25))
     }else{
-      this.scale=this.north?Math.max(3.65,Math.min(6.3,w/98,h/98)):Math.max(3.15,Math.min(w/98,h/98,Math.sqrt(w*h)/119))
+      this.scale=this.north?Math.max(3.65,Math.min(6.3,w/98,h/98)):Math.max(3.45,Math.min(w/92,h/93,Math.sqrt(w*h)/113,9))
+      this.raceScale=this.scale
       this.mapSize=Math.min(180,Math.max(88,Math.min(w,h)*.245))
       this.mx=this.mapSize/2+14;this.my=h-this.mapSize/2-32
       this.mapScale=this.mapSize/(this.town!.radius*(this.north?2.25:2.96))
     }
     this.model?.traverse(o=>{
-      if(o.userData.building)o.scale.y=this.preview?1:.33
+      if(o.userData.building)o.scale.y=this.preview?1:.70
       if(o.userData.coveredRoute)o.visible=!this.preview
     })
-    const c=this.camera
-    c.left=-this.cx/this.scale;c.right=(w-this.cx)/this.scale
-    c.top=this.cy/this.scale;c.bottom=-(h-this.cy)/this.scale
-    c.updateProjectionMatrix()
+    this.frameCamera()
     this.dirty=false
+  }
+  private frameCamera(){
+    const c=this.camera
+    c.left=-this.cx/this.scale;c.right=(this.w-this.cx)/this.scale
+    c.top=this.cy/this.scale;c.bottom=-(this.h-this.cy)/this.scale
+    c.updateProjectionMatrix()
   }
   invalidate(){this.dirty=true}
   private screen=(p:Point,height=0)=>{
@@ -235,11 +245,11 @@ export class View{
     this.route=[];this.destination=undefined
     this.pointer={x:dx,y:dy};this.touched=false
   }
-  burst(p:Point,colour:string){
-    const at=this.screen(p,7)
-    for(let i=0;i<17;i++){
-      const a=Math.random()*tau,r=45+Math.random()*105
-      this.particles.push({x:at.x,y:at.y,dx:r*Math.cos(a),dy:r*Math.sin(a)-70,life:.4+Math.random()*.4,ink:i%3===0?'white':colour})
+  burst(p:Point,colour:string,small=false){
+    const at=this.screen(p,small?3:7)
+    for(let i=0;i<(small?6:17);i++){
+      const a=Math.random()*tau,r=45+Math.random()*(small?55:105)
+      this.particles.push({x:at.x,y:at.y,dx:r*Math.cos(a),dy:r*Math.sin(a)-70,life:(small?.18:.4)*(1+Math.random()),ink:i%3===0?'white':colour})
     }
   }
   // Compensate for the camera tilt on the ground plane only. The characters
@@ -250,23 +260,26 @@ export class View{
     const dx=p.x-a.x,dz=p.y-a.y,running=Math.hypot(dx,dz)>.12
     const mix=distance(p,a)>20?1:ease(ms,46)
     a.x+=dx*mix;a.y+=dz*mix
-    g.set(a.x,.45,this.depth(a.y))
+    // A little leap on a successful tag keeps the two runners visible.
+    const hop=i===f.holder&&f.grace>1.95?Math.sin((2.7-f.grace)*Math.PI/.75)*4:0
+    g.set(a.x,.45+hop,this.depth(a.y))
     group.visible=obj.shadow.visible=!p.hidden
     if(p.hidden)return
     const stunned=i<2&&f.players[i].stun>0
     const desired=running?p.facing:group.rotation.y
     group.rotation.y+=Math.atan2(Math.sin(desired-group.rotation.y),Math.cos(desired-group.rotation.y))*ease(ms,84)
     group.rotation.z=stunned?.24*Math.sin(time*21):0
-    group.scale.setScalar(i<2?5.45:(i<6?6.5:5.55))
+    group.scale.setScalar((i<2?5.8:(i<6?7:5.9))*this.actorScale())
     obj.shadow.position.set(g.x,.36,g.z)
     if(obj.ring){
       const ring=obj.ring as T.Mesh<T.BufferGeometry,T.MeshBasicMaterial>
       ring.position.set(g.x,.41,g.z)
       ring.material.color.set(f.holder===i&&f.grace>0?gold:colours[i])
-      ring.scale.setScalar(1+.045*Math.sin(time*7))
+      ring.scale.setScalar(this.actorScale()*(1+.045*Math.sin(time*7)))
     }
     obj.animate(time+i*1.92,running&&!stunned)
   }
+  private actorScale(){return Math.max(1,Math.min(1.32,5.4/this.scale))}
   private minimap(f:Frame){
     const s=this.mapSize/2,x=this.mx,y=this.my
     const local=(p:Point)=>{
@@ -318,13 +331,13 @@ export class View{
   }
   private heads(f:Frame,t:number){
     for(const [i,g] of f.players.entries()){
-      const h=f.holder===i?19:13.5
+      const h=(f.holder===i?20:14)*this.actorScale()+(f.holder===i&&f.grace>1.95?4:0)
       const a=this.screen(g,h)
       if(g.guard||g.immune>0){
         const pos=this.screen(g,5.5)
         circle(pos.x,pos.y,6.75*this.scale,g.guard?'#83faff26':'#ffffff40',g.guard?'#adffff':'white',2.5)
       }
-      const txt=g.stun>0?'Ouch!':g.guard?'Shield':g.boost>0?'Speed!':i===this.seat?'YOU':names[i]
+      const txt=g.stun>0?'Ouch!':g.superTime>0?'SUPER!':g.guard?'Shield':g.boost>0?'Speed!':i===this.seat?'YOU':names[i]
       if(i===this.seat||distance(...f.players)>15)
         label(a.x,a.y-9+Math.sin(t*3)*1.5,txt,Math.min(16,Math.max(12,this.scale*2.2)),i===1?edge:'white',i===1?ice:'#d9155d')
     }
@@ -348,16 +361,29 @@ export class View{
     if(this.dirty||this.w!==innerWidth||this.h!==innerHeight)this.resize()
     const dt=ms/1000
     if(f&&!this.preview){
-      const g=f.players[this.seat],k=ease(ms,100)
-      this.target.x+=(g.x-this.target.x)*k;this.target.y+=(g.y-this.target.y)*k
+      const g=f.players[this.seat],k=ease(ms,110)
+      // Leave space between the runners for reading the next turn. Limit
+      // the lead so the local player always has room to reverse direction.
+      const focus=f.holder<0?f.crown:f.players[1-this.seat]
+      const dx=focus.x-g.x,dy=focus.y-g.y
+      const v=toScreen(dx,dy,this.north)
+      if(!this.north){
+        // Pull back gently during a long chase without changing orientation.
+        const fit=Math.min(this.raceScale,.61*this.w/(Math.abs(v.x)||1),.46*this.h/(Math.abs(v.y)||1))
+        const desired=Math.max(fit,this.raceScale*.71)
+        this.scale+=(desired-this.scale)*ease(ms,desired<this.scale?265:560)
+        this.frameCamera()
+      }
+      const lead=Math.min(.36,.215*this.w/this.scale/(Math.abs(v.x)||1),.15*this.h/this.scale/(Math.abs(v.y)||1))
+      this.target.x+=(g.x+dx*lead-this.target.x)*k;this.target.y+=(g.y+dy*lead-this.target.y)*k
       if(this.renderer){
         const list=[...f.players,...f.pieces]
         for(const [i,p] of list.entries())this.place(p,i,t,ms,f)
         const c=this.units[list.length],carried=f.holder>=0
         const v=carried?this.units[f.holder].group.position:undefined
         const x=v?.x??f.crown.x,z=v?.z??this.depth(f.crown.y)
-        c.group.position.set(x,(carried?12.65:2.6)+Math.sin(t*4)*.6,z)
-        c.group.scale.setScalar(carried?6.7:9.3);c.animate(t,false)
+        c.group.position.set(x,(carried?13.2*this.actorScale()+(v!.y-.45):2.6)+Math.sin(t*4)*.6,z)
+        c.group.scale.setScalar((carried?6.7:9.3)*this.actorScale());c.animate(t,false)
         c.shadow.visible=!carried;c.shadow.position.set(x,.39,z)
       }
     }
@@ -396,8 +422,9 @@ export class View{
       const a=this.screen(p,5)
       return {x:a.x,y:a.y,w:5*this.scale,h:8*this.scale}
     })
-    this.atlas!.annotate(ctx,this.screen,this.scale,this.w,this.h,'race',occupied,mapped)
     this.waypoints(f,dt)
+    this.sparkles!.draw(ctx,f,this.screen,this.scale,this.w,this.h)
+    this.atlas!.annotate(ctx,this.screen,this.scale,this.w,this.h,'race',occupied,mapped)
     this.heads(f,t)
     this.minimap(f)
     for(const p of this.particles){

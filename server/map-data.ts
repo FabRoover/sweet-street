@@ -38,16 +38,6 @@ function street(p:Tags){
       if(p.subclass!=='platform'&&p.subclass!=='corridor')return {rank:3,width:p.subclass==='steps'?1.9:2.4}
   }
 }
-function beside(s:Segment,t:Segment,pad:number){
-  if(s.grade!==t.grade)return false
-  const x=(s.a.x+s.b.x)/2-t.a.x,y=(s.a.y+s.b.y)/2-t.a.y
-  const u=t.b.x-t.a.x,v=t.b.y-t.a.y,l2=u*u+v*v
-  const dot=(s.b.x-s.a.x)*u+(s.b.y-s.a.y)*v
-  if(dot*dot<.86*l2*((s.b.x-s.a.x)**2+(s.b.y-s.a.y)**2))return false
-  const f=Math.max(0,Math.min(1,(x*u+y*v)/l2))
-  return (x-u*f)**2+(y-v*f)**2<pad*pad
-}
-
 export function extract(tiles:Tile[],radius:number):Town{
   const buildings:Point[][]=[],buildingInfo:BuildingInfo[]=[],parks:Point[][]=[],water:Point[][]=[],plazas:Point[][]=[]
   const roads:Segment[]=[],labels:Segment[]=[],context:Segment[]=[],marks:Landmark[]=[]
@@ -86,6 +76,7 @@ export function extract(tiles:Tile[],radius:number):Town{
           if(!style)continue
           const grade=Number(p.layer)||(p.brunnel==='bridge'?1:0)
           const excluded=style.rank===4||p.access==='no'||p.access==='private'||p.foot==='no'||p.foot==='private'||
+            p.foot==='customers'||p.foot==='permit'||p.foot==='destination'||
             p.service==='parking_aisle'||p.service==='driveway'||p.expressway||p.ramp||p.subclass==='cycleway'&&p.foot!=='yes'
           for(const chain of f.loadGeometry()){
             const path=chain.map(project)
@@ -94,7 +85,9 @@ export function extract(tiles:Tile[],radius:number):Town{
               if(!ends||distance(...ends)<.15)continue
               const seg:Segment={a:ends[0],b:ends[1],grade,...style}
               if(isLabel)labels.push({...seg,name:String(p.name).slice(0,64)})
-              else if(excluded)context.push(seg)
+              else if(excluded){
+                if(style.rank===0||style.rank===4)context.push(seg)
+              }
               else roads.push(seg)
             }
           }
@@ -125,21 +118,18 @@ export function extract(tiles:Tile[],radius:number):Town{
       }
     }
   }
-  // Keep separate pavements visible, without making the runner bounce between
-  // parallel versions of one road. Named lanes retain their own route.
-  const major=roads.filter(s=>s.rank<2)
-  const paths=labels.filter(s=>s.rank===3)
-  const playable=roads.filter(s=>{
-    if(s.rank!==3||!major.some(t=>beside(s,t,t.width!*.5+2.6))||paths.some(t=>beside(s,t,1.4)))return true
-    context.push(s);return false
-  })
-  const graph=network(playable,labels)
+  // Keep the links to a park or a lane until the graph can tell which
+  // crossings serve them and which merely duplicate a street.
+  const graph=network(roads,labels)
   const seen=new Set<string>()
   const rank=(p:Landmark)=>places.indexOf(p.kind)+proximity(p)/radius*6
   const landmarks=marks.sort((a,b)=>rank(a)-rank(b)).filter(p=>{
     if(seen.has(p.name))return false
     seen.add(p.name);return true
   }).slice(0,60)
-  return {...graph,context:[...contextLines(context,labels),...graph.context],parks,plazas,water,buildings,buildingInfo,
+  // Detached staircases, doorways and pavement fragments do not describe
+  // the surrounding road layout. Keep real detached streets for coverage.
+  const background=graph.context.filter(e=>e.width>=4||e.kind==='road'&&e.name)
+  return {...graph,context:[...contextLines(context,labels),...background],parks,plazas,water,buildings,buildingInfo,
     landmarks,radius,attribution}
 }

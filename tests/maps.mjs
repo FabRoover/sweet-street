@@ -57,6 +57,28 @@ test('offline Covent Garden has named streets, parks, real blocks and many route
   assert.ok((await example()).nodes.length>0)
 })
 
+test('the Covent Garden chase leaves the market entrances clear and keeps the neighbourhood connected',async()=>{
+  const town=await example()
+  const {turns,span}=streetCoverage(town)
+  assert.ok(turns>=25&&turns<85)
+  assert.ok(span>town.radius*1.6)
+  const degree=town.nodes.map(()=>0)
+  let pavement=0,road=0
+  for(const e of town.edges){
+    degree[e.a]++;degree[e.b]++
+    if(e.name!=='Strand')continue
+    const a=town.nodes[e.a],b=town.nodes[e.b],length=Math.hypot(a.x-b.x,a.y-b.y)
+    if(e.kind==='road')road+=length
+    else pavement+=length
+  }
+  // One pavement section still connects Bull Inn Court. There should no
+  // longer be a second playable copy running the full length of the Strand.
+  assert.ok(road>500&&pavement<road*.1)
+  for(const [i,p] of town.nodes.entries()){
+    if(Math.hypot(p.x,p.y)<50)assert.ok(degree[i]>=2,'dead-end access beside the market')
+  }
+})
+
 test('separate footprints, a courtyard and their elevation survive a grouped tile feature',()=>{
   const ring=(x,y,w,h)=>[{x,y},{x:x+w,y},{x:x+w,y:y+h},{x,y:y+h},{x,y}]
   const a=ring(2,2,20,18),court=ring(4,6,12,10),b=ring(32,11,3,4)
@@ -83,8 +105,11 @@ test('map coverage detects streets linked by an intersection just beyond the fir
   const lines=[street(-40,-200,-40,200),street(40,-200,40,200)]
   const a=streetCoverage(network(lines,[]))
   assert.ok(a.outside>120 && a.outside>a.inside*.55)
+  assert.equal(a.span,0)
+  assert.equal(a.turns,0)
   const b=streetCoverage(network([...lines,street(-40,200,-40,240),street(-40,240,40,240),street(40,240,40,200)],[]))
   assert.ok(b.inside>a.inside+75 && b.outside===0)
+  assert.equal(b.span,80)
 })
 
 test('a crossing in the middle of two vector lines is a playable four-way junction',()=>{
@@ -115,12 +140,15 @@ function segment(x1,y1,x2,y2,props={}) {
   return {a:{x:x1,y:y1},b:{x:x2,y:y2},rank:0,grade:0,...props}
 }
 
-test('close parallel streets remain distinct with a short connecting alley and cul-de-sac',()=>{
+test('close parallel streets retain a short connecting alley and a substantial cul-de-sac',()=>{
   const graph=network([
     segment(-40,0,40,0,{name:'Market Street',width:5}),
     segment(-40,7,40,7,{rank:2,name:'Mews',width:3}),
     segment(0,0,0,7,{rank:3,width:1.9}),
-    segment(10,7,10,10,{rank:3,name:'Court',width:2.5})
+    // The 7 m alley really connects two streets. The original 3 m
+    // doorstep was a dead end, unlike this longer named court.
+    segment(10,7,10,37,{rank:3,name:'Court',width:2.5}),
+    segment(-10,7,-10,10,{rank:3,name:'Doorstep',width:2.5})
   ],[])
   connected(graph)
   assert.equal(graph.nodes.length,8)
@@ -128,7 +156,34 @@ test('close parallel streets remain distinct with a short connecting alley and c
   assert.equal(graph.edges.filter(e=>e.name==='Mews' && e.width===3).length,3)
   assert.equal(graph.edges.filter(e=>e.name==='Market Street' && e.width===5).length,2)
   assert.ok(graph.edges.some(e=>e.kind==='path' && e.name==='Court' && e.width===2.5))
-  assert.ok(graph.nodes.some(p=>p.x===10 && p.y===10))
+  assert.ok(graph.nodes.some(p=>p.x===10 && p.y===37))
+  assert.ok(!graph.edges.some(e=>e.name==='Doorstep'))
+})
+
+test('same-name pavements and repeated crossings give way to the real road and one park entrance',()=>{
+  const path=(x,y,u,v,name)=>segment(x,y,u,v,{rank:3,width:2.4,name})
+  const graph=network([
+    segment(-120,0,120,0,{width:6,name:'Park Street'}),
+    path(-120,7,120,7,'Park Street'),
+    ...[-75,-30,10,75].map(x=>path(x,0,x,7)),
+    path(10,7,10,110),path(10,110,90,110),path(90,110,90,40),path(90,40,10,40)
+  ],[])
+  connected(graph)
+  assert.equal(graph.edges.length-graph.nodes.length+1,1)
+  assert.ok(graph.nodes.some(p=>p.x===10&&p.y===0))
+  assert.ok(graph.nodes.some(p=>p.x===90&&p.y===110))
+  assert.ok(graph.nodes.every(p=>p.y===0||p.x===10||p.y>=40))
+  assert.ok(graph.edges.filter(e=>e.name==='Park Street').every(e=>e.kind==='road'))
+})
+
+test('a winding rural footpath across several short segments remains playable on its own',()=>{
+  const points=[[-32,0],[-22,3],[-14,8],[-4,12],[9,8],[16,4],[26,-1]]
+  const graph=network(points.slice(1).map((p,i)=>segment(...points[i],...p,{rank:3,width:2.4})),[])
+  connected(graph)
+  assert.equal(graph.edges.length,graph.nodes.length-1)
+  assert.ok(graph.nodes.some(p=>p.x===-32))
+  assert.ok(graph.nodes.some(p=>p.x===26))
+  assert.ok(graph.nodes.some(p=>p.y===12))
 })
 
 test('subtle bends, street name and width boundaries survive on one uninterrupted route',()=>{

@@ -71,9 +71,17 @@ export function streetCoverage(town:Town){
   const weight=(a:Point,b:Point)=>
     Math.hypot(a.x-b.x,a.y-b.y)/(1+Math.hypot(a.x+b.x,a.y+b.y)/300)
   let inside=0,outside=0
-  for(const e of town.edges)if(e.name&&(e.width||0)>=5)inside+=weight(town.nodes[e.a],town.nodes[e.b])
-  for(const e of town.context||[])if(e.name&&e.width>=5)outside+=weight(e.a,e.b)
-  return {inside,outside}
+  const degree=town.nodes.map(()=>0)
+  for(const e of town.edges){
+    if(e.name&&(e.width||0)>=4.9)inside+=weight(town.nodes[e.a],town.nodes[e.b])
+    degree[e.a]++;degree[e.b]++
+  }
+  for(const e of town.context||[])if(e.name&&e.width>=4.9)outside+=weight(e.a,e.b)
+  const span=(axis:'x'|'y')=>{
+    const values=town.nodes.map(p=>p[axis])
+    return Math.max(...values)-Math.min(...values)
+  }
+  return {inside,outside,turns:degree.filter(d=>d>2).length,span:Math.min(span('x'),span('y'))}
 }
 export async function makeTown(lat:number,lon:number):Promise<Town> {
   if (!supported(lat,lon)) throw Error('Choose a location within the street map.')
@@ -114,7 +122,10 @@ export async function makeTown(lat:number,lon:number):Promise<Town> {
     }
     if (!best || town.nodes.length>=best.nodes.length) best=town
     if (town.nodes.length>=17 && town.edges.length-town.nodes.length+1>=2){
-      const {inside,outside}=streetCoverage(town)
+      const {inside,outside,turns,span}=streetCoverage(town)
+      // Two sides of one divided road can look like several loops. Widen
+      // the crop if the chase would still be confined to one narrow strip.
+      if(radius<350&&(turns<10||span<radius*1.2))continue
       checkJoin=radius===220&&town.edges.length<950&&outside>Math.max(120,inside*.55)
       if(!checkJoin)break
     }
