@@ -2,9 +2,15 @@
 
 [**Play Sweet Street**](https://fabroover.github.io/sweet-street/)
 
-A two-player crown chase through real neighbourhoods. Choose a public landmark, postcode, address or coordinates, or use the bundled Covent Garden map. Preview the board, pick Poppy or Pip, then invite a friend by link, QR code or room code. Each player needs a separate browser. The online version works across different networks. The free match server may take a minute to wake up.
+A crown chase through real neighbourhoods for one or two players. Choose a public landmark, postcode, address or coordinates, or try the built-in Covent Garden map. Preview the streets and pick Poppy or Pip.
 
-## Play online
+## Play solo
+
+Tap **Play solo** and the computer takes the other runner. It chases the crown, dodges sweets, grabs snacks and dashes using the same rules as you. You can steer during the countdown to get a head start. Pause with the pause button or Escape. Choose **Change runner** to use the same map with a different girl. **Race again** starts a fresh round with your current runner.
+
+Solo races run entirely in the browser once the map is ready. Covent Garden is included with the game. Custom maps and multiplayer use the free server, which can take a minute to wake up.
+
+## Play with a friend online
 
 The first player chooses a map and taps **Invite a friend**. Share the link privately, or have the other player open the game and tap **Join with a code**. Both players press **I’m ready**. The room has two seats and no public listing. Anyone who has the code can take the second seat while it's open. Your friend sees the map and the centre marker, so choose a public place you are happy to share.
 
@@ -12,7 +18,9 @@ GitHub Pages serves the browser game. A separate Render Free web service in Fran
 
 ## Play on this PC
 
-Open **Play Sweet Street.cmd** in the Windows game folder. Keep the PC awake. Both players use their own browsers on the same home network. Once both players are ready, the three-second countdown begins. A disconnected player has 18 seconds to reconnect automatically. Refreshing or leaving ends the session. Both players can request a rematch.
+Open **Play Sweet Street.cmd** in the Windows game folder. Keep the PC awake. Choose **Play solo** or use two browsers on the same home network to play together. In two-player games, a disconnected player has 18 seconds to reconnect automatically. Refreshing or leaving ends the session. Both players can request a rematch.
+
+## How to race
 
 * Hold the crown for the most time in 90 seconds. Tag the wearer when the gold ring fades to steal it. Each new owner gets a few seconds of protection from tags. After 12 seconds of possession the crown jumps to the rival. Reclaiming your own dropped crown keeps that countdown.
 * Fruit gives four seconds of speed. A carrot or broccoli protects you from one sweet. A hit stuns you and knocks the crown loose. Chocolates follow and wrapped sweets try to intercept you.
@@ -30,11 +38,11 @@ Use the Node 22 runtime and a single Render Free instance with `HOST=0.0.0.0`, `
 
 ## Design and tests
 
-The project adapts Star Scoop’s TypeScript, Vite, Phaser 4 loop and audio, Three.js renderer, Colyseus networking, fonts, title generator and sound assets. It has its own room server. A server-side street graph handles movement and contact at 40 steps per second. The server sends shared positions, scores and events at 20 updates per second. It keeps room state in memory. There is no persistent leaderboard. No data goes to the Star Scoop service.
+The project adapts Star Scoop’s TypeScript, Vite, Phaser 4 loop and audio, Three.js renderer, Colyseus networking, fonts, title generator and sound assets. Both modes run the same street simulation at 40 steps per second. Solo runs it in the browser with a computer opponent that sends movement and dash inputs. Multiplayer runs it on a dedicated room server that sends shared positions, scores and events at 20 updates per second. It keeps room state in memory. There is no persistent leaderboard. No data goes to the Star Scoop service.
 
 Three.js uses WebGL 2. The Canvas fallback uses sprite renders of the same models. Append `?flat` to the URL to try it. The art script for the logo runs with `node art/title.mjs`. See [assets](art/SOURCES.md), [software notices](public/notices.txt) and [map services and data licence](server/maps-notes.md).
 
-After building, `npm test` checks map generation, crown timing, food effects, enemy behaviour, connectivity and actual two-client matches including reconnection. With the server running, `node playtest.mjs` checks two browser contexts. Set `GAME_URL` to the game URL if needed. Use `FULL=1` for the complete match and rematch. Use `LINK=1` for the invitation link instead of code entry. The script uses installed Chromium or Chrome.
+After building, `npm test` checks map generation, the computer opponent, crown timing, food effects, enemy behaviour, connectivity and actual two-client matches including reconnection. With the server running, `node solo-playtest.mjs` exercises both runner choices, pause, scoring and controls. Set `INVITE=1` to switch to multiplayer afterwards. Run `node playtest.mjs` to check a two-player game, optionally setting `LINK=1` to join via an invitation link. Both scripts support `GAME_URL` and `FULL=1` for a complete match and rematch. They use installed Chromium or Chrome.
 
 ## Map privacy
 

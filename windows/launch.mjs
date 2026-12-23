@@ -11,7 +11,7 @@ const host=nic?.address||'127.0.0.1'
 const port=2588
 const link='http://'+host+':'+port+'/'
 console.log('Sweet Street    '+link)
-console.log(nic?'Use this link on two devices on the same network.':'Connect to Wi-Fi and restart to play on a second device.')
+console.log(nic?'Play solo or open this link on two devices on the same network.':'Play solo now. Connect to Wi-Fi and restart to play on a second device.')
 process.env.PORT=String(port)
 process.env.HOST=host
 let existing=false

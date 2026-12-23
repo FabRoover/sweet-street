@@ -1,0 +1,112 @@
+import {chromium} from 'playwright'
+import {existsSync,mkdirSync} from 'node:fs'
+import assert from 'node:assert/strict'
+
+const url=process.env.GAME_URL||'http://127.0.0.1:2589/'
+const browser=await chromium.launch({
+  channel:process.env.CHANNEL||(existsSync(chromium.executablePath())?undefined:'chrome'),
+  args:['--enable-unsafe-swiftshader','--disable-renderer-backgrounding','--disable-background-timer-throttling']
+})
+const errors=[]
+mkdirSync('output/playwright',{recursive:true})
+const full=process.env.FULL==='1'
+const phone=process.env.PHONE!=='0'
+const p=await browser.newPage({viewport:phone?{width:390,height:844}:{width:1366,height:768},
+  isMobile:phone,hasTouch:phone,deviceScaleFactor:1})
+const stage=(s,t=15000)=>p.locator('body[data-state="'+s+'"]').waitFor({timeout:t})
+const shot=async name=>{
+  await p.waitForTimeout(300)
+  await p.screenshot({path:'output/playwright/'+(process.env.PREFIX||'')+'solo-'+name+'.png'})
+}
+const hit=async id=>phone?p.locator(id).tap():p.locator(id).click()
+const gameRequests=[]
+const names=['Poppy','Pip']
+p.on('pageerror',e=>{console.log('Page error',e);errors.push(e.message)})
+p.on('websocket',s=>gameRequests.push(s.url()))
+p.on('request',r=>{if(/\/(api\/|health|matchmake)/.test(new URL(r.url()).pathname))gameRequests.push(r.url())})
+async function runner(i){
+  await hit('#choices button:nth-child('+(i+1)+')')
+  assert.equal(await p.locator('#choices button[aria-pressed=true]').textContent(),names[i])
+  assert.ok((await p.locator('#opponent').textContent()).includes(names[1-i]))
+  await hit('#solo')
+  await stage('play')
+  assert.equal(await p.locator('#p'+i+' small').textContent(),names[i]+' · YOU')
+  assert.equal(await p.locator('#p'+(1-i)+' small').textContent(),names[1-i]+' · CPU')
+  await shot(names[i]+'-count')
+}
+try{
+  await p.goto(url)
+  await shot('home')
+  await hit('#demo')
+  await stage('preview')
+  await shot('preview')
+  await runner(0)
+  // With an idle human, the opponent must move to claim the unoccupied crown.
+  await p.waitForFunction(()=>parseFloat(document.querySelector('#p1 b').textContent)>0,{},{timeout:16000})
+  console.log('Pip scored while Poppy waited')
+  await shot('cpu')
+  await hit('#exit')
+  await p.locator('#resume').waitFor()
+  const time=await p.locator('#timer').textContent()
+  await shot('paused')
+  await p.waitForTimeout(1200)
+  assert.equal(time,await p.locator('#timer').textContent())
+  await hit('#resume')
+  await p.waitForFunction(t=>document.querySelector('#timer').textContent!==t,time)
+  await hit('#exit')
+  await hit('#pick')
+  await stage('preview')
+  await runner(1)
+  await hit('#objective')
+  await p.locator('#dash:enabled').waitFor({timeout:15000})
+  if(phone)await hit('#dash')
+  else await p.keyboard.press('Space')
+  await p.waitForFunction(()=>parseFloat(document.querySelector('#dash span').textContent)>0)
+  await p.waitForFunction(()=>parseFloat(document.querySelector('#p1 b').textContent)>0)
+  await shot('run')
+  console.log('Pip dashed and scored under human control')
+  await p.waitForFunction(()=>parseFloat(document.querySelector('#p0 b').textContent)>0,{},{timeout:28000})
+  console.log('Poppy scored under computer control')
+  if(full){
+    await stage('result',130000)
+    await shot('result')
+    console.log('Final scores',await p.locator('#result0').textContent(),await p.locator('#result1').textContent())
+    assert.equal(await p.locator('#leaveRoom').isVisible(),false)
+    assert.ok(await p.locator('#pick').isVisible())
+    await hit('#again')
+    await stage('play')
+    assert.equal(await p.locator('#timer').textContent(),'1:30')
+    assert.equal(await p.locator('#p0 b').textContent(),'0.0s')
+    assert.equal(await p.locator('#p1 b').textContent(),'0.0s')
+    assert.equal(await p.locator('#p1 small').textContent(),'Pip · YOU')
+    console.log('Solo rematch started')
+  }
+  assert.deepEqual(gameRequests,[])
+  await hit('#exit')
+  if(process.env.INVITE==='1'){
+    await hit('#pick')
+    await hit('#create')
+    await stage('waiting',140000)
+    const b=await browser.newPage()
+    b.on('pageerror',e=>errors.push(e.message))
+    await b.goto(url+'#join='+await p.locator('#roomCode').textContent())
+    await p.locator('#paired').waitFor()
+    await b.locator('#ready').click()
+    await hit('#ready')
+    await stage('play')
+    await b.locator('#play').waitFor()
+    assert.equal(await p.locator('#p1 small').textContent(),'Pip · YOU')
+    assert.equal(await p.locator('#p0 small').textContent(),'Poppy')
+    assert.equal(await b.locator('#p0 small').textContent(),'Poppy · YOU')
+    console.log('Switched to a real two-browser match with the same runner')
+    await hit('#exit')
+    await hit('#confirm')
+    await b.locator('body[data-state=home]').waitFor()
+  }else await hit('#quitSolo')
+  await stage('home')
+  assert.deepEqual(errors,[])
+  console.log('Solo tests passed')
+} catch(e){
+  await shot('failed')
+  throw e
+} finally{await browser.close()}

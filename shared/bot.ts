@@ -1,0 +1,107 @@
+import type { Chase } from '../server/simulation.js'
+import { DURATION, type Seat } from './play.js'
+import { distance, sameRoad, type Track } from './roads.js'
+
+/** One local player. The only way it affects the match is through Chase.input. */
+export class Bot {
+  private delay: number
+  private lastTurn = -10
+
+  constructor(private chase: Chase, private seat: Seat, private rand = Math.random) {
+    // A human who steers during the countdown gets the first shot at the crown.
+    this.delay = .29 + rand() * .28
+  }
+
+  update(dt: number) {
+    const game = this.chase
+    if (game.time < 0 || game.time >= DURATION) return
+    const me = game.girls[this.seat], rival = game.girls[1 - this.seat]
+    this.delay -= dt
+    if (me.stun > 0 || this.delay > 0) return
+    const leading = me.score > rival.score + 3
+    this.delay = .58 + this.rand() * .41 + (leading ? .67 : 0)
+    const { roads, pieces, speed } = game
+    const { nodes, exits } = roads
+    const running = game.holder === this.seat
+    const target = game.holder < 0 ? game.crown : rival
+    const field = roads.distances(target)
+    // Measure progress along streets, even when the target is just across
+    // a narrow block. Direct distance alone makes a chaser circle the block.
+    const gap = (p: Track) => sameRoad(p, target) ? distance(p, target) :
+      Math.min(distance(p, nodes[p.a]) + field[p.a], distance(p, nodes[p.b]) + field[p.b])
+    const start = gap(me)
+    const pace = speed * (running ? .93 : 1.11) * (me.boost > 0 ? 1.43 : 1)
+    const horizon = 1.65 * pace
+    const nearby = pieces.filter(p => p.rest <= 0 && distance(p, me) <= horizon + 13)
+    // When ahead, take more chances and get distracted by snacks. The
+    // opponent still has to tag us, but can catch up without perfect steering.
+    const watchful = this.rand() > (leading ? .69 : .31)
+    const playful = this.rand() < (leading ? .54 : .24)
+    let best = -Infinity, aim: Track = target, danger = 0
+    let branches = 0
+
+    // Compare short walks through the next junction. Sample each branch at
+    // roughly the collision radius so a sweet halfway along a road counts.
+    function look(p: Track, travelled: number, progress: number, risk: number,
+                  treat: number, reverse: boolean, depth: number) {
+      const end = nodes[p.b], length = distance(p, end)
+      const step = Math.min(length, horizon - travelled)
+      const samples = Math.max(1, Math.ceil(step / 5))
+      let q = p
+      for (let i = 1; i <= samples; i++) {
+        const span = step * i / samples, fraction = span / (length || 1)
+        const eta = (travelled + span) / pace
+        q = { a: p.a, b: p.b, x: p.x + (end.x - p.x) * fraction, y: p.y + (end.y - p.y) * fraction }
+        progress = Math.max(progress, start - gap(q))
+        for (const o of nearby) {
+          const d = distance(o, q)
+          if (o.kind === 'choco' || o.kind === 'candy') {
+            if (d < 12 && !me.guard && me.immune < eta) {
+              risk = Math.max(risk, (1 - eta * .31) * Math.min(1, (12 - d) / 5))
+            }
+          } else if (d < 7) {
+            const useful = o.kind === 'carrot' || o.kind === 'broccoli' ? !me.guard : me.boost < 1.5
+            if (useful) treat = Math.max(treat, 1 - eta * .33)
+          }
+        }
+      }
+      const deadEnd = exits[p.b].length === 1
+      if (step === length && !deadEnd && travelled + step < horizon && depth < 6 && branches < 28) {
+        branches++
+        for (const { to } of exits[p.b]) {
+          if (to !== p.a) look({ ...end, a: p.b, b: to }, travelled + step, progress, risk, treat, reverse, depth + 1)
+        }
+        return
+      }
+      const gain = gap(q) - start
+      const escape = gain - Math.max(0, progress) - (deadEnd && length < horizon * 1.4 ? 12 : 0)
+      const pursue = .68 * progress - .32 * gain
+      const merit = (running ? escape : pursue) + treat * speed * (playful ? 3.2 : 1.1)
+        - (watchful ? risk * speed * (running ? 2.15 : 1.25) : 0)
+        - (reverse ? turnCost : 0) + jitter() * speed * (playful ? 3.8 : .36)
+      if (merit > best) {
+        best = merit
+        danger = risk
+        // Aim just inside the edge. Tapping exactly on a junction can select
+        // another street with the same endpoint, which changes the next turn.
+        aim = { ...q, x: q.x + (p.x - q.x) * .035, y: q.y + (p.y - q.y) * .035 }
+      }
+    }
+    const jitter = this.rand
+    const turnCost = me.moving ? (game.time - this.lastTurn < 1.25 ? 16 : 5) : 0
+    for (const reverse of [false, true]) {
+      const p = reverse ? { x: me.x, y: me.y, a: me.b, b: me.a } : me
+      look(p, 0, -Infinity, 0, 0, reverse, 0)
+    }
+    // Grab or tag in reach even when the continuation would be a dead end.
+    if (!running && start < pace * .94 && game.grace < .5) aim = target
+    const oldDirection = me.b
+    game.input(this.seat, { type: 'go', x: aim.x, y: aim.y })
+    if (oldDirection !== me.b) this.lastTurn = game.time
+
+    const escapeDash = running && (start < 2.3 * speed || danger > .3)
+    const chaseDash = !running && start > 9 && start < 3 * speed && game.grace < 1.1
+    if (game.time > 2 && me.cooldown <= 0 && (escapeDash || chaseDash) &&
+        this.rand() < (leading ? .06 : .17)) game.input(this.seat, { type: 'dash' })
+  }
+}

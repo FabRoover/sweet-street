@@ -82,8 +82,9 @@ export class View{
     document.fonts.ready.then(()=>this.dirty=true)
   }
   setTown(town:Town){
-    this.town=town;this.roads=new Roads(town)
     this.preview=true;this.dirty=true;this.tokens.visible=false
+    if(this.town===town)return
+    this.town=town;this.roads=new Roads(town)
     if(this.model){
       this.scene.remove(this.model)
       this.model.traverse(o=>{
@@ -103,7 +104,7 @@ export class View{
   }
   start(frame:Frame,seat:Seat){
     this.preview=false;this.dirty=true;this.seat=seat
-    this.route=[];this.destination=undefined;this.particles=[];this.touched=false
+    this.route=[];this.destination=undefined;this.particles=[];this.touched=false;this.pointer={x:0,y:0}
     const focus=frame.players[seat];this.target={x:focus.x,y:focus.y}
     this.tokens.visible=true
     if(!this.renderer)return

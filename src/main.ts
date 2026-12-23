@@ -5,9 +5,12 @@ import type {Place,Town} from '../shared/types'
 import {lookup} from '../shared/places'
 import {DURATION,names,type Seat,type Frame,type Lobby,type Move,type Notice} from '../shared/play'
 import {View} from './view'
+import {SoloRace} from './solo'
+import coventGarden from '../server/maps-example.json'
 
 type Mode='home'|'preview'|'waiting'|'play'|'result'
-type Board={town:Town;key:string;invite:string}
+type MapReply={town:Town;key:string;invite:string}
+type Board={town:Town;key?:string;invite?:string;place?:Pick<Place,'lat'|'lon'>;refreshAt?:number}
 const el=(id:string)=>document.getElementById(id)!
 const input=(id:string)=>el(id) as HTMLInputElement
 const btn=(id:string)=>el(id) as HTMLButtonElement
@@ -19,6 +22,7 @@ const icons=(i:string)=>'<svg><use href="#'+i+'"></use></svg>'
 const serverOrigin=new URL((import.meta.env.VITE_RACE_URL||location.origin).replace(/^ws/,'http')).origin
 const client=new Client(serverOrigin)
 let board:Board|undefined,seat:Seat=0,view:View|undefined,room:Room|undefined,current:Frame|undefined
+let solo:SoloRace|undefined
 let state:Mode='home',session=0,modal='',paused=false,turnAt=0,changed=0
 let notice=0,invite='',toastTimer=0,silent=muted()
 let lastCount='',hideBanner=0
@@ -44,6 +48,9 @@ function close(){
 function popup(what:string,heading:string,message='',canClose=true){
   modal=what;title('heading',heading);title('message',message)
   for(const id of ['loader','places','enter','rules','about','result','cancel','confirm'])show(id,id===what)
+  const soloMenu=!!solo&&(what==='result'||what==='resume')
+  show('pick',soloMenu);show('quitSolo',soloMenu)
+  show('resume',what==='resume')
   show('close',canClose)
   show('veil')
   if(what==='enter')input('code').focus()
@@ -63,7 +70,7 @@ function leave(){
   session++;abort?.abort()
   const old=room;room=undefined
   if(old){old.reconnection.enabled=false;void old.leave()}
-  current=undefined;board=undefined;paused=false;keys.clear();toast('')
+  current=undefined;board=undefined;solo=undefined;paused=false;keys.clear();start=undefined;toast('')
   select(0);mode('home')
 }
 function dismiss(){
@@ -139,11 +146,16 @@ async function find(){
     popup('places','Which place?')
   }catch(e){if(session===id)error(readable(e))}
 }
+async function fetchBoard(place?:Pick<Place,'lat'|'lon'>):Promise<Board>{
+  const data=await post<MapReply>('build',place||{example:true})
+  // Room creation keys expire after ten minutes. Solo rematches can run for longer.
+  return {...data,place,refreshAt:Date.now()+9*60_000}
+}
 async function build(place?:Place){
   const id=++session
   popup('loader','Building your town…','Laying out streets and planting trees.')
   try{
-    const data=await post<Board>('build',place?{lat:place.lat,lon:place.lon}:{example:true})
+    const data=place?await fetchBoard({lat:place.lat,lon:place.lon}):{town:coventGarden as Town}
     if(session!==id)return
     board=data
     view??=new View()
@@ -160,6 +172,7 @@ async function build(place?:Place){
 }
 function select(i:Seat){
   seat=i
+  title('opponent','The computer plays '+names[1-i]+' in solo mode.')
   document.querySelectorAll('#choices button').forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)))
 }
 function invitation(r:Room){
@@ -215,10 +228,17 @@ async function connect(code?:string){
     error(other?'Your friend left the room. Start a new game to play again.':'The connection ended. Start a new room to try again.')
   }
   try{
-    abort?.abort();abort=new AbortController()
-    const controller=abort
-    const timeout=setTimeout(()=>controller.abort(),110000)
-    try{await online(controller.signal)}finally{clearTimeout(timeout)}
+    if(!code&&board&&(!board.key||Date.now()>=(board.refreshAt||0))){
+      const fresh=await fetchBoard(board.place)
+      if(id!==session)return
+      board=fresh
+      view!.setTown(board.town)
+    }else{
+      abort?.abort();abort=new AbortController()
+      const controller=abort
+      const timeout=setTimeout(()=>controller.abort(),110000)
+      try{await online(controller.signal)}finally{clearTimeout(timeout)}
+    }
     if(id!==session)return
     const r=code?await client.joinById(code):await client.create('chase',{key:board!.key,seat})
     if(id!==session){void r.leave();return}
@@ -231,14 +251,7 @@ async function connect(code?:string){
       lobby({seats:[!code&&i===0||!!code,!code&&i===1||!!code],ready:[false,false],paused:false})
     })
     r.onMessage('lobby',(m:Lobby)=>{if(session===id)lobby(m)})
-    r.onMessage('start',(f:Frame)=>{
-      if(session!==id)return
-      current=f;notice=0;keys.clear();changed=0;lastCount='';hideBanner=0
-      title('banner','');mode('play')
-      ;(document.activeElement as HTMLElement)?.blur()
-      view!.start(f,seat)
-      hud(f)
-    })
+    r.onMessage('start',(f:Frame)=>{if(session===id)begin(f)})
     r.onMessage('frame',(f:Frame)=>{if(session===id&&state==='play'){current=f;hud(f)}})
     r.onMessage('end',(f:Frame)=>{if(session===id)finish(f)})
     r.onMessage('left',()=>lost(true))
@@ -251,12 +264,37 @@ async function connect(code?:string){
     error(code?'That room is full, closed or unknown. Check the six-character code and the host’s game link.':'Couldn’t open a room. Please rebuild the map and try again.')
   }
 }
+function begin(f:Frame){
+  current=f;notice=0;keys.clear();start=undefined;changed=0;lastCount='';hideBanner=0;turnAt=0
+  set('exit',icons(solo?'pause':'x'))
+  btn('exit').ariaLabel=solo?'Pause game':'Leave game'
+  title('banner','');mode('play')
+  ;(document.activeElement as HTMLElement)?.blur()
+  view!.start(f,seat)
+  hud(f)
+}
+function playSolo(){
+  if(!board||room)return
+  solo=new SoloRace(board.town,seat)
+  begin(solo.frame())
+}
+function pickAgain(){
+  if(!solo||!board)return
+  solo=undefined;current=undefined;keys.clear();start=undefined
+  view!.setTown(board.town)
+  mode('preview')
+}
+function pauseSolo(){
+  keys.clear();start=undefined;view?.steering(0,0)
+  popup('resume','Race paused','You’re '+names[seat]+'. The computer is '+names[1-seat]+'.')
+}
 function finish(f:Frame){
   current=f;keys.clear();mode('result')
   const scores=f.players.map(g=>Math.round(g.score*100))
   const winner=scores[0]===scores[1]?-1:scores[0]>scores[1]?0:1
   popup('result',winner<0?'It’s a tie!':winner===seat?'You won!':names[winner]+' wins!','Time wearing the crown',false)
   for(let i=0;i<2;i++)title('result'+i,(scores[i]/100).toFixed(2)+'s')
+  show('leaveRoom',!solo)
   btn('again').disabled=false;title('again','Race again')
   fx(winner===seat||winner<0?'win':'loss')
 }
@@ -280,7 +318,7 @@ function hud(f:Frame){
     a.classList.toggle('holder',f.holder===i)
     const score=f.players[i].score.toFixed(1)+'s'
     if(a.querySelector('b')!.textContent!==score)a.querySelector('b')!.textContent=score
-    const name=names[i]+(i===seat?' · YOU':'')
+    const name=names[i]+(i===seat?' · YOU':solo?' · CPU':'')
     if(a.querySelector('small')!.textContent!==name)a.querySelector('small')!.textContent=name
   }
   const me=f.players[seat]
@@ -303,8 +341,11 @@ function hud(f:Frame){
   for(const e of f.events)event(e,f)
 }
 function turn(m:Move){
-  if(state!=='play'||!room||paused||modal)return
-  room.send('move',m);changed++
+  if(state!=='play'||paused||modal)return
+  if(solo)solo.input(m)
+  else if(room)room.send('move',m)
+  else return
+  changed++
   if(m.type==='turn')view?.steering(m.x,m.y)
 }
 function steer(){
@@ -337,6 +378,9 @@ field.onpointerup=e=>{
 }
 field.onpointercancel=()=>{start=undefined}
 window.addEventListener('blur',()=>{keys.clear();start=undefined})
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&solo&&state==='play'&&!modal)pauseSolo()
+})
 window.addEventListener('keydown',e=>{
   if(e.code==='Escape'&&!e.repeat){
     if(modal&&!el('close').hidden)dismiss()
@@ -357,6 +401,7 @@ btn('objective').onclick=()=>{
   }
 }
 btn('exit').onclick=()=>{
+  if(solo){pauseSolo();return}
   keys.clear();popup('confirm','Leave the race?','This ends the round for both players.')
   title('confirm','Leave game');btn('confirm').onclick=leave;show('cancel')
 }
@@ -373,6 +418,8 @@ document.querySelectorAll<HTMLButtonElement>('.leave').forEach(b=>b.onclick=leav
 document.querySelectorAll<HTMLButtonElement>('#choices button').forEach((b,i)=>b.onclick=()=>{select(i as Seat);fx('pickup',.93+.19*i)})
 btn('change').onclick=()=>{leave();select(0)}
 btn('demo').onclick=()=>void build()
+btn('solo').onclick=playSolo
+btn('pick').onclick=pickAgain
 btn('create').onclick=()=>void connect()
 btn('join').onclick=()=>{input('code').value='';popup('enter','Join a game','Enter your friend’s six-character code.')}
 el('enter').onsubmit=e=>{
@@ -384,6 +431,7 @@ el('enter').onsubmit=e=>{
 el('search').onsubmit=e=>{e.preventDefault();void find()}
 btn('share').onclick=()=>void share()
 btn('ready').onclick=btn('again').onclick=()=>{
+  if(solo){playSolo();return}
   if(room&&!paused){room.send('ready',{});fx('pickup')}
 }
 audio()
@@ -392,6 +440,13 @@ class Street extends Phaser.Scene{
   create(){engine=this}
   update(t:number,ms:number){
     if(state==='play'&&keys.size&&performance.now()>=turnAt)steer()
+    if(solo&&state==='play'&&!modal&&!document.hidden){
+      const f=solo.advance(ms)
+      if(f){
+        current=f;hud(f)
+        if(f.time>=DURATION)finish(f)
+      }
+    }
     if(state!=='home'&&view)view.render(t/1000,Math.min(80,ms),current)
   }
 }
