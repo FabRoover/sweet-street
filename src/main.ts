@@ -8,7 +8,7 @@ import {View} from './view'
 import {SoloRace} from './solo'
 import coventGarden from '../server/maps-example.json'
 
-type Mode='home'|'preview'|'waiting'|'play'|'result'
+type Mode='home'|'preview'|'atlas'|'waiting'|'play'|'result'
 type MapReply={town:Town;key:string;invite:string}
 type Board={town:Town;key?:string;invite?:string;place?:Pick<Place,'lat'|'lon'>;refreshAt?:number}
 const el=(id:string)=>document.getElementById(id)!
@@ -61,7 +61,8 @@ function error(message:string){
 }
 function mode(next:Mode){
   state=next;document.body.dataset.state=state
-  for(const id of ['preview','waiting','play'])show(id,id===next)
+  for(const id of ['preview','atlas','waiting','play'])show(id,id===next)
+  show('explore',next==='preview')
   show('world',next!=='home');show('attribution',next!=='home');show('exit',next==='play')
   view?.invalidate()
   close()
@@ -162,9 +163,8 @@ async function build(place?:Place){
     view.setTown(board.town)
     const label=place?.label.split(',').slice(0,2).join(',')||'Covent Garden, London'
     title('placeName',label.length>54?label.slice(0,52)+'…':label)
-    const loops=data.town.edges.length-data.town.nodes.length+1
-    const extras=data.town.edges.some(e=>e.kind==='shortcut')
-    title('scale',data.town.radius*2+' m across · '+loops+' loop'+(loops===1?'':'s')+(extras?' · Mint paths are extra shortcuts':''))
+    const namesHere=new Set(data.town.edges.map(e=>e.name).filter(Boolean))
+    title('scale',data.town.radius*2+' m across'+(namesHere.size?' · '+namesHere.size+' named route'+(namesHere.size===1?'':'s'):''))
     mode('preview')
     input('query').value=''
     fx('pickup')
@@ -358,12 +358,45 @@ function steer(){
 }
 let start:{x:number;y:number;id:number}|undefined
 const field=el('world')
+const touches=new Map<number,{x:number;y:number}>()
+function explore(which?:'plan'|'model'){
+  touches.clear()
+  view?.explore(which)
+  for(const key of ['plan','model'])btn(key).setAttribute('aria-pressed',String(key===which))
+  mode(which?'atlas':'preview')
+}
+btn('explore').onclick=btn('plan').onclick=()=>explore('plan')
+btn('model').onclick=()=>explore('model')
+btn('backToBoard').onclick=()=>explore()
+btn('inward').onclick=()=>view?.magnify(1.5)
+btn('outward').onclick=()=>view?.magnify(1/1.5)
+btn('recenter').onclick=()=>view?.magnify(0)
+field.onwheel=e=>{
+  if(state!=='atlas')return
+  e.preventDefault()
+  view?.magnify(Math.exp(-Math.sign(e.deltaY)*.18),e.clientX,e.clientY)
+}
 field.onpointerdown=e=>{
+  if(state==='atlas'&&!modal){
+    touches.set(e.pointerId,{x:e.clientX,y:e.clientY});field.setPointerCapture(e.pointerId)
+    return
+  }
   if(state!=='play'||modal||!e.isPrimary)return
   start={x:e.clientX,y:e.clientY,id:e.pointerId}
   field.setPointerCapture(e.pointerId)
 }
 field.onpointermove=e=>{
+  const last=touches.get(e.pointerId)
+  if(last&&state==='atlas'){
+    const other=Array.from(touches.values()).find(p=>p!==last)
+    const x=e.clientX,y=e.clientY
+    if(other){
+      const before=Math.hypot(last.x-other.x,last.y-other.y),after=Math.hypot(x-other.x,y-other.y)
+      if(before>4&&after>4)view?.magnify(after/before,(x+other.x)/2,(y+other.y)/2)
+    }
+    view?.pan((x-last.x)/(other?2:1),(y-last.y)/(other?2:1))
+    touches.set(e.pointerId,{x,y});return
+  }
   if(!start||e.pointerId!==start.id)return
   const x=e.clientX-start.x,y=e.clientY-start.y
   if(Math.hypot(x,y)>14&&performance.now()>=turnAt){
@@ -371,17 +404,27 @@ field.onpointermove=e=>{
   }
 }
 field.onpointerup=e=>{
+  touches.delete(e.pointerId)
   if(!start||start.id!==e.pointerId||!current||!view)return
   const x=e.clientX-start.x,y=e.clientY-start.y;start=undefined
   if(Math.hypot(x,y)>12){turn({type:'turn',x,y});window.setTimeout(()=>view?.steering(0,0),400)}
   else turn({type:'go',...view.aim(e.clientX,e.clientY,current)})
 }
-field.onpointercancel=()=>{start=undefined}
-window.addEventListener('blur',()=>{keys.clear();start=undefined})
+field.onpointercancel=e=>{start=undefined;touches.delete(e.pointerId)}
+window.addEventListener('blur',()=>{keys.clear();start=undefined;touches.clear()})
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden&&solo&&state==='play'&&!modal)pauseSolo()
 })
 window.addEventListener('keydown',e=>{
+  if(state==='atlas'){
+    if(e.code==='Escape')explore()
+    else if(e.key==='+'||e.key==='=')view?.magnify(1.3)
+    else if(e.key==='-')view?.magnify(1/1.3)
+    else if(e.key==='0')view?.magnify(0)
+    else if(e.key.startsWith('Arrow'))view?.pan(e.key==='ArrowRight'?-40:e.key==='ArrowLeft'?40:0,e.key==='ArrowDown'?-40:e.key==='ArrowUp'?40:0)
+    else return
+    e.preventDefault();return
+  }
   if(e.code==='Escape'&&!e.repeat){
     if(modal&&!el('close').hidden)dismiss()
     else if(state==='play'&&!modal)btn('exit').click()

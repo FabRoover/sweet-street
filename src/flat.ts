@@ -1,14 +1,16 @@
 import type { Point, Town } from '../shared/types'
 import { ANGLE, type Frame } from '../shared/play'
 import type { Kind } from './figures'
+import { coveredRoutes } from './atlas'
 
 type Brush = CanvasRenderingContext2D
 type Project = (p: Point, h?: number) => Point
-type Prop = Point & { house: boolean, tone: number, size: number, c: number, s: number }
+type Tree = Point & { tone: number, size: number }
+type Block = Point & { rings: Point[][], radius: number, tone: number, wall: string, base: number, top: number }
 const zero = { x: 0, y: 0 }
-const greenery = ['#5bbe49', '#37b76e', '#7dcc43', '#f895b2', '#53bd59', '#57c886', '#f7bc50']
-const roofs = ['#ef6652', '#f79643', '#467fa9', '#df5176', '#9873c3', '#239caa', '#f37749']
-const walls = ['#fff2ce', '#ffdeae', '#f5f5c9', '#caf1e8', '#fcd6bd']
+const greenery = ['#5bbe49', '#37b76e', '#7dcc43', '#86cb55', '#53bd59', '#57c886', '#8cb953']
+const roofs = ['#e66a52','#d98163','#e29c63','#ab6c78','#8188ac','#6597a5','#cf7378','#8884af']
+const walls = ['#ffe9bf','#fff8cf','#ffdaa5','#ffefd3','#fcc9be','#c3e9de','#ffedb3']
 const icons: Partial<Record<Kind, HTMLImageElement>> = {}
 
 function contains({ x, y }: Point, ring: Point[]) {
@@ -20,52 +22,68 @@ function contains({ x, y }: Point, ring: Point[]) {
   return inside
 }
 
-// Keep props clear of routes even on a tiny playing area. Fill in missing
-// footprints beside the streets, and give parks a denser scattering of trees.
-function scenery(town: Town) {
+function bounds(ring: Point[]) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
+  for (const p of ring) {
+    x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x)
+    y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y)
+  }
+  return { x0, x1, y0, y1 }
+}
+
+function area(ring: Point[]) {
+  let sum = 0
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    sum += ring[j].x * ring[i].y - ring[j].y * ring[i].x
+  }
+  return sum / 2
+}
+
+const elevation = (h: number) => h <= 10 ? h : 10 + 17 * (1 - Math.exp(-(h - 10) / 17))
+function blocks(town: Town) {
+  const result: Block[] = []
+  town.buildings.forEach((ring, i) => {
+    if (ring.length < 3) return
+    const info = town.buildingInfo?.[i]
+    const rings = [ring, ...(info?.holes || []).filter(h => h.length >= 3)]
+    const size = Math.abs(area(ring))
+    const height = info?.height || (size < 45 ? 5.7 : size < 160 ? 8.6 : 10.1)
+    const base = Math.max(0, info?.base || 0)
+    const { x0, x1, y0, y1 } = bounds(ring)
+    const tone = i * 23 + Math.floor(Math.abs(ring[0].x * 7 + ring[0].y * 3))
+    const wall = info?.colour == null ? walls[tone % walls.length] : '#' + (info.colour & 0xffffff).toString(16).padStart(6, '0')
+    result.push({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, radius: Math.hypot(x1 - x0, y1 - y0) / 2,
+      tone, wall, rings, base: elevation(base), top: elevation(Math.max(base + .4, height)) })
+  })
+  return result
+}
+
+function parkTrees(town: Town) {
   let seed = 7847 + town.nodes.length
   const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296)
-  const props: Prop[] = []
-  const roads = town.edges.map(e => {
-    const a = town.nodes[e.a], b = town.nodes[e.b]
-    const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1
-    return { a, len, c: dx / len, s: dy / len, kind: e.kind }
-  })
-  function place(p: Point, house: boolean) {
-    const radius = house ? 8 : 3.4
-    if (props.some(q => (p.x - q.x) ** 2 + (p.y - q.y) ** 2 < (radius + (q.house ? 8 : 3.4)) ** 2)) return
-    if (town.water.some(r => contains(p, r))) return
-    const park = town.parks.some(r => contains(p, r))
-    if (house && park) return
-    if (!house && !park && random() < .38) return
-    let dist = Infinity, c = 1, s = 0
-    for (const road of roads) {
-      const x = p.x - road.a.x, y = p.y - road.a.y
-      const t = Math.max(0, Math.min(road.len, x * road.c + y * road.s))
-      const d = (x - road.c * t) ** 2 + (y - road.s * t) ** 2
-      if (d < (house ? 16 : 10) ** 2) return
-      if (d < dist) { dist = d; c = road.c; s = road.s }
-    }
-    props.push({ ...p, house, tone: Math.floor(random() * 7), size: .86 + random() * .28, c, s })
+  const trees: Tree[] = []
+  const ways = [...(town.context || []), ...town.edges.map(e => ({
+    a: town.nodes[e.a], b: town.nodes[e.b], width: e.width || (e.kind === 'path' ? 2.6 : 5.8)
+  }))]
+  function nearRoad(p: Point) {
+    return ways.some(({ a, b, width }) => {
+      const dx = b.x - a.x, dy = b.y - a.y
+      const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)))
+      return Math.hypot(p.x - a.x - dx * t, p.y - a.y - dy * t) < width / 2 + 5.5
+    })
   }
-  for (const ring of town.buildings) {
-    if (!ring.length) continue
-    const p = { x: 0, y: 0 }
-    for (const q of ring) { p.x += q.x / ring.length; p.y += q.y / ring.length }
-    place(p, true)
-  }
-  for (const road of roads) {
-    if (road.kind === 'shortcut') continue
-    for (const sign of [-1, 1]) for (let t = 5; t < road.len; t += 16) {
-      const offset = (17 + random() * 2) * sign
-      if (random() < .67) place({ x: road.a.x + road.c * t - road.s * offset, y: road.a.y + road.s * t + road.c * offset }, true)
+  for (const ring of town.parks) {
+    const { x0, x1, y0, y1 } = bounds(ring)
+    const n = Math.min(450, Math.ceil(Math.abs(area(ring)) / 160))
+    for (let i = 0; i < n && trees.length < 280; i++) {
+      const p = { x: x0 + (x1 - x0) * random(), y: y0 + (y1 - y0) * random() }
+      if (!contains(p, ring) || nearRoad(p) || trees.some(q => Math.hypot(q.x - p.x, q.y - p.y) < 8)) continue
+      if (town.water.some(r => contains(p, r)) || town.plazas?.some(r => contains(p, r)) ||
+          town.buildings.some(r => contains(p, r))) continue
+      trees.push({ ...p, tone: Math.floor(random() * greenery.length), size: .68 + random() * .34 })
     }
   }
-  for (let i = 0; i < 2000; i++) {
-    const coord = () => (2 * random() - 1) * (town.radius + 23)
-    place({ x: coord(), y: coord() }, false)
-  }
-  return props
+  return trees
 }
 
 function polygon(ctx: Brush, fill: string, points: Point[]) {
@@ -96,7 +114,7 @@ function ground(ctx: Brush, town: Town, project: Project) {
   island.arcTo(-r, -r, r, -r, 33)
   island.closePath()
   for (const [height, ink] of [[-28, '#ae6f70'], [-24, '#dc916c'], [-19, '#ffd896'],
-    [-16, '#efae78'], [-10, '#47986f'], [-7, '#68c573'], [0, '#98e49f']] as const) {
+    [-16, '#efae78'], [-10, '#47986f'], [-7, '#68c573'], [0, town.buildings.length ? '#f0e3c7' : '#b9e3ad']] as const) {
     const p = project(zero, height)
     ctx.save()
     ctx.transform(x.x - a.x, x.y - a.y, y.x - a.x, y.y - a.y, p.x, p.y)
@@ -105,9 +123,8 @@ function ground(ctx: Brush, town: Town, project: Project) {
     if (height !== 0) ctx.restore()
   }
   ctx.clip(island)
-  ctx.fillStyle = '#a5e9a2'
-  for (let i = -r; i < r; i += 30) ctx.fillRect(i, -r, 15, 2 * r)
-  for (const ring of town.parks) polygon(ctx, '#76d487', ring)
+  for (const ring of town.parks) polygon(ctx, '#7fd68c', ring)
+  for (const ring of town.plazas || []) polygon(ctx, '#dccfb8', ring)
   for (const ring of town.water) {
     if (ring.length < 3) continue
     polygon(ctx, '#65d5ee', ring)
@@ -126,104 +143,163 @@ function ground(ctx: Brush, town: Town, project: Project) {
     }
     ctx.restore()
   }
-  const paths = [new Path2D(), new Path2D(), new Path2D()]
-  const stripes = new Path2D(), degree = town.nodes.map(() => 0)
-  for (const e of town.edges) { degree[e.a]++; degree[e.b]++ }
-  for (const e of town.edges) {
-    const u = town.nodes[e.a], v = town.nodes[e.b]
-    const path = paths[e.kind === 'shortcut' ? 0 : e.kind === 'path' ? 1 : 2]
+  // Batch equal-width segments. Stroke all pavements before the carriageways
+  // to leave their intersections open and keep real changes in width.
+  const groups = [new Map<number, Path2D>(), new Map<number, Path2D>(), new Map<number, Path2D>()]
+  function add(rank: number, u: Point, v: Point, width: number) {
+    const lines = groups[rank]
+    let path = lines.get(width)
+    if (!path) { path = new Path2D(); lines.set(width, path) }
     path.moveTo(u.x, u.y); path.lineTo(v.x, v.y)
-    if (path !== paths[2] || degree[e.a] < 3) continue
-    const dx = v.x - u.x, dy = v.y - u.y, len = Math.hypot(dx, dy)
-    if (len < 40) continue
-    const c = dx / len, s = dy / len
-    for (let i = -4; i <= 4; i += 1.33) {
-      stripes.moveTo(u.x + 9 * c - i * s, u.y + 9 * s + i * c)
-      stripes.lineTo(u.x + 12.7 * c - i * s, u.y + 12.7 * s + i * c)
-    }
+  }
+  for (const e of town.context || []) add(0, e.a, e.b, Math.max(1, e.width))
+  for (const e of town.edges) {
+    const path = e.kind === 'path'
+    const width = path ? Math.max(1.6, e.width || 2.6) : Math.max(2.4, e.width || 5.8)
+    add(path ? 1 : 2, town.nodes[e.a], town.nodes[e.b], width)
   }
   ctx.lineCap = 'round'
-  const widths = [7.45, 8.34, 11.08]
-  for (const [pad, ink] of [[5, '#80b374'], [4.3, '#fff5cf'], [1.1, '#d39570'], [0, '']] as const) {
-    paths.forEach((path, i) => {
-      ctx.strokeStyle = ink || ['#78d7c6', '#f4ca9e', '#e9a389'][i]
-      ctx.lineWidth = widths[i] + pad
+  ctx.lineJoin = 'round'
+  for (const [rank, batch] of groups.entries()) {
+    const pad = rank === 1 ? .9 : 2.1
+    for (const [width, path] of batch) {
+      ctx.strokeStyle = rank === 0 ? '#d6dace' : '#fff3d3'
+      ctx.lineWidth = width + pad
       ctx.stroke(path)
-    })
+    }
+    if (rank === 0) for (const [width, path] of batch) {
+      ctx.strokeStyle = '#a2adba'
+      ctx.lineWidth = width
+      ctx.stroke(path)
+    }
   }
-  ctx.strokeStyle = '#fff5da'
-  ctx.lineWidth = 1.05
-  ctx.setLineDash([.1, 5.3]); ctx.stroke(paths[0]); ctx.stroke(paths[1])
-  ctx.lineWidth = .54
-  ctx.setLineDash([3.6, 5]); ctx.stroke(paths[2])
-  ctx.lineCap = 'butt'
-  ctx.lineWidth = .82
-  ctx.setLineDash([]); ctx.stroke(stripes)
+  for (const pad of [.55, 0]) for (const rank of [1, 2]) {
+    for (const [width, path] of groups[rank]) {
+      ctx.strokeStyle = pad ? '#d38a65' : rank === 1 ? '#ffc285' : '#eb976f'
+      ctx.lineWidth = width + pad
+      ctx.stroke(path)
+    }
+  }
+  ctx.strokeStyle = '#fff6dc'
+  ctx.lineWidth = .58
+  ctx.setLineDash([.05, 3.65])
+  for (const path of groups[1].values()) ctx.stroke(path)
+  ctx.lineWidth = .33
+  ctx.setLineDash([2.7, 4.2])
+  for (const [width, path] of groups[2]) if (width >= 4.5) ctx.stroke(path)
   ctx.restore()
 }
 
-function house(ctx: Brush, project: Project, p: Prop, center: Point) {
-  let { c, s } = p
-  const across = project({ x: p.x + c, y: p.y + s })
-  const along = project({ x: p.x - s, y: p.y + c })
-  if (Math.abs(across.x - center.x) < Math.abs(along.x - center.x)) [c, s] = [-s, c]
-  if (project({ x: p.x + c, y: p.y + s }).x < center.x) { c *= -1; s *= -1 }
-  const pt = (x: number, y: number, h: number) => project({ x: p.x + x * c - y * s, y: p.y + y * c + x * s }, h)
-  const w = 5.65 * p.size, d = 4.1, h = 4.9
-  const wall = (ink: string, x: number, y: number, width: number, height: number) =>
-    polygon(ctx, ink, [pt(x, d, y), pt(x + width, d, y), pt(x + width, d, y + height), pt(x, d, y + height)])
-  const right = pt(w, 0, 0).y > center.y ? 1 : -1
-  const side = w * right
-  polygon(ctx, '#e8b382', [pt(side, -d, 0), pt(side, d, 0), pt(side, d, h), pt(side, -d, h)])
-  wall(walls[p.tone % walls.length], -w, 0, 2 * w, h)
-  wall('#b76b57', -1.02, 0, 2.04, 3.18)
-  wall('#bcebf0', -.7, 1.77, 1.4, 1.04)
-  for (const sign of [-1, 1]) {
-    const wx = sign * w * .61
-    wall('#fff', wx - 1.25, 1.19, 2.5, 2.54)
-    wall('#438da9', wx - 1, 1.57, 2, 1.94)
-    wall('#88dfe4', wx - .8, 1.57, 1.6, 1.58)
-    wall('#fff9eb', wx - .1, 1.57, .2, 1.8)
-    const sy = 1.9 * sign
-    polygon(ctx, '#54869d', [pt(side, sy - .79, 1.48), pt(side, sy + .79, 1.48),
-      pt(side, sy + .79, 3.28), pt(side, sy - .79, 3.28)])
-  }
-  const roof = roofs[p.tone]
-  const peaks = [pt(-w + 1.4, 0, h + 2.8), pt(w - 1.4, 0, h + 2.8)]
-  const cap = (side: number) => [pt((w + .6) * side, d + .6, h),
-    pt((w + .6) * side, -d - .6, h), peaks[side > 0 ? 1 : 0]]
-  polygon(ctx, roof, cap(-right))
-  wall('#925256', -w, h - .35, w * 2, .35)
-  for (const sign of [-1, 1]) {
-    const face = [pt(-w - .6, (d + .6) * sign, h), pt(w + .6, (d + .6) * sign, h), peaks[1], peaks[0]]
-    polygon(ctx, roof, face)
-    if (sign < 0) polygon(ctx, '#fff6', face)
-  }
-  for (const f of [.3, .64]) {
-    const e = w + .6 - 2 * f, z = (d + .6) * (1 - f), height = h + 2.8 * f
-    polygon(ctx, '#7a282b38', [pt(-e, z, height), pt(e, z, height),
-      pt(e, z - .13, height + .1), pt(-e, z - .13, height + .1)])
-  }
-  const end = cap(right)
-  polygon(ctx, roof, end)
-  polygon(ctx, '#6a324d55', end)
-  if (p.tone % 3 === 0) {
-    const width = (2 * w - .6) / 9
-    for (let i = 0; i < 9; i++) {
-      const x = -w + .3 + i * width
-      polygon(ctx, i % 2 ? '#fffdec' : roof, [pt(x, d, 4.4), pt(x + width, d, 4.4),
-        pt(x + width, d + 1.55, 3.4), pt(x, d + 1.55, 3.4)])
+function footprint(rings: Point[][], project: Project, height: number) {
+  const path = new Path2D()
+  for (const ring of rings) {
+    const start = project(ring[0], height)
+    path.moveTo(start.x, start.y)
+    for (let i = 1; i < ring.length; i++) {
+      const p = project(ring[i], height)
+      path.lineTo(p.x, p.y)
     }
-  } else {
-    const c = w * .4 * right
-    polygon(ctx, '#aa6351', [pt(c, -.5, h + 2.4), pt(c + 1.12, -.5, h + 2.4),
-      pt(c + 1.12, -.5, h + 4.2), pt(c, -.5, h + 4.2)])
-    polygon(ctx, '#fff9df', [pt(c - .22, -.5, h + 3.8), pt(c + 1.33, -.5, h + 3.8),
-      pt(c + 1.33, -.5, h + 4.42), pt(c - .22, -.5, h + 4.42)])
+    path.closePath()
   }
+  return path
 }
 
-function tree(ctx: Brush, p: Prop, { x, y }: Point, scale: number) {
+// Use each real facade as a little local coordinate plane. The horizontal
+// axis follows the mapped edge, the vertical axis runs down from the eaves.
+function building(ctx: Brush, block: Block, project: Project, scale: number, vertical: number) {
+  const { base, top, rings, tone, wall } = block
+  const height = (top - base) * vertical
+  const rise = project(zero).y - project(zero, 1).y
+  const faces: { a: Point, b: Point, length: number }[] = []
+  let longest = 0, angle = 0
+  for (const [index, ring] of rings.entries()) {
+    // Ring winding varies across data providers. The courtyard's outward
+    // normals point towards its empty centre, opposite to the outer shell.
+    const clockwise = (area(ring) > 0) === (index === 0)
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const u = ring[j], v = ring[i]
+      const a = project(u, top * vertical), b = project(v, top * vertical)
+      const length = Math.hypot(u.x - v.x, u.y - v.y)
+      if (!index && length > longest) {
+        longest = length
+        angle = Math.atan2(b.y - a.y, b.x - a.x)
+      }
+      if (Math.abs(a.x - b.x) < .03 || (a.x > b.x) !== clockwise) continue
+      faces.push({ a, b, length })
+    }
+  }
+  faces.sort((p, q) => p.a.y + p.b.y - q.a.y - q.b.y)
+  for (const { a, b, length } of faces) {
+    const dx = b.x - a.x, dy = b.y - a.y
+    ctx.save()
+    ctx.transform(dx / length, dy / length, 0, rise, a.x, a.y)
+    ctx.fillStyle = wall
+    ctx.fillRect(0, 0, length, height)
+    ctx.fillStyle = dx * dy < 0 ? '#52305042' : '#c25e3210'
+    ctx.fillRect(0, 0, length, height)
+    ctx.fillStyle = '#5b354447'
+    ctx.fillRect(0, 0, length, Math.min(.53, height))
+    ctx.fillStyle = '#fff1cc'
+    ctx.fillRect(0, 0, length, Math.min(.23, height))
+    if (Math.abs(dx) > 3 && height * rise > 3 && length > 2.1 && height > 1.6) {
+      const columns = Math.max(1, Math.floor(length / 3.25))
+      const rows = Math.max(1, Math.floor(height / 3.1))
+      const bay = length / columns, level = (height - .45) / rows
+      const w = Math.min(1.65, bay * .54), h = level * .57
+      const detail = Math.abs(dx) / columns >= 7 && level * rise > 6
+      for (let j = 0; j < rows; j++) for (let i = 0; i < columns; i++) {
+        const x = (i + .5) * bay - w / 2, y = .45 + (j + .22) * level
+        const door = base < .1 && j === rows - 1 && columns >= 3 && i === tone % columns
+        if (detail) {
+          ctx.fillStyle = '#fff3da'
+          ctx.fillRect(x - .16, y - .13, w + .32, h + .32)
+        }
+        ctx.fillStyle = door ? '#854b4b' : dx * dy < 0 ? '#497087' : '#538e9e'
+        ctx.fillRect(x, y, w, door ? height - y : h)
+        if (detail) {
+          ctx.fillStyle = door ? '#ffc970' : '#b8eaed'
+          ctx.fillRect(x + .12, y + .14, w - .24, h * .3)
+          ctx.fillStyle = '#ffecc8'
+          if (!door) ctx.fillRect(x + w * .48, y, .105, h)
+          ctx.fillRect(x - .24, y + h, w + .48, .13)
+        }
+      }
+    }
+    ctx.restore()
+  }
+
+  const roof = footprint(rings, project, top * vertical)
+  ctx.save()
+  ctx.fillStyle = roofs[tone % roofs.length]
+  ctx.fill(roof, 'evenodd')
+  ctx.clip(roof, 'evenodd')
+  ctx.lineJoin = 'round'
+  ctx.strokeStyle = '#74374a52'
+  ctx.lineWidth = scale * 1.5
+  ctx.stroke(roof)
+  ctx.strokeStyle = '#fff1ca'
+  ctx.lineWidth = Math.max(.62, scale * .64)
+  ctx.stroke(roof)
+  // Tile seams and skylights are decorative and stay inside the roof outline.
+  if (scale >= 2 && longest > 4) {
+    const center = project(block, top * vertical)
+    ctx.translate(center.x, center.y)
+    ctx.rotate(angle)
+    ctx.scale(scale, scale)
+    const r = block.radius
+    ctx.fillStyle = '#7b374525'
+    for (let y = -r; y < r; y += 1.8) ctx.fillRect(-r, y, 2 * r, .105)
+    if (longest > 10 && tone % 3 === 1) {
+      ctx.fillStyle = '#f8dfb1'
+      ctx.fillRect(-2, -1.19, 4, 2.38)
+      ctx.fillStyle = '#648496'
+      for (const x of [-1.8, .1]) ctx.fillRect(x, -.96, 1.7, 1.9)
+    }
+  }
+  ctx.restore()
+}
+
+function tree(ctx: Brush, p: Tree, { x, y }: Point, scale: number) {
   const r = scale * p.size * 3.12
   ctx.fillStyle = '#a86a50'
   ctx.fillRect(x - .21 * r, y - r, .42 * r, 1.05 * r)
@@ -240,14 +316,17 @@ function tree(ctx: Brush, p: Prop, { x, y }: Point, scale: number) {
 
 // Rasterise only the visible neighbourhood plus a scrolling margin. A large
 // map or a high-DPI tablet must not allocate a canvas for the entire world.
-type Cache = { canvas: HTMLCanvasElement, anchor: Point, margin: number, zoom: number, w: number, h: number, props: Prop[] }
+type Cache = {
+  canvas: HTMLCanvasElement, anchor: Point, margin: number, zoom: number, w: number, h: number,
+  props: (Block | Tree)[], racing: boolean
+}
 const layers = new WeakMap<Town, Cache>()
-function landscape(ctx: Brush, town: Town, project: Project, scale: number) {
+function landscape(ctx: Brush, town: Town, project: Project, scale: number, racing: boolean) {
   const ratio = ctx.getTransform().a || 1
   const w = ctx.canvas.width / ratio, h = ctx.canvas.height / ratio
   const anchor = project(zero)
   let layer = layers.get(town)
-  if (!layer || layer.w !== w || layer.h !== h || Math.abs(layer.zoom - scale) > .0001 ||
+  if (!layer || layer.racing !== racing || layer.w !== w || layer.h !== h || Math.abs(layer.zoom - scale) > .0001 ||
       Math.abs(anchor.x - layer.anchor.x) > layer.margin || Math.abs(anchor.y - layer.anchor.y) > layer.margin) {
     const margin = Math.min(320, Math.round(Math.max(w, h) / 3))
     const width = w + 2 * margin, height = h + 2 * margin
@@ -259,20 +338,37 @@ function landscape(ctx: Brush, town: Town, project: Project, scale: number) {
     ink.scale(canvas.width / width, canvas.height / height)
     ink.translate(margin, margin)
     ground(ink, town, project)
-    const props = layer?.props || scenery(town)
+    const vertical = racing ? .33 : 1
+    const props = layer?.props || [...blocks(town), ...parkTrees(town)]
     const visible = props.map(p => ({ p, at: project(p) }))
-      .filter(({ at }) => at.x >= -margin - scale * 12 && at.y >= -margin - scale * 12 &&
-        at.x <= w + margin + scale * 12 && at.y <= h + margin + scale * 12)
+      .filter(({ p, at }) => {
+        const pad = scale * ('rings' in p ? p.radius + p.top * vertical + 3 : 10)
+        return at.x >= -margin - pad && at.y >= -margin - pad &&
+          at.x <= w + margin + pad && at.y <= h + margin + pad
+      })
       .sort((a, b) => a.at.y - b.at.y)
     for (const { p, at } of visible) {
-      const r = scale * (p.house ? 8 : 3.86) * p.size
-      oval(ink, '#20635044', at.x + .23 * r, at.y, r, r * .57)
+      if ('rings' in p) {
+        ink.save()
+        const length = scale * Math.min(4, p.top * vertical * .37)
+        ink.translate(length, length * .23)
+        ink.fillStyle = '#52334435'
+        ink.fill(footprint(p.rings, project, 0), 'evenodd')
+        ink.restore()
+      } else {
+        const r = scale * 3.86 * p.size
+        oval(ink, '#20635044', at.x + .23 * r, at.y, r, r * .57)
+      }
     }
+    const roofs=new Path2D()
     for (const { p, at } of visible) {
-      if (p.house) house(ink, project, p, at)
-      else tree(ink, p, at, scale)
+      if ('rings' in p) {
+        building(ink, p, project, scale, vertical)
+        if(racing)roofs.addPath(footprint(p.rings,project,p.top*vertical))
+      } else tree(ink, p, at, scale)
     }
-    layer = { canvas, anchor, margin, zoom: scale, w, h, props }
+    if(racing)coveredRoutes(ink,town,project,scale,roofs)
+    layer = { canvas, anchor, margin, zoom: scale, w, h, props, racing }
     layers.set(town, layer)
   }
   ctx.drawImage(layer.canvas, anchor.x - layer.anchor.x - layer.margin, anchor.y - layer.anchor.y - layer.margin,
@@ -294,7 +390,7 @@ function icon(ctx: Brush, kind: Kind, x: number, y: number, size: number) {
 /** Canvas 2D mode uses the same projection, positions and elevations as the 3D view. */
 export function drawFlat(ctx: Brush, town: Town, frame: Frame | undefined, project: Project, scale: number): void {
   ctx.save()
-  landscape(ctx, town, project, scale)
+  landscape(ctx, town, project, scale, !!frame)
   if (frame) {
     for (const actor of [...frame.pieces, ...frame.players]) {
       if (actor.hidden) continue

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Chase } from '../build/server/simulation.js'
 import { example } from '../build/server/maps.js'
-import { distance } from '../build/shared/roads.js'
+import { distance,Roads } from '../build/shared/roads.js'
 import { COUNTDOWN, DURATION, JUMP, dashDelay, fromScreen, toScreen } from '../build/shared/play.js'
 
 const junction = {
@@ -15,6 +15,12 @@ const junction = {
   parks: [], water: [], buildings: [], radius: 225, attribution: 'Fixture',
 }
 const dt = .025
+test('tags and pickups cannot cross a wall between neighbouring streets',()=>{
+  const roads=new Roads({nodes:[{x:0,y:0},{x:30,y:0},{x:30,y:3},{x:0,y:3}],
+    edges:[{a:0,b:1},{a:1,b:2},{a:2,b:3}]})
+  assert.equal(roads.within(roads.point(0,1,.5),roads.point(2,3,.5),7),false)
+  assert.equal(roads.within(roads.point(0,1,.95),roads.point(2,3,.05),7),true)
+})
 const step = (game, ticks = 1) => { for (let i = 0; i < ticks; i++) game.step(dt) }
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-7, a + ' differs from ' + b)
 function seeded(seed) {

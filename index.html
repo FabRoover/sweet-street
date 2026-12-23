@@ -17,6 +17,9 @@
   <symbol id="muted" viewBox="0 0 24 24"><path fill="currentColor" d="M3 9h4l5-4v14l-5-4H3z"/><path d="m16 9 6 6m0-6-6 6"/></symbol>
   <symbol id="x" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
   <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4.5" d="M8 5v14M16 5v14"/></symbol>
+  <symbol id="mapIcon" viewBox="0 0 24 24"><path stroke-width="2" d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3Zm7-3v17m6-14v17"/></symbol>
+  <symbol id="boxIcon" viewBox="0 0 24 24"><path stroke-width="2" d="M12 1 2 6.5v11L12 23l10-5.5v-11ZM2 6.5 12 12l10-5.5M12 12v11"/></symbol>
+  <symbol id="targetIcon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/><circle cx="12" cy="12" r="1"/></symbol>
   <symbol id="pad" viewBox="0 0 24 24"><path d="M7 5h10c3 0 4 4 5 11 .6 4-2 5-4 3l-3-3H9l-3 3c-2 2-4.6 1-4-3C3 9 4 5 7 5Z"/><path d="M6 10.5h4M8 8.5v4m7-1h.1m2.6-2h.1"/></symbol>
   <symbol id="bolt" viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8 10-13h-7z" fill="currentColor"/></symbol>
   <symbol id="users" viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2Zm14-16q6 3 0 6.5m2 3q4 .5 4 6.5"/></symbol>
@@ -37,6 +40,20 @@
   <button id="join" class="action ice"><svg><use href="#pad"/></svg> Join with a code</button>
 </main>
 <div id="world" hidden><canvas id="town"></canvas><canvas id="overlay"></canvas></div>
+<button class="mapButton" id="explore" hidden><svg><use href="#mapIcon"/></svg>Explore map</button>
+<section id="atlas" hidden aria-label="Explore the neighbourhood">
+  <button class="mapButton gold" id="backToBoard"><svg><use href="#arrow"/></svg>Back</button>
+  <div id="mapSwitch">
+    <button id="plan" aria-pressed="true"><svg><use href="#mapIcon"/></svg>Map</button>
+    <button id="model" aria-pressed="false"><svg><use href="#boxIcon"/></svg>3D</button>
+  </div>
+  <div id="zoom">
+    <button class="round" id="inward" aria-label="Zoom in">+</button>
+    <button class="round" id="outward" aria-label="Zoom out">−</button>
+    <button class="round" id="recenter" aria-label="Recenter map"><svg><use href="#targetIcon"/></svg></button>
+  </div>
+  <div id="key"><span class="swatch"></span>Race routes <span class="swatch extra"></span>Other streets</div>
+</section>
 <div id="game-engine" aria-hidden="true"></div>
 <div id="tools">
   <button id="audio" class="round" aria-label="Mute sound"><svg><use href="#sound"/></svg></button>
@@ -117,7 +134,8 @@
   </section>
   <section id="about" hidden>
     <p>Your search goes to <a href="https://photon.komoot.io/" target="_blank">Photon</a>. The game server uses the location you choose to get map tiles from OpenFreeMap. The invitation has a room code and no address.</p>
-    <p>Street shapes and names can reveal the area to your friend. Use a public landmark if you prefer. Towns are stylised for play.</p>
+    <p>Street shapes and names can reveal the area to your friend. Use a public landmark if you prefer.</p>
+    <p>Streets, building outlines and landmarks use OpenStreetMap data. Road widths, heights and architectural details are approximate. Buildings lower during a race so you can see the runners.</p>
     <p>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap contributors</a> · <a href="https://openmaptiles.org/" target="_blank">OpenMapTiles</a> · <a href="https://openfreemap.org/" target="_blank">OpenFreeMap</a></p>
     <p>Sound effects from <a href="https://elevenlabs.io/sound-effects" target="_blank">ElevenLabs</a> · <a href="./notices.txt" target="_blank">Software &amp; fonts</a></p>
     <button class="action ice dismiss">Back</button>

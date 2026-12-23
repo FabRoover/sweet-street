@@ -23,6 +23,27 @@ export class Roads {
     const p=this.nodes[a],q=this.nodes[b]
     return {a,b,x:p.x+(q.x-p.x)*t,y:p.y+(q.y-p.y)*t}
   }
+  // Nearby pixels need not be connected. A wall, river, or bridge can
+  // separate runners even when their sprites nearly touch.
+  within(p:Track,q:Track,reach:number){
+    if(distance(p,q)>reach)return false
+    if(sameRoad(p,q))return true
+    const costs=new Map<number,number>()
+    const queue=new Set<number>()
+    const visit=(i:number,cost:number)=>{
+      if(cost<=reach&&cost<(costs.get(i)??Infinity)){
+        costs.set(i,cost);queue.add(i)
+      }
+    }
+    for(const i of [p.a,p.b])visit(i,distance(p,this.nodes[i]))
+    for(const i of queue){
+      queue.delete(i)
+      const cost=costs.get(i)!
+      if((i===q.a||i===q.b)&&cost+distance(q,this.nodes[i])<=reach)return true
+      for(const e of this.exits[i])visit(e.to,cost+e.length)
+    }
+    return false
+  }
   nearest(p:Point){
     let best=Infinity, hit!:Track
     for(const {a,b} of this.town.edges){

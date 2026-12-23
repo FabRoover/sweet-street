@@ -34,9 +34,12 @@ export class Chase {
     this.speed=17*Math.min(1.8,Math.max(.9,town.radius/225))
     this.tie=this.rand()<.5?0:1
     // A straight stretch near the search point, with identical distances to the prize.
-    const start=town.edges.map(({a,b})=>{
+    const start=town.edges.map(({a,b,width,name})=>{
       const mid=this.roads.point(a,b,.5), length=distance(town.nodes[a],town.nodes[b])
-      return {mid,length,cost:distance(mid,origin)+Math.max(0,50-length)*5+(this.roads.exits[a].length===1||this.roads.exits[b].length===1?24:0)}
+      const narrow=Math.max(0,5-(width||5))*9
+      const end=this.roads.exits[a].length===1||this.roads.exits[b].length===1
+      const cost=distance(mid,origin)+Math.max(0,35-length)*5+narrow+(name?0:12)+(end?24:0)
+      return {mid,length,cost}
     }).sort((a,b)=>a.cost-b.cost)[0]
     this.crown=start.mid
     const {a,b}=start.mid,t=Math.max(.04,.5-26/start.length)
@@ -135,7 +138,7 @@ export class Chase {
   private collision(i:Seat){
     const p=this.girls[i]
     for(const [j,o] of this.pieces.entries()){
-      if(o.rest>0||distance(p,o)>6.5||p.stun>0)continue
+      if(o.rest>0||p.stun>0||!this.roads.within(p,o,6.5))continue
       if(j<4){
         if(p.immune>0)continue
         o.rest=3.5;p.immune=2.2
@@ -186,7 +189,7 @@ export class Chase {
     }
     for(const i of seats)this.collision(i)
     if(this.holder<0&&this.grace<=0){
-      const picks=seats.filter(i=>this.girls[i].stun<=0&&distance(this.girls[i],this.crown)<6)
+      const picks=seats.filter(i=>this.girls[i].stun<=0&&this.roads.within(this.girls[i],this.crown,6))
       if(picks.length){
         const winner=picks.length===2?this.tie:picks[0]
         if(winner!==this.lastHolder)this.jump=JUMP
@@ -194,7 +197,7 @@ export class Chase {
       }
     }else if(this.holder>=0&&this.grace<=0){
       const hunter=(1-this.holder) as Seat
-      if(this.girls[hunter].stun<=0&&distance(...this.girls)<7){
+      if(this.girls[hunter].stun<=0&&this.roads.within(...this.girls,7)){
         this.holder=this.lastHolder=hunter;this.jump=JUMP;this.grace=2.7;this.notice(hunter,'steal')
       }
     }

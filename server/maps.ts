@@ -1,12 +1,11 @@
 import { VectorTile } from '@mapbox/vector-tile'
 import { PbfReader } from 'pbf'
-import type { Town, Place, Point } from '../shared/types.js'
-import { addShortcuts, clip, distance, network, polygon, type Segment } from './maps-graph.js'
+import type { Town, Place } from '../shared/types.js'
+import {extract,type Tile} from './map-data.js'
 import coventGarden from './maps-example.json' with {type:'json'}
 import {lookup, supported} from '../shared/places.js'
 
-const headers = {'User-Agent':'SweetStreet/1.0 (two-player street chase game)'}
-const attribution = 'OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors'
+const headers = {'User-Agent':'SweetStreet/1.1 (street chase game)'}
 
 export function search(query:string):Promise<Place[]> {
   return lookup(query,process.env.PHOTON_URL || undefined,{headers,signal:AbortSignal.timeout(8500)})
@@ -64,74 +63,6 @@ async function getTile(x:number,y:number) {
   return new VectorTile(new PbfReader(bytes))
 }
 
-function roadRank(p:Record<string,number|string|boolean>) {
-  if (p.indoor || p.brunnel==='tunnel' || p.access==='no' || p.access==='private' ||
-    p.service==='parking_aisle' || p.service==='driveway' || p.expressway || p.ramp) return -1
-  switch (p.class) {
-    case 'primary': case 'secondary': case 'tertiary': case 'minor': case 'trunk': return 0
-    case 'track': case 'service': return 2
-    case 'path':
-      if (p.subclass==='pedestrian') return 1
-      if (p.subclass==='platform' || p.subclass==='corridor') return -1
-      return 3
-    default: return -1
-  }
-}
-
-type Tile = {tile:VectorTile; left:number; top:number; width:number}
-const layers = ['transportation','transportation_name','landcover','landuse','water','building']
-
-function extract(tiles:Tile[], radius:number):Town {
-  const buildings:Point[][]=[], parks:Point[][]=[], water:Point[][]=[]
-  const roads:Segment[]=[], labels:Segment[]=[]
-  for (const {tile,left,top,width} of tiles) {
-    const box={left:Math.max(-radius,left),top:Math.max(-radius,top),
-      right:Math.min(radius,left+width),bottom:Math.min(radius,top+width)}
-    if (box.left>=box.right || box.top>=box.bottom) continue
-    for (const key of layers) {
-      const layer=tile.layers[key]
-      if (!layer) continue
-      const unit=width/layer.extent
-      const project=(p:Point)=>({x:left+p.x*unit,y:top+p.y*unit})
-      for (let i=0;i<layer.length;i++) {
-        const f=layer.feature(i), p=f.properties
-        const isLabel=key==='transportation_name'
-        const isStreet=isLabel || key==='transportation'
-        const rank=isStreet ? roadRank(p) : -1
-        if (isStreet && (f.type!==2 || rank<0 || (isLabel && !p.name))) continue
-        if (!isStreet && f.type!==3) continue
-        if (key==='landcover' && p.class!=='grass' && p.class!=='wood') continue
-        if (key==='landuse' && !['park','playground','pitch','recreation_ground','forest'].includes(String(p.class))) continue
-        if (key==='building' && (Number(p.render_min_height)>0 || Number(p.render_height)<2)) continue
-        if (key==='water' && p.brunnel==='tunnel') continue
-        const [x1,y1,x2,y2]=f.bbox()
-        if (left+x2*unit<box.left || left+x1*unit>box.right || top+y2*unit<box.top || top+y1*unit>box.bottom) continue
-        for (const line of f.loadGeometry()) {
-          const path=line.map(project)
-          if (isStreet) {
-            const grade=Number(p.layer) || (p.brunnel==='bridge' ? 1 : 0)
-            const list = isLabel ? labels : roads
-            const name = isLabel ? String(p.name).slice(0,64) : undefined
-            for (let j=1;j<path.length;j++) {
-              const ends=clip(path[j-1],path[j],box)
-              if (ends && distance(...ends)>.1) list.push({a:ends[0],b:ends[1],grade,rank,name})
-            }
-          } else {
-            const isBuilding=key==='building'
-            const ring=polygon(path,box,isBuilding ? 24 : 70,isBuilding ? 48 : 85)
-            if (ring.length) (isBuilding ? buildings : key==='water' ? water : parks).push(ring)
-          }
-        }
-      }
-    }
-  }
-  const proximity=(ring:Point[])=>Math.hypot(ring[0].x,ring[0].y)
-  buildings.sort((a,b)=>proximity(a)-proximity(b))
-  roads.sort((a,b)=>a.rank-b.rank)
-  const graph=network(roads.slice(0,4000),labels.slice(0,4000))
-  return {...graph,parks:parks.slice(0,80),buildings:buildings.slice(0,250),water:water.slice(0,60),radius,attribution}
-}
-
 export async function makeTown(lat:number,lon:number):Promise<Town> {
   if (!supported(lat,lon)) throw Error('Choose a location within the street map.')
   const phi=lat*Math.PI/180
@@ -161,14 +92,13 @@ export async function makeTown(lat:number,lon:number):Promise<Town> {
     let town:Town
     try {
       town=extract(ordered,radius)
-      if (town.edges.length>210 && radius===radii[0]) town=extract(ordered,170)
+      if (town.edges.length>1400 && radius===radii[0]) town=extract(ordered,170)
     } catch {
       throw Error('Could not read these streets. Try a nearby place or the example map.')
     }
     if (!best || town.nodes.length>=best.nodes.length) best=town
     if (town.nodes.length>=17 && town.edges.length-town.nodes.length+1>=2) break
   }
-  if (best && best.nodes.length>=4) addShortcuts(best)
   if (!best || best.nodes.length<8) throw Error('Too few mapped streets here. Try a nearby town or a busier road.')
   return best
 }

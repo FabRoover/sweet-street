@@ -1,7 +1,8 @@
 import * as T from 'three'
 import type { Point, Town } from '../shared/types'
-import { District, Frame } from './town-geometry'
-import { house, tree, shrub, lantern, bench } from './town-details'
+import { Batch, District, Frame } from './town-geometry'
+import { tree, shrub } from './town-details'
+import { buildings } from './buildings'
 
 const { sin, cos, PI } = Math
 
@@ -35,10 +36,7 @@ function island(f:Frame, town:Town, radius:number) {
     return points
   }
   const rim = ring(0)
-  polygon(f,rim,0x98e49f,0)
-  // Broad bands of freshly cut lawn, slightly lighter than the verge.
-  for (let x=-radius+41;x<radius-41;x+=30)
-    f.floor(0xa2e79d,x,.009,0,15,radius*2)
+  polygon(f,rim,town.buildings.length ? 0xf0e3c7 : 0xb9e3ad,0)
   let last=rim, prev=0
   for (const [size,y,col] of [[2,-2,0x84d773],[2,-7,0x56bc73],[2,-9,0x3d9070],
     [0,-11,0xffecaf],[-1,-18,0xf4ad71],[-2,-21,0xf4d39e],[-2,-26,0xd98a68],[-6,-29,0xad6565]]) {
@@ -50,7 +48,8 @@ function island(f:Frame, town:Town, radius:number) {
     }
     prev=y; last=next
   }
-  for (const shape of town.parks) polygon(f,shape,0x72d386,.02)
+  for (const shape of town.parks) polygon(f,shape,0x7fd68c,.02)
+  for (const shape of town.plazas??[]) polygon(f,shape,0xdccfb8,.031)
   for (const shape of town.water) {
     polygon(f,shape,0x62d2ef,.045)
     for(let i=0; i<shape.length; i++) {
@@ -58,176 +57,146 @@ function island(f:Frame, town:Town, radius:number) {
       const len=Math.hypot(dx,dz)
       if (len<.1) continue
       const edge=new Frame(f.batch,(a.x+b.x)/2,(a.y+b.y)/2,dx/len,dz/len)
-      edge.floor(0xcdf6ec,0,.055,0,len+.46,1.48)
+      edge.floor(0xcdf6ec,0,.055,0,len+.33,.71)
     }
   }
 }
 
-function streets(f: Frame, town:Town) {
-  const degree=town.nodes.map(()=>0), ranks=town.nodes.map(()=>0)
-  const styles = [
-    {r:3.73, y:.19, ink:0x78d7c6},
-    {r:4.17, y:.20, ink:0xf4ca9e},
-    {r:5.54, y:.21, ink:0xe9a389}
-  ]
+type Route = {a:Point;b:Point;r:number;c:number;s:number;len:number}
+function segment(a: Point,b: Point,r: number): Route {
+  const dx=b.x-a.x,dz=b.y-a.y,len=Math.hypot(dx,dz)||.001
+  return {a,b,r,c:dx/len,s:dz/len,len}
+}
+
+function streets(f:Frame,town:Town) {
+  const lines:Route[]=[]
+  // Context lines retain the unplayable streets, using the same width units
+  // as the playable network. Their lower surface stays behind all routes.
+  for(const {a,b,width} of town.context??[]) {
+    const line=segment(a,b,Math.max(.44,width/2)),{c,s,r,len}=line
+    const g=new Frame(f.batch,(a.x+b.x)/2,(a.y+b.y)/2,c,s)
+    for(const [pad,y,color] of [[.36,.094,0xd4d2ca],[0,.102,0xa2adba]]) {
+      g.floor(color,0,y,0,len,2*(r+pad))
+      for(const x of [-len/2,len/2]) g.disk(color,x,y,0,r+pad,r+pad,9)
+    }
+    lines.push(line)
+  }
+  const degree=town.nodes.map(()=>0), joints=town.nodes.map(()=>({r:0,rank:0}))
+  const pathStyle={y:.196,ink:0xffc285,walk:.45}
+  const roadStyle={y:.215,ink:0xeb976f,walk:1.05}
+  function layers(r:number,rank:number) {
+    const {y,ink,walk}=rank===2?roadStyle:pathStyle
+    return [[r+walk+.16,.122,0xc29476],[r+walk,.14,0xfff5d6],[r+.19,.16,0xc97454],[r,y,ink]]
+  }
   const edges=town.edges.map(e=>{
-    const a=town.nodes[e.a], b=town.nodes[e.b], dx=b.x-a.x, dz=b.y-a.y
-    const len=Math.hypot(dx,dz)||.001
-    const rank=e.kind==='shortcut'?0:e.kind==='path'?1:2
-    for(const i of [e.a,e.b]) { degree[i]++; ranks[i]=Math.max(ranks[i],rank) }
-    return {a,b,dx,dz,len,rank,i:e.a,j:e.b,c:dx/len,s:dz/len,r:styles[rank].r}
+    const a=town.nodes[e.a], b=town.nodes[e.b]
+    const rank=e.kind==='path'?1:2
+    const r=rank===2 ? Math.max(2.4,e.width||5.8)/2 : Math.max(1.6,e.width||2.6)/2
+    const line=segment(a,b,r)
+    for(const i of [e.a,e.b]){
+      degree[i]++
+      const joint=joints[i]
+      joint.r=Math.max(joint.r,r)
+      joint.rank=Math.max(joint.rank,rank)
+    }
+    lines.push(line)
+    return {...line,rank,i:e.a,j:e.b}
   })
-  const curb = [[2.48,.105,0x80b374],[2.14,.12,0xfff5cf],[.59,.15,0xd39570]]
-  for (let i=0; i<town.nodes.length; i++) {
-    const p=town.nodes[i], {r,y,ink}=styles[ranks[i]]
-    for(const [pad,h,c] of curb) f.disk(c,p.x,h,p.y,r+pad)
-    f.disk(ink,p.x,y,p.y,r)
+  for(const [i,p] of town.nodes.entries()){
+    const {r,rank}=joints[i]
+    if(!r)continue
+    for(const [radius,y,ink] of layers(r,rank)) f.disk(ink,p.x,y,p.y,radius,radius,14)
   }
-  for(const {a,b,len,rank,r,c,s,i,j} of edges) {
-    const road = new Frame(f.batch,(a.x+b.x)/2,(a.y+b.y)/2,c,s)
-    for (const [pad,h,col] of curb) road.floor(col,0,h,0,len,2*(r+pad))
-    road.floor(styles[rank].ink,0,styles[rank].y,0,len,r*2)
-    if (rank===2) {
-      const crossA = degree[i]>=3 && len>36 && i%3!==1
-      const crossB = degree[j]>=3 && len>56 && j%3===1
-      const left=-len/2+(crossA?16:degree[i]===2?3:8)
-      const right=len/2-(crossB?16:degree[j]===2?3:8)
-      for (let x=left+1; x<right; x+=8.5) road.floor(0xffefd0,x,.25,0,3.85,.49)
-      for (const x of [crossA?-len/2+11:null,crossB?len/2-11:null]) {
-        if(x!==null) for(let k=-3; k<=3; k++) road.floor(0xfff8df,x,.265,k*1.31,3.57,.76)
-      }
-      for(let x=-len/2+10; x<len/2-8; x+=5.8)
-        for(const dir of [-1,1]) road.floor(0xedd7ac,x,.136,(r+1.22)*dir,.18,1.45)
-    } else if(rank===1) {
-      for(let x=-len/2+7; x<len/2-5; x+=5.6) road.disk(0xffecd0,x,.25,0,.55,.55,7)
-    } else {
-      for(let x=-len/2+8; x<len/2-6; x+=5.4) road.disk(0xf2ffee,x,.25,0,.68,.68,7)
+  for(const {a,b,r,c,s,len,rank,i,j} of edges) {
+    const road=new Frame(f.batch,(a.x+b.x)/2,(a.y+b.y)/2,c,s)
+    for(const [radius,y,ink] of layers(r,rank))road.floor(ink,0,y,0,len,2*radius)
+    const left=-len/2+(degree[i]>2?joints[i].r+1.8:1.5)
+    const right=len/2-(degree[j]>2?joints[j].r+1.8:1.5)
+    if(rank===2){
+      for(let x=left+1;x<right;x+=6.6)road.floor(0xffefc8,x,.246,0,2.78,.28)
+    }else{
+      for(let x=left+.5;x<right;x+=4.85)
+        road.disk(0xffefcf,x,.24,0,.29,.29,6)
     }
   }
-  return edges
+  return lines
 }
 
-export function makeTownView(town:Town): T.Group {
-  const world = new District()
-  const radius = town.radius+37
-  // Keep scenery identical across devices, including on a rematch.
-  let seed = 78137 + Math.floor((town.nodes[0]?.x||0)*231) + town.edges.length
-  function rnd() {
+function distance(x:number,z:number,line:Route) {
+  const a=x-line.a.x,b=z-line.a.y
+  const t=Math.max(0,Math.min(line.len,a*line.c+b*line.s))
+  return Math.hypot(a-t*line.c,b-t*line.s)-line.r
+}
+
+function scenery(world:District,town:Town,lines:Route[]) {
+  if(!town.parks.length&&!town.water.length)return
+  let seed=78137+Math.floor((town.nodes[0]?.x||0)*231)+town.edges.length
+  function rnd(){
     seed=(Math.imul(seed,1664525)+1013904223)>>>0
     return seed/4294967296
   }
-  island(world.ground,town,radius)
-  const edges=streets(world.ground,town)
-  function nearest(x:number,z:number) {
-    let best=Infinity, ex=0, ez=1, width=5
-    for (const e of edges) {
-      const u=x-e.a.x, v=z-e.a.y
-      const t=Math.min(e.len,Math.max(0,u*e.c+v*e.s))
-      const dx=u-t*e.c, dz=v-t*e.s, sq=dx*dx+dz*dz
-      if (sq<best) { best=sq; ex=dx; ez=dz; width=e.r }
-    }
-    const dist=Math.sqrt(best)
-    return {d:dist, gap:dist-width, c:-ez/(dist||1), s:ex/(dist||1)}
-  }
-  const wet=(x:number,z:number)=>town.water.some(p=>contains(x,z,p))
-  const park=(x:number,z:number)=>town.parks.some(p=>contains(x,z,p))
-  const occupied=new Map<number,number[][]>()
-  function reserve(x:number,z:number,r:number) {
-    const cell=Math.floor(x/24)*1000+Math.floor(z/24)
-    for(let i=-1;i<=1;i++) for(let j=-1;j<=1;j++) {
-      const bucket=occupied.get(cell+i*1000+j)
-      if (bucket) for(const item of bucket) {
-        if ((x-item[0])**2+(z-item[1])**2 < (r+item[2])**2) return false
-      }
-    }
-    if(!occupied.has(cell)) occupied.set(cell,[])
-    occupied.get(cell)!.push([x,z,r])
-    return true
-  }
-  function lot(x:number,z:number) {
-    let n=nearest(x,z)
-    if(n.d<6) return
-    // Preserve a clear strip behind every route for the camera's sight line.
-    if(n.d<16.5) {
-      x+=n.s*(16.5-n.d)
-      z-=n.c*(16.5-n.d)
-      n=nearest(x,z)
-    }
-    if(n.d<15.5 || wet(x,z) || park(x,z)) return
-    const w=10+rnd()*3.2, d=7.62+rnd()*2.1
-    for(const u of [-w/2,w/2]) for(const v of [-d/2,d/2]) {
-      const a=x+n.c*u-n.s*v, b=z+n.s*u+n.c*v
-      if(nearest(a,b).d<9.73 || wet(a,b)) return
-    }
-    // Reserve the entire roof including its corners. Adjacent streets often
-    // point houses in different directions on the same city block.
-    if(!reserve(x,z,Math.hypot(w/2+.62,d/2+.62))) return
-    const f=world.at(x,z,n.c,n.s)
-    if(n.d<25) {
-      const walk=n.gap-d/2
-      f.floor(0xf6dfaa,0,.061,d/2+walk/2,2.41,walk)
-    }
-    house(world,f,w,d,rnd)
-  }
-  for (const ring of town.buildings) {
-    if(!ring.length) continue
-    // Use the signed area centroid rather than weighting each corner equally.
-    let x=0,z=0,total=0
-    for (let i=0; i<ring.length; i++) {
-      const a=ring[i], b=ring[(i+1)%ring.length], m=a.x*b.y-b.x*a.y
-      x+=(a.x+b.x)*m; z+=(a.y+b.y)*m; total+=m
-    }
-    if(Math.abs(total)>1) lot(x/(3*total),z/(3*total))
-  }
-  // Split large city blocks into individual roadside shops. Smaller props
-  // can fill odd-shaped sites but never extend onto the playing lanes.
-  for (const e of edges) for(const side of [-1,1]) {
-    if(e.rank===0) continue
-    for(let t=7+rnd()*6; t<e.len; t+=15+rnd()*5) {
-      const off=(16.8+rnd()*3)*side
-      const x=e.a.x+e.c*t-e.s*off, z=e.a.y+e.s*t+e.c*off
-      if(town.buildings.some(p=>contains(x,z,p)) || rnd()<(e.rank===2 ? .6 : .23)) lot(x,z)
-    }
-  }
-  for(const e of edges) for (const side of [-1,1]) {
-    for(let t=6+rnd()*10; t<e.len; t+=13+rnd()*6) {
-      const off=(e.r+4.3+rnd()*2.31)*side
-      const x=e.a.x+e.c*t-e.s*off, z=e.a.y+e.s*t+e.c*off
-      const n=nearest(x,z)
-      if(n.gap<3.5 || wet(x,z)) continue
-      const f=world.at(x,z,n.c,n.s), choice=rnd()
-      if(choice<.12 && reserve(x,z,1.5)) lantern(world,f)
-      else if(choice<.21 && reserve(x,z,2.95)) bench(world,f)
-      else if(choice<.45 && reserve(x,z,2.51)) shrub(world,f,rnd)
-      else if(n.d>9.62 && reserve(x,z,3.04)) tree(world,f,6.07+2.12*rnd(),rnd)
-    }
-  }
-  const span=radius-14
-  for(let i=0;i<Math.min(3300,radius*12);i++) {
-    const x=(2*rnd()-1)*span, z=(2*rnd()-1)*span
-    const f=world.at(x,z)
-    if(wet(x,z)) {
-      f.floor(0xaaf0ef,0,.065,0,2.8+rnd()*2.1,.34)
-      f.floor(0xaaf0ef,1.83,.065,.92,1.95,.34)
-      continue
-    }
-    const n=nearest(x,z)
-    if(n.gap<2.5) continue
-    const green=park(x,z)
-    if(i<1560 && n.d>12 && rnd()<(green ? .87 : .53) && reserve(x,z,4.6)) {
-      tree(world,f,6.96+rnd()*3.2,rnd)
-    } else if(i<1460 && n.d>8 && rnd()<.38 && reserve(x,z,2.73)) {
-      shrub(world,f,rnd)
-    } else {
-      const hue=green ? 0x5fc988 : 0x87db89
-      f.disk(hue,0,.039,0,1.17,.55,7)
-      f.disk(hue,1.51,.039,.77,.79,.45,6)
-      if(rnd()<.38) {
-        const col=rnd()<.76?0xfffbdc:0xffcf58
-        f.disk(col,0,.069,0,.53,.51,6)
-        f.disk(col,1.48,.069,.77,.41,.41,6)
+  // The scatter only decorates mapped park and water polygons. Block out
+  // every building and street so that the result stays readable at a glance.
+  const occupied:Point[]=[]
+  const blocks=town.buildings.filter(r=>r.length>=3).map(r=>{
+    const xs=r.map(p=>p.x),ys=r.map(p=>p.y)
+    return {l:Math.min(...xs)-3,r:Math.max(...xs)+3,t:Math.min(...ys)-3,b:Math.max(...ys)+3}
+  })
+  for(const [rings,wet] of [[town.water,true],[town.parks,false]] as const) {
+    let count=0
+    for(const ring of rings) {
+      if(ring.length<3)continue
+      const xs=ring.map(p=>p.x),ys=ring.map(p=>p.y)
+      const left=Math.min(...xs),top=Math.min(...ys)
+      const w=Math.max(...xs)-left,h=Math.max(...ys)-top
+      const budget=Math.ceil(w*h/(wet ? 165 : 95))
+      for(let i=0;i<budget&&count<700;i++){
+        const x=left+rnd()*w,z=top+rnd()*h
+        if(!contains(x,z,ring))continue
+        if(wet){
+          const f=world.at(x,z)
+          f.floor(0xaaf0ef,0,.064,0,2.16+rnd()*1.42,.23)
+          f.floor(0xaaf0ef,1.4,.064,.71,1.51,.23)
+        }else{
+          if(town.water.some(p=>contains(x,z,p))||town.plazas?.some(p=>contains(x,z,p)))continue
+          if(blocks.some(p=>p.l<x&&x<p.r&&p.t<z&&z<p.b))continue
+          if(lines.some(e=>distance(x,z,e)<4.35))continue
+          if(occupied.some(p=>(p.x-x)**2+(p.y-z)**2<39))continue
+          occupied.push({x,y:z})
+          const f=world.at(x,z)
+          if(rnd()<.24)shrub(world,f,rnd)
+          else tree(world,f,4.01+rnd()*2.55,rnd)
+        }
+        count++
       }
     }
   }
-  return world.finish()
+}
+
+export function makeTownView(town:Town):T.Group {
+  const world=new District()
+  island(world.ground,town,town.radius+37)
+  const lines=streets(world.ground,town)
+  buildings(world,town)
+  scenery(world,town,lines)
+  const model=world.finish()
+  // Covered paths (e.g. market arcades) need to remain legible during play.
+  // Only draw a trace where closer geometry actually covers the street.
+  const trace=new Batch()
+  for(const e of town.edges){
+    const {a,b,c,s,len}=segment(town.nodes[e.a],town.nodes[e.b],0)
+    const g=new Frame(trace,(a.x+b.x)/2,(a.y+b.y)/2,c,s)
+    const width=Math.min(e.width||2.4,3.6)
+    g.floor(0xffbd75,0,.34,0,len,width)
+    g.disk(0xffbd75,-len/2,.34,0,width/2,width/2,8)
+    g.disk(0xffbd75,len/2,.34,0,width/2,width/2,8)
+    for(let x=-len/2+1.4;x<len/2;x+=4.2)g.floor(0xfffbee,x,.36,0,1.5,.34)
+  }
+  const material=new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.78,
+    depthFunc:T.GreaterDepth,depthWrite:false,side:T.DoubleSide})
+  material.forceSinglePass=true
+  const arcade=trace.finish(material)
+  arcade.userData.coveredRoute=true;arcade.renderOrder=2
+  model.add(arcade)
+  return model
 }

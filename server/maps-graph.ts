@@ -1,10 +1,10 @@
-import type { Point, Street, Town } from '../shared/types.js'
+import type { ContextLine, Point, Street, Town } from '../shared/types.js'
 
 export type Segment = {
-  a:Point; b:Point; rank:number; grade:number; name?:string
+  a:Point; b:Point; rank:number; grade:number; name?:string; width?:number
 }
 export type Bounds = { left:number; top:number; right:number; bottom:number }
-export type Network = Pick<Town, 'nodes' | 'edges'>
+export type Network = Pick<Town, 'nodes' | 'edges'> & { context:ContextLine[] }
 export const distance = (a:Point, b:Point) => Math.hypot(a.x - b.x, a.y - b.y)
 const pointAt = (a:Point, b:Point, t:number) => ({x:a.x+t*(b.x-a.x), y:a.y+t*(b.y-a.y)})
 const origin = {x:0, y:0}
@@ -49,9 +49,10 @@ export function polygon(points:Point[], box:Bounds, limit:number, minArea:number
     points = next
     if (points.length < 3) return []
   }
-  points = points.map(roundPoint).filter((p,i,list) => distance(p,list[(i+1)%list.length]) > .4)
-  if (points.length > 400) points = points.filter((_,i)=>i%Math.ceil(points.length/400)===0)
-  // Reduce large building outlines while preserving the major corners.
+  points = points.map(roundPoint).filter((p,i,list) => distance(p,list[(i+1)%list.length]) > .09)
+  // Bound work on very large natural features. Preserve small architectural
+  // details and the corners of adjoining buildings at normal tile resolution.
+  if (points.length > 2000) points = points.filter((_,i)=>i%Math.ceil(points.length/2000)===0)
   while (points.length > 3) {
     let best = Infinity, idx = 0
     for (let i=0;i<points.length;i++) {
@@ -59,7 +60,7 @@ export function polygon(points:Point[], box:Bounds, limit:number, minArea:number
       const loss = Math.abs((b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x))
       if (loss < best) { best = loss; idx = i }
     }
-    if (points.length <= limit && best > 3) break
+    if (points.length <= limit && best > .04) break
     points.splice(idx,1)
   }
   return points.length > 2 && area(points) > minArea ? points : []
@@ -108,32 +109,28 @@ function intersection(s:Segment,t:Segment):Point|undefined {
   if (u>=0 && u<=1 && v>=0 && v<=1) return pointAt(s.a,s.b,u)
 }
 
-// MVT stores cartographic lines, with neither a routing graph nor guaranteed
-// shared vertices at intersections. Split at crossings before simplification.
-function split(segments:Segment[], labels:Segment[]) {
-  const names = new SpatialIndex(), streets = new SpatialIndex()
-  for (const label of labels) names.add(label)
+// Tile features are independent polylines. A common endpoint can disappear
+// from just one of them when the tile producer simplifies a straight line.
+// Keep a sub-metre tolerance for these T joins, never a road-width snap.
+const stitch = .55
+function split(segments:Segment[]) {
+  const streets = new SpatialIndex()
   const cuts = new Map<Segment,Point[]>()
-  for (const s of segments.sort((a,b)=>a.rank-b.rank)) {
-    const mid = pointAt(s.a,s.b,.5)
-    let best = 4
-    for (const label of names.nearby(s,4)) {
-      const gap = offset(mid,label.a,label.b)
-      if (gap < best && parallel(s,label)>.92) {best=gap; s.name=label.name}
-    }
-    const near = streets.nearby(s,15)
-    // Merge pavements and bike lanes that would cover the same street in game.
-    if (s.rank>=2 && [...near].some(t=>t.rank<s.rank && t.grade===s.grade &&
-      parallel(s,t)>.83 && offset(mid,t.a,t.b)<12)) continue
+  for (const s of segments) {
     const points = [s.a,s.b]
-    for (const t of near) {
-      if (s.grade !== t.grade) continue
+    for (const t of streets.nearby(s,stitch)) {
+      if (s.grade!==t.grade) continue
+      const others=cuts.get(t)!
       const p=intersection(s,t)
-      if (p) { points.push(p); cuts.get(t)!.push(p) }
-      else {
-        // Quantisation can leave the side street just shy of the main line.
-        for (const q of [s.a,s.b]) if (offset(q,t.a,t.b)<1.6) cuts.get(t)!.push(q)
-        for (const q of [t.a,t.b]) if (offset(q,s.a,s.b)<1.6) points.push(q)
+      if (p) {
+        points.push(p)
+        others.push(p)
+      } else {
+        // Collinear tile duplicates may cover only part of an existing road.
+        // Split both at overlapping ends so common edges deduplicate exactly.
+        const tolerance=parallel(s,t)>.96 ? .08 : stitch
+        for (const q of [s.a,s.b]) if (offset(q,t.a,t.b)<tolerance) others.push(q)
+        for (const q of [t.a,t.b]) if (offset(q,s.a,s.b)<tolerance) points.push(q)
       }
     }
     streets.add(s)
@@ -142,67 +139,65 @@ function split(segments:Segment[], labels:Segment[]) {
   return cuts
 }
 
-type Link = Pick<Street,'kind'|'name'>
-type Vertex = Point & { links:Map<Vertex,Link> }
+type Link = Pick<Street,'kind'|'name'|'width'>
+type Vertex = Point & { grade:number; links:Map<Vertex,Link> }
 function join(a:Vertex,b:Vertex,link:Link) {
-  if (a===b || a.links.has(b)) return
+  if (a===b) return
+  const prior=a.links.get(b)
+  if (prior) {
+    // Prefer the primary carriageway, but retain metadata on duplicate ways.
+    if ((prior.name || !link.name) && (prior.width || !link.width)) return
+    link={...prior,name:prior.name||link.name,width:prior.width??link.width}
+  }
   a.links.set(b,link)
   b.links.set(a,link)
 }
-function drop(v:Vertex) {
-  for (const n of v.links.keys()) n.links.delete(v)
-  v.links.clear()
+
+// Connect a ground approach to the start or end of a bridge only if both
+// have a common endpoint and their directions continue into one another.
+// Through-lines on different levels stay separate even at a shared vertex.
+function linkApproaches(locations:Map<string,Vertex[]>) {
+  for (const levels of locations.values()) {
+    if (levels.length<2) continue
+    for (const tip of levels) {
+      if (tip.links.size!==1) continue
+      const [[side,link]]=tip.links
+      let best=.86, towards:Vertex|undefined
+      for (const other of levels) {
+        if (other===tip || other.grade===tip.grade) continue
+        for (const [next,way] of other.links) {
+          if (link.name && way.name && link.name!==way.name) continue
+          const score=((side.x-tip.x)*(tip.x-next.x)+(side.y-tip.y)*(tip.y-next.y)) /
+            (distance(side,tip)*distance(tip,next))
+          if (score>best) { best=score; towards=other }
+        }
+      }
+      if (!towards) continue
+      tip.links.clear()
+      side.links.delete(tip)
+      join(towards,side,link)
+    }
+  }
 }
 
+// Remove redundant points only on straight, uninterrupted stretches. Never
+// trim dead ends or remove corners of narrow blocks and small roundabouts.
 function simplify(nodes:Vertex[]) {
-  for (let pass=0;pass<10;pass++) {
-    let changed = false
-    for (const node of nodes) {
-      const [a,b] = node.links.keys()
-      if (!a) continue
-      if (!b && distance(a,node)<24) {drop(node); changed=true; continue}
-      if (node.links.size !== 2) continue
-      if (a.links.has(b)) {
-        // A pavement alongside a street can form a very thin triangle.
-        if (offset(node,a,b)<16) {drop(node); changed=true}
-        continue
-      }
-      const d=distance(a,b), shortest=Math.min(distance(a,node),distance(b,node))
-      if (offset(node,a,b) > (shortest<20 ? 6 : 3.5) || d>130) continue
-      const l1=node.links.get(a)!, l2=node.links.get(b)!
-      const link = distance(a,node)>distance(b,node) ? l1 : l2
-      join(a,b,link)
-      drop(node)
-      changed=true
-    }
-    if (!changed) break
+  for (const node of nodes) {
+    if (node.links.size!==2) continue
+    const [[a,left],[b,right]]=node.links
+    if (left.kind!==right.kind || left.name!==right.name || left.width!==right.width) continue
+    if (node.grade!==a.grade || node.grade!==b.grade || a.links.has(b)) continue
+    if (offset(node,a,b)>.1 || distance(a,b)>120) continue
+    node.links.clear()
+    a.links.delete(node)
+    b.links.delete(node)
+    join(a,b,left)
   }
 }
 
-// A bend straightened above may now run through a nearby junction. Make that
-// turn available for players as well as for the sweets' route finder.
-function alignJunctions(nodes:Vertex[]) {
-  for (let pass=0;pass<2;pass++) {
-    const seen=new Set<Vertex>()
-    for (const a of nodes) {
-      seen.add(a)
-      for (const [b,link] of [...a.links]) {
-        if (seen.has(b)) continue
-        const near=nodes.filter(c=>c!==a && c!==b && c.links.size && offset(c,a,b)<10)
-        if (!near.length) continue
-        a.links.delete(b)
-        b.links.delete(a)
-        near.sort((p,q)=>distance(a,p)-distance(a,q))
-        let prev=a
-        for (const v of [...near,b]) {join(prev,v,link); prev=v}
-      }
-    }
-    simplify(nodes)
-  }
-}
-
-// Keep a single connected component. Weight proximity strongly so a distant
-// dense housing estate cannot displace the chosen block.
+// Prefer a substantial linked neighbourhood near the pin. Other components
+// still reach the renderer but cannot strand a player or a moving pickup.
 function choose(nodes:Vertex[]) {
   let high=-1, chosen:Vertex[]=[]
   const seen=new Set<Vertex>()
@@ -222,36 +217,97 @@ function choose(nodes:Vertex[]) {
   return chosen
 }
 
+function labelledCuts(s:Segment,points:Point[],labels:SpatialIndex) {
+  const matches:{label:Segment;penalty:number}[]=[]
+  if (!s.name) for (const label of labels.nearby(s,3)) {
+    if (!label.name || label.grade!==s.grade) continue
+    const alignment=parallel(s,label)
+    if (alignment<.92) continue
+    matches.push({label,penalty:10*(1-alignment)+(s.rank===label.rank ? 0 : 2)})
+  }
+  // The name layer may change halfway along one transportation geometry.
+  // Project those boundaries back onto the original line, without moving it.
+  if (new Set(matches.map(m=>m.label.name)).size>1) {
+    const dx=s.b.x-s.a.x, dy=s.b.y-s.a.y
+    for (const {label} of matches) for (const q of [label.a,label.b]) {
+      const t=((q.x-s.a.x)*dx+(q.y-s.a.y)*dy)/(dx*dx+dy*dy)
+      if (t>0 && t<1 && offset(q,s.a,s.b)<.5) points.push(pointAt(s.a,s.b,t))
+    }
+  }
+  return (a:Point,b:Point)=>{
+    const mid=pointAt(a,b,.5)
+    let best=3,name=s.name
+    for (const {label,penalty} of matches) {
+      const cost=offset(mid,label.a,label.b)+penalty
+      if (cost<best) {best=cost;name=label.name}
+    }
+    return name
+  }
+}
+
+export function contextLines(segments:Segment[],labels:Segment[]):ContextLine[]{
+  const names=new SpatialIndex()
+  for(const label of labels)names.add(label)
+  return segments.map(s=>{
+    const name=labelledCuts(s,[],names)(s.a,s.b)
+    return {a:roundPoint(s.a),b:roundPoint(s.b),width:s.width||2.4,kind:s.rank===3?'path':'road',...(name?{name}:{})}
+  })
+}
+
 export function network(segments:Segment[], labels:Segment[]):Network {
-  const nodes:Vertex[]=[]
-  function snap(p:Point) {
-    let nearest:Vertex|undefined, best=14
-    for (const node of nodes) {
-      const d=(p.x-node.x)**2+(p.y-node.y)**2
-      if (d < best*best) {nearest=node; best=Math.sqrt(d)}
+  const nodes:Vertex[]=[], locations=new Map<string,Vertex[]>()
+  const buckets=new Map<number,Vertex[]>()
+  const names=new SpatialIndex()
+  for (const label of labels) names.add(label)
+  function snap(point:Point,grade:number) {
+    const p=roundPoint(point)
+    const key=p.x+','+p.y
+    const levels=locations.get(key)
+    const existing=levels?.find(n=>n.grade===grade)
+    if (existing) return existing
+    // A single junction can be drawn as several independently rounded
+    // intersections. Only merge those within a tile's quantisation error.
+    const cell=Math.floor(p.x)*10000+Math.floor(p.y)
+    let nearest:Vertex|undefined, gap=stitch
+    for (let i=-1;i<=1;i++) for (let j=-1;j<=1;j++) {
+      for (const v of buckets.get(cell+i*10000+j)??[]) {
+        if (v.grade!==grade) continue
+        const d=distance(v,p)
+        if (d<gap) {gap=d;nearest=v}
+      }
     }
     if (nearest) return nearest
-    const vertex = {...roundPoint(p),links:new Map<Vertex,Link>()}
-    nodes.push(vertex)
-    return vertex
+    const node={...p,grade,links:new Map<Vertex,Link>()}
+    if (levels) levels.push(node)
+    else locations.set(key,[node])
+    const bucket=buckets.get(cell)
+    if (bucket) bucket.push(node)
+    else buckets.set(cell,[node])
+    nodes.push(node)
+    return node
   }
-  for (const [s,cuts] of split(segments,labels)) {
-    cuts.sort((p,q)=>distance(p,s.a)-distance(q,s.a))
-    let prev=snap(cuts[0])
-    const link:Link = {kind:s.rank===0?'road':'path'}
-    if (s.name) link.name=s.name
-    for (const p of cuts.slice(1)) {
-      const next=snap(p)
+  const ordered=segments.filter(s=>distance(s.a,s.b)>.1).sort((a,b)=>a.rank-b.rank)
+  for (const [s,cuts] of split(ordered)) {
+    const nameAt=labelledCuts(s,cuts,names)
+    const dx=s.b.x-s.a.x,dy=s.b.y-s.a.y
+    cuts.sort((p,q)=>(p.x-q.x)*dx+(p.y-q.y)*dy)
+    let prev=snap(cuts[0],s.grade)
+    for (let i=1;i<cuts.length;i++) {
+      const next=snap(cuts[i],s.grade)
+      if (prev===next) continue
+      const link:Link={kind:s.rank===0 || s.rank===2 ? 'road' : 'path'}
+      const name=nameAt(prev,next)
+      if (name) link.name=name
+      if (s.width!==undefined) link.width=s.width
       join(prev,next,link)
       prev=next
     }
   }
+  linkApproaches(locations)
   simplify(nodes)
-  const chosen=choose(nodes)
-  alignJunctions(chosen)
-  const connected=chosen.filter(v=>v.links.size)
+  const connected=choose(nodes)
   const idx=new Map(connected.map((node,i)=>[node,i]))
-  const out:Network={nodes:connected.map(roundPoint),edges:[]}
+  const out:Network={nodes:connected.map(roundPoint),edges:[],context:[]}
   for (const [v,a] of idx) for (const [w,link] of v.links) {
     const b=idx.get(w)!
     if (a>=b) continue
@@ -264,43 +320,13 @@ export function network(segments:Segment[], labels:Segment[]):Network {
     }
     out.edges.push({a:from,b,...link})
   }
-  return out
-}
-
-// A straight country lane offers no opportunity to outmanoeuvre a pursuer.
-// Give sparse maps up to two marked detours, using endpoints of real streets.
-// Never draw another crossing where the game would not offer a turn.
-export function addShortcuts(town:Town) {
-  const {nodes,edges,radius}=town
-  const original=edges.slice()
-  const used=new Set<number>()
-  const order=original.sort((s,t)=>distance(pointAt(nodes[s.a],nodes[s.b],.5),origin)
-    -distance(pointAt(nodes[t.a],nodes[t.b],.5),origin))
-  const clear=(a:Point,b:Point) => !edges.some(e=>{
-    const c=nodes[e.a], d=nodes[e.b]
-    if (c===a || c===b || d===a || d===b) return false
-    return !!intersection({a,b,rank:0,grade:0},{a:c,b:d,rank:0,grade:0}) ||
-      Math.min(offset(c,a,b),offset(d,a,b),offset(a,c,d),offset(b,c,d))<12
-  })
-  for (const {a,b} of order) {
-    if (edges.length-nodes.length+1>=2) return
-    if (used.has(a) || used.has(b)) continue
-    const p=nodes[a], q=nodes[b], length=distance(p,q)
-    if (length<43) continue
-    for (const side of [1,-1]) {
-      const gap=Math.min(74,length*.83)*side/length
-      const bend=(t:number) => roundPoint({
-        x:p.x+(q.x-p.x)*t-(q.y-p.y)*gap,
-        y:p.y+(q.y-p.y)*t+(q.x-p.x)*gap
-      })
-      const l=bend(.12), r=bend(.88)
-      if (Math.max(Math.abs(l.x),Math.abs(l.y),Math.abs(r.x),Math.abs(r.y))>radius) continue
-      if (!clear(p,l) || !clear(l,r) || !clear(r,q)) continue
-      const i=nodes.push(l,r)-2
-      edges.push({a,b:i,kind:'shortcut'},{a:i,b:i+1,kind:'shortcut'},{a:i+1,b,kind:'shortcut'})
-      used.add(a)
-      used.add(b)
-      break
+  const seen=new Set<Vertex>()
+  for (const v of nodes) {
+    if (idx.has(v)) continue
+    seen.add(v)
+    for (const [w,link] of v.links) if (!seen.has(w)) {
+      out.context.push({a:roundPoint(v),b:roundPoint(w),...link,width:link.width??(link.kind==='road'?6:2)})
     }
   }
+  return out
 }

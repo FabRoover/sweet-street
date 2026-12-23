@@ -117,7 +117,8 @@ export class Frame {
 
 export class District {
   private batches = new Map<string, Batch>()
-  private shade = new Batch(true)
+  private buildings = new Map<string, Batch>()
+  readonly shade = new Batch(true)
   readonly ground = new Frame(new Batch(),0,0)
 
   at(x: number, z: number, c=1, s=0) {
@@ -127,28 +128,16 @@ export class District {
     return new Frame(b,x,z,c,s)
   }
 
+  building(x: number, z: number) {
+    const key = Math.floor(x/85)+','+Math.floor(z/85)
+    let b = this.buildings.get(key)
+    if (!b) { b = new Batch(); this.buildings.set(key,b) }
+    return new Frame(b,0,0)
+  }
+
   shadow(x: number, z: number, w: number, d: number, opacity=.5) {
     const a = new Frame(this.shade,x,z)
     a.disk(0x1d4249,0,.078,0,w,d,12,opacity)
-  }
-
-  // Contact shadows brighten across a feathered border, with a broader
-  // secondary penumbra cast by the overhanging roof.
-  footprint(f: Frame, w: number, d: number) {
-    for (const [size,offset,opacity,blur] of [[.1,0,.36,1.1],[.62,2.27,.31,1.42]]) {
-      const g = new Frame(this.shade,f.x+offset,f.z-offset*.79,f.c,f.s)
-      const start = this.shade.position.length/3
-      const ex = w+size, ez = d+size
-      for (const [x,z] of [[-ex,-ez],[ex,-ez],[ex,ez],[-ex,ez]]) {
-        g.vertex(x,.079,z,0x1d4249,1,opacity)
-        g.vertex(x+Math.sign(x)*blur,.079,z+Math.sign(z)*blur,0x1d4249,1,0)
-      }
-      this.shade.index.push(start,start+2,start+4,start,start+4,start+6)
-      for (let i=0; i<4; i++) {
-        const a=start+i*2, b=start+(i+1)%4*2
-        this.shade.index.push(a,b,b+1,b+1,a+1,a)
-      }
-    }
   }
 
   finish() {
@@ -158,6 +147,11 @@ export class District {
     soft.forceSinglePass = true
     group.add(this.ground.batch.finish(solid))
     for (const b of this.batches.values()) group.add(b.finish(solid))
+    for (const b of this.buildings.values()) {
+      const mesh = b.finish(solid)
+      mesh.userData.building = true
+      group.add(mesh)
+    }
     if (this.shade.index.length) group.add(this.shade.finish(soft))
     return group
   }

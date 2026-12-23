@@ -4,9 +4,11 @@ The host can search for a public landmark, postcode, road or full address. Inclu
 
 ## What the game builds
 
-The server reads [OpenFreeMap](https://openfreemap.org/) vector tiles at zoom 14. It clips each tile to its own bounds, projects the results into local metres, then simplifies the streets into a connected network. The usual map is a 440 m square. Very dense centres can shrink to 340 m across. Sparsely mapped areas can expand to 700 m or 1,040 m across. At high latitudes the maximum varies with tile size.
+The server reads [OpenFreeMap](https://openfreemap.org/) vector tiles at zoom 14. It clips each tile to its own bounds and projects the results into local metres relative to the pin. The usual map is a 440 m square. Very dense centres can shrink to 340 m across. Sparsely mapped areas can expand to 700 m or 1,040 m across. At high latitudes the maximum varies with tile size.
 
-Players can take streets in either direction. Nearby junctions and parallel pavements can merge. Some side streets and small or isolated features are omitted. The game can add up to two marked detours to areas with few loops. If it cannot find enough mapped streets, it asks for a different location. Building footprints, parks and water guide the scenery. Use this map only for play. The drawn connections and access rules cannot be relied on for travel.
+The game follows mapped street and path centre lines in either direction. It splits same-level crossings, joins vertices within 55 cm to compensate for tile rounding and allows turns onto bridge approaches. It preserves narrow streets, short dead ends and curves. Orange routes form a connected race network near the pin. Grey lines show other streets, some separate pavements and restricted routes. Very sparse places may require a nearby town. Tags, sweets and snacks use distance along the network.
+
+The model extrudes individual building footprints, inner courtyards and elevated parts. It uses height estimates and facade colours from the [OpenMapTiles building layer](https://openmaptiles.org/docs/schema/#building) where present. The renderer compresses heights above 10 metres, then lowers buildings to a third of their display height for racing. Windows, roof styles, missing colours, missing heights and road widths are estimated or stylised. Street labels and selected landmarks come from the tiles. Trees decorate mapped green areas. The map can omit features, particularly where the source is incomplete, underground or split across a tile boundary. Use this map only for play.
 
 ## Services and privacy
 
