@@ -154,14 +154,14 @@ async function fetchBoard(place?:Pick<Place,'lat'|'lon'>):Promise<Board>{
 }
 async function build(place?:Place){
   const id=++session
-  popup('loader','Building your town…','Laying out streets and planting trees.')
+  popup('loader','Building your town…','Finding streets and buildings around your pin.')
   try{
     const data=place?await fetchBoard({lat:place.lat,lon:place.lon}):{town:coventGarden as Town}
     if(session!==id)return
     board=data
     view??=new View()
     view.setTown(board.town)
-    const label=place?.label.split(',').slice(0,2).join(',')||'Covent Garden, London'
+    const label=place?.label.split(',').slice(0,2).map(s=>s.trim()).join(', ')||'Covent Garden, London'
     title('placeName',label.length>54?label.slice(0,52)+'…':label)
     const namesHere=new Set(data.town.edges.map(e=>e.name).filter(Boolean))
     title('scale',data.town.radius*2+' m across'+(namesHere.size?' · '+namesHere.size+' named route'+(namesHere.size===1?'':'s'):''))
@@ -271,6 +271,7 @@ function begin(f:Frame){
   title('banner','');mode('play')
   ;(document.activeElement as HTMLElement)?.blur()
   view!.start(f,seat)
+  angleButton()
   hud(f)
 }
 function playSolo(){
@@ -342,6 +343,7 @@ function hud(f:Frame){
 }
 function turn(m:Move){
   if(state!=='play'||paused||modal)return
+  if(m.type!=='dash')m={...m,north:view?.north===true}
   if(solo)solo.input(m)
   else if(room)room.send('move',m)
   else return
@@ -359,11 +361,51 @@ function steer(){
 let start:{x:number;y:number;id:number}|undefined
 const field=el('world')
 const touches=new Map<number,{x:number;y:number}>()
+let tapPin:{x:number;y:number}|undefined
+function editPin(edit:boolean){
+  if(!view)return
+  tapPin=undefined
+  view.editingPin=edit
+  show('key',!edit)
+  show('movePin',!edit&&!!board?.town.grid)
+  for(const id of ['setPin','cancelPin','pinTip'])show(id,edit)
+  view.invalidate()
+}
 function explore(which?:'plan'|'model'){
   touches.clear()
   view?.explore(which)
+  editPin(false)
+  show('mapActions',which==='plan')
+  btn('key').setAttribute('aria-pressed','true')
+  title('routeLabel','Hide race routes')
   for(const key of ['plan','model'])btn(key).setAttribute('aria-pressed',String(key===which))
   mode(which?'atlas':'preview')
+}
+btn('movePin').onclick=()=>editPin(true)
+btn('cancelPin').onclick=()=>{editPin(false);view?.magnify(0)}
+btn('setPin').onclick=()=>{
+  const next=view?.pinLocation()
+  if(!next){toast('Move the map to pick a new spot.');return}
+  void build({...next,label:'Dropped pin'})
+}
+function angleButton(){
+  const other=view?.north?'3D':'Map'
+  title('angle',other)
+  btn('angle').ariaLabel='Switch to '+other
+}
+btn('angle').onclick=()=>{
+  if(!view)return
+  view.north=!view.north
+  view.invalidate()
+  view.steering(0,0)
+  angleButton()
+}
+btn('key').onclick=()=>{
+  if(!view)return
+  view.routes=!view.routes
+  view.invalidate()
+  btn('key').setAttribute('aria-pressed',String(view.routes))
+  title('routeLabel',view.routes?'Hide race routes':'Show race routes')
 }
 btn('explore').onclick=btn('plan').onclick=()=>explore('plan')
 btn('model').onclick=()=>explore('model')
@@ -379,6 +421,7 @@ field.onwheel=e=>{
 field.onpointerdown=e=>{
   if(state==='atlas'&&!modal){
     touches.set(e.pointerId,{x:e.clientX,y:e.clientY});field.setPointerCapture(e.pointerId)
+    tapPin=view?.editingPin&&touches.size===1?{x:e.clientX,y:e.clientY}:undefined
     return
   }
   if(state!=='play'||modal||!e.isPrimary)return
@@ -390,6 +433,7 @@ field.onpointermove=e=>{
   if(last&&state==='atlas'){
     const other=Array.from(touches.values()).find(p=>p!==last)
     const x=e.clientX,y=e.clientY
+    if(tapPin&&Math.hypot(tapPin.x-x,tapPin.y-y)>6)tapPin=undefined
     if(other){
       const before=Math.hypot(last.x-other.x,last.y-other.y),after=Math.hypot(x-other.x,y-other.y)
       if(before>4&&after>4)view?.magnify(after/before,(x+other.x)/2,(y+other.y)/2)
@@ -405,18 +449,20 @@ field.onpointermove=e=>{
 }
 field.onpointerup=e=>{
   touches.delete(e.pointerId)
+  if(tapPin&&view?.editingPin&&state==='atlas'&&!modal)view.centreOn(e.clientX,e.clientY)
+  tapPin=undefined
   if(!start||start.id!==e.pointerId||!current||!view)return
   const x=e.clientX-start.x,y=e.clientY-start.y;start=undefined
   if(Math.hypot(x,y)>12){turn({type:'turn',x,y});window.setTimeout(()=>view?.steering(0,0),400)}
   else turn({type:'go',...view.aim(e.clientX,e.clientY,current)})
 }
-field.onpointercancel=e=>{start=undefined;touches.delete(e.pointerId)}
+field.onpointercancel=e=>{start=undefined;tapPin=undefined;touches.delete(e.pointerId)}
 window.addEventListener('blur',()=>{keys.clear();start=undefined;touches.clear()})
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden&&solo&&state==='play'&&!modal)pauseSolo()
 })
 window.addEventListener('keydown',e=>{
-  if(state==='atlas'){
+  if(state==='atlas'&&!modal){
     if(e.code==='Escape')explore()
     else if(e.key==='+'||e.key==='=')view?.magnify(1.3)
     else if(e.key==='-')view?.magnify(1/1.3)

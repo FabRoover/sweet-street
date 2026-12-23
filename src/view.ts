@@ -1,7 +1,9 @@
 import * as T from 'three'
 import { makeTownView } from './town'
 import { makeFigure,type Kind } from './figures'
-import { drawFlat } from './flat'
+import { drawFlat,drawRunners } from './flat'
+import type { StreetMap } from './basemap'
+import { position } from '../shared/mercator'
 import { Atlas,plan } from './atlas'
 import { Roads,distance } from '../shared/roads'
 import { ANGLE,TILT,toScreen,fromScreen,names,type Frame,type Seat,type Piece } from '../shared/play'
@@ -12,7 +14,7 @@ const colours=[pink,ice]
 const angles=[Math.sin(ANGLE),Math.cos(ANGLE)]
 const tau=2*Math.PI
 const ease=(ms:number,delay:number)=>1-Math.exp(-ms/delay)
-type Token=ReturnType<typeof makeFigure> & {shadow:T.Mesh;ring?:T.Mesh}
+type Token=ReturnType<typeof makeFigure> & {shadow:T.Mesh;ring?:T.Mesh;at:Point}
 const img=new Image();img.src='./icons/crown.png'
 const surface=document.getElementById('town') as HTMLCanvasElement
 const canvas=document.getElementById('overlay') as HTMLCanvasElement
@@ -65,6 +67,10 @@ export class View{
   private destinationAge=0
   private particles:{x:number;y:number;dx:number;dy:number;life:number;ink:string}[]=[]
   private atlas?:Atlas
+  private basemap?:StreetMap
+  north=true
+  routes=true
+  editingPin=false
   private mapMode?:'plan'|'model'
   private zoom=1
   private pointer={x:0,y:0}
@@ -88,6 +94,9 @@ export class View{
     this.preview=true;this.dirty=true;this.tokens.visible=false
     this.explore()
     if(this.town===town)return
+    this.basemap?.dispose()
+    this.basemap=undefined
+    this.north=true
     this.town=town;this.roads=new Roads(town)
     if(this.model){
       this.scene.remove(this.model)
@@ -98,18 +107,30 @@ export class View{
     if(this.renderer){
       this.model=makeTownView(town)
       this.scene.add(this.model)
+      if(town.grid)void import('./basemap').then(({StreetMap})=>{
+        if(this.town===town)this.basemap=new StreetMap(town,()=>this.invalidate())
+      }).catch(()=>{ /* The local street plan works offline too. */ })
     }
     this.atlas=new Atlas(town)
   }
   explore(mode?:'plan'|'model'){
-    if(!mode||!this.mapMode){this.zoom=1;this.target={x:0,y:0}}
-    this.mapMode=mode;surface.style.visibility=mode==='plan'?'hidden':''
+    if(!mode||!this.mapMode||this.editingPin){this.zoom=1;this.target={x:0,y:0}}
+    this.mapMode=mode
+    this.editingPin=false
+    if(mode)this.north=mode==='plan'
+    this.routes=true
     this.dirty=true
   }
+  pinLocation(){
+    if(!this.town?.grid||Math.hypot(this.target.x,this.target.y)<1)return
+    const [longitude,lat]=position(this.town.grid,this.target)
+    return {lat,lon:((longitude+540)%360)-180}
+  }
+  centreOn(x:number,y:number){this.pan(this.cx-x,this.cy-y)}
   pan(dx:number,dy:number){
     if(!this.mapMode)return
     const d=this.mapMode==='plan'?{x:dx,y:dy}:fromScreen(dx,dy)
-    const r=this.town!.radius
+    const r=this.editingPin&&this.basemap?.ready?Math.max(1200,this.town!.radius):this.town!.radius
     this.target.x=Math.min(r,Math.max(-r,this.target.x-d.x/this.scale))
     this.target.y=Math.min(r,Math.max(-r,this.target.y-d.y/this.scale))
     this.dirty=true
@@ -135,11 +156,11 @@ export class View{
         const ring=i<2?disk(5.6,0xffffff,.98,4.35):undefined
         this.tokens.add(fig.group,shadow)
         if(ring)this.tokens.add(ring)
-        this.units.push({...fig,shadow,ring})
+        this.units.push({...fig,shadow,ring,at:{x:0,y:0}})
       }
       const obj=this.units[i]
-      obj.group.position.set(p.x,.45,p.y)
-      obj.group.rotation.y=ANGLE
+      obj.at={x:p.x,y:p.y}
+      obj.group.rotation.y=this.north?0:ANGLE
     }
   }
   private resize(){
@@ -155,8 +176,8 @@ export class View{
     if(this.mapMode){
       this.cy=h*.50
       const r=this.town!.radius
-      const span=(r+39)*2*(angles[0]+angles[1])
-      this.scale=this.zoom*(this.mapMode==='plan'?Math.min(w*.94,Math.max(h*.58,h-163))/(2*r):
+      const span=(r+2)*2*(angles[0]+angles[1])
+      this.scale=this.zoom*(this.north?Math.min(w*.92,Math.max(h*.58,h-163))/(2*r):
         Math.min(w*.96/span,Math.max(h*.66,h-133)/(span*Math.sin(TILT)+34)))
     }else if(this.preview){
       const side=document.querySelector<HTMLElement>('.side:not([hidden])')?.getBoundingClientRect()
@@ -164,13 +185,14 @@ export class View{
       const availableW=left?(side?.left||w*.6):w,availableH=left?h-24:(side?.top||h*.55)
       this.cx=availableW/2;this.cy=availableH*.51
       this.target={x:0,y:0}
-      const bound=(this.town!.radius+39)*2*(angles[0]+angles[1])
-      this.scale=Math.min(availableW*.95/bound,availableH*.9/(bound*Math.sin(TILT)+25))
+      const bound=(this.town!.radius+2)*2*(angles[0]+angles[1])
+      this.scale=this.north?Math.min(availableW*.89,availableH*.84)/(2*this.town!.radius):
+        Math.min(availableW*.95/bound,availableH*.9/(bound*Math.sin(TILT)+25))
     }else{
-      this.scale=Math.max(3.15,Math.min(w/98,h/98,Math.sqrt(w*h)/119))
+      this.scale=this.north?Math.max(3.65,Math.min(6.3,w/98,h/98)):Math.max(3.15,Math.min(w/98,h/98,Math.sqrt(w*h)/119))
       this.mapSize=Math.min(180,Math.max(88,Math.min(w,h)*.245))
       this.mx=this.mapSize/2+14;this.my=h-this.mapSize/2-32
-      this.mapScale=this.mapSize/(this.town!.radius*2.96)
+      this.mapScale=this.mapSize/(this.town!.radius*(this.north?2.25:2.96))
     }
     this.model?.traverse(o=>{
       if(o.userData.building)o.scale.y=this.preview?1:.33
@@ -184,13 +206,15 @@ export class View{
   }
   invalidate(){this.dirty=true}
   private screen=(p:Point,height=0)=>{
-    if(this.mapMode==='plan')return {x:this.cx+(p.x-this.target.x)*this.scale,y:this.cy+(p.y-this.target.y)*this.scale}
+    if(this.north)return {x:this.cx+(p.x-this.target.x)*this.scale,y:this.cy+(p.y-this.target.y-height*projectY)*this.scale}
     const q=toScreen(p.x-this.target.x,p.y-this.target.y)
     return {x:this.cx+q.x*this.scale,y:this.cy+(q.y-height*projectY)*this.scale}
   }
   aim(x:number,y:number,frame:Frame):Point{
     const mini=Math.hypot(x-this.mx,y-this.my)<this.mapSize*.54
-    let q=mini?fromScreen((x-this.mx)/this.mapScale,(y-this.my)/this.mapScale*Math.sin(TILT)):fromScreen((x-this.cx)/this.scale,(y-this.cy)/this.scale)
+    const dx=mini?(x-this.mx)/this.mapScale:(x-this.cx)/this.scale
+    const dy=mini?(y-this.my)/this.mapScale:(y-this.cy)/this.scale
+    let q=this.north?{x:dx,y:dy}:fromScreen(dx,mini?dy*Math.sin(TILT):dy)
     if(!mini){q.x+=this.target.x;q.y+=this.target.y}
     // Players often aim for the crown or the rival's head, above the road.
     if(!mini){
@@ -218,11 +242,15 @@ export class View{
       this.particles.push({x:at.x,y:at.y,dx:r*Math.cos(a),dy:r*Math.sin(a)-70,life:.4+Math.random()*.4,ink:i%3===0?'white':colour})
     }
   }
+  // Compensate for the camera tilt on the ground plane only. The characters
+  // stay upright and their feet track the north-up map at 1:1 horizontal scale.
+  private depth(y:number){return this.north?y/Math.sin(TILT):y}
   private place(p:Piece,i:number,time:number,ms:number,f:Frame){
-    const obj=this.units[i],group=obj.group,g=group.position
-    const dx=p.x-g.x,dz=p.y-g.z,running=Math.hypot(dx,dz)>.12
-    const mix=distance(p,{x:g.x,y:g.z})>20?1:ease(ms,46)
-    g.x+=dx*mix;g.z+=dz*mix
+    const obj=this.units[i],group=obj.group,g=group.position,a=obj.at
+    const dx=p.x-a.x,dz=p.y-a.y,running=Math.hypot(dx,dz)>.12
+    const mix=distance(p,a)>20?1:ease(ms,46)
+    a.x+=dx*mix;a.y+=dz*mix
+    g.set(a.x,.45,this.depth(a.y))
     group.visible=obj.shadow.visible=!p.hidden
     if(p.hidden)return
     const stunned=i<2&&f.players[i].stun>0
@@ -242,6 +270,7 @@ export class View{
   private minimap(f:Frame){
     const s=this.mapSize/2,x=this.mx,y=this.my
     const local=(p:Point)=>{
+      if(this.north)return {x:x+p.x*this.mapScale,y:y+p.y*this.mapScale}
       const a=toScreen(p.x,p.y)
       return{x:x+a.x*this.mapScale,y:y+a.y*this.mapScale/Math.sin(TILT)}
     }
@@ -326,19 +355,28 @@ export class View{
         for(const [i,p] of list.entries())this.place(p,i,t,ms,f)
         const c=this.units[list.length],carried=f.holder>=0
         const v=carried?this.units[f.holder].group.position:undefined
-        const x=v?.x??f.crown.x,z=v?.z??f.crown.y
+        const x=v?.x??f.crown.x,z=v?.z??this.depth(f.crown.y)
         c.group.position.set(x,(carried?12.65:2.6)+Math.sin(t*4)*.6,z)
         c.group.scale.setScalar(carried?6.7:9.3);c.animate(t,false)
         c.shadow.visible=!carried;c.shadow.position.set(x,.39,z)
       }
     }
     const cam=this.camera
-    cam.position.set(this.target.x+angles[0]*1400,1400*Math.tan(TILT),this.target.y+angles[1]*1400)
-    cam.lookAt(this.target.x,0,this.target.y)
+    const z=this.depth(this.target.y)
+    cam.position.set(this.target.x+(this.north?0:angles[0])*1400,1400*Math.tan(TILT),z+(this.north?1:angles[1])*1400)
+    cam.lookAt(this.target.x,0,z)
     ctx.clearRect(0,0,this.w,this.h)
-    if(this.mapMode==='plan')plan(ctx,this.town,this.screen,this.scale)
-    else if(this.renderer){
-      this.renderer.render(this.scene,cam)
+    const center={x:this.target.x+(this.w/2-this.cx)/this.scale,y:this.target.y+(this.h/2-this.cy)/this.scale}
+    const showRoutes=this.routes&&!this.editingPin
+    const mapped=!!(this.north&&this.basemap?.show(center,this.scale,this.w,this.h,showRoutes,!this.preview))
+    if(!mapped)this.basemap?.hide()
+    surface.style.visibility=this.north&&(!mapped||this.preview)?'hidden':''
+    if(this.north&&!mapped){
+      plan(ctx,this.town,this.screen,this.scale,showRoutes)
+      if(f&&!this.preview)drawRunners(ctx,f,this.screen,this.scale)
+    }else if(this.renderer){
+      if(!this.north)this.renderer.render(this.scene,cam)
+      else if(!this.preview)this.renderer.clear()
       if(!this.preview){
         // Give moving figures a separate depth pass. A facade can border a
         // narrow alley without hiding the runner, crown or pursuing sweets.
@@ -349,7 +387,8 @@ export class View{
       }
     }else drawFlat(ctx,this.town,this.preview?undefined:f,this.screen,this.scale)
     if(this.preview){
-      this.atlas!.annotate(ctx,this.screen,this.scale,this.cx*2,this.cy*2,this.mapMode||'preview')
+      this.atlas!.annotate(ctx,this.screen,this.scale,this.cx*2,this.cy*2,this.mapMode||'preview',[],mapped,
+        this.editingPin?{x:this.cx,y:this.cy}:undefined)
       return
     }
     if(!f)return
@@ -357,7 +396,7 @@ export class View{
       const a=this.screen(p,5)
       return {x:a.x,y:a.y,w:5*this.scale,h:8*this.scale}
     })
-    this.atlas!.annotate(ctx,this.screen,this.scale,this.w,this.h,'race',occupied)
+    this.atlas!.annotate(ctx,this.screen,this.scale,this.w,this.h,'race',occupied,mapped)
     this.waypoints(f,dt)
     this.heads(f,t)
     this.minimap(f)

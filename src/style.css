@@ -48,8 +48,10 @@ input::placeholder{color:#776994;opacity:1}
 #join{font-size:1.23em;min-width:79%}
 #join svg{width:1.32em;height:1.32em}
 #world{background:radial-gradient(ellipse at 30% 30%,#bcf3ff,#68cdff 61%,#63b6f3);touch-action:none}
+#world{overflow:hidden}
+#baseMap{position:absolute;left:0;top:0;pointer-events:none;visibility:hidden;transform-origin:0 0}
 #overlay{pointer-events:none}
-.mapButton,#mapSwitch,#key{position:absolute;z-index:3;display:flex;align-items:center;gap:.44em}
+.mapButton,#mapSwitch,#mapActions{position:absolute;z-index:3;display:flex;align-items:center;gap:.44em}
 .mapButton,#mapSwitch{top:max(var(--edge),var(--safe));height:var(--round);font:400 clamp(15px,2.6vmin,23px)/1 var(--head);border-radius:40px}
 .mapButton{left:max(var(--edge),env(safe-area-inset-left));padding:0 .88em}
 #explore,#mapSwitch{background:linear-gradient(#6056cf,#392987);border:3px solid var(--ink);box-shadow:inset 0 3px #fff5,0 3px var(--ink)}
@@ -60,9 +62,15 @@ input::placeholder{color:#776994;opacity:1}
 #mapSwitch button[aria-pressed=true]{color:var(--ink);background:#7df6fd;box-shadow:inset 0 -3px #15cbdc}
 #mapSwitch button:hover{transform:none}
 #zoom{display:flex;flex-direction:column;gap:11px;position:absolute;right:max(var(--edge),env(safe-area-inset-right));bottom:max(49px,calc(env(safe-area-inset-bottom) + 35px));--round:clamp(40px,6vmin,53px)}
-#key{bottom:max(34px,calc(env(safe-area-inset-bottom) + 29px));left:var(--edge);background:#281747ed;padding:6px 11px;border-radius:32px;font-size:clamp(11px,1.8vmin,15px)}
-.swatch{background:#ffad72;width:1.25em;height:.6em;border-radius:8px}
-.swatch.extra{background:#acb5c2;margin-left:.4em}
+#mapActions{bottom:max(34px,calc(env(safe-area-inset-bottom) + 29px));left:var(--edge);font-size:clamp(11px,1.8vmin,15px)}
+#mapActions button,#pinTip{display:flex;align-items:center;gap:.4em;background:#281747ed;padding:7px 11px;min-height:38px;border-radius:32px;font-size:inherit;box-shadow:0 2px 4px #28174750}
+#mapActions #setPin,#mapActions #movePin{background:var(--yellow);color:var(--ink);border:2px solid var(--ink)}
+#pinTip{position:absolute;top:calc(max(var(--edge),var(--safe)) + var(--round) + 14px);left:50%;transform:translateX(-50%);font-size:14px;white-space:nowrap}
+@media(max-width:355px){#mapActions button{padding-inline:7px}}
+.swatch{background:#ffb333;width:1.35em;height:.33em;border-radius:8px}
+#key[aria-pressed=false] .swatch{background:#ffffff69}
+#angle{position:absolute;bottom:max(31px,env(safe-area-inset-bottom));right:calc(max(var(--edge),env(safe-area-inset-right)) + clamp(80px,14vmin,115px) + 12px);background:#37276b;border:2px solid white;box-shadow:0 2px 0 #28174799;border-radius:50%;height:44px;width:44px;font:400 18px var(--head)}
+@media(max-width:760px){#angle{bottom:calc(max(30px,env(safe-area-inset-bottom)) + clamp(80px,14vmin,115px) + 12px);right:var(--edge)}}
 body[data-state=atlas] #tools{display:none}
 body[data-state=atlas] #world{cursor:grab}
 body[data-state=atlas] #world:active{cursor:grabbing}

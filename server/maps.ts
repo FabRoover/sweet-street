@@ -4,6 +4,7 @@ import type { Town, Place, Point } from '../shared/types.js'
 import {extract,type Tile} from './map-data.js'
 import coventGarden from './maps-example.json' with {type:'json'}
 import {lookup, supported} from '../shared/places.js'
+import {gridFor} from '../shared/mercator.js'
 
 const headers = {'User-Agent':'SweetStreet/1.1 (street chase game)'}
 
@@ -76,9 +77,7 @@ export function streetCoverage(town:Town){
 }
 export async function makeTown(lat:number,lon:number):Promise<Town> {
   if (!supported(lat,lon)) throw Error('Choose a location within the street map.')
-  const phi=lat*Math.PI/180
-  const x=(lon+180)/360*n, y=(1-Math.asinh(Math.tan(phi))/Math.PI)/2*n
-  const width=40075016.69*Math.cos(phi)/n
+  const {x,y,width}=gridFor(lat,lon)
   const tiles=new Map<string,Tile>()
   // Try the local block, then widen only when there are too few turns.
   const max=Math.min(520,Math.floor(width*.98))
@@ -121,6 +120,7 @@ export async function makeTown(lat:number,lon:number):Promise<Town> {
     }
   }
   if (!best || best.nodes.length<8) throw Error('Too few mapped streets here. Try a nearby town or a busier road.')
+  best.grid={x,y,width}
   return best
 }
 

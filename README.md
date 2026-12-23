@@ -6,9 +6,9 @@ A crown chase through real neighbourhoods for one or two players. Choose a publi
 
 ## Explore your neighbourhood
 
-Choose **Explore map** after building a map. **Map** shows a north-up street plan with a scale bar. **3D** shows the same neighbourhood in miniature. Drag to pan, pinch or scroll to zoom, and use the target button to return to your pin. On a keyboard, use the arrows, +, −, 0 and Escape. Tap **Back** to pick your runner.
+The race starts on a north-up street map. **Explore map** opens a larger view. Drag to pan, pinch or scroll to zoom, and use the target button to return to your pin. On a keyboard, use the arrows, +, −, 0 and Escape. To correct an approximate search result, choose **Move pin**, tap the building or junction, then choose **Use this pin**. This builds a fresh race around that spot.
 
-Orange streets and paths are part of the race. Grey lines show nearby routes outside the playable network. Buildings follow mapped footprints, with courtyards and different roof levels where available. They lower during a race to keep the streets visible. Road widths, window designs and roof styles are illustrative.
+The orange lines mark playable streets and paths. **Hide race routes** lets you check the underlying street map. Zoom in for local landmarks, businesses and house numbers where mapped. Tap **Back** to pick your runner. During a race the **3D** and **Map** buttons let each player change views independently. The 3D model follows mapped footprints and lowers the buildings during a race. Heights and widths are approximate.
 
 ## Play solo
 
@@ -52,5 +52,5 @@ After building, `npm test` checks map generation, the computer opponent, crown t
 
 ## Map privacy
 
-Only submitted text searches go to Photon. Map tiles come from OpenFreeMap. An invitation contains a random six-character room code. Players in the room see the neighbourhood, street names and centre marker. Choose a public landmark if you prefer. Use a trusted home network as local play uses HTTP. Very sparse places may need a nearby town. The public search endpoint is for occasional use. For a larger deployment, configure an appropriate Photon provider and review the [map notes](server/maps-notes.md).
+Only submitted text searches go to Photon. The game server and browser request area tiles from OpenFreeMap. An invitation contains a random six-character room code. Players in the room receive the exact map centre and see the neighbourhood. Choose a public landmark if you prefer. Use a trusted home network as local play uses HTTP. Very sparse places may need a nearby town. The public search endpoint is for occasional use. For a larger deployment, configure an appropriate Photon provider and review the [map notes](server/maps-notes.md).
 

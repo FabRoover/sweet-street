@@ -16,11 +16,13 @@ export type Frame = {
   players:[Player,Player]; pieces:Piece[]; events:Notice[]
 }
 export type Lobby = {seats:boolean[]; ready:boolean[]; paused:boolean}
-export type Move = {type:'turn'|'go'; x:number; y:number} | {type:'dash'}
-export function toScreen(x:number,y:number):Point{
+export type Move = {type:'turn'|'go'; x:number; y:number; north?:boolean} | {type:'dash'}
+export function toScreen(x:number,y:number,north=false):Point{
+  if(north)return {x,y}
   return {x:x*Math.cos(ANGLE)-y*Math.sin(ANGLE), y:(x*Math.sin(ANGLE)+y*Math.cos(ANGLE))*Math.sin(TILT)}
 }
-export function fromScreen(x:number,y:number):Point{
+export function fromScreen(x:number,y:number,north=false):Point{
+  if(north)return {x,y}
   y/=Math.sin(TILT)
   return {x:x*Math.cos(ANGLE)+y*Math.sin(ANGLE), y:-x*Math.sin(ANGLE)+y*Math.cos(ANGLE)}
 }

@@ -3,6 +3,23 @@ import {test} from 'node:test'
 import {example, makeTown, search,streetCoverage} from '../build/server/maps.js'
 import {network, clip, polygon} from '../build/server/maps-graph.js'
 import {extract} from '../build/server/map-data.js'
+import {gridFor,position,zoomAt} from '../build/shared/mercator.js'
+
+test('a map pixel and a race metre agree across tile boundaries and latitudes',async()=>{
+  const demo=await example()
+  assert.deepEqual(demo.grid,gridFor(51.5117363,-.1226769))
+  for(const [lat,lon] of [[0,0],[51.5117363,-.1226769],[-33.86,151.21],[76,179.9999]]){
+    const grid=gridFor(lat,lon)
+    for(const p of [{x:0,y:0},{x:190,y:-173},{x:-490,y:421}]){
+      const [lng,latitude]=position(grid,p)
+      const reprojected=gridFor(latitude,lng)
+      for(const scale of [.6,3.7,12]){
+        const pixel=512*2**zoomAt(grid,scale)/2**14
+        for(const k of ['x','y'])assert.ok(Math.abs((reprojected[k]-grid[k])*pixel-p[k]*scale)<.0001)
+      }
+    }
+  }
+})
 
 function connected({nodes,edges}) {
   const links = nodes.map(()=>[])

@@ -4,6 +4,8 @@ export type ContextLine = {a:Point;b:Point;width:number;name?:string;kind?:strin
 export type BuildingInfo = {height?:number;base?:number;holes?:Point[][];name?:string;colour?:number}
 export type Landmark = Point & {name:string;kind:string}
 export type Town = {
+  // Centre in fractional z14 Mercator tiles and local metres per tile.
+  grid?: Point & {width:number}
   nodes: Point[]; edges: Street[]
   parks: Point[][]; water: Point[][]; buildings: Point[][]
   buildingInfo?: BuildingInfo[]

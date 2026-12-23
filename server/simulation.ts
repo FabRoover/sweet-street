@@ -2,7 +2,7 @@ import { Roads, distance, type Track } from '../shared/roads.js'
 import { COUNTDOWN, DURATION, JUMP, dashDelay, toScreen, type Seat, type Frame, type Notice, type Actor, type Move, type Player } from '../shared/play.js'
 import type { Point,Town } from '../shared/types.js'
 
-type Mover=Track & {kind:Actor; facing:number; rest:number; moving:boolean; path:number[]; intent?:Point; until:number}
+type Mover=Track & {kind:Actor; facing:number; rest:number; moving:boolean; path:number[]; intent?:Point; until:number; north?:boolean}
 type Girl=Mover & Player
 const seats:Seat[]=[0,1]
 const origin={x:0,y:0}
@@ -13,6 +13,79 @@ const others:Actor[]=['choco','candy','choco','candy','apple','carrot','berry','
 const pos=(q:Point)=>({x:Math.round(q.x*100)/100,y:Math.round(q.y*100)/100})
 const token=(q:Mover)=>({...pos(q),kind:q.kind,facing:Math.round(q.facing*100)/100,hidden:q.rest>0})
 const detail=(q:Girl):Player=>({...token(q),score:q.score,boost:q.boost,guard:q.guard,stun:q.stun,immune:q.immune,burst:q.burst,cooldown:q.cooldown,street:q.street})
+
+// Put the prize on the street by the pin. Road segments end at bends and
+// junctions, so neither the prize nor the runners need a long straight edge.
+function startingLine(roads:Roads){
+  const {nodes,edges}=roads.town
+  const candidates=edges.map(({a,b,width,name})=>{
+    const p=nodes[a],q=nodes[b],length=distance(p,q)
+    const at=-(p.x*(q.x-p.x)+p.y*(q.y-p.y))/length
+    const inset=Math.min(16,length/2)
+    const low=roads.exits[a].length===1?inset:0
+    const high=length-(roads.exits[b].length===1?inset:0)
+    const crown=roads.point(a,b,Math.max(low,Math.min(at,high))/length)
+    const cost=distance(crown,origin)+Math.max(0,5-(width??5))*1.5+(name?0:3)
+    return {crown,cost,name}
+  }).sort((a,b)=>a.cost-b.cost)
+  let best:{crown:Track;first:Track;second:Track;cost:number}|undefined
+  for(const {crown,cost,name} of candidates){
+    if(best&&cost>=best.cost)break
+    // Intersect a circle measured along the street network with each
+    // road. Check the far end too, in case a loop offers a shorter route.
+    const d=roads.distances(crown)
+    // A fork can appear straight on screen and send a runner down an
+    // adjacent lane. Prefer starts where one steer follows a shortest path.
+    function easyApproach(p:Track){
+      const aim=toScreen(crown.x-p.x,crown.y-p.y)
+      let prev=p.a,at=p.b,dir=aim
+      const facing=toScreen(nodes[at].x-nodes[prev].x,nodes[at].y-nodes[prev].y)
+      if(facing.x*aim.x+facing.y*aim.y<0)return false
+      while(d[at]>6){
+        if(prev===crown.a&&at===crown.b||prev===crown.b&&at===crown.a)return true
+        const next=roads.turn(at,prev,dir)
+        if(at===crown.a&&next===crown.b||at===crown.b&&next===crown.a)return true
+        if(d[next]+distance(nodes[at],nodes[next])>d[at]+1e-7)return false
+        if(roads.exits[at].length>2||dir!==aim)
+          dir=toScreen(nodes[next].x-nodes[at].x,nodes[next].y-nodes[at].y)
+        prev=at;at=next
+      }
+      return true
+    }
+    // Retain the usual run-up on long, uninterrupted stretches.
+    const {a,b}=crown,length=distance(nodes[a],nodes[b])
+    const runUp=Math.min(d[a],d[b])>=26?26:24
+    for(const gap of [runUp,16]){
+      const spots:{p:Track;penalty:number}[]=[]
+      if(d[a]>=gap)spots.push({p:roads.point(a,b,(d[a]-gap)/length),penalty:0})
+      if(d[b]>=gap)spots.push({p:roads.point(b,a,(d[b]-gap)/length),penalty:0})
+      for(const e of edges){
+        if(e.a===a&&e.b===b||d[e.a]>=gap&&d[e.b]>=gap)continue
+        const len=distance(nodes[e.a],nodes[e.b])
+        const penalty=name&&e.name!==name?2:0
+        for(const i of [e.a,e.b]){
+          const j=i===e.a?e.b:e.a,t=gap-d[i]
+          if(t>0&&t<=len&&d[j]+len-t>=gap-1e-7)
+            spots.push({p:roads.point(j,i,1-t/len),penalty})
+        }
+      }
+      // Opposite approaches make a straight run towards the crown natural.
+      for(const spot of spots)if(!easyApproach(spot.p))spot.penalty+=8
+      for(let i=0;i<spots.length;i++)for(let j=i+1;j<spots.length;j++){
+        const first=spots[i].p,second=spots[j].p
+        const apart=distance(first,second)
+        if(apart<gap)continue
+        const score=cost+spots[i].penalty+spots[j].penalty+(2*gap-apart)*.55+(runUp-gap)*.25
+        if(!best||score<best.cost)best={crown,first,second,cost:score}
+      }
+    }
+  }
+  if(best)return best
+  // Very small networks may have no two positions 16 m from a shared point.
+  const length=({a,b}:Track)=>distance(nodes[a],nodes[b])
+  const {a,b}=candidates.map(c=>c.crown).reduce((u,v)=>length(u)>length(v)?u:v)
+  return {crown:roads.point(a,b,.5),first:roads.point(a,b,.04),second:roads.point(b,a,.04)}
+}
 
 export class Chase {
   roads:Roads
@@ -33,17 +106,9 @@ export class Chase {
     this.roads=new Roads(town)
     this.speed=17*Math.min(1.8,Math.max(.9,town.radius/225))
     this.tie=this.rand()<.5?0:1
-    // A straight stretch near the search point, with identical distances to the prize.
-    const start=town.edges.map(({a,b,width,name})=>{
-      const mid=this.roads.point(a,b,.5), length=distance(town.nodes[a],town.nodes[b])
-      const narrow=Math.max(0,5-(width||5))*9
-      const end=this.roads.exits[a].length===1||this.roads.exits[b].length===1
-      const cost=distance(mid,origin)+Math.max(0,35-length)*5+narrow+(name?0:12)+(end?24:0)
-      return {mid,length,cost}
-    }).sort((a,b)=>a.cost-b.cost)[0]
-    this.crown=start.mid
-    const {a,b}=start.mid,t=Math.max(.04,.5-26/start.length)
-    this.girls=[girl(this.roads.point(a,b,t),'curl'),girl(this.roads.point(b,a,t),'bob')]
+    const start=startingLine(this.roads)
+    this.crown=start.crown
+    this.girls=[girl(start.first,'curl'),girl(start.second,'bob')]
     for(const p of this.girls)this.street(p)
     for(let i=0;i<others.length;i++)this.pieces.push(mover(this.spawn(i),others[i]))
     this.hunt()
@@ -89,13 +154,18 @@ export class Chase {
     }
     if(!Number.isFinite(m.x)||!Number.isFinite(m.y)||Math.hypot(m.x,m.y)>5000)return
     if(m.type==='go'){
-      this.follow(p,this.roads.nearest(m))
+      // Tap destinations are already map coordinates in either camera.
+      if(typeof m.north==='boolean')p.north=m.north
+      // Rounded display coordinates can sit closer to a bridge overhead.
+      this.follow(p,this.holder<0&&distance(m,this.crown)<.01?this.crown:this.roads.nearest(m))
     }else if(m.type==='turn'){
       const r=Math.hypot(m.x,m.y)
       if(r<.01)return
+      // Runners can be using different cameras, even in the same match.
+      p.north=m.north===true
       p.intent={x:m.x/r,y:m.y/r};p.until=this.time+2.6
       const a=this.roads.nodes[p.a],b=this.roads.nodes[p.b]
-      const v=toScreen(b.x-a.x,b.y-a.y)
+      const v=toScreen(b.x-a.x,b.y-a.y,p.north)
       const dot=(p.intent.x*v.x+p.intent.y*v.y)/Math.hypot(v.x,v.y)
       if(dot<(p.moving?-.72:0))swap(p)
       p.path=[];p.moving=true
@@ -123,8 +193,8 @@ export class Chase {
       let next=p.path.shift()
       if(next===undefined){
         if(player){
-          const dir=p.intent&&p.until>=this.time?p.intent:toScreen(b.x-a.x,b.y-a.y)
-          next=this.roads.turn(p.b,p.a,dir)
+          const dir=p.intent&&p.until>=this.time?p.intent:toScreen(b.x-a.x,b.y-a.y,p.north)
+          next=this.roads.turn(p.b,p.a,dir,p.north)
           if(exits[p.b].length>2)p.intent=undefined
         }else{
           const choices=exits[p.b].filter(e=>e.to!==p.a)

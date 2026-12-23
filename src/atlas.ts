@@ -23,14 +23,13 @@ export function coveredRoutes(ctx:Pen,town:Town,project:Project,scale:number,roo
 
 // This layer is orthographic, north up and at the same horizontal and
 // vertical scale. Use the very same local coordinates as the chase.
-export function plan(ctx:Pen,town:Town,project:Project,scale:number){
+export function plan(ctx:Pen,town:Town,project:Project,scale:number,routes=true){
   const o=project({x:0,y:0}),r=town.radius
   ctx.save()
   ctx.translate(o.x,o.y);ctx.scale(scale,scale)
-  ctx.beginPath();ctx.roundRect(-r,-r,r*2,r*2,6)
+  ctx.beginPath();ctx.rect(-r,-r,r*2,r*2)
   ctx.fillStyle='#ede8d9'
-  ctx.shadowColor='#21658e70';ctx.shadowOffsetY=6;ctx.shadowBlur=22
-  ctx.fill();ctx.shadowColor='transparent';ctx.clip()
+  ctx.fill();ctx.clip()
   function ring(points:Point[]){
     for(const [i,p] of points.entries()){
       if(i===0)ctx.moveTo(p.x,p.y)
@@ -47,26 +46,21 @@ export function plan(ctx:Pen,town:Town,project:Project,scale:number){
     ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y)
     ctx.lineWidth=width;ctx.strokeStyle=col;ctx.stroke()
   }
-  for(const e of town.context||[])line(e.a,e.b,e.width,'#afb9c5')
-  for(const pad of [1.4,0])for(const e of town.edges){
+  for(const e of town.context||[])line(e.a,e.b,e.width,'#fffef9')
+  for(const e of town.edges){
     const road=e.kind==='road'
-    line(town.nodes[e.a],town.nodes[e.b],(e.width||(road?6:2.4))+pad,pad?'#fffdf4':road?'#ffa975':'#ffc38e')
+    line(town.nodes[e.a],town.nodes[e.b],e.width||(road?6:2.4),road?'#fffef9':'#fff9ec')
   }
-  // Detail the individual sections of a roof even when several are stacked.
-  const roofs=new Path2D()
   for(const [i,outer] of town.buildings.entries()){
     const info=town.buildingInfo?.[i]
     ctx.beginPath();ring(outer)
     for(const h of info?.holes||[])ring(h)
-    for(const face of [outer,...(info?.holes||[])]){
-      for(const [j,p] of face.entries())j?roofs.lineTo(p.x,p.y):roofs.moveTo(p.x,p.y)
-      roofs.closePath()
-    }
-    ctx.fillStyle=(info?.height||5)>15?'#c5afaa':'#dbcac2'
+    ctx.fillStyle='#ded7d0'
     ctx.fill('evenodd')
     ctx.lineWidth=Math.min(.42,.84/scale);ctx.strokeStyle='#9d8983';ctx.stroke()
   }
-  coveredRoutes(ctx,town,p=>p,1,roofs)
+  if(routes)for(const e of town.edges)
+    line(town.nodes[e.a],town.nodes[e.b],Math.max(1.5/scale,e.kind==='path'?1.2:1.85),'#f4a426')
   ctx.restore()
 }
 
@@ -87,7 +81,7 @@ export class Atlas {
     for(const c of this.candidates)c.weight=c.length+Math.min(180,totals.get(c.name)!)*.5+c.width*17
     this.candidates.sort((a,b)=>b.weight-a.weight)
   }
-  annotate(ctx:Pen,project:Project,scale:number,w:number,h:number,mode:'preview'|'race'|'plan'|'model',occupied:Box[]=[]){
+  annotate(ctx:Pen,project:Project,scale:number,w:number,h:number,mode:'preview'|'race'|'plan'|'model',occupied:Box[]=[],mapped=false,pin?:Point){
     const preview=mode==='preview',race=mode==='race',flat=mode==='plan'
     const used=new Set<string>()
     const small=Math.min(w,h)<510
@@ -101,10 +95,10 @@ export class Atlas {
       return false
     }
     ctx.save()
-    const centre=origin
+    const centre=pin||origin
     if(!race)occupied.push({x:centre.x,y:centre.y-16,w:14,h:19})
     ctx.textBaseline='middle';ctx.textAlign='center';ctx.lineJoin='round'
-    if(!race){
+    if(!race&&!mapped){
       if(!preview)occupied.push({x:w-35,y:h-119,w:38,h:114})
       const size=small?11.5:preview?12:14
       ctx.font='900 '+size+'px Nunito, sans-serif'
@@ -133,7 +127,7 @@ export class Atlas {
     const size=preview?(small?10.8:12):race?Math.min(13,Math.max(10,scale*2.4)):small?12:13.5
     ctx.font='900 '+size+'px Nunito, sans-serif'
     let count=0
-    for(const c of this.candidates){
+    if(!mapped)for(const c of this.candidates){
       if(used.has(c.name)||c.length<4)continue
       const a=project(c.a),b=project(c.b)
       const x=(a.x+b.x)/2,y=(a.y+b.y)/2
@@ -152,7 +146,13 @@ export class Atlas {
       used.add(c.name)
       if(++count>=(race?(small?3:7):preview?(small?3:8):42))break
     }
-    if(!race){
+    if(race){
+      const {x,y}=centre
+      if(!collision(x,y,5,5)){
+        ctx.beginPath();ctx.arc(x,y,5,0,Math.PI*2)
+        ctx.fillStyle='#fb496b';ctx.fill();ctx.strokeStyle='white';ctx.lineWidth=2;ctx.stroke()
+      }
+    }else{
       const {x,y}=centre
       ctx.strokeStyle=ink;ctx.fillStyle='#fb496b';ctx.lineWidth=2.2
       ctx.beginPath();ctx.arc(x,y-20,11,Math.PI*.81,Math.PI*2.19);ctx.lineTo(x,y);ctx.closePath();ctx.fill();ctx.stroke()

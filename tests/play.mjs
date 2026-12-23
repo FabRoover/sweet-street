@@ -41,6 +41,77 @@ function encounter(game, kind) {
   return piece
 }
 
+test('a pin beside a winding street starts both runners equally close across short segments', () => {
+  const town = {
+    ...junction,
+    nodes: [
+      {x:-100,y:6}, {x:-11,y:6}, {x:-4,y:4}, {x:4,y:4}, {x:11,y:5}, {x:160,y:5},
+      {x:-100,y:-1}, {x:160,y:-1},
+    ],
+    edges: [
+      ...[0,1,2,3,4].map(a => ({a,b:a+1,name:'Market Lane',width:6})),
+      {a:0,b:6}, {a:6,b:7,width:2}, {a:7,b:5},
+    ],
+  }
+  const times = []
+  for (const seat of [0,1]) for (const type of ['go','turn']) {
+    const game = new Chase(town, seeded(7))
+    game.time = 0
+    for (const p of game.pieces) p.rest = DURATION + 10
+    const p = game.girls[seat], crown = game.crown
+    near(crown.x, 0)
+    near(crown.y, 4)
+    assert.equal(p.street, 'Market Lane')
+    assert.ok(game.roads.within(p, crown, 24.0001))
+    assert.ok(!game.roads.within(p, crown, 23.9999))
+    const aim = type === 'go' ? game.frame().crown : toScreen(crown.x-p.x, crown.y-p.y)
+    game.input(seat, {type, ...aim})
+    while (game.time < 1.5 && game.holder < 0) step(game)
+    assert.equal(game.holder, seat)
+    times.push(game.time)
+  }
+  assert.equal(new Set(times).size, 1)
+})
+
+test('an off-centre address on a long road keeps the crown by the pin', () => {
+  const town = {...junction,nodes:[{x:-180,y:3},{x:46,y:3}],edges:[{a:0,b:1,name:'High Street'}]}
+  const game = new Chase(town,seeded(7))
+  near(game.crown.x,0)
+  near(game.crown.y,3)
+  near(distance(game.girls[0],game.crown),distance(game.girls[1],game.crown))
+})
+
+test('two runners can steer right at the same fork with different cameras', () => {
+  const fork = {
+    ...junction, nodes: [...junction.nodes, {x:150,y:-45}],
+    edges: [...junction.edges, {a:1,b:5,name:'Diagonal'}],
+  }
+  const game = new Chase(fork,seeded(7))
+  game.time = 0
+  for (const p of game.pieces) p.rest = DURATION + 10
+  for (const p of game.girls) Object.assign(p,game.roads.point(0,1,.98))
+  game.input(0,{type:'turn',x:1,y:0,north:true})
+  game.input(1,{type:'turn',x:1,y:0})
+  step(game,12)
+  assert.deepEqual(game.girls.map(p=>p.street),['East','Diagonal'])
+  // Taps give a world destination, so the two cameras agree on that target.
+  for (const i of [0,1]) game.input(i,{type:'go',x:60,y:-30,north:i===0})
+  step(game,24)
+  assert.deepEqual(game.girls.map(p=>p.street),['North','North'])
+})
+
+test('north-up reversals use map bearings and switching back restores isometric steering', () => {
+  const game = fixture()
+  const p = game.girls[0]
+  p.moving = true
+  game.input(0,{type:'turn',x:-1,y:.9,north:true})
+  assert.equal(p.b,0)
+  game.input(0,{type:'turn',x:1,y:0,north:true})
+  assert.equal(p.b,1)
+  game.input(0,{type:'turn',x:-1,y:.9})
+  assert.equal(p.b,1)
+})
+
 test('countdown freezes actors but accepts steering, then awards only crown time and stops at 90 s', () => {
   const game = fixture()
   game.time = -COUNTDOWN

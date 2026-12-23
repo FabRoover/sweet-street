@@ -39,7 +39,7 @@
   </section>
   <button id="join" class="action ice"><svg><use href="#pad"/></svg> Join with a code</button>
 </main>
-<div id="world" hidden><canvas id="town"></canvas><canvas id="overlay"></canvas></div>
+<div id="world" hidden><div id="baseMap" aria-hidden="true"></div><canvas id="town"></canvas><canvas id="overlay"></canvas></div>
 <button class="mapButton" id="explore" hidden><svg><use href="#mapIcon"/></svg>Explore map</button>
 <section id="atlas" hidden aria-label="Explore the neighbourhood">
   <button class="mapButton gold" id="backToBoard"><svg><use href="#arrow"/></svg>Back</button>
@@ -52,7 +52,13 @@
     <button class="round" id="outward" aria-label="Zoom out">−</button>
     <button class="round" id="recenter" aria-label="Recenter map"><svg><use href="#targetIcon"/></svg></button>
   </div>
-  <div id="key"><span class="swatch"></span>Race routes <span class="swatch extra"></span>Other streets</div>
+  <div id="mapActions">
+    <button id="key" aria-pressed="true"><span class="swatch"></span><span id="routeLabel">Hide race routes</span></button>
+    <button id="movePin"><svg><use href="#pin"/></svg>Move pin</button>
+    <button id="cancelPin" hidden>Cancel</button>
+    <button id="setPin" hidden>Use this pin <svg><use href="#check"/></svg></button>
+  </div>
+  <div id="pinTip" hidden>Tap a spot or drag the map</div>
 </section>
 <div id="game-engine" aria-hidden="true"></div>
 <div id="tools">
@@ -74,7 +80,7 @@
   <p id="opponent" aria-live="polite">The computer plays Pip in solo mode.</p>
   <button class="action gold" id="solo"><svg><use href="#pad"/></svg>Play solo</button>
   <button class="action ice" id="create"><svg><use href="#users"/></svg>Invite a friend</button>
-  <p class="privacy">Invited friends can see this map and its centre.</p>
+  <p class="privacy">Invited friends see the map and its exact centre.</p>
   <button class="text" id="change">Choose another place</button>
 </section>
 <section class="card side" id="waiting" hidden>
@@ -106,6 +112,7 @@
     <div id="p1" class="score blue"><img src="./icons/bob.png" alt=""><div><small>Pip</small><b>0.0s</b></div></div>
   </div>
   <button id="objective" title="Run towards the crown"></button>
+  <button id="angle" aria-label="Switch to 3D">3D</button>
   <div id="street"></div>
   <div id="count"></div>
   <div id="banner" aria-live="polite"></div>
@@ -129,11 +136,12 @@
     <p><img src="./icons/choco.png" alt="">Angry sweets stun you and knock the crown loose.</p>
     <p><img src="./icons/apple.png" alt="">Catch fruit for four seconds of speed.</p>
     <p><img src="./icons/broccoli.png" alt="">Eat a vegetable to block one sweet.</p>
+    <p><svg><use href="#mapIcon"/></svg>Follow the orange lines. Tap 3D or Map to change your view. Before you play, use Explore map to move the pin.</p>
     <p><svg><use href="#bolt"/></svg>Tap a street, swipe or use the arrows or WASD. Tap the goal under the timer to run towards the crown. Dash with the button or Space.</p>
     <button class="action gold dismiss">Got it!</button>
   </section>
   <section id="about" hidden>
-    <p>Your search goes to <a href="https://photon.komoot.io/" target="_blank">Photon</a>. The game server uses the location you choose to get map tiles from OpenFreeMap. The invitation has a room code and no address.</p>
+    <p>Searches go to <a href="https://photon.komoot.io/" target="_blank">Photon</a>. The game server and your browser load map tiles from OpenFreeMap. The invitation contains a room code. Both players receive the exact map centre.</p>
     <p>Street shapes and names can reveal the area to your friend. Use a public landmark if you prefer.</p>
     <p>Streets, building outlines and landmarks use OpenStreetMap data. Road widths, heights and architectural details are approximate. Buildings lower during a race so you can see the runners.</p>
     <p>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap contributors</a> · <a href="https://openmaptiles.org/" target="_blank">OpenMapTiles</a> · <a href="https://openfreemap.org/" target="_blank">OpenFreeMap</a></p>

@@ -89,14 +89,14 @@ export class Roads {
     }
     return result
   }
-  turn(at:number,prev:number,dir:Point){
+  turn(at:number,prev:number,dir:Point,north=false){
     const exits=this.exits[at]
     if(exits.length===1)return prev
     let best=-Infinity, target=prev
     for(const e of exits){
       if(e.to===prev)continue
       const p=this.nodes[e.to],q=this.nodes[at]
-      const v=toScreen(p.x-q.x,p.y-q.y)
+      const v=toScreen(p.x-q.x,p.y-q.y,north)
       const affinity=(dir.x*v.x+dir.y*v.y)/Math.hypot(v.x,v.y)
       if(affinity>best){best=affinity;target=e.to}
     }
