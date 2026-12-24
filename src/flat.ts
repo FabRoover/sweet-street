@@ -1,5 +1,6 @@
 import type { Point, Town } from '../shared/types'
 import { planting } from './planting'
+import { laneBorder, laneWidth, streetLayout } from './streets'
 import type { Frame } from '../shared/play'
 import type { Kind } from './figures'
 import { defaultLook, seatColors, type Look } from '../shared/look'
@@ -81,7 +82,7 @@ function lanes(town: Town): Lanes {
   const paths: Lanes = new Map()
   for (const e of town.edges) {
     const u = town.nodes[e.a], v = town.nodes[e.b]
-    const width = Math.min(10.2, Math.max(5.7, (e.width || 4) + 2.25))
+    const width = laneWidth(e.width)
     let path = paths.get(width)
     if (!path) { path = new Path2D(); paths.set(width, path) }
     path.moveTo(u.x, u.y); path.lineTo(v.x, v.y)
@@ -102,7 +103,7 @@ function groundPlane(ctx: Brush, town: Town, project: Project) {
 // Use the same widths through arcades and on streets, keeping intersections
 // continuous by painting every outer edge before filling in the centres.
 function paintLanes(ctx: Brush, paths: Lanes) {
-  for (const [padding, colour] of [[1.6, '#fff4c8'], [.85, '#df773c'], [0, '#ffc14f']] as const) {
+  for (const [padding, colour] of [[laneBorder, '#fff4c8'], [.85, '#df773c'], [0, '#ffc14f']] as const) {
     ctx.strokeStyle = colour
     for (const [width, path] of paths) {
       ctx.lineWidth = width + padding
@@ -746,7 +747,7 @@ function icon(ctx: Brush, kind: Kind, x: number, y: number, size: number) {
 export function drawFlat(ctx: Brush, town: Town, frame: Frame | undefined, project: Project, scale: number,
   hideCrown = false, looks?: Look[], actorZoom = 1): void {
   ctx.save()
-  landscape(ctx, town, frame, project, scale, actorZoom)
+  landscape(ctx, streetLayout(town), frame, project, scale, actorZoom)
   ctx.restore()
   if (!frame) return
   for(const q of frame.doubles??[]){

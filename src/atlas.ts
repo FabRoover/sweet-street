@@ -3,6 +3,7 @@ import {deadEnds, type DeadEnd} from '../shared/dead-ends'
 import {architecture,landmarkHeight} from './architecture'
 import {distance} from '../shared/roads'
 import {sightlines} from './sightlines'
+import {laneWidth} from './streets'
 
 type Pen=CanvasRenderingContext2D
 type Project=(p:Point,h?:number)=>Point
@@ -46,7 +47,7 @@ export class Atlas {
     for(const {from,point:p,direction:d,width} of this.signs){
       if(!race&&this.covered(p,false))continue
       const a=project(p)
-      const verge=Math.max(2.8,Math.min(5.1,(width+2.25)*.5))
+      const verge=laneWidth(width)*.5
       const side=project({x:p.x+d.y*verge,y:p.y-d.x*verge})
       const away=side.y<a.y?1:-1
       // Choose a side away from the junction so adjacent warnings remain distinct.

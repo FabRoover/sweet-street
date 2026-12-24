@@ -14,6 +14,8 @@ import {music,routeMusic} from './music'
 import {gameMode,type GameMode} from '../shared/play'
 import type {Finish} from '../shared/reel'
 import {Replay} from './replay'
+import {Finale} from './finale'
+import {recap} from '../shared/recap'
 import {antics,comment,effectVolume,loadVoice,quiet,resetVoice,silence} from './commentary'
 import {games,explain,roomRules,specials,chooseMode,extraMessage} from './modes'
 import {cleanLook,defaultLook,seatColors,lookKey,presetIndex,type Look} from '../shared/look'
@@ -49,12 +51,13 @@ let dashed=false,landing=-1
 let raceSpeed=DEFAULT_PACE
 let game:GameMode='classic'
 let replay:Replay|undefined
+let finale:Finale|undefined
 let lastFinish:Finish|undefined
 for(const b of document.querySelectorAll<HTMLButtonElement>('#games [data-game]')){
   b.onclick=()=>{
     game=gameMode(b.dataset.game)
     refreshSetup()
-    if(game!=='classic')loadVoice(engine)
+    loadVoice(engine)
     fx('pickup')
   }
 }
@@ -216,6 +219,7 @@ function mode(next:Mode){
   close()
 }
 function leave(){
+  finale?.stop();finale=undefined
   replay?.stop();replay=undefined;lastFinish=undefined;quiet()
   session++;abort?.abort()
   const old=room;room=undefined
@@ -573,7 +577,7 @@ function lobby(m:Lobby){
   if(state!=='waiting')return
   if(m.mode){
     game=gameMode(m.mode)
-    if(game!=='classic')loadVoice(engine)
+    loadVoice(engine)
   }
   title('roomGame',games[game]+(game==='apocalypse'?' · Co-op':''))
   title('roomRules',roomRules[game])
@@ -667,9 +671,10 @@ async function connect(code?:string){
   }
 }
 function begin(f:Frame){
+  finale?.stop();finale=undefined
   replay?.stop();replay=undefined;lastFinish=undefined
   game=gameMode(f.mode);resetVoice()
-  if(game!=='classic')loadVoice(engine)
+  loadVoice(engine)
   document.body.dataset.game=game
   document.body.dataset.replay='false'
   dashed=false;landing=-1;posted=undefined;ticket=''
@@ -762,17 +767,28 @@ el('sendScore').onsubmit=async e=>{
   }
 }
 function watch(){
-  if(replay||state!=='result'||!view||!lastFinish?.reel?.frames.length)return
+  if(finale||replay||state!=='result'||!view||!lastFinish?.reel?.frames.length)return
   close()
   replay=new Replay(lastFinish.reel,view,labels)
 }
 function endReplay(){
   if(!replay)return
   replay.stop();replay=undefined
+  revealResults()
+}
+function endFinale(skip=false){
+  if(!finale)return
+  const auto=finale.auto&&!skip&&!matchMedia('(prefers-reduced-motion: reduce)').matches
+  finale.stop();finale=undefined
+  if(auto)watch()
+  if(!replay)revealResults()
+}
+function revealResults(){
   show('veil');el('pinBoard').inert=true;modal='result'
   document.querySelector<HTMLElement>('.popup')!.scrollTop=0
   ;(document.activeElement as HTMLElement)?.blur()
 }
+btn('finishSkip').onclick=()=>endFinale(true)
 btn('skipReel').onclick=endReplay
 btn('watchReel').onclick=watch
 function finish(f:Finish){
@@ -780,8 +796,8 @@ function finish(f:Finish){
   lastFinish=f
   ticket=f.ticket||''
   current=f;keys.clear();mode('result')
-  const scores=f.players.map(g=>Math.round(g.score*100)),best=Math.max(...scores)
-  const winners=scores.map((t,i)=>t===best?i:-1).filter(i=>i>=0)
+  const result=recap(f)
+  const {scores,best,winners}=result
   const coop=f.team
   const won=coop?coop.lives>0:winners.includes(seat)
   const heading=coop?(won?'Town saved!':'Out of hearts!'):winners.length>1?'It’s a tie!':won?'You won!':labels[winners[0]]+' wins!'
@@ -815,8 +831,9 @@ function finish(f:Finish){
     'Optional · Share '+(coop?'the team score':'your score')+' publicly as '+labels[seat]+(coop?' with '+names[1-seat]+' (CPU)':'')+'.')
   show('leaveRoom',!solo)
   btn('again').disabled=false;title('again','Race again')
-  if(f.reel&&!matchMedia('(prefers-reduced-motion: reduce)').matches)watch()
-  fx(won?'win':'loss')
+  const auto=!!f.reel?.frames.length&&!matchMedia('(prefers-reduced-motion: reduce)').matches
+  show('veil',false)
+  finale=new Finale(result,labels,faces,games[game],auto)
 }
 function event(e:Notice,f:Frame){
   if(e.id<=notice)return
@@ -996,6 +1013,7 @@ window.addEventListener('keydown',e=>{
     e.preventDefault();return
   }
   if(e.code==='Escape'&&!e.repeat){
+    if(finale){endFinale(true);return}
     if(replay){endReplay();return}
     if(modal&&!el('close').hidden)dismiss()
     else if(state==='pin'&&!modal)btn('closeMap').click()
@@ -1082,17 +1100,17 @@ class Street extends Phaser.Scene{
   create(){
     engine=this
     if('context' in this.sound)routeMusic(this.sound.context)
-    if(game!=='classic')loadVoice(this)
+    loadVoice(this)
   }
   update(t:number,ms:number){
+    if(finale){if(finale.draw())endFinale();return}
     if(replay){if(replay.draw(ms))endReplay();return}
     if(state==='play'&&keys.size&&performance.now()>=turnAt)steer()
     if(solo&&state==='play'&&!modal&&!document.hidden){
       const f=solo.advance(ms)
       if(f){
         current=f;hud(f)
-        // finish() can switch to a highlight from much earlier in the race.
-        // Don't feed the last race frame into its newly reset camera.
+        // Let the finish sequence take over the screen and camera.
         if(f.done||f.time>=DURATION){finish(f);return}
       }
     }

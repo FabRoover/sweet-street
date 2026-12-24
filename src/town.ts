@@ -6,6 +6,7 @@ export { updateOcclusion } from './occlusion'
 import { buildings } from './buildings'
 import { tree, shrub } from './town-details'
 import { planting } from './planting'
+import { laneBorder, laneWidth, streetLayout } from './streets'
 
 function polygon(f:Frame, ring:Point[], ink:number, y:number,holes:Point[][]=[]) {
   if (ring.length<3) return
@@ -22,7 +23,7 @@ function lanes(ground:Frame,town:Town) {
   const paths=town.edges.map(e=>{
     const a=town.nodes[e.a],b=town.nodes[e.b],dx=b.x-a.x,dz=b.y-a.y
     const len=Math.hypot(dx,dz)||.001
-    const width=Math.min(10.2,Math.max(5.7,(e.width||4)+2.25))
+    const width=laneWidth(e.width)
     joints[e.a]=Math.max(joints[e.a],width)
     joints[e.b]=Math.max(joints[e.b],width)
     return {a,b,len,width,c:dx/len,s:dz/len}
@@ -38,7 +39,7 @@ function lanes(ground:Frame,town:Town) {
       if(joints[i])ground.disk(color,p.x,y,p.y,(joints[i]+pad)*.5)
     }
   }
-  layer(0xfff4c8,.105,1.6)
+  layer(0xfff4c8,.105,laneBorder)
   layer(0xdf773c,.135,.85)
   layer(0xffc14f,.16,0)
   return paths
@@ -108,6 +109,7 @@ function trim(p:number[]|Float32Array,r:number) {
 }
 
 export function makeTownView(town:Town):T.Group {
+  town=streetLayout(town)
   const world=new District(), ground=world.ground, r=town.radius
   const aerial=town.scenery
   ground.floor(aerial?.sources.some(s=>s!=='ea')?0xead9bf:0xbad9ad,0,0,0,2*r,2*r)

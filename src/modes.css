@@ -56,19 +56,30 @@ body[data-game=apocalypse] #jumpTrack i{background:#70ffd9}
 #eventFlag b{font:400 1.2em/1.15 var(--head);color:#fff184}
 #eventFlag span{font-size:.89em}
 #eventFlag.warning{background:#a61255;outline:2px solid var(--yellow)}
-#reel{position:absolute;z-index:5;inset:0;background:linear-gradient(180deg,#1d0d5670,transparent 21%,transparent 67%,#160740aa);pointer-events:none}
+#reel{position:absolute;z-index:5;inset:0;background:linear-gradient(180deg,#160841a8,transparent 24%,transparent 66%,#18073eaa);
+  box-shadow:inset 0 0 0 4px #391163,inset 0 0 0 7px #ffcf45;pointer-events:none}
+#reel:before,#reel:after{content:'';position:absolute;top:0;bottom:0;width:clamp(10px,2.45vmin,19px);box-sizing:border-box;
+  background:repeating-linear-gradient(transparent 0 6px,#f7e9ff 6px 16px,transparent 16px 22px) center/48% 100% no-repeat,#27134d}
+#reel:after{right:0}
+#reel:before{left:0}
 #reelTop,#skipReel,#reelCaption{position:absolute;font:400 clamp(16px,2.6vmin,23px) var(--head)}
-#reelTop{display:flex;gap:.44em;align-items:center;top:var(--safe);left:var(--edge);padding:.53em .85em;background:#2c1358ed;border-radius:2em}
-#reelTop span{color:#ffee7c}
-#reelTop i{width:.63em;height:.63em;background:#ff4178;border-radius:50%;box-shadow:0 0 0 .2em #ff5c8e4a}
-#skipReel{top:var(--safe);right:max(var(--edge),env(safe-area-inset-right));pointer-events:auto}
+#reelTop{display:flex;gap:.27em;align-items:center;top:var(--safe);left:max(5vmin,env(safe-area-inset-left));padding:.28em .43em;
+  background:linear-gradient(#ff567e,#d91355);border:.11em solid #2b0c46;box-shadow:inset 0 .11em #ff9ba7,0 .13em #2b0c46;
+  font-size:clamp(22px,min(6.9vw,7.1vh),46px);letter-spacing:.025em;transform:skew(-7deg);text-shadow:0 .085em #96194a;border-radius:.42em}
+#reelTop svg{fill:#fff576;stroke:none;filter:drop-shadow(0 .07em #9b1746)}
+#reelTop span{color:#fff089;background:#380f48;font-size:.67em;letter-spacing:0;padding:.16em .25em;line-height:1;border-radius:.26em;text-shadow:none}
+#skipReel{top:var(--safe);right:max(5vmin,env(safe-area-inset-right));pointer-events:auto;min-height:42px;font-size:clamp(16px,4.6vw,24px);padding-inline:.7em}
 #reelCaption{display:grid;gap:.27em;text-align:center;left:50%;bottom:max(11%,calc(32px + env(safe-area-inset-bottom)));transform:translateX(-50%);color:white;
   width:max-content;max-width:min(92%,620px);padding:.62em 1.25em .79em;background:linear-gradient(#623cbd,#341e75);border:.15em solid var(--ink);border-radius:1.3em;box-shadow:inset 0 .12em #ffffff65,0 .21em #281747;text-wrap:balance}
 #reelCaption b{color:#ffed7d;font:400 1.22em/1.08 var(--head);overflow-wrap:anywhere}
 #reelCaption span{font:900 .98em/1.14 Nunito}
-#reelCaption div{height:.21em;margin:.22em .52em 0;background:#22094d;border-radius:1em;overflow:hidden}
-#reelCaption i{display:block;transform-origin:left;height:100%;background:#74f8ed}
-body[data-replay=true] #tools{display:none}
+#reelCaption div{height:.34em;margin:.22em .52em 0;background:#22094d;border-radius:1em;overflow:hidden}
+#reelCaption i{display:block;transform-origin:left;height:100%;background:linear-gradient(90deg,#ff538a,#ffdc52)}
+body[data-replay=true] #attribution{z-index:6;left:50%;transform:translateX(-50%);white-space:nowrap;border-radius:8px 8px 0 0}
+@media(prefers-reduced-motion:no-preference){
+ #reelTop svg{animation:rewindTick .9s ease-in-out infinite}
+ @keyframes rewindTick{50%{transform:translateX(-.1em)}}
+}
 body[data-game=apocalypse] #resultCards .awardFace{width:2.85em}
 @media (min-width:660px) and (max-height:670px){
  .popup:has(#result:not([hidden])) #message:not(:empty){grid-column:1;grid-row:2;align-self:start;font-size:.88em;color:#fff2b2}
@@ -84,7 +95,8 @@ body[data-game=apocalypse] #resultCards .awardFace{width:2.85em}
 @media(max-height:620px) and (orientation:landscape){
  #roomGame{font-size:1em;padding:.15em .75em}
  #eventFlag{top:calc(var(--safe) + 82px);font-size:12px;padding:.32em .76em}
- #reelCaption{bottom:8%;font-size:15px}
+ #reelCaption{bottom:max(23px,calc(20px + env(safe-area-inset-bottom)));font-size:14px;padding-block:.45em;max-width:85%}
+ #skipReel{font-size:17px}
  #specials{flex-direction:row-reverse;align-self:flex-end;justify-content:flex-start;flex-wrap:wrap;width:155px}
  #specials div{font-size:11px}
 }

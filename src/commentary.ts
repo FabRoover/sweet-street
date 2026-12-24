@@ -1,11 +1,17 @@
 import type Phaser from 'phaser'
 import type {Frame,Notice} from '../shared/play'
 import {duckMusic} from './music'
+import {DURATION,JUMP_WARNING} from '../shared/play'
 
 // Each four-second slot contains one call and its own breath of silence.
 const calls=['go','','','chicken','toot','giant','slip','bubble','clones','vacuum',
   'smash','jump','duck','rain','frenzy','disco','jelly','tiny','team','heal','wave','replay','replay2','royal']
 const toggle=document.getElementById('talk') as HTMLInputElement
+const music=document.getElementById('music') as HTMLInputElement
+const extras=['photo','tie','bow','whistle','lastGasp','oneHeart','bananas','pudding','carrots','dentists',
+  'legs','target','springs','tuesday','bacon','loose','ten','glove','banana','rewind']
+let pressbox:Phaser.Sound.BaseSound|undefined
+let fanfare:Phaser.Sound.WebAudioSound|Phaser.Sound.HTML5AudioSound|undefined
 let voice:Phaser.Sound.BaseSound|undefined
 let effects:Phaser.Sound.BaseSound|undefined
 const noises=['panic','chicken','toot','slip','bubble','duck','jump','vacuum']
@@ -15,7 +21,7 @@ let off=false,loading=false,started=false,last=-10
 const heard=new Set<string>()
 try{toggle.checked=localStorage.getItem('street.talk')!=='off'}catch{}
 toggle.onchange=()=>{
-  if(!toggle.checked)quiet()
+  if(!toggle.checked)stopSpeaking()
   try{localStorage.setItem('street.talk',toggle.checked?'on':'off')}catch{}
 }
 export function loadVoice(scene?:Phaser.Scene){
@@ -24,8 +30,18 @@ export function loadVoice(scene?:Phaser.Scene){
   scene.load.once('filecomplete-audio-announcer',()=>{
     voice=scene.sound.add('announcer')
     calls.forEach((name,i)=>{if(name)voice!.addMarker({name,start:4*i,duration:3.8})})
-    voice.on('complete',()=>duckMusic(false))
+    voice.on('complete',restoreMusic)
   })
+  scene.load.once('filecomplete-audio-pressbox',()=>{
+    pressbox=scene.sound.add('pressbox')
+    extras.forEach((name,i)=>pressbox!.addMarker({name,start:4*i,duration:3.86}))
+    pressbox.on('complete',restoreMusic)
+  })
+  scene.load.once('filecomplete-audio-fanfare',()=>{
+    fanfare=scene.sound.add('fanfare') as typeof fanfare
+  })
+  scene.load.audio('pressbox','./pressbox.mp3')
+  scene.load.audio('fanfare','./fanfare.mp3')
   scene.load.audio('announcer','./commentator.mp3?v=2')
   scene.load.once('filecomplete-audio-mischief',()=>{
     effects=scene.sound.add('mischief')
@@ -34,7 +50,20 @@ export function loadVoice(scene?:Phaser.Scene){
   scene.load.audio('mischief','./mischief.mp3')
   scene.load.start()
 }
-export function quiet(){voice?.stop();effects?.stop();duckMusic(false)}
+const speaking=()=>voice?.isPlaying||pressbox?.isPlaying
+function restoreMusic(){
+  if(speaking())return
+  duckMusic(false)
+  if(fanfare?.isPlaying)fanfare.volume=.52
+}
+function stopSpeaking(){voice?.stop();pressbox?.stop();restoreMusic()}
+export function quiet(){fanfare?.stop();effects?.stop();stopSpeaking()}
+export function celebrate(){
+  if(!off&&!document.hidden&&music.checked)fanfare?.play({volume:.52})
+}
+export function verdict(cue:string){
+  if(speak(cue)&&fanfare?.isPlaying)fanfare.volume=.105
+}
 export function silence(mute:boolean){
   off=mute
   if(mute)quiet()
@@ -44,17 +73,18 @@ export function resetVoice(){
   quiet();last=-10;heard.clear();started=false;soundAt=-5;duckAt=-1
 }
 function speak(name:string){
-  if(!voice||off||!toggle.checked||document.hidden)return false
-  if(!voice.play(name,{volume:1}))return false
+  const mic=extras.includes(name)?pressbox:voice
+  if(!mic||off||!toggle.checked||document.hidden||speaking())return false
+  if(!mic.play(name,{volume:1}))return false
   duckMusic(true)
   return true
 }
 export function effectVolume(normal:number){
-  return voice?.isPlaying?normal*.25:normal
+  return speaking()?normal*.25:normal
 }
 export function describeReplay(which:number){
   quiet()
-  return speak(which%2?'replay':'replay2')
+  return speak(['replay','rewind','replay2'][which%3])
 }
 export function antics(f:Frame,seat:number,e?:Notice){
   if(!f.mode||f.mode==='classic'||!effects||off||document.hidden||f.time<0)return
@@ -73,19 +103,27 @@ export function antics(f:Frame,seat:number,e?:Notice){
   }
 }
 export function comment(f:Frame,e?:Notice){
-  if(!f.mode||f.mode==='classic'||f.time<0||f.done)return
+  if(f.time<0||f.done||f.time>=DURATION)return
   let cue=''
   if(!e){
-    if(!started&&f.time<3)cue=f.team?'team':'go'
+    if(!started&&f.time<3)cue=f.team?'team':f.mode==='chaos'?'go':'legs'
+    else if(f.time>=DURATION-10&&f.time<DURATION-9)cue='ten'
+    else if(f.landing&&f.jump<=JUMP_WARNING&&f.jump>JUMP_WARNING-.65)cue='target'
     else if(f.event&&f.time>=f.event.starts&&f.time<f.event.starts+1)cue=f.event.kind
     else if((f.royal??0)>=15&&(f.royal??0)<16)cue='royal'
-  }else if(e.what==='power'&&e.power!=='banana')cue=e.power||''
-  else if(['slip','smash','jump','heal','wave'].includes(e.what))cue=e.what
+  }else if(e.what==='power')cue=e.power||''
+  else if(e.what==='save'&&e.who===f.holder)cue='bacon'
+  else if(e.what==='drop'&&f.holder<0)cue='loose'
+  else if(e.what==='grab'&&e.who===f.holder)cue='glove'
+  else if(e.what==='smash')cue=heard.has('smash')?'tuesday':'smash'
+  else if(e.what==='jump')cue=heard.has('jump')?'springs':'jump'
+  else if(['slip','heal','wave'].includes(e.what))cue=e.what
   if(!cue||heard.has(cue))return
   // Leave space for a world event or the next wave. Avoid talking over every
   // pickup or repeating a line when two players trigger the same joke.
-  const priority=cue==='wave'||cue===f.event?.kind
+  const priority=cue==='wave'||cue===f.event?.kind||cue==='target'||cue==='ten'
   const untilNext=f.team?30-f.time%30:(f.event?.starts??Infinity)-f.time
-  if(f.time-last<(priority?4:8)||(!priority&&untilNext>0&&untilNext<4)||f.time>116)return
+  if(f.time-last<(priority?4:8)||(!priority&&untilNext>0&&untilNext<4)||
+    (!priority&&f.time>DURATION-14&&f.time<DURATION-10)||f.time>DURATION-4)return
   if(speak(cue)){last=f.time;heard.add(cue);started=true}
 }

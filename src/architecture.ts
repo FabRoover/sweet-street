@@ -1,7 +1,8 @@
 import type { Landmark, Point, Town } from '../shared/types'
-import { basis, siteOf, type Site } from '../shared/roof-basis'
+import { siteOf, type Site } from '../shared/roof-basis'
+import { roofAxis } from './streets'
 
-type Axis = ReturnType<typeof basis>
+type Axis = ReturnType<typeof roofAxis>
 type Form = 'flat'|'gabled'|'hipped'|'barrel'|'dome'|'pyramidal'
 type Style = 'standard'|'glass'|'church'|'civic'|'market'|'opera'|'vault'|'portico'
 export type Architecture = {
@@ -35,7 +36,7 @@ export function architecture(town:Town,index:number):Architecture {
   if(!cache){cache=[];profiles.set(town,cache)}
   if(cache[index])return cache[index]
   const ring=town.buildings[index],info=town.buildingInfo?.[index]??{}
-  const axis=basis(ring),length=axis.u1-axis.u0,width=axis.v1-axis.v0
+  const axis=roofAxis(ring),length=axis.u1-axis.u0,width=axis.v1-axis.v0
   const bottom=info.base||0,site=siteOf(town,info),kind=info.kind||''
   const survey=!site&&info.group==null&&!bottom?info.survey:undefined
   const raw=survey?.height||info.height||(info.levels?info.levels*3.3:2.5)

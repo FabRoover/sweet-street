@@ -47,7 +47,7 @@ export class Replay{
     this.length=Math.max(1.9,frames[frames.length-1].time-frames[0].time)
     document.body.dataset.replay='true'
     box.hidden=false
-    box.querySelector('#reelCaption b')!.textContent=names[focus]+' · Action replay'
+    box.querySelector('#reelCaption b')!.textContent=names[focus]+' · Slow motion'
     box.querySelector('#reelCaption span')!.textContent=(Math.round(at*10)%2?alternate[moment]:null)??cap[moment]??cap.start
     bar.style.transform='scaleX(0)'
     view.start(frames[0],focus)

@@ -32,6 +32,7 @@ for(const game of ['classic','chaos','apocalypse']){
       if(i%23===0)race.input({type:'dash'})
       if(game!=='classic' && i%3===0)race.input({type:'power'})
       const frame=race.advance(250)
+      if(frame&&frame.time<DURATION&&!frame.done)assert.equal(frame.reel,undefined)
       if(frame?.events.some(e=>e.what==='power'&&e.who===1))fired=true
     }
     const f=race.frame(),record=JSON.parse(JSON.stringify(race.recording))
@@ -41,6 +42,12 @@ for(const game of ['classic','chaos','apocalypse']){
     if(game!=='classic')assert.ok(record.moves.some(([,m])=>m.type==='power'))
     assert.deepEqual(record.paces,[[0,.8],[750,1.3],[1470,.7]])
     assert.equal(f.time,DURATION)
+    assert.notEqual(f.reel.moment,'start')
+    assert.ok(f.reel.frames.length>1&&f.reel.frames.length<=33)
+    assert.ok(f.reel.frames.some(frame=>frame.time===f.reel.at))
+    assert.ok(f.reel.frames.every(frame=>!frame.reel&&!frame.ticket))
+    assert.doesNotThrow(()=>JSON.stringify(f))
+    assert.equal(record.reel,undefined)
     if(game==='apocalypse'){
       assert.ok(f.players.every(p=>p.smashes>0))
       assert.equal(await replay(town,record),f.players[0].smashes+f.players[1].smashes)

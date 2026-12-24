@@ -34,7 +34,8 @@ export class SoloRace {
   }
   frame():Finish {
     const f:Finish=this.match.frame()
-    if(f.done)f.reel=this.director.clip
+    // Classic omits the optional done flag from its compact frames.
+    if(this.match.done)f.reel=this.director.clip
     return f
   }
   advance(ms:number) {
@@ -43,7 +44,7 @@ export class SoloRace {
     for(let i=0;i<steps&&!this.match.done;i++){
       this.run.step()
       this.tick++
-      if(this.match.mode!=='classic'&&(this.tick%4===0||this.match.done))this.director.capture(this.match.frame())
+      if(this.tick%4===0||this.match.done)this.director.capture(this.match.frame())
     }
     return this.frame()
   }

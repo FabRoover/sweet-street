@@ -2,27 +2,23 @@ import * as T from 'three'
 import {ANGLE,TILT,toScreen,type Frame} from '../shared/play'
 import type {Point} from '../shared/types'
 import {art,type Art} from './mayhem-art'
+import {pickupSize} from './pickups'
 export {powerColour,powerIcon} from './mayhem-art'
 export {drawWeather} from './mayhem-weather'
 
 type Brush=CanvasRenderingContext2D
 type Project=(p:Point,h?:number)=>Point
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
-const vertical=Math.cos(TILT), floor=Math.sin(TILT)
+const floor=Math.sin(TILT)
 const clamp=(x:number,a:number,b:number)=>Math.max(a,Math.min(b,x))
 type Paint=(kind:Art,p:Point,width:number,height?:number)=>void
 
-// A single placement function keeps hit regions consistent between WebGL,
-// Canvas and replay. Widths and elevations below are in metres.
+// Both renderers keep the pickup's shadow at street level. Its badge is
+// drawn once on the common overlay so no wall can slice through the icon.
 function street(f:Frame,scale:number,draw:Paint){
   const t=reduced.matches?0:f.time
-  const width=clamp(12.5*scale,53,75)/scale
-  for(const [i,p] of (f.powers??[]).entries()){
-    if(p.hidden)continue
-    const float=1.8*Math.sin(t*3.1+i)/scale
-    draw(p.kind,p,width,(width*.56+float)/vertical)
-    draw('shadow',p,width*.54)
-  }
+  const width=pickupSize(scale)/scale
+  for(const p of f.powers??[])if(!p.hidden)draw('shadow',p,width*.54)
   for(const p of f.peels??[]){
     const d=Math.max(24/scale,10)
     draw('peel',p,d,d*.33)
@@ -114,8 +110,8 @@ function texture(kind:Art){
   return {map,transparent:true,depthTest:true,depthWrite:false,alphaTest:.03}
 }
 type StreetArt={floor:T.Group;billboards:T.Group;bird?:ReturnType<typeof rubberDuck>}
-// Recycle nodes between races. Use the town's depth buffer so a building
-// occludes pickups and the duck just as it does sweets and vegetables.
+// Recycle nodes between races. Use the town's depth buffer for hazards
+// and shadows, just as for the moving sweets and vegetables.
 export function updateWorld(group:T.Group,f:Frame,scale:number){
   group.visible=!!f.mode&&f.mode!=='classic'
   if(!group.visible)return

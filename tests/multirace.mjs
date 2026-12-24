@@ -10,6 +10,7 @@ import { example } from '../build/server/maps.js'
 import { COUNTDOWN, DURATION, JUMP, dashDuration, dashDelay, names, playerCount } from '../build/shared/play.js'
 import { defaultLook } from '../build/shared/look.js'
 import { crownCue } from '../build/shared/cues.js'
+import { Director } from '../build/shared/reel.js'
 import { distance } from '../build/shared/roads.js'
 
 function isolated(board,count){
@@ -25,6 +26,30 @@ test('room sizes default to two, including invalid or non-numeric choices',()=>{
   assert.deepEqual(names,['Clara','Eloise','Pip','Sunny'])
   for(const v of [null,undefined,-1,1,3.5,5,'4',true,{}])assert.equal(playerCount(v),2)
   for(const n of [2,3,4])assert.equal(playerCount(n),n)
+})
+
+test('Classic highlights follow a crown jump into the next grab and prioritise a last-second pickup',()=>{
+  // Compact Classic frames omit mode, and each frame repeats recent notices.
+  const director=new Director(),events=[]
+  function capture(time,what,who){
+    if(what)events.push({id:events.length+1,what,who})
+    director.capture({time,events,players:[{},{}],holder:what==='grab'?who:-1})
+  }
+  capture(-1)
+  assert.equal(director.clip,undefined)
+  capture(.5,'grab',0)
+  capture(29.9)
+  capture(30,'jump',0)
+  capture(30.3,'grab',1)
+  for(let i=1;i<30;i++)capture(30.3+i/10)
+  const {frames,focus,at}=director.clip
+  assert.equal(at,30.3)
+  assert.equal(focus,1)
+  assert.deepEqual(frames.flatMap(f=>f.events.map(e=>e.what)),['jump','grab'])
+  assert.ok(frames.at(-1).time-at<=1.65)
+  capture(119.5,'grab',0)
+  assert.equal(director.clip.focus,0)
+  assert.equal(director.clip.at,119.5)
 })
 
 for(const count of [3,4]){
@@ -233,6 +258,9 @@ test('private 3- and 4-player rooms fill vacancies, wait for all runners and pre
       const {ticket:hostTicket,...end}=await until(()=>host.all.end?.[0],(DURATION+15)*1000)
       assert.equal(end.time,DURATION)
       assert.equal(end.players.length,count)
+      assert.notEqual(end.reel.moment,'start')
+      assert.ok(end.reel.frames.length>1&&end.reel.frames.length<=33)
+      assert.ok(end.reel.frames.every(f=>!f.reel&&!f.ticket))
       assert.equal(end.awards.length,count)
       assert.equal(new Set(end.awards.map(a=>a.title)).size,count)
       const tickets=new Set()
@@ -251,6 +279,7 @@ test('private 3- and 4-player rooms fill vacancies, wait for all runners and pre
       const next=await until(()=>host.all.start[1])
       assert.equal(next.time,-COUNTDOWN)
       assert.equal(next.awards,undefined)
+      assert.equal(next.reel,undefined)
       assert.deepEqual(next.players.map(p=>p.score),[0,0,0,0])
       assert.equal(host.lobby().speed,1.5)
       assert.deepEqual(host.lobby().nicknames,roster)

@@ -18,6 +18,7 @@ export class Director{
   }
   private notice(f:Frame,e:Notice){
     const shot=(moment:string,weight:number,focus=e.who)=>this.feature(f,focus,moment,weight)
+    const classic=!f.mode||f.mode==='classic'
     const giant=f.players[e.who].effects?.giant
     switch(e.what){
       case 'smash':
@@ -33,14 +34,19 @@ export class Director{
       case 'slip': shot('slip',96);break
       case 'splat':shot(f.event?.kind==='duck'?'duck':'splat',97);break
       case 'heal':shot('heal',63);break
-      case 'grab':shot('grab',f.time>115?98:62);break
+      case 'grab':{
+        // Prefer a grab that also shows the jump and the race to the landing.
+        const landed=classic&&this.recent.some(frame=>frame.events.some(event=>event.what==='jump'))
+        shot('grab',f.time>115?98:landed?83:62)
+        break
+      }
       case 'hit':shot('hit',20);break
       case 'drop':shot('drop',48);break
-      case 'save':shot('save',49);break
+      case 'save':shot('save',classic&&f.holder===e.who?78:49);break
     }
   }
   capture(f:Frame){
-    if(!f.mode||f.mode==='classic'||f.time<0)return
+    if(f.time<0)return
     const events=f.events.filter(e=>e.id>this.last)
     const frame={...f,events}
     this.recent.push(frame)

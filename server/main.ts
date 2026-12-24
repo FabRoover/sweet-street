@@ -40,8 +40,7 @@ class Match extends Room{
   private tickets:string[]=[]
   private result(client:Client){
     const seat=this.seats.get(client.sessionId)
-    if(seat!==undefined)client.send('end',{...this.match.frame(),ticket:this.tickets[seat],
-      ...(this.mode==='classic'?{}:{reel:this.director.clip})})
+    if(seat!==undefined)client.send('end',{...this.match.frame(),ticket:this.tickets[seat],reel:this.director.clip})
   }
   private phase:'waiting'|'live'|'finished'|'closed'='waiting'
   private idle=Date.now()

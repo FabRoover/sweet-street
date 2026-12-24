@@ -1,11 +1,13 @@
 import {TILT,toScreen} from '../shared/play'
 import type {Town,Point} from '../shared/types'
 import {architecture} from './architecture'
+import {streetLayout} from './streets'
 
 // The camera never rotates. Rasterise the projected building silhouettes once
 // per view height so street text and distant snacks don't sit on roofs. This
 // lookup runs identically on the WebGL and software renderers.
 export function sightlines(town:Town,racing:boolean){
+  town=streetLayout(town)
   const vertical=Math.cos(TILT)*(racing?.7:1)
   const dx=Math.ceil(town.radius*1.45)+2,dy=Math.ceil(dx*Math.sin(TILT))+2
   const canvas=document.createElement('canvas')

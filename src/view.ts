@@ -7,6 +7,7 @@ import { drawTarget, crownGuide, streetTarget, type Box } from './landing'
 import { makeFigure,disposeAvatar,type Kind } from './figures'
 import { active, dress, floatOf, guest, Parade, reducedMotion, royal, scaleOf } from './parade'
 import { drawWeather, powerColour, updateWorld } from './mayhem-world'
+import { drawPickups,pickupLayout,tappedPickup,type Pickup } from './pickups'
 import { drawFlat } from './flat'
 import { position } from '../shared/mercator'
 import { Atlas } from './atlas'
@@ -79,6 +80,7 @@ export class View{
   private looks=names.map((_,i)=>defaultLook(i))
   private runnerNames:readonly string[]=names
   private marker?:Point
+  private pickups:Pickup[]=[]
   private hud:Box[]=[]
   private hudState=-1
   private hudBottom=0
@@ -209,7 +211,7 @@ export class View{
     this.impacts=new Impacts()
     this.pulls=new Pulls(!!frame.mode&&frame.mode!=='classic')
     this.exploring=false
-    this.preview=false;this.dirty=true;this.seat=seat;this.marker=undefined
+    this.preview=false;this.dirty=true;this.seat=seat;this.marker=undefined;this.pickups=[]
     this.route=[];this.destination=undefined;this.particles=[];this.touched=false;this.pointer={x:0,y:0}
     const focus=frame.players[seat]
     const goal=this.follow(frame)
@@ -307,11 +309,7 @@ export class View{
     else if(!mini){
       const hits=[...(frame.holder<0&&!frame.team?[frame.crown]:[]),...frame.pieces.filter(f=>!f.hidden&&f.kind!=='choco'&&f.kind!=='candy')]
       const close=hits.find(h=>distance(tap,this.screen(h,5))<Math.max(18,this.scale*5))
-      const power=frame.powers?.find(b=>{
-        if(b.hidden)return false
-        const p=this.screen(b),size=Math.max(53,Math.min(75,this.scale*12.5))
-        return Math.abs(p.x-x)<size*.46&&y>=p.y-size&&y<=p.y+4
-      })
+      const power=tappedPickup(this.pickups,frame,tap)
       if(power||close)q=power||close!
     }
     // A tap sets one fixed destination, even if a runner moves away.
@@ -467,7 +465,7 @@ export class View{
     if(!this.replay&&!f.team){
       const goal=streetTarget(f)
       this.marker=goal?crownGuide(ctx,img,this.screen(goal),this.w,this.h,this.hud,
-        f.players.map(p=>this.screen(p)),f.powers?.filter(p=>!p.hidden).map(p=>this.screen(p))??[],
+        f.players.map(p=>this.screen(p)),this.pickups.map(p=>({x:p.x,y:p.y+p.h})),
         this.scale,f.landing?f.jump:0):undefined
       if(this.marker)used.push({...this.marker,r:34})
     }
@@ -564,10 +562,9 @@ export class View{
       const a=this.screen(p,5)
       return {x:a.x,y:a.y,w:5*this.scale,h:8*this.scale}
     })
-    for(const b of f.powers??[])if(!b.hidden){
-      const a=this.screen(b,6)
-      occupied.push({x:a.x,y:a.y,w:31,h:32})
-    }
+    const blockHeight=this.renderer?this.blockHeight:active(f,'tiny')?.23:.70
+    this.pickups=pickupLayout(this.town,f,this.screen,this.scale,blockHeight,this.w,this.h,this.replay?[]:this.hud,reducedMotion.matches)
+    occupied.push(...this.pickups)
     if(f.landing)occupied.push({...this.screen(f.landing),w:58,h:65})
     drawWeather(ctx,f,this.screen,this.scale,this.w,this.h)
     this.motion.trails(ctx,this.screen,f,this.scale,colours)
@@ -576,6 +573,7 @@ export class View{
     occupied.push({x:this.mx,y:this.my,w:this.mapSize/2,h:this.mapSize/2})
     occupied.push({x:this.w*.5,y:80,w:Math.min(this.w*.34,196),h:this.h<480?18:66})
     this.atlas!.annotate(ctx,this.screen,this.scale,this.w,this.h,'race',occupied)
+    drawPickups(ctx,this.pickups)
     this.impacts.draw(ctx,this.screen,f,this.scale*this.actorScale())
     if(!this.replay)this.minimap(f)
     this.heads(f,t)
