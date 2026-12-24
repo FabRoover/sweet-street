@@ -109,7 +109,14 @@ test('two Colyseus clients share a private map, countdown, movement, reconnect a
   assert.ok(dash.players[1].cooldown<=dashDelay)
   const owned=await host.next('frame',f=>f.holder>=0&&f.jump<JUMP)
   assert.deepEqual(await guest.next('frame',f=>f.time===owned.time),owned)
-  assert.equal(owned.players[owned.holder].score+owned.jump,JUMP)
+  // The clock runs while the crown is loose. Only possession earns points.
+  assert.equal(moved.time + moved.jump, JUMP)
+  assert.equal(owned.time + owned.jump, JUMP)
+  assert.ok(owned.players[owned.holder].score < owned.time)
+  const held = await guest.next('frame', f => f.time > owned.time && f.holder === owned.holder)
+  assert.deepEqual(await host.next('frame', f => f.time === held.time), held)
+  const gained = held.players[held.holder].score - owned.players[owned.holder].score
+  assert.ok(Math.abs(gained - (owned.jump - held.jump)) < 1e-6)
 
   // A temporary network loss pauses the clock instead of ending the round.
   const token = guest.room.reconnectionToken
