@@ -14,6 +14,7 @@ export type Landmark = Point & {
   footprint?:Point[] // complete mapped outline, when available
 }
 export type Town = {
+  via?:Place['via']
   // Centre in fractional z14 Mercator tiles and local metres per tile.
   grid?: Point & {width:number}
   nodes: Point[]; edges: Street[]
@@ -25,5 +26,7 @@ export type Town = {
   radius: number  // approximate half-width in metres
   attribution: string
 }
-export type Place = { label:string; lat:number; lon:number }
-
+export type Place = {
+  label:string; lat:number; lon:number; approximate?:boolean
+  via?:'geoapify'|'opencage'|'opengeocoder'
+}

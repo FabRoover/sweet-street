@@ -9,11 +9,10 @@ import {gridFor} from '../shared/mercator.js'
 const headers = {'User-Agent':'SweetStreet/1.1 (street chase game)'}
 
 export function search(query:string):Promise<Place[]> {
-  return lookup(query,process.env.PHOTON_URL || undefined,{headers,signal:AbortSignal.timeout(8500)})
+  return lookup(query,process.env.PHOTON_URL || undefined,{headers,signal:AbortSignal.timeout(15000)})
 }
 
-// A versioned tile URL comes from TileJSON. Cache whole tiles by ID in memory,
-// never individual searches or resolved house numbers.
+// A versioned tile URL comes from TileJSON. The tile cache uses only tile IDs.
 let template='', expires=0
 let lookingUp:Promise<string>|undefined
 async function tileTemplate() {
@@ -138,4 +137,3 @@ export async function makeTown(lat:number,lon:number):Promise<Town> {
 export async function example():Promise<Town> {
   return structuredClone(coventGarden) as Town
 }
-

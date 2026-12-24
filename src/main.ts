@@ -12,7 +12,7 @@ import coventGarden from '../server/maps-example.json'
 
 type Mode='home'|'preview'|'atlas'|'waiting'|'play'|'result'
 type MapReply={town:Town;key:string;invite:string}
-type Board={town:Town;key?:string;invite?:string;place?:Pick<Place,'lat'|'lon'>;refreshAt?:number}
+type Board={town:Town;key?:string;invite?:string;place?:Pick<Place,'lat'|'lon'|'via'>;refreshAt?:number}
 const el=(id:string)=>document.getElementById(id)!
 const input=(id:string)=>el(id) as HTMLInputElement
 const btn=(id:string)=>el(id) as HTMLButtonElement
@@ -124,14 +124,33 @@ function readable(e:unknown){
   if(e instanceof Error&&e.name==='Error')return e.message
   return 'The game server didn’t respond. Please try again.'
 }
+function searchCredit(node:HTMLElement,via?:Place['via']){
+  node.replaceChildren()
+  node.hidden=!via
+  if(!via)return
+  const link=document.createElement('a')
+  link.target='_blank';link.rel='noopener noreferrer'
+  if(via==='geoapify'){
+    link.textContent='Powered by Geoapify';link.href='https://www.geoapify.com/'
+  }else if(via==='opencage'){
+    link.textContent='Geocoding by OpenCage';link.href='https://opencagedata.com/'
+  }else{
+    link.textContent='OpenGeocoder';link.href='https://opengeocoder.net/'
+  }
+  node.append(link)
+}
 async function searchPlaces(query:string){
   if(location.protocol!=='https:'&&serverOrigin===location.origin){
     return (await post<{results:Place[]}>('search',{query})).results
   }
   abort?.abort();abort=new AbortController()
   const controller=abort
-  const timer=window.setTimeout(()=>controller.abort(),12000)
-  try{return await lookup(query,import.meta.env.VITE_PHOTON_URL||undefined,{signal:controller.signal})}
+  const timer=window.setTimeout(()=>controller.abort(),15000)
+  try{
+    return await lookup(query,import.meta.env.VITE_PHOTON_URL||undefined,{signal:controller.signal},()=>{
+      title('message','Trying another search with OpenGeocoder…')
+    })
+  }
   finally{window.clearTimeout(timer)}
 }
 async function find(){
@@ -144,14 +163,24 @@ async function find(){
     const results=await searchPlaces(query)
     if(id!==session)return
     if(!results.length){alternatives('No match found. Try adding the city and country, or pick a place below.');return}
-    if(results.length===1){void build(results[0]);return}
+    if(results.length===1&&!results[0].approximate){void build(results[0]);return}
     const list=el('places');list.replaceChildren()
     for(const p of results){
       const b=document.createElement('button')
-      b.textContent=p.label;b.onclick=()=>void build(p)
+      b.textContent=p.label+(p.approximate?' (area only)':'')
+      b.onclick=()=>void build(p)
       list.append(b)
     }
-    popup('places','Which place?')
+    const credit=document.createElement('small')
+    if(results[0].via){
+      searchCredit(credit,results[0].via)
+      credit.append(' · ')
+    }
+    const osm=el('attribution').querySelector('a[href*="openstreetmap.org"]')!
+    credit.append(osm.cloneNode(true))
+    list.append(credit)
+    popup('places',results.length===1?'Use this area?':'Which place?',
+      results.some(p=>p.approximate)?'To pick the exact spot, choose Explore 3D and then Move pin.':'')
   }catch(e){
     if(session!==id)return
     if(readable(e).startsWith('Place search is unavailable'))alternatives('Address search is unavailable. Pick a landmark below or enter coordinates on the home screen.')
@@ -183,7 +212,7 @@ el('postcodeForm').onsubmit=async e=>{
     if(session===id)popup('alternatives','Pick a place',controller.signal.aborted?'Postcode search is taking too long. Try a landmark instead.':readable(err))
   }finally{clearTimeout(timer)}
 }
-async function fetchBoard(place?:Pick<Place,'lat'|'lon'>):Promise<Board>{
+async function fetchBoard(place?:Pick<Place,'lat'|'lon'|'via'>):Promise<Board>{
   const data=await post<MapReply>('build',place||{example:true})
   // Room creation keys expire after ten minutes. Solo rematches can run for longer.
   return {...data,place,refreshAt:Date.now()+9*60_000}
@@ -192,9 +221,10 @@ async function build(place?:Place){
   const id=++session
   popup('loader','Building your town…','Finding streets and buildings around your pin.')
   try{
-    const data=place?await fetchBoard({lat:place.lat,lon:place.lon}):{town:coventGarden as Town}
+    const data=place?await fetchBoard({lat:place.lat,lon:place.lon,via:place.via}):{town:coventGarden as Town}
     if(session!==id)return
     board=data
+    searchCredit(el('sourceCredit'),place?.via)
     view??=new View()
     view.setTown(board.town)
     const label=place?.label.split(',').slice(0,2).map(s=>s.trim()).join(', ')||'Covent Garden, London'
@@ -282,7 +312,7 @@ async function connect(code?:string){
     r.onMessage('welcome',({seat:i,town}:{seat:Seat;town:Town})=>{
       if(session!==id)return
       seat=i
-      if(code){view??=new View();view.setTown(town)}
+      if(code){view??=new View();view.setTown(town);searchCredit(el('sourceCredit'),town.via)}
       mode('waiting');invitation(r)
       lobby({seats:[!code&&i===0||!!code,!code&&i===1||!!code],ready:[false,false],paused:false})
     })

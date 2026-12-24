@@ -97,6 +97,11 @@ body[data-state=atlas] #world:active{cursor:grabbing}
 #url{padding:.4em}
 #attribution{position:absolute;bottom:max(0px,env(safe-area-inset-bottom));left:0;font-size:11px;background:#ffffffde;color:var(--ink);padding:3px 8px;border-top-right-radius:8px;z-index:1}
 #attribution a{color:#312451;text-decoration:none}
+#sourceCredit::after{content:' · '}
+@media(max-width:530px){
+  #sourceCredit{display:block}
+  #sourceCredit::after{content:none}
+}
 #play{pointer-events:none}
 #scores,#banner,#count,#hint,#street,#toast{position:absolute;left:50%;transform:translateX(-50%);text-align:center}
 #scores{top:var(--safe);display:flex;gap:10px;align-items:center;font-size:clamp(16px,2.8vmin,26px)}
@@ -131,6 +136,9 @@ body[data-state=atlas] #world:active{cursor:grabbing}
 #postcode{padding:.65em;text-align:center;text-transform:uppercase}
 @keyframes bounce{to{transform:translateY(-11px) rotate(-12deg)}}
 #places{display:grid;gap:.55em}
+#places small{font-size:.76em;line-height:1.45}
+#places small a{display:inline-block}
+#places button{overflow-wrap:anywhere}
 #places button{background:#28155891;border:2px solid #af9bfb;border-radius:15px;padding:.7em .9em;font-size:.95em;text-align:left}
 #places button:hover{background:#302063;border-color:#ffe365}
 #code{padding:.6em;text-align:center;font-size:1.6em;letter-spacing:.13em;text-transform:uppercase}

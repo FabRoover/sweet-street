@@ -146,6 +146,8 @@ const server=defineServer({
       builds++
       try{
         const town=req.body?.example===true?await example():await makeTown(req.body?.lat,req.body?.lon)
+        const via=req.body?.via
+        if(req.body?.example!==true && (via==='geoapify'||via==='opencage'||via==='opengeocoder'))town.via=via
         const key=randomUUID()
         if(maps.size>=30)maps.delete(maps.keys().next().value!)
         maps.set(key,{town,expires:Date.now()+600000})
@@ -167,4 +169,3 @@ if(process.env.STREET_IDLE_EXIT==='yes'){
   },60_000).unref()
 }
 console.log('Sweet Street running on http://'+(host==='0.0.0.0'?localIP||'localhost':host)+':'+port+'/')
-
