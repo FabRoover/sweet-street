@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 100" fill="none" stroke-linejoin="round" stroke-linecap="round">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#4278ed"/><stop offset=".42" stop-color="#69dcff"/><stop offset=".73" stop-color="#ffe99d"/>
+    </linearGradient>
+    <linearGradient id="shell" x2=".6" y2="1">
+      <stop stop-color="#fff9cc"/><stop offset=".48" stop-color="#fffcf1"/><stop offset="1" stop-color="#c1c5ff"/>
+    </linearGradient>
+    <linearGradient id="bay" x2="0" y2="1">
+      <stop stop-color="#49f1e2"/><stop offset="1" stop-color="#2977e9"/>
+    </linearGradient>
+    <g id="pier" stroke="#473760" stroke-width="1.6">
+      <path d="M-6 0H6L4-29H-4Z" fill="#ad89a8"/>
+      <path d="M-2-18V-24M1-18V-24"/>
+      <path d="M-5-28H5" stroke="#ffdaa7" stroke-width="2.4"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h160v100H0z"/>
+  <circle cx="128" cy="22" r="15" fill="#ffce6c"/>
+  <circle cx="128" cy="22" r="12" fill="#fff07f"/>
+  <path fill="#fff7df" d="M-2 19Q3 9 12 12Q22 2 30 13Q38 12 40 19ZM37 24Q41 19 45 20Q49 12 56 20Q63 18 67 24ZM119 33Q124 26 133 27Q140 14 150 24Q157 21 163 27V33Z"/>
+  <path d="M86 10q4-1 6 3 2-5 7-5m-2 10q4-1 5 2 1-4 6-4m-44 17q3 0 4 2 1-4 5-4" stroke="#474286" stroke-width="1.7"/>
+  <path d="M0 52H11V47H16V56H22V53H29V60H35V51H45V54H58V45H66V58H135V47H141V53H147V39H156V50H160V66H0Z" fill="#6190bc"/>
+  <g stroke="#4a447e" stroke-width="2">
+    <path d="M3 51Q28 7 58 51M4 53Q29 19 55 53" stroke-width="2.6"/>
+    <path d="M11 51V40L16 42V51M21 51V31L27 36V51M32 51V36L38 32V51M43 51V41L48 39V51" stroke-width="1.4"/>
+    <path d="M0 51H74" stroke-width="3.2"/>
+    <use href="#pier" x="4" y="64"/><use href="#pier" x="55" y="64"/>
+  </g>
+  <path d="M0 63H160V100H0Z" fill="url(#bay)"/>
+  <path d="M0 64H160" stroke="#2772ac" stroke-width="2"/>
+  <path d="M41 72H146L137 76H111L127 79H54L70 76H47Z" fill="#3161a8" opacity=".62"/>
+  <!-- Concert hall roofs and their shaded faces -->
+  <g stroke="#392456" stroke-width="2.1">
+    <path fill="#533a70" d="M43 65L53 54L108 39L147 66Z"/>
+    <path d="M55 57V64M61 58V64M67 58V64M73 57V64M90 57V64M96 57V64M102 57V64M108 57V64M114 57V64M120 57V64M126 57V64M132 57V64" stroke="#ab97de" stroke-width="2"/>
+    <path fill="url(#shell)" d="M77 59Q71 35 63 13Q100 19 110 59Q93 47 77 59Z"/>
+    <path fill="#898cdc" d="M77 59Q81 40 63 13Q94 39 96 54Q86 53 77 59Z" stroke-width="1.5"/>
+    <path fill="url(#shell)" d="M58 61Q55 46 40 29Q78 29 87 63Q72 52 58 61Z"/>
+    <path fill="#8798e3" d="M58 61Q59 47 40 29Q65 42 69 58Z" stroke-width="1.4"/>
+    <path fill="url(#shell)" d="M44 65Q40 54 26 43Q58 42 64 64Q53 57 44 65Z"/>
+    <path fill="#9485d8" d="M44 65Q43 55 26 43Q49 51 54 61Z" stroke-width="1.4"/>
+    <path fill="url(#shell)" d="M87 64Q90 34 117 26Q108 46 111 62Q100 53 87 64Z"/>
+    <path fill="#8986d7" d="M101 58Q103 41 117 26Q108 46 111 62Z" stroke-width="1.4"/>
+    <path fill="url(#shell)" d="M108 64Q115 39 140 39Q127 50 126 63Q118 56 108 64Z"/>
+    <path fill="url(#shell)" d="M126 65Q136 48 155 50Q145 57 144 66Z"/>
+    <path fill="#ff9562" d="M39 65H147L153 72H34Z"/>
+    <path d="M41 68H136" stroke="#ffdb8d"/>
+  </g>
+  <path d="M5 73H16M40 83H63M78 86H95M122 82H139M146 76H158M58 96H77M101 94H125M140 91H149M9 95H23" stroke="#82ffef" stroke-width="2.5"/>
+  <g stroke="#352454" stroke-width="1.9">
+    <path d="M20 85V54" stroke-width="2.4"/>
+    <path d="M23 56Q36 64 40 80L23 78Z" fill="#ff4563"/>
+    <path d="M24 65L32 68L36 74L24 71Z" fill="#ffe585" stroke="none"/>
+    <path d="M17 63L5 80L17 78Z" fill="#fff8d6"/>
+    <path d="M4 83H44L37 89H10Z" fill="#ff952d"/>
+  </g>
+  <path d="M6 90H36M44 89H50M84 80H94M129 86H140M66 90H77" stroke="#fff8de" stroke-width="2.4"/>
+</svg>

@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 100" fill="none" stroke-linejoin="round" stroke-linecap="round">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#fc664f"/><stop offset=".49" stop-color="#ffce5f"/><stop offset=".8" stop-color="#fff896"/>
+    </linearGradient>
+    <linearGradient id="granite" x2=".97" y2=".38">
+      <stop stop-color="#bd87ac"/><stop offset=".54" stop-color="#8165ac"/><stop offset="1" stop-color="#514785"/>
+    </linearGradient>
+    <linearGradient id="bay" x2="0" y2="1">
+      <stop stop-color="#64f5e5"/><stop offset="1" stop-color="#1590d6"/>
+    </linearGradient>
+    <g id="palm" stroke="#3d2451" stroke-width="1.9">
+      <path d="M-17 53Q-7 23-4 0H1Q-2 26-10 53Z" fill="#e77b42"/>
+      <path d="M-6 11L-1 13M-8 21L-3 24M-11 32L-6 35" stroke="#93435d"/>
+      <path fill="#37c876" d="M0 0Q-18-5-24 13Q-7 9 0 0Q-9 11 1 23Q7 10 0 0Q8 13 23 12Q16-5 0 0Z"/>
+      <path fill="#91dd35" d="M0 0Q-9-20-23-11Q-19-4 0 0Q-1-10 9-19Q14-9 0 0Q14-11 26-4Q15 5 0 0Z"/>
+      <path d="M-17-10L-12-9M13-4L19-5M9 3L14 6" stroke="#e2fb5d" stroke-width="3"/>
+      <circle cx="-5" cy="3" r="4" fill="#da7040"/><circle cx="2" cy="4" r="4.5" fill="#fa9b32"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h160v100H0Z"/>
+  <circle cx="76" cy="27" r="17" fill="#ffe876"/>
+  <circle cx="76" cy="27" r="13.5" fill="#fffacc"/>
+  <path fill="#fff2c8" d="M-3 24Q2 10 14 14Q21 6 30 14Q38 13 45 24ZM51 34Q56 30 60 31Q65 23 73 30Q82 28 85 34ZM115 17Q122 10 129 11Q136 0 146 11Q154 9 163 17Z"/>
+  <path d="M0 35Q20 44 35 55Q45 34 57 45Q66 51 69 55Q77 35 90 43L111 59Q136 30 146 37L160 27V75H0Z" fill="#dd7482"/>
+  <path d="M0 49Q11 47 19 57Q29 48 48 62Q65 50 80 62L116 67Q137 58 149 48Q156 44 160 48V74H0Z" fill="#a45390"/>
+  <path d="M0 68H160V100H0Z" fill="url(#bay)"/>
+  <path d="M0 63Q13 51 32 60Q45 65 55 69H0ZM127 64Q139 50 160 52V71H113Z" fill="#3a8a79" stroke="#493562" stroke-width="1.6"/>
+  <!-- Sugarloaf and its forested shoreline -->
+  <path d="M61 70Q77 60 82 42C87 22 91 14 103 14C125 14 120 54 138 69Z" fill="url(#granite)" stroke="#412655" stroke-width="2.3"/>
+  <path fill="#ffb477" d="M78 59Q85 42 87 34Q92 15 103 16Q93 19 90 44L89 35Z"/>
+  <path d="M95 30L89 54M100 24L97 46M108 33L110 54M115 46L119 58" stroke="#bc8eba" stroke-width="2.5"/>
+  <path d="M89 24Q89 17 95 16Q100 9 107 14Q114 13 117 25Q112 20 107 23Q105 18 99 21Q95 19 89 24Z" fill="#81c93f" stroke="#46305b" stroke-width="1.7"/>
+  <path fill="#2baf73" stroke="#45285a" stroke-width="1.8" d="M57 71Q58 64 66 64Q66 56 76 59Q82 50 89 54Q99 50 104 57Q113 53 122 62Q140 61 145 71Z"/>
+  <path d="M69 62Q72 59 77 61Q82 54 87 57M96 56L100 58M117 60L121 64" stroke="#c5ef4f" stroke-width="3.2"/>
+  <path d="M22 75H40M52 76H68M79 78H95M111 76H128M63 87H76M86 86H97M109 93H133M38 83H48" stroke="#ddfff2" stroke-width="2.4"/>
+  <!-- Cable car -->
+  <g stroke="#36204e" stroke-width="2">
+    <path d="M-3 38L101 13M38 28L42 38M31 30L44 27" stroke-width="2.5"/>
+    <path d="M30 36H55L60 42V57L55 62H29L24 57V43Z" fill="#ffbe0a"/>
+    <path d="M31 39H52" stroke="#fff59e" stroke-width="2.8"/>
+    <path d="M26 43H58V54H26Z" fill="#3c498e" stroke-width="1.7"/>
+    <path d="M35 44V53M49 44V53" stroke="#ffc635" stroke-width="2.6"/>
+    <path d="M29 46H31M39 46H45M53 46H56" stroke="#70dcff" stroke-width="2.5"/>
+    <path d="M32 58H51" stroke="#fb5943" stroke-width="2.5"/>
+  </g>
+  <path d="M0 72Q22 87 62 92Q77 93 101 100H0Z" fill="#ffd45d"/>
+  <path d="M0 72Q22 87 62 92Q77 93 101 100" stroke="#fff8d7" stroke-width="3.2"/>
+  <use href="#palm" transform="translate(6 56) scale(.7)"/>
+  <use href="#palm" transform="translate(149 43) scale(-1.16 1.16)"/>
+  <path fill="#21b892" stroke="#442258" stroke-width="1.9" d="M-2 85Q9 77 15 88Q28 86 30 95Q40 88 49 102H-2ZM117 102Q120 91 128 94Q130 84 140 86Q151 73 162 84V102Z"/>
+  <path d="M2 85Q9 83 11 89M18 91L23 94M135 90Q138 87 143 89Q147 81 154 83" stroke="#bbf452" stroke-width="4"/>
+  <path d="M136 96h.2M149 92h.2M155 97h.2M6 94h.2M34 97h.2" stroke="#ff7b69" stroke-width="5"/>
+</svg>
