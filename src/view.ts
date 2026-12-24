@@ -62,6 +62,7 @@ export class View{
   private mx=0
   private my=0
   private mapSize=0
+  private powers={left:0,top:0}
   private mapScale=1
   private seat:Seat=0
   private route:Point[]=[]
@@ -185,9 +186,13 @@ export class View{
       let top=12
       for(const id of ["scores","audio","transfer"]){
         const rect=document.getElementById(id)!.getBoundingClientRect()
-        if(rect.left<left+this.mapSize+10)top=Math.max(top,rect.bottom+12)
+        // Reserve the full crown warning width, even during the shorter countdown.
+        if(rect.left<left+this.mapSize+10 || (id==='transfer'&&w<560))top=Math.max(top,rect.bottom+12)
       }
       this.mx=left+half;this.my=top+half
+      const chase=document.getElementById('objective')!.getBoundingClientRect()
+      const dash=document.getElementById('dash')!.getBoundingClientRect()
+      this.powers={left:Math.min(chase.left,dash.left)-31,top:chase.top-31}
       this.mapScale=this.mapSize/(this.town!.radius*2.96)
     }
     this.model?.traverse(o=>{
@@ -346,6 +351,10 @@ export class View{
       if(tx<limitX&&ty<limitY&&ty>this.my-this.mapSize/2-25){
         if(limitX-tx<limitY-ty)tx=limitX
         else ty=limitY
+      }
+      if(tx>this.powers.left&&ty>this.powers.top){
+        if(tx-this.powers.left<ty-this.powers.top)tx=this.powers.left
+        else ty=this.powers.top
       }
       ctx.save();ctx.translate(tx,ty);ctx.rotate(Math.atan2(y,x))
       ctx.beginPath();ctx.moveTo(25,0);ctx.lineTo(11,-10);ctx.lineTo(11,10);ctx.closePath();ctx.lineWidth=3;ctx.strokeStyle=edge

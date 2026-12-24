@@ -39,7 +39,7 @@ try{
   await shot(a,'home');await shot(b,'phone')
   await a.getByRole('button',{name:'Try Covent Garden, London'}).click()
   await stage(a,'preview');await shot(a,'town')
-  await a.getByRole('button',{name:'Pip',exact:true}).click()
+  await a.getByRole('button',{name:'Eloise',exact:true}).click()
   await a.getByRole('button',{name:'Invite a friend'}).click()
   await stage(a,'waiting');await shot(a,'host')
   const code=await a.locator('#roomCode').textContent()

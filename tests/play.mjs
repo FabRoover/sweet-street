@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { Chase } from '../build/server/simulation.js'
 import { example } from '../build/server/maps.js'
 import { distance,Roads } from '../build/shared/roads.js'
-import { COUNTDOWN, DURATION, JUMP, JUMP_WARNING, dashDelay, fromScreen, toScreen } from '../build/shared/play.js'
+import { COUNTDOWN, DURATION, JUMP, JUMP_WARNING, dashBuffer, dashDelay, dashDuration, fromScreen, names, toScreen } from '../build/shared/play.js'
 
 const junction = {
   nodes: [{ x: -60, y: 0 }, { x: 60, y: 0 }, { x: 60, y: 70 },
@@ -295,10 +295,87 @@ test('tap routing, screen-relative turns, reversing, dash cooldown and invalid i
   game.input(0,{type:'dash'})
   assert.equal(p.cooldown,dt)
   step(game)
-  assert.equal(p.cooldown,0)
+  assert.equal(p.cooldown,dashDelay)
+  assert.equal(p.burst,dashDuration)
   game.input(0, { type: 'dash' })
   assert.equal(p.cooldown, dashDelay)
   assert.equal(game.events.filter(e => e.what === 'dash').length, 2)
+})
+
+test('both girls dash from a standstill for the full sprint, including its partial last tick', () => {
+  for(const seat of [0,1]){
+    const game=fixture(), p=game.girls[seat]
+    assert.deepEqual([names[seat],p.kind],seat===0?['Clara','curl']:['Eloise','bob'])
+    // Keep the crown off the run-up so no mid-sprint speed change occurs.
+    game.crown=game.roads.point(1,3,.95)
+    const start={...p}
+    assert.equal(p.moving,false)
+    game.input(seat,{type:'dash'})
+    step(game,20)
+    assert.equal(p.burst,.02)
+    near(distance(start,p),game.speed*1.11*2.25*.5)
+    step(game)
+    assert.equal(p.burst,0)
+    near(distance(start,p),game.speed*1.11*(2.25*dashDuration+.005))
+    assert.equal(p.cooldown,dashDelay-.525)
+    assert.equal(game.girls[1-seat].cooldown,0)
+  }
+})
+
+test('only recent presses survive the countdown and they preserve the latest steering', () => {
+  const game=fixture(), [a,b]=game.girls
+  game.time=-(dashBuffer+dt)
+  game.input(0,{type:'dash'})
+  step(game)
+  game.input(1,{type:'dash'})
+  game.input(1,{type:'turn',...toScreen(1,0)})
+  game.input(1,{type:'dash'})
+  const x=b.x
+  step(game,dashBuffer/dt-1)
+  assert.equal(b.burst,0)
+  step(game)
+  assert.equal(game.time,0)
+  assert.equal(b.x,x)
+  assert.equal(b.burst,dashDuration)
+  assert.equal(a.moving,false)
+  step(game)
+  assert.ok(b.x>x)
+  assert.deepEqual(game.events.map(e=>[e.who,e.what]),[[1,'dash']])
+})
+
+test('dash waits for both cooldown and stun and only covers the playable part of a split tick', () => {
+  const game=fixture(), [a,b]=game.girls
+  a.stun=.16
+  a.cooldown=.125
+  b.cooldown=dashBuffer+dt
+  for(const seat of [0,1])game.input(seat,{type:'dash'})
+  const x=a.x
+  step(game,6)
+  assert.equal(a.cooldown,0)
+  assert.equal(a.burst,0)
+  assert.equal(a.x,x)
+  step(game)
+  near(a.x-x,game.speed*1.11*2.25*.015)
+  near(a.burst,dashDuration-.015)
+  near(a.cooldown,dashDelay-.015)
+  step(game,4)
+  assert.equal(b.cooldown,0)
+  assert.equal(b.moving,false)
+  assert.deepEqual(game.events.map(e=>[e.who,e.what]),[[0,'dash']])
+})
+
+test('a new sweet hit or the final whistle cancels a pending dash', () => {
+  for(const hit of [true,false]){
+    const game=fixture(), p=game.girls[0]
+    if(!hit)game.time=DURATION-.1
+    p.cooldown=.1
+    game.input(0,{type:'dash'})
+    if(hit)encounter(game,'candy')
+    step(game,60)
+    assert.equal(p.burst,0)
+    assert.equal(p.cooldown,0)
+    assert.equal(game.events.some(e=>e.what==='dash'),false)
+  }
 })
 
 test('a loose crown stays on its street until a runner reaches it',()=>{

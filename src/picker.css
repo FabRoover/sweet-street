@@ -1,0 +1,58 @@
+#pinBoard{
+  position:absolute;inset:0;z-index:6;display:grid;grid-template-rows:auto minmax(0,1fr) auto;
+  background:linear-gradient(140deg,#694fde,#41369c 55%,#342275);text-align:center;
+  --round:clamp(39px,6vmin,49px);--gap:clamp(8px,1.4vmin,15px)
+}
+#pinBoard header{padding:max(10px,env(safe-area-inset-top)) 60px 12px;border-bottom:4px solid var(--ink);position:relative}
+#closeMap{position:absolute;right:var(--edge);top:50%;transform:translateY(-50%)}
+#pinBoard header p{font-size:clamp(13px,1.9vmin,18px);margin-top:5px}
+#pinWindow{position:relative;isolation:isolate}
+#earth{position:absolute;inset:0;background:#aad3df;z-index:0;outline:none;cursor:grab}
+#earth:active{cursor:grabbing}
+#earthCredit{position:absolute;right:0;bottom:0;background:#fffffff5;color:#272047;font:800 12px/1.4 Nunito,sans-serif;padding:4px 8px;border-radius:9px 0 0}
+#earthTools{position:absolute;right:max(var(--edge),env(safe-area-inset-right));top:50%;transform:translateY(-50%);display:grid;gap:12px}
+#earthTools .round:disabled{opacity:.72}
+#earthReset svg{width:1.1em;height:1.1em}
+#mapPin{pointer-events:none;position:absolute;top:50%;left:50%;transform:translate(-50%,-100%);filter:drop-shadow(0 3px 2px #33144866)}
+#mapPin svg{width:44px;height:48px;display:block;color:#ff3263;filter:drop-shadow(0 -2px #fff) drop-shadow(2px 1px #fff) drop-shadow(-2px 1px #fff);transition:transform .15s}
+#mapPin.moving svg{transform:translateY(-8px)}
+#mapPin::before{content:'';position:absolute;bottom:0;left:50%;width:11px;height:11px;transform:translate(-50%,50%);border-radius:50%;background:#361855;box-shadow:0 0 0 2px white}
+#mapPin:not(.placed):not(.moving){visibility:hidden}
+#earth .continent{
+  font:400 clamp(12px,2.1vmin,20px)/1 var(--head);color:#3f5278;text-shadow:0 1px white,0 -1px white,1px 0 white,-1px 0 white;
+  display:grid;place-items:center;text-align:center;pointer-events:none
+}
+@media(max-aspect-ratio:4/5){
+  #pinWindow.overview #earthTools{top:16px;transform:none;display:flex;gap:9px}
+  #pinBoard #jumpCity{display:grid;grid-template-columns:repeat(3,1fr);width:min(100%,455px);gap:6px}
+  #pinBoard #jumpCity button{padding:7px 3px}
+}
+@media(max-aspect-ratio:3/5){
+  #pinWindow.overview #earth{background:linear-gradient(#aad3df 0 75%,#f2efe9 75%)}
+}
+@media(max-height:720px) and (orientation:portrait){
+  #pinBoard header{padding:8px 55px 6px 12px}
+  #pinBoard header p{margin-top:3px}
+  #pinBoard footer{gap:4px!important}
+}
+#tileNote{position:absolute;background:var(--ink);top:5px;left:50%;transform:translateX(-50%);width:max-content;max-width:80%;padding:5px 14px;font-size:13px;border-radius:12px}
+#pinBoard footer{border-top:4px solid var(--ink);padding:var(--gap) 0 max(16px,env(safe-area-inset-bottom));display:grid;gap:var(--gap);justify-items:center;min-width:0}
+#jumpCity{display:flex;overflow-x:auto;max-width:100%;padding:3px 13px;gap:8px;scrollbar-width:thin}
+#jumpCity button{background:#352068;border:1.5px solid #c4c0ff;border-radius:27px;padding:7px 15px;white-space:nowrap;font-size:clamp(14px,1.85vmin,17px)}
+#pinReadout{font-size:clamp(13px,1.85vmin,17px);color:#fff6c0;font-variant-numeric:tabular-nums}
+.pinButtons{display:flex;justify-content:center;width:min(94%,510px);gap:12px}
+.pinButtons .action{font-size:clamp(18px,2.8vmin,25px);flex:1;padding:.47em .35em;min-height:44px}
+#playHere:disabled{opacity:.65}
+@media(max-height:540px) and (orientation:landscape){
+  #pinBoard{grid-template-columns:minmax(0,1fr) clamp(185px,32vw,260px);grid-template-rows:auto 1fr;--round:36px}
+  #pinWindow{grid-row:1/3;grid-column:1}
+  #pinBoard header{border:0;padding:12px 45px 6px 6px}
+  #pinBoard h2{font-size:21px}
+  #closeMap{right:7px}
+  #pinBoard footer{border:0;align-content:center;gap:6px;overflow:auto}
+  .pinButtons{flex-direction:column;width:87%;gap:8px}
+  .pinButtons .action{font-size:17px;min-height:38px}
+  #jumpCity{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding-inline:7px}
+  #jumpCity button{padding:4px 7px;font-size:13px}
+  #pinReadout{font-size:12px;padding-inline:7px}
+}

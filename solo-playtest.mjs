@@ -20,7 +20,7 @@ const shot=async name=>{
 }
 const hit=async id=>phone?p.locator(id).tap():p.locator(id).click()
 const gameRequests=[]
-const names=['Poppy','Pip']
+const names=['Clara','Eloise']
 async function freshRound(){
   await stage('play')
   assert.equal(await p.locator('#timer').textContent(),'2:00')
@@ -53,7 +53,7 @@ try{
   await p.waitForFunction(()=>parseFloat(document.querySelector('#p1 b').textContent)>0,{},{timeout:16000})
   await p.locator('#jumpTime').waitFor({state:'visible',timeout:5000})
   assert.doesNotMatch(await p.locator('#objective').textContent(),/jump in/i)
-  console.log('Pip scored while Poppy waited')
+  console.log('Eloise scored while Clara waited')
   await shot('cpu')
   await hit('#exit')
   await p.locator('#resume').waitFor()
@@ -76,9 +76,9 @@ try{
   assert.equal(await p.locator('#dash span').textContent(),'Dash')
   await p.waitForFunction(()=>parseFloat(document.querySelector('#p1 b').textContent)>0)
   await shot('run')
-  console.log('Pip dashed and scored under human control')
+  console.log('Eloise dashed and scored under human control')
   await p.waitForFunction(()=>parseFloat(document.querySelector('#p0 b').textContent)>0,{},{timeout:48000})
-  console.log('Poppy scored under computer control')
+  console.log('Clara scored under computer control')
   if(full){
     await stage('result',190000)
     await shot('result')
@@ -87,7 +87,7 @@ try{
     assert.ok(await p.locator('#pick').isVisible())
     await hit('#again')
     await freshRound()
-    assert.equal(await p.locator('#p1 small').textContent(),'Pip · YOU')
+    assert.equal(await p.locator('#p1 small').textContent(),'Eloise · YOU')
     console.log('Solo rematch started')
   }
   assert.deepEqual(gameRequests,[])
@@ -104,9 +104,9 @@ try{
     await hit('#ready')
     await freshRound()
     await b.locator('#play').waitFor()
-    assert.equal(await p.locator('#p1 small').textContent(),'Pip · YOU')
-    assert.equal(await p.locator('#p0 small').textContent(),'Poppy')
-    assert.equal(await b.locator('#p0 small').textContent(),'Poppy · YOU')
+    assert.equal(await p.locator('#p1 small').textContent(),'Eloise · YOU')
+    assert.equal(await p.locator('#p0 small').textContent(),'Clara')
+    assert.equal(await b.locator('#p0 small').textContent(),'Clara · YOU')
     console.log('Switched to a real two-browser match with the same runner')
     await hit('#exit')
     await hit('#confirm')

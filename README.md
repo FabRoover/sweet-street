@@ -2,7 +2,9 @@
 
 [**Play Sweet Street**](https://fabroover.github.io/sweet-street/)
 
-A crown chase through real neighbourhoods for one or two players. Choose a public landmark, postcode, address or coordinates, or try the built-in Covent Garden map. Preview the streets and pick Poppy or Pip.
+A crown chase through real neighbourhoods for one or two players. Choose a public landmark, postcode, address or coordinates, or try the built-in Covent Garden map. Preview the streets and pick Clara or Eloise.
+
+**Drop a pin** opens the world map with no address lookup. Tap a region, pinch or use **Zoom here** to get closer, then tap or slide a street under the pin and choose **Play here**. You can also start from a city shortcut. If there are too few roads, move the pin and try again. The picker uses [Leaflet](https://leafletjs.com/) with [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) tiles. Your browser requests the areas you view. Only the selected point goes to the game server when you confirm it.
 
 **More places** opens shortcuts to Covent Garden, the Eiffel Tower and Washington Square Arch. It also offers a UK postcode lookup via Postcodes.io. Select **Find area** to send just the postcode. The pin starts near the centre of that postcode. This works independently of the usual address search.
 
@@ -34,7 +36,7 @@ Open **Play Sweet Street.cmd** in the Windows game folder. Keep the PC awake. Ch
 * The crown jumps to the other girl after 30 seconds of possession. A drop pauses the countdown. Taking it from the other runner resets it. Watch the bar under the match timer for the next recipient and a five-second warning.
 * Fruit gives four seconds of speed. A carrot or broccoli protects you from one sweet. A hit stuns you and knocks the crown loose. Chocolates follow and wrapped sweets try to intercept you.
 * Tap a street or the small map at the upper left to run there. Swipe or use the arrow keys or WASD to steer. Tap **Chase** or press C to follow the crown for four seconds. Steer to take over. You get a little extra speed when running towards a distant rival with the crown.
-* Tap **Dash** or press Space to sprint straight ahead for half a second. The ring refills in five seconds. When the button turns gold, Dash is ready again.
+* Keep steering with your left thumb. Tap **Dash** on the right or press Space to sprint straight ahead for half a second. The ring refills in five seconds. When it turns gold, you can press again. A press in the last fifth of a second before the start, recharge or recovery from a stun queues one sprint.
 * Open **How to play** before the race or during a solo pause to practise Dash. The practice run does not affect your score.
 
 ## Run from source
@@ -52,6 +54,8 @@ Use the Node 22 runtime and a single Render Free instance with `HOST=0.0.0.0`, `
 The project adapts Star Scoop’s TypeScript, Vite, Phaser 4 loop and audio, Three.js renderer, Colyseus networking, fonts, title generator and sound assets. Both modes run the same street simulation at 40 steps per second. Solo runs it in the browser with a computer opponent that sends movement and dash inputs. Multiplayer runs it on a dedicated room server that sends shared positions, scores and events at 20 updates per second. It keeps room state in memory. There is no persistent leaderboard. No data goes to the Star Scoop service.
 
 Three.js uses WebGL 2. The Canvas fallback uses sprite renders of the same models. Append `?flat` to the URL to try it. The art script for the logo runs with `node art/title.mjs`. See [assets](art/SOURCES.md), [software notices](public/notices.txt) and [map services and data licence](server/maps-notes.md).
+
+With Chrome and the server running, `node touch-playtest.mjs` checks both orders of simultaneous steering and Dash in solo and multiplayer.
 
 After building, `npm test` checks map generation, the computer opponent, crown timing, food effects, enemy behaviour, connectivity and actual two-client matches including reconnection. With the server running, `node solo-playtest.mjs` exercises both runner choices, pause, scoring and controls. Set `INVITE=1` to switch to multiplayer afterwards. Run `node playtest.mjs` to check a two-player game, optionally setting `LINK=1` to join via an invitation link. Both scripts support `GAME_URL` and `FULL=1` for a complete match and rematch. They use installed Chromium or Chrome.
 

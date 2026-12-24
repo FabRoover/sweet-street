@@ -1,5 +1,5 @@
 import {crownCue} from '../shared/cues'
-import {dashDelay,names,type Frame,type Seat} from '../shared/play'
+import {dashBuffer,dashDelay,names,type Frame,type Seat} from '../shared/play'
 
 const element=(id:string)=>document.getElementById(id)!
 const touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0&&!matchMedia('(any-pointer:fine)').matches
@@ -31,12 +31,14 @@ export function guide(f:Frame,seat:Seat,tracking:number,landing:boolean){
   chip.classList.toggle('warning',cue.warning)
   chip.classList.toggle('ticking',!!cue.seconds)
 
-  const charged=me.cooldown<=0
+  const wait=Math.max(-f.time,me.cooldown,me.stun)
   const running=me.burst>0
-  power(dash,!charged||f.time<0||me.stun>0,1-me.cooldown/dashDelay)
-  dash.classList.toggle('cooling',!charged&&!running)
+  const ready=wait<=dashBuffer
+  power(dash,!ready,ready?1:1-wait/dashDelay)
+  dash.classList.toggle('cooling',!ready&&!running)
   dash.classList.toggle('sprinting',running)
-  write(dashKey,running?'Go!':!charged?countdown(me.cooldown):touch?'Tap':'Space')
+  const status=running?'Go!':ready?(touch?'Tap':'Space'):me.stun>me.cooldown?'Stunned':countdown(wait)
+  write(dashKey,status)
 
   const left=tracking-Math.max(0,f.time)
   const follow=!own&&left>0
@@ -52,7 +54,7 @@ export function guide(f:Frame,seat:Seat,tracking:number,landing:boolean){
 
 export function hint(f:Frame,seat:Seat,dashed:boolean,chased:boolean){
   const me=f.players[seat],own=f.holder===seat
-  if(f.time<1.5)return touch?'Tap a street to run · Swipe to turn':'Click a street or steer with arrows'
+  if(f.time<1.5)return touch?'Swipe to steer · Tap a street to run':'Click a street or steer with arrows'
   if(me.stun>0)return 'A sweet got you! Wait for the stun to wear off.'
   if(me.burst>0)return ''
   if(!dashed&&f.time<10)return touch?'Tap Dash for a quick sprint!':'Press Space for a quick dash!'

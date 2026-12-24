@@ -10,7 +10,7 @@ import {guide,hint} from './guide'
 import {SoloRace} from './solo'
 import coventGarden from '../server/maps-example.json'
 
-type Mode='home'|'preview'|'atlas'|'waiting'|'play'|'result'
+type Mode='home'|'pin'|'preview'|'atlas'|'waiting'|'play'|'result'
 type MapReply={town:Town;key:string;invite:string}
 type Board={town:Town;key?:string;invite?:string;place?:Pick<Place,'lat'|'lon'|'via'>;refreshAt?:number}
 const el=(id:string)=>document.getElementById(id)!
@@ -31,6 +31,8 @@ let lastCount='',hideBanner=0
 let tracking=-1,guideAt=0,launched=false
 let engine:Phaser.Scene|undefined
 let abort:AbortController|undefined
+let releaseMap:(()=>void)|undefined
+let swipeTimer=0
 let keys=new Set<string>()
 let dashed=false,chased=false,landing=-1
 function fx(name:string,rate=1){
@@ -46,9 +48,10 @@ function toast(s:string,hold=false){
   if(!hold)toastTimer=window.setTimeout(()=>show('toast',false),2800)
 }
 function close(){
-  modal='';show('veil',false)
+  modal='';show('veil',false);el('pinBoard').inert=false
 }
 function popup(what:string,heading:string,message='',canClose=true){
+  el('pinBoard').inert=true
   modal=what;title('heading',heading);title('message',message)
   show('options',false)
   for(const id of ['loader','alternatives','places','enter','rules','about','result','cancel','confirm'])show(id,id===what)
@@ -65,10 +68,14 @@ function error(message:string){
   title('confirm','Okay');btn('confirm').onclick=close
 }
 function mode(next:Mode){
+  if(state==='pin'&&next!=='pin'){releaseMap?.();releaseMap=undefined}
+  if(next!=='play'){window.clearTimeout(swipeTimer);start=undefined}
   state=next;document.body.dataset.state=state
+  show('pinBoard',next==='pin')
   for(const id of ['preview','atlas','waiting','play'])show(id,id===next)
   show('explore',next==='preview')
-  show('world',next!=='home');show('attribution',next!=='home');show('exit',next==='play')
+  const townVisible=next!=='home'&&next!=='pin'
+  show('world',townVisible);show('attribution',townVisible);show('exit',next==='play')
   view?.invalidate()
   close()
 }
@@ -183,7 +190,7 @@ async function find(){
       results.some(p=>p.approximate)?'To pick the exact spot, choose Explore 3D and then Move pin.':'')
   }catch(e){
     if(session!==id)return
-    if(readable(e).startsWith('Place search is unavailable'))alternatives('Address search is unavailable. Pick a landmark below or enter coordinates on the home screen.')
+    if(readable(e).startsWith('Place search is unavailable'))alternatives('Address search is unavailable. Drop a pin on the map or pick a landmark below.')
     else error(readable(e))
   }finally{clearTimeout(slow)}
 }
@@ -192,7 +199,23 @@ function alternatives(message:string){
   input('postcode').value=extractPostcode(input('query').value)||''
   popup('alternatives','Pick a place',message)
 }
-btn('options').onclick=()=>alternatives('These landmarks work without address search.')
+async function chooseOnMap(){
+  const id=++session
+  abort?.abort()
+  input('query').blur()
+  popup('loader','Opening the world map…')
+  try{
+    const picker=await import('./picker')
+    if(id!==session)return
+    mode('pin')
+    releaseMap=picker.openPicker(p=>void build(p))
+  }catch{
+    if(id===session){mode('home');alternatives('The map couldn’t open. Try a landmark or reload the game.')}
+  }
+}
+btn('closeMap').onclick=()=>{mode('home');btn('openMap').focus()}
+btn('openMap').onclick=btn('altMap').onclick=()=>void chooseOnMap()
+btn('options').onclick=()=>alternatives('The map and these landmarks work without address search.')
 btn('morePlaces').onclick=()=>alternatives('')
 btn('london').onclick=()=>void build()
 btn('paris').onclick=()=>void build({label:'Eiffel Tower, Paris',lat:48.8584,lon:2.2945})
@@ -403,7 +426,7 @@ function hud(f:Frame){
   const left=Math.ceil(DURATION-Math.max(0,f.time))
   el('timer').classList.toggle('final',left<=10)
   title('timer',Math.floor(left/60)+':'+String(left%60).padStart(2,'0'))
-  const count=f.time<-.03?String(Math.ceil(-f.time)):f.time<.65?'GO!':''
+  const count=f.time<0?String(Math.ceil(-f.time)):f.time<.65?'GO!':''
   title('count',count)
   if(count&&count!==lastCount)fx('pickup',count==='GO!'?1.55:.84)
   lastCount=count
@@ -415,8 +438,11 @@ function hud(f:Frame){
 }
 function turn(m:Move,guided=false){
   if(state!=='play'||paused||modal)return
-  launched=true
-  if(!guided&&m.type!=='dash')tracking=-1
+  if(m.type!=='dash'){
+    window.clearTimeout(swipeTimer)
+    launched=true
+    if(!guided)tracking=-1
+  }
   if(solo)solo.input(m)
   else if(room)room.send('move',m)
   else return
@@ -430,7 +456,7 @@ function steer(){
   else view?.steering(0,0)
   turnAt=performance.now()+130
 }
-let start:{x:number;y:number;id:number}|undefined
+let start:{x:number;y:number;id:number;dragged:boolean}|undefined
 const field=el('world')
 const touches=new Map<number,{x:number;y:number}>()
 let tapPin:{x:number;y:number}|undefined
@@ -471,8 +497,10 @@ field.onpointerdown=e=>{
     tapPin=view?.editingPin&&touches.size===1?{x:e.clientX,y:e.clientY}:undefined
     return
   }
-  if(state!=='play'||modal||!e.isPrimary)return
-  start={x:e.clientX,y:e.clientY,id:e.pointerId}
+  // A thumb on a power button can already own the primary pointer.
+  if(state!=='play'||modal||paused||start||e.button!==0)return
+  window.clearTimeout(swipeTimer)
+  start={x:e.clientX,y:e.clientY,id:e.pointerId,dragged:false}
   field.setPointerCapture(e.pointerId)
 }
 field.onpointermove=e=>{
@@ -490,7 +518,9 @@ field.onpointermove=e=>{
   }
   if(!start||e.pointerId!==start.id)return
   const x=e.clientX-start.x,y=e.clientY-start.y
-  if(Math.hypot(x,y)>14&&performance.now()>=turnAt){
+  if(Math.hypot(x,y)<=12)return
+  if(!start.dragged||performance.now()>=turnAt){
+    start.dragged=true
     turn({type:'turn',x,y});turnAt=performance.now()+95
   }
 }
@@ -499,16 +529,28 @@ field.onpointerup=e=>{
   if(tapPin&&view?.editingPin&&state==='atlas'&&!modal)view.centreOn(e.clientX,e.clientY)
   tapPin=undefined
   if(!start||start.id!==e.pointerId||!current||!view)return
-  const x=e.clientX-start.x,y=e.clientY-start.y;start=undefined
-  if(Math.hypot(x,y)>12){turn({type:'turn',x,y});window.setTimeout(()=>view?.steering(0,0),400)}
-  else {
+  const x=e.clientX-start.x,y=e.clientY-start.y,dragged=start.dragged
+  start=undefined
+  const far=Math.hypot(x,y)>12
+  if(dragged||far){
+    if(far)turn({type:'turn',x,y})
+    swipeTimer=window.setTimeout(()=>view?.steering(0,0),400)
+  }else{
     const point=view.aim(e.clientX,e.clientY,current)
     if(current.holder!==seat&&Math.hypot(point.x-current.crown.x,point.y-current.crown.y)<1)followCrown()
     else turn({type:'go',...point})
   }
 }
-field.onpointercancel=e=>{start=undefined;tapPin=undefined;touches.delete(e.pointerId)}
-window.addEventListener('blur',()=>{keys.clear();start=undefined;touches.clear()})
+function cancelPointer(e:PointerEvent){
+  if(start?.id===e.pointerId){
+    if(start.dragged)view?.steering(0,0)
+    start=undefined
+  }
+  if(touches.delete(e.pointerId))tapPin=undefined
+}
+field.onpointercancel=cancelPointer
+field.onlostpointercapture=cancelPointer
+window.addEventListener('blur',()=>{keys.clear();start=undefined;touches.clear();tapPin=undefined})
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden&&solo&&state==='play'&&!modal)pauseSolo()
 })
@@ -524,6 +566,7 @@ window.addEventListener('keydown',e=>{
   }
   if(e.code==='Escape'&&!e.repeat){
     if(modal&&!el('close').hidden)dismiss()
+    else if(state==='pin'&&!modal)btn('closeMap').click()
     else if(state==='play'&&!modal)btn('exit').click()
     return
   }
@@ -535,7 +578,20 @@ window.addEventListener('keydown',e=>{
   }
 })
 window.addEventListener('keyup',e=>{if(keys.delete(e.code))steer()})
-btn('dash').onclick=()=>turn({type:'dash'})
+// Direct touch input works even when a second finger never gets a
+// compatibility click. Keyboard and accessibility clicks have detail 0.
+function bindPower(id:string,action:()=>void){
+  const control=btn(id)
+  control.onpointerdown=e=>{
+    if(e.button!==0||control.disabled||modal||paused)return
+    e.preventDefault()
+    if(e.isTrusted)control.setPointerCapture(e.pointerId)
+    action()
+  }
+  control.onclick=e=>{if(e.detail===0)action()}
+  control.oncontextmenu=e=>e.preventDefault()
+}
+bindPower('dash',()=>turn({type:'dash'}))
 function followCrown(){
   if(current&&view&&current.holder!==seat){
     chased=true
@@ -544,7 +600,7 @@ function followCrown(){
     turn({type:'go',...view.chase(current)},true)
   }
 }
-btn('objective').onclick=followCrown
+bindPower('objective',followCrown)
 btn('exit').onclick=()=>{
   if(solo){pauseSolo();return}
   keys.clear();popup('confirm','Leave the race?','This ends the round for both players.')
@@ -613,7 +669,7 @@ class Street extends Phaser.Scene{
         if(f.time>=DURATION)finish(f)
       }
     }
-    if(state!=='home'&&view)view.render(t/1000,Math.min(80,ms),current)
+    if(state!=='home'&&state!=='pin'&&view)view.render(t/1000,Math.min(80,ms),current)
   }
 }
 new Phaser.Game({type:Phaser.CANVAS,parent:'game-engine',width:1,height:1,transparent:true,banner:false,

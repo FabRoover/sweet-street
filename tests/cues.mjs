@@ -4,9 +4,9 @@ import {crownCue} from '../build/shared/cues.js'
 
 test('both players see the same jump countdown and the correct recipient',()=>{
   const f={holder:0,time:25,jump:5}
-  assert.equal(crownCue(f,0).label,'Crown jumps to Pip in')
+  assert.equal(crownCue(f,0).label,'Crown jumps to Eloise in')
   assert.equal(crownCue(f,1).label,'Crown jumps to YOU in')
-  assert.equal(crownCue({...f,holder:1},1).label,'Crown jumps to Poppy in')
+  assert.equal(crownCue({...f,holder:1},1).label,'Crown jumps to Clara in')
   for(const i of [0,1]){
     assert.equal(crownCue(f,i).seconds,5)
     assert.equal(crownCue(f,i).warning,true)

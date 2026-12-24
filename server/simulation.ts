@@ -1,5 +1,5 @@
 import { Roads, distance, type Track } from '../shared/roads.js'
-import { COUNTDOWN, DURATION, JUMP, dashDelay, toScreen, type Seat, type Frame, type Notice, type Actor, type Move, type Player } from '../shared/play.js'
+import { COUNTDOWN, DURATION, JUMP, dashBuffer, dashDelay, dashDuration, toScreen, type Seat, type Frame, type Notice, type Actor, type Move, type Player } from '../shared/play.js'
 import type { Point,Town } from '../shared/types.js'
 type Mover=Track & {kind:Actor; facing:number; rest:number; moving:boolean; path:number[]; intent?:Point; until:number}
 type Girl=Mover & Player
@@ -101,6 +101,7 @@ export class Chase {
   grace=0
   tie:Seat
   nextHunt=0
+  private dashAt:[number,number]=[Infinity,Infinity]
   events:Notice[]=[]
   counter=0
   speed:number
@@ -149,14 +150,27 @@ export class Chase {
     p.moving=true
     p.intent=undefined
   }
+  private dash(i:Seat){
+    const p=this.girls[i]
+    this.dashAt[i]=Infinity
+    p.cooldown=dashDelay
+    p.burst=dashDuration
+    p.moving=true
+    this.notice(i,'dash')
+  }
+  private releaseDashes(){
+    if(this.time>=DURATION)return
+    for(const i of seats)if(this.dashAt[i]<=this.time)this.dash(i)
+  }
   input(i:Seat,m:Move){
     if(!m||this.time>=DURATION)return
     const p=this.girls[i]
     if(m.type==='dash'){
-      if(this.time>=0&&p.cooldown<=0&&p.stun<=0){
-        p.cooldown=dashDelay;p.moving=true
-        p.burst=.52;this.notice(i,'dash')
-      }
+      // One pending press per runner. Steering stays independent, and
+      // repeated presses cannot stack or shorten a cooldown.
+      const wait=Math.max(-this.time,p.cooldown,p.stun)
+      if(wait<=0)this.dash(i)
+      else if(wait<=dashBuffer)this.dashAt[i]=seconds(this.time+wait)
       return
     }
     if(!Number.isFinite(m.x)||!Number.isFinite(m.y)||Math.hypot(m.x,m.y)>5000)return
@@ -216,7 +230,7 @@ export class Chase {
         if(p.immune>0)continue
         o.rest=3.5;p.immune=2.2
         if(p.guard){p.guard=false;this.notice(i,'save');continue}
-        p.stun=1.15;p.boost=0;p.burst=0
+        p.stun=1.15;p.boost=0;p.burst=0;this.dashAt[i]=Infinity
         if(this.holder===i){
           this.holder=-1;this.grace=.18
           this.crown={x:p.x,y:p.y,a:p.a,b:p.b}
@@ -231,9 +245,10 @@ export class Chase {
   }
   step(dt:number){
     if(this.time>=DURATION||!Number.isFinite(dt)||dt<=0)return
-    // If a step straddles a transfer, each wearer earns only their own time.
-    if(this.time>=0&&this.holder>=0&&this.jump>0&&dt>this.jump){
-      const before=this.jump
+    // Split at a transfer or buffered start, even on fractional ticks.
+    const transfer=this.time>=0&&this.holder>=0&&this.jump>0?this.jump:Infinity
+    const before=Math.min(transfer,seconds(Math.min(...this.dashAt)-this.time))
+    if(before>0&&before<dt){
       this.step(before)
       this.step(seconds(dt-before))
       return
@@ -241,7 +256,10 @@ export class Chase {
     const prev=this.time
     this.time=seconds(Math.min(DURATION,this.time+dt))
     dt=seconds(this.time-Math.max(0,prev))
-    if(dt<=0)return
+    if(dt<=0){
+      if(this.time===0)this.releaseDashes()
+      return
+    }
     this.grace=remaining(this.grace,dt)
     if(this.holder>=0){
       const wearer=this.girls[this.holder]
@@ -256,21 +274,25 @@ export class Chase {
     }
     const gap=distance(...this.girls)
     for(const [i,p] of this.girls.entries()){
+      // Charge only the portion of this tick actually spent sprinting.
+      // A 520 ms dash includes the first 20 ms of its final 25 ms tick.
+      const moving=remaining(dt,p.stun)
+      const sprint=Math.min(moving,p.burst)
+      const run=moving-sprint
       for(const key of ['boost','burst','stun','immune','cooldown'] as const)p[key]=remaining(p[key],dt)
       let speed=this.speed*(this.holder===i?.93:1.11)
-      if(p.burst>0)speed*=2.25
-      else if(p.boost>0)speed*=1.43
+      let pace=p.boost>0?1.43:1
       // Give a new wearer a short head start, then help the pursuer close
       // a long gap only while running toward the wearer. Never skip a turn.
       if(this.holder>=0&&gap<20&&this.grace>1.68&&this.girls[1-i].moving){
         if(this.holder===i)speed*=1.33
         else speed*=.64
-      }else if(this.holder>=0&&this.holder!==i&&gap>27&&p.burst<=0){
+      }else if(this.holder>=0&&this.holder!==i&&gap>27&&run>0){
         const rival=this.girls[this.holder],to=this.roads.nodes[p.b]
         const dot=(to.x-p.x)*(rival.x-p.x)+(to.y-p.y)*(rival.y-p.y)
-        if(dot>=-.24*gap*distance(to,p))speed*=1+Math.min(.50,(gap-27)/65)
+        if(dot>=-.24*gap*distance(to,p))pace*=1+Math.min(.50,(gap-27)/65)
       }
-      if(p.stun<=0)this.move(p,dt*speed,true)
+      if(moving>0)this.move(p,speed*(2.25*sprint+pace*run),true)
     }
     if(this.time>=this.nextHunt)this.hunt()
     for(const [i,p] of this.pieces.entries()){
@@ -294,6 +316,7 @@ export class Chase {
         this.holder=this.lastHolder=hunter;this.jump=JUMP;this.grace=2.7;this.notice(hunter,'steal')
       }
     }
+    this.releaseDashes()
   }
   frame():Frame{
     return {time:this.time,holder:this.holder,grace:this.grace,jump:this.jump,

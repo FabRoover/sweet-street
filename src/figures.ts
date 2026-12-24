@@ -81,21 +81,25 @@ function part(parent: T.Object3D, key: string, pos: XYZ, draw: (s: Sculpt) => vo
   return mesh
 }
 
+const skinTone = { curl: 0xd99565, bob: 0xffcba8 }
+
 function face(s: Sculpt, curl: boolean) {
-  const skin = curl ? 0xd68a58 : 0xffc195
+  const skin = curl ? skinTone.curl : skinTone.bob
   s.oval(skin, 0, 0, 0, .49, .45, .46, 0, 0, 0, 28)
   for (const side of signs) {
-    s.oval(skin, .47 * side, -.08, 0, .09, .105, .065)
-    s.oval(0xff976f, .484 * side, -.08, .049, .052, .06, .02)
-    s.oval(sunshine, .499 * side, -.149, .05, .033)
+    if (curl) {
+      s.oval(skin, .47 * side, -.08, 0, .09, .105, .065)
+      s.oval(0xff976f, .484 * side, -.08, .049, .052, .06, .02)
+      s.oval(sunshine, .499 * side, -.149, .05, .033)
+    }
     const x = side * .183
     s.oval(white, x, -.034, .422, .091, .112, .032, 0, 0, side * .36, 16)
-    s.oval(ink, x * .96, -.034, .446, .073, .099, .029, 0, 0, side * .36, 16)
-    s.oval(0x7d4041, x * .96, -.092, .464, .042, .023, .009, 0, 0, side * .36)
+    s.oval(0x351d19, x * .96, -.034, .446, .073, .099, .029, 0, 0, side * .36, 16)
+    s.oval(0x87472c, x * .96, -.092, .464, .042, .023, .009, 0, 0, side * .36)
     s.oval(0xffffff, x * .96 - .021, .007, .474 + side * .007, .025)
     s.oval(white, x * .96 + .021, -.065, .472 - side * .006, .011)
     s.oval(ink, side * .253, .023, .392, .051, .018, .019, side * .53, 0, side * .32)
-    s.line(0x582530, .016, [[side * .111, .115, .435], [x, .136, .409], [side * .249, .118, .383]])
+    s.line(curl ? 0x45241b : 0x64301f, .016, [[side * .111, .122, .435], [x, .149, .409], [side * .249, .132, .383]])
     s.oval(curl ? 0xf16a56 : 0xff8679, .293 * side, -.15, .334, .078, .044, .018, 0, .33, side * .65)
     if (!curl) for (let i = 0; i < 3; i++) {
       s.oval(0xd96750, (.263 + i * .023) * side, i === 1 ? -.128 : -.145, .377 - i * .016, .01)
@@ -111,60 +115,143 @@ function face(s: Sculpt, curl: boolean) {
   s.oval(white, 0, -.19, .436, .074, .014, .009, 0, .49)
 }
 
-function curls(s: Sculpt) {
-  const dark = 0x351827, cocoa = 0x572936, warm = 0x6e3640
-  s.oval(dark, 0, .09, -.094, .555, .52, .523, 0, 0, 0, 20)
-  for (let i = 0; i < 11; i++) {
-    const angle = i * .31 - 1.55
-    s.oval([cocoa, dark, warm, cocoa][i % 4], .44 * sin(angle), .107 + .245 * cos(angle) + .047 * sin(3 * i),
-      .359 * cos(angle), .154, .157, .147)
+function daisy(s: Sculpt, center: XYZ, r: number, petals: number) {
+  const [x, y, z] = center
+  for (let i = 0; i < 5; i++) {
+    const a = i * 2 * PI / 5
+    s.oval(petals, x - r * .57 * sin(a), y + r * .57 * cos(a), z,
+      .335 * r, .5 * r, .25 * r, a, 0, 0, 8)
   }
-  for (const side of signs) {
-    s.oval(sunshine, side * .415, .375, -.006, .11, .23, .218, side * .79)
-    s.oval(cocoa, side * .55, .447, -.061, .286, .28, .3)
-    for (let i = 0; i < 9; i++) {
-      const a = i * PI * 2 / 9
-      const r = .105 + .038 * (1 + cos(4 * i)) * .5
-      s.oval([dark, cocoa, warm, cocoa][i % 4], side * (.55 + .185 * cos(a)),
-        .447 + .18 * sin(a), -.005 + .084 * sin(i * 3), r, r, r * 1.28, 0, 0, 0, 9)
-    }
-    s.oval(cocoa, side * .585, .472, .172, .162, .16, .118)
-    s.oval(0x9c5351, side * .571, .517, .272, .052, .023, .018, side * .24)
-    s.oval(0xffba15, side * .391, .31, .201, .077, .062, .068)
-    s.oval(0xffe54e, side * .461, .231, .206, .081, .08, .073)
-    s.oval(0xffec99, side * .46, .249, .273, .031)
-  }
+  s.oval(sunshine, x, y, z + .19 * r, .37 * r, .37 * r, .24 * r)
 }
 
-function bob(s: Sculpt) {
-  const hair = 0x713233, chestnut = 0x99453a
-  s.oval(hair, 0, .026, -.142, .548, .544, .491, 0, 0, 0, 22)
-  s.box(hair, 0, -.157, -.206, 1.068, .684, .697, .214)
+// Clara's curls sweep up into one loose bun with wisps left at her temples.
+function curls(s: Sculpt) {
+  const dark = 0x2e1917, cocoa = 0x47261c, warm = 0x623428
+  s.oval(dark, 0, .085, -.102, .541, .515, .506, 0, 0, 0, 22)
+  for (let i = 0; i < 11; i++) {
+    const a = (i - 5) * .31
+    s.oval([cocoa, dark, warm, cocoa][i % 4], .423 * sin(a), .085 + .285 * cos(a) + .035 * sin(2 * i),
+      .316 * cos(a), .126, .151 + .024 * cos(i * 3), .136, -a * .42, -.42, a * .55)
+  }
+  s.line(cocoa, .024, [[.128, .351, .416], [.136, .283, .436], [.063, .233, .402],
+    [.035, .264, .402], [.066, .283, .404]])
   for (const side of signs) {
-    s.oval(chestnut, .457 * side, -.054, .094, .104, .437, .199, .118 * side)
-    s.oval(0xc06545, .47 * side, .028, .29, .022, .125, .014, .115 * side)
+    for (let i = 0; i < 3; i++) {
+      const a = i * .45
+      s.oval(i % 2 ? cocoa : 0x3b2017, side * .409 * cos(a), .229 + .01 * i, -.126 - .378 * sin(a),
+        .135, .228, .134, .35 * side, .14 + .13 * i, side * a)
+    }
+    s.line(cocoa, .033, [[side * .4, .212, .24], [side * .44, .114, .234],
+      [side * .414, .057, .259], [side * .454, -.031, .202], [side * .437, -.089, .171]])
+    s.oval(cocoa, side * .437, -.089, .171, .033)
+    s.oval(warm, side * .421, .246, .211, .033, .078, .029, side * .59)
   }
-  // Smooth blunt fringe and a bright headband which reads from the rear.
-  s.oval(chestnut, 0, .308, .22, .475, .232, .279, 0, 0, 0, 20)
-  for (let i = -2; i <= 2; i++) {
-    const a = i * .39
-    s.oval(i % 2 ? 0x903a31 : chestnut, sin(a) * .482, .293 - .018 * i,
-      .394 * cos(a), .126, .183, .137, -.08, .33, a, 14)
+  s.oval(0xff4278, -.044, .495, -.162, .329, .125, .326, .12)
+  s.oval(cocoa, -.064, .647, -.193, .338, .235, .301, .1, 0, 0, 16)
+  for (let i = 0; i < 13; i++) {
+    const a = i * 2 * PI / 13
+    const r = .117 + .029 * sin(4 * i)
+    s.oval([cocoa, warm, dark][i % 3], -.065 + .287 * cos(a),
+      .66 + .058 * sin(3 * a), -.182 + .239 * sin(a), r, r * 1.18, r, .41 * sin(a))
   }
-  s.line(0x00daca, .056, Array.from({ length: 12 }, (_, i): XYZ => {
-    const a = i * PI / 11
-    return [.525 * cos(a), .017 + .537 * sin(a), .031]
-  }))
-  s.oval(0x009d9c, .315, .45, .156, .16, .076, .08, -.55)
-  s.oval(0x02efd1, .241, .535, .206, .112, .161, .08, .46)
-  s.oval(0x00d3cd, .48, .432, .195, .154, .115, .088, -.15)
-  s.oval(0xffe254, .368, .48, .263, .072, .079, .068)
+  for (let i = 0; i < 6; i++) {
+    const a = i * PI / 3
+    s.oval(i % 2 ? dark : cocoa, -.07 + .172 * cos(a), .788, -.188 + .131 * sin(a), .133, .105, .143)
+  }
+  s.line(warm, .023, [[-.22, .746, .006], [-.32, .826, -.021], [-.24, .914, -.05],
+    [-.18, .87, -.068], [-.199, .832, -.069]])
+  s.line(cocoa, .021, [[.153, .723, -.159], [.25, .85, -.09], [.306, .8, -.097], [.25, .782, -.129]])
+  daisy(s, [-.289, .52, .213], .135, 0xff477c)
+  daisy(s, [-.133, .562, .241], .071, white)
+}
+
+// Sweep elliptical cross-sections along a lock, tapering towards its tip.
+function lock(s: Sculpt, colour: number, sections: [number, number, number, number, number][]) {
+  const curve = new T.CatmullRomCurve3(sections.map(([x, y, z]) => new T.Vector3(x, y, z)))
+  const points: number[] = [], faces: number[] = []
+  const sides = 12, steps = (sections.length - 1) * 3
+  for (let i = 0; i <= steps; i++) {
+    const p = curve.getPoint(i / steps), tangent = curve.getTangent(i / steps)
+    const a = Math.atan2(tangent.y, tangent.x)
+    const j = Math.min(sections.length - 2, Math.floor(i / 3))
+    let t = i / 3 - j
+    if (j === 0) t = Math.sqrt(1 - (1 - t) ** 2)
+    if (j === sections.length - 2) t = 1 - Math.sqrt(1 - t * t)
+    const w = sections[j][3] * (1 - t) + sections[j + 1][3] * t
+    const depth = sections[j][4] * (1 - t) + sections[j + 1][4] * t
+    for (let k = 0; k < sides; k++) {
+      const b = 2 * PI * k / sides
+      points.push(p.x - sin(a) * w * cos(b), p.y + cos(a) * w * cos(b), p.z + depth * sin(b))
+      if (i === steps) continue
+      const u = i * sides + k, v = i * sides + (k + 1) % sides
+      faces.push(u, v, u + sides, v, v + sides, u + sides)
+    }
+  }
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(points, 3))
+  g.setIndex(faces)
+  g.computeVertexNormals()
+  s.add(g, colour)
+}
+
+function glasses(s: Sculpt) {
+  const navy = 0x122657
+  for (const side of signs) {
+    // The wrap of each rim follows the cheeks, leaving the eyes unobstructed.
+    const rim = [[.046, .022], [.072, .08], [.199, .092], [.337, .081], [.358, .033],
+      [.328, -.115], [.215, -.161], [.1, -.146], [.056, -.083]]
+    const shape = new T.CatmullRomCurve3(rim.map(([x, y]) =>
+      new T.Vector3(side * x, y, .512 - .793 * x * x)), true)
+    s.add(new T.TubeGeometry(shape, 30, .025, 7, true), navy)
+    s.line(navy, .028, [[side * .341, .048, .422], [side * .415, .044, .357],
+      [side * .492, .025, .284], [side * .56, .013, .205], [side * .537, -.019, .045]])
+    s.oval(0x84ceff, side * .354, .058, .442, .015)
+    s.line(0x295394, .007, [[side * .131, .107, .518], [side * .221, .107, .493], [side * .301, .098, .463]])
+  }
+  s.line(navy, .023, [[-.049, .014, .506], [0, .034, .52], [.049, .014, .506]])
+}
+
+// Eloise's side part flows into two smooth locks reaching her shoulders.
+function bob(s: Sculpt) {
+  const hair = 0x573022, chestnut = 0x783e27
+  const profile = [[-.57, 0], [-.57, .385], [-.547, .455], [-.47, .521], [-.306, .553],
+    [-.044, .55], [.132, .523], [.299, .461], [.428, .373], [.526, .22], [.554, .115], [.56, 0]]
+  const cap = new T.LatheGeometry(profile.map(([y, r]) => new T.Vector2(r, y)), 26)
+  const p = cap.getAttribute('position')
+  for (let i = 0; i < p.count; i++) {
+    const z = p.getZ(i), y = p.getY(i)
+    // Tuck the ends behind her shoulders so her jacket stays visible.
+    p.setZ(i, z * .91 - .111 - Math.max(-y - .09, 0) * Math.max(z, 0) * 1.7)
+  }
+  cap.computeVertexNormals()
+  s.add(cap, hair)
+  lock(s, chestnut, [
+    [-.179, .417, .189, 0, 0], [-.054, .424, .215, .144, .188],
+    [.124, .377, .249, .17, .185], [.327, .271, .208, .158, .162],
+    [.461, .066, .129, .112, .15], [.476, -.213, .106, .105, .155],
+    [.43, -.473, .083, .08, .119], [.352, -.548, .065, 0, 0],
+  ])
+  lock(s, 0x693622, [
+    [-.13, .403, .207, 0, 0], [-.26, .369, .208, .133, .169],
+    [-.41, .207, .168, .131, .156], [-.473, -.014, .106, .102, .149],
+    [-.473, -.301, .097, .1, .153], [-.409, -.51, .066, .072, .109],
+    [-.356, -.557, .036, 0, 0],
+  ])
+  s.line(0x9d5833, .015, [[-.087, .462, .369], [.045, .452, .411],
+    [.222, .387, .395], [.353, .294, .337]])
+  for (const side of signs) {
+    s.oval(0x934f30, side * .465, -.221, .243, .018, .129, .014, -side * .121)
+    s.oval(0x693624, side * .386, -.109, -.399, .063, .287, .084, side * .042, .019, -side * .839)
+  }
+  daisy(s, [.395, .298, .338], .102, 0x16e4da)
+  glasses(s)
 }
 
 function girl(group: T.Group, kind: 'curl' | 'bob') {
   const curl = kind === 'curl'
   const main = curl ? 0xff3164 : 0x00ced0, trim = curl ? 0xb41358 : 0x0072a5
-  const light = curl ? 0xff8c9b : 0x70ffe6, skin = curl ? 0xd68a58 : 0xffc195
+  const light = curl ? 0xff8c9b : 0x70ffe6, skin = skinTone[kind]
   const body = part(group, kind + ' jacket', [0, .73, 0], s => {
     s.oval(trim, 0, -.197, 0, .265, .158, .206)
     s.lathe(main, [[-.232, 0], [-.229, .253], [-.21, .28], [-.164, .279],

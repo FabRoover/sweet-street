@@ -3,15 +3,17 @@ Play solo or race a friend
 
 Double-click Play Sweet Street.cmd on the Windows PC. This copy uses the Node.js installation already on the PC. Keep the PC awake during play.
 
-1. Enter a place, street address, postcode or coordinates. Including a town and country helps. Try Covent Garden for a ready-made map without an internet connection.
-2. Pick Poppy or Pip. Select Play solo for a race against the computer. To play together, choose Invite a friend. The other player can scan the QR code or use Join with a code on the same home network. Both players press I'm ready.
-3. Follow the golden streets. Tap a street or the little map to run there. Swipe, use the arrow keys or use WASD to steer. Tap Chase or press C to follow the crown for four seconds. Steer to take over. Tap Dash or press Space for a half-second sprint. Dash turns gold again after five seconds. Blue no-through-road signs mark the entrances to dead ends. Use How to play to practise before racing.
+1. Enter a place, street address, postcode or coordinates. Including a town and country helps. You can also choose Drop a pin, tap a place on the world map and zoom into a street. Slide the map under the pin and tap Play here. Try Covent Garden for a ready-made map without an internet connection.
+2. Pick Clara or Eloise. Select Play solo for a race against the computer. To play together, choose Invite a friend. The other player can scan the QR code or use Join with a code on the same home network. Both players press I'm ready.
+3. Follow the golden streets. Tap a street or the little map to run there. Swipe, use the arrow keys or use WASD to steer. Tap Chase or press C to follow the crown for four seconds. Steer to take over. Keep steering with your left thumb and tap Dash on the right or press Space for a half-second sprint. Dash turns gold again after five seconds. Blue no-through-road signs mark the entrances to dead ends. Use How to play to practise before racing.
 4. Tag the wearer when her gold ring fades. The most time wearing the crown in two minutes wins. Watch the bar below the clock. The crown jumps to your rival after 30 seconds of possession, with a five-second warning. A drop pauses that countdown. Stealing the crown resets it.
 5. Angry sweets stun you and make you drop the crown. Fruit speeds you up and vegetables block one hit. Run to the crown to pick it up after a drop. Both players can choose Race again.
 
 Solo races run on your device. Use the pause button or Escape to take a break or change runners on the same map. In a two-player game, anyone on the same network with the room code can take an open seat. Don't share an invitation with strangers. If a connection drops, the round pauses for up to 18 seconds. Refreshing the page leaves your seat.
 
 Map requests
+Drop a pin works without either address search service. OpenStreetMap supplies map tiles for the areas you view. Play here sends the chosen point to the game server. Custom streets need an internet connection.
+
 Submit a street address with its city and country for the best match. If Photon is unavailable or finds no usable match, the game automatically checks OpenGeocoder (powered by Geoapify). Only submitted text is sent. OpenGeocoder may log the query and cache results for up to seven days. More places offers three landmark shortcuts and a UK postcode lookup. Selecting Find area sends just the postcode to Postcodes.io. OpenFreeMap supplies area tiles to the game server. The invitation contains a room code. Both players receive the exact map centre. Choose a public landmark for privacy.
 
 Use Explore 3D to inspect the streets. Drag to pan and pinch or scroll to zoom. If the search missed your building, choose Move pin, tap the right spot, then select Use this pin. Golden streets show playable routes. Tap the small map at the upper left during a race to run to a spot. See maps-notes.md for map services and credits.
