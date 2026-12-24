@@ -4,12 +4,15 @@
 
 #roomGame{align-self:center;border-radius:2em;background:#2d1867;padding:.3em 1em;color:#8bfff0;font:400 1.06em var(--head)}
 #ruleModes button{padding:.7em .1em}
-#newRules{display:grid;gap:.5em;background:#2c196caa;padding:.9em;border-radius:1.1em}
-#newRules h3{font-size:1.26em;color:#fff5af;margin:.35em 0 .1em}
+#ruleGuide{background:#2c196caa;border-radius:1em}
+#ruleGuide summary{font:400 1.1em/1.2 var(--head);cursor:pointer;color:#a8fff8;padding:.75em}
+#ruleGuide summary:focus-visible{outline:3px solid white;border-radius:inherit}
+#newRules{display:grid;gap:.55em;padding:0 .85em .85em}
+#newRules h3{font-size:1.22em;color:#fff5af;margin:.35em 0 .1em}
 #rules #newRules p{font-size:.94em}
 #rules #newRules img{width:3em;height:3em;object-fit:contain}
-#newRules strong{color:#91fff2}
-#rules .snacks,#rules>*,#newRules>*{flex-shrink:0}
+#rules #newRules strong{color:#91fff2}
+#rules>*{flex-shrink:0}
 #talkLine small{display:block;font:800 .65em Nunito;color:var(--lilac);margin-top:.16em}
 
 /* The oldest pickup is always on the big button, with the second in miniature. */

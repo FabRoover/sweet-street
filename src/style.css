@@ -231,11 +231,22 @@ body[data-state=play] #tools{--round:43px}
   color:#fff;font:900 .8em/1.2 Nunito;white-space:nowrap}
 #raceCall:not(:empty)+#crownLock{margin-top:.24em}
 #crownLock svg,#crownLock b{color:#ffeb70}
-#rules{gap:.67em}
-.popup:has(#rules:not([hidden])){width:min(485px,92vw);max-height:94dvh;font-size:clamp(15px,1.98vmin,17px);gap:.7em;padding:1.25em}
-#rules .winRule{color:#ffef9a;font:400 1.26em/1.1 var(--head)}
+#rules{gap:.62em;line-height:1.24}
+.popup:has(#rules:not([hidden])){width:min(485px,94vw);max-height:95dvh;font-size:clamp(15px,1.98vmin,17px);gap:.65em;padding:1.15em}
+#rules>p{gap:.65em}
+#rules>p img,#rules>p svg{width:2.55em;height:2.55em}
+#rules .winRule{color:#ffef9a;font:400 1.25em/1.1 var(--head);gap:.5em}
+#rules .winRule img{width:2.2em;height:2.2em}
+#rules .winRule small{margin-left:auto;white-space:nowrap;background:#2d1867;padding:.4em .55em;border-radius:.7em;font-size:.78em;color:#fff}
+#rules .touchRule{display:none}
+@media (pointer:coarse){
+  #rules .keyRule{display:none}
+  #rules .touchRule{display:inline}
+}
+#rules #healRule svg{fill:#ff6782;color:#ffd0d6}
+#rules #powerRule svg{color:#95ffef}
 #rules strong{color:#fff099}
-#rules .snacks{display:grid;grid-template-columns:1fr 1fr;gap:.48em;font-size:.91em}
+#rules .snacks{display:grid;grid-template-columns:1fr 1.35fr;gap:.48em;font-size:.94em}
 #rules .snacks div{display:flex;align-items:center;text-align:left;gap:.44em;line-height:1.17;background:#2614476b;padding:.5em;border-radius:1em}
 #rules .snacks strong{display:block;margin-bottom:.14em}
 #rules .snacks img{width:2.65em;height:2.65em}
@@ -245,6 +256,15 @@ body[data-state=play] #tools{--round:43px}
   #rules .snacks img{width:2.14em;height:2.14em}
 }
 #rules .noExit{justify-content:center;font-size:.9em}
+@media(max-height:740px){
+  .popup:has(#rules:not([hidden])){padding:.85em 1em;gap:.5em}
+  #rules{gap:.32em}
+  #rules>p img,#rules>p svg{width:2.2em;height:2.2em}
+  #rules #ruleModes button{padding:.5em .1em}
+  #rules .noExit{font-size:.85em}
+  #rules .demoLane{height:49px}
+  #rules .demoLane img:first-child{width:43px;height:43px}
+}
 .noExit i{display:inline-block;width:24px;height:24px;border:2px solid white;border-radius:4px;background:linear-gradient(#f13245,#f13245) center 4px/12px 4px no-repeat,linear-gradient(white,white) center 3px/14px 6px no-repeat,linear-gradient(white,white) center 7px/4px 10px no-repeat,#1057be}
 .demoLane{position:relative;display:flex;height:55px;align-items:center;justify-content:flex-end;border-radius:18px;padding-right:6px;background:linear-gradient(#3e2a7b 0 55%,#fee29d 55% 61%,#f5a841 61% 89%,#fee29d 89% 95%,#382169 95%)}
 .demoLane img{position:absolute;left:3%;bottom:6px;filter:drop-shadow(1px 3px 0 #2817474d)}

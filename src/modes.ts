@@ -7,14 +7,14 @@ const el=(id:string)=>document.getElementById(id)!
 const write=(node:Element,text:string)=>{if(node.textContent!==text)node.textContent=text}
 export const games={classic:'Classic',chaos:'Chaos',apocalypse:'Sweet Apocalypse'}
 const brief={
-  classic:'Wear the crown longest in 2 minutes.',
-  chaos:'Win on crown time with wild powers and surprises!',
-  apocalypse:'Team up, share hearts and survive 4 waves!'
+  classic:'Wear the crown the longest!',
+  chaos:'Race for the crown with powers and surprises!',
+  apocalypse:'Share hearts and survive 4 waves together!'
 }
 export const roomRules={
-  classic:'Most crown time wins! Race to the gold target every 30 seconds.',
-  chaos:'Most crown time wins! Save powers for the right moment and watch for two big surprises.',
-  apocalypse:'One team, shared hearts. Dash through sweets and collect snacks to heal. Survive 2 minutes together!'
+  classic:'Most crown time wins. Dash into the crown holder to steal it!',
+  chaos:'Most crown time wins. Dash to steal and tap saved powers above Dash.',
+  apocalypse:'Survive 4 waves together. Smash sweets to score and collect snacks to heal!'
 }
 const powers:Record<Power,[string,string]>={
   banana:['Banana Bottom','Leave slippery peels behind for 6s.'],
@@ -81,16 +81,23 @@ export function explain(m:GameMode){
   const team=m==='apocalypse'
   const goal=document.querySelector('.winRule')!
   goal.querySelector('img')!.src=team?guest('donut'):'./icons/crown.png'
-  write(goal.querySelector('span')!,m==='classic'?'Wear the crown for the most time in 2 minutes to win.':roomRules[m])
+  write(goal.querySelector('span')!,team?'Survive 4 waves together!':brief.classic)
+  write(el('sweetHit'),team?'stun you and cost a shared heart. Your team scores 1 per sweet smashed.':'stun you. You drop the crown.')
+  write(el('shieldRule'),team?'Stops one sweet':'Stops 1 hit or steal')
+  el('healRule').hidden=!team
+  el('powerRule').hidden=m==='classic'
   for(const b of document.querySelectorAll<HTMLButtonElement>('[data-rule]')){
     b.setAttribute('aria-pressed',String(b.dataset.rule===m))
     b.onclick=()=>explain(gameMode(b.dataset.rule))
   }
   for(const item of document.querySelectorAll<HTMLElement>('.crownRule'))item.hidden=team
+  const guide=el('ruleGuide') as HTMLDetailsElement
+  guide.open=false
+  guide.hidden=m==='classic'
+  guide.ontoggle=()=>{if(guide.open)guide.scrollIntoView({block:'start'})}
   const panel=el('newRules')
-  panel.hidden=m==='classic'
   panel.replaceChildren()
-  if(panel.hidden)return
+  if(guide.hidden)return
   function line(tag:string,text:string){
     const item=document.createElement(tag)
     item.textContent=text;panel.append(item)
@@ -103,16 +110,14 @@ export function explain(m:GameMode){
     span.append(name,' '+description)
     p.append(image,span);panel.append(p)
   }
-  line('p',team?'Each unshielded hit costs a team heart. Fill the heart meter with 8 snack points. Each fruit or veg adds 1 and each sweet smashed adds 2. Stay alive through four 30-second waves.':
-    'Keep the crown to earn sparkles, a cape, a moustache and an entire royal parade! Two surprise events shake up each game. Look for the countdown.')
-  line('h3','Pick up now, use later')
-  line('p','Run over a power to save it. Tap its picture above Dash or press E to use it. Your oldest power goes first. Fruit and veg work straight away.')
+  if(!team)line('p','Watch for two surprise events. Keep the crown to unlock a cape, a moustache and a parade!')
+  line('h3','Power-ups')
   for(const k of Object.keys(powers) as Power[]){
     if(team&&['bubble','banana','chicken'].includes(k))continue
     const [name,desc]=powers[k]
     row(powerIcon(k),name,team&&k==='vacuum'?'Pull in nearby snacks for 7s.':desc)
   }
-  line('h3','Meet the sweets')
+  line('h3','Special sweets')
   for(const [kind,name,desc] of villains)row(guest(kind),name,desc)
 }
 
