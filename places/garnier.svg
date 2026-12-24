@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 100" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#987eff"/><stop offset=".7" stop-color="#fff1ba"/></linearGradient>
+    <g id="bay" fill="#403a74"><path d="M-5 57h10v14H-5zm0 34V81q5-8 10 0v10z"/><path d="M-8 55v16" stroke-width="3" stroke="#fff1bc"/></g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h160v100H0z"/>
+  <circle cx="129" cy="20" r="13" fill="#fff18c"/>
+  <path fill="#fffaf0" d="M-4 22Q2 13 11 17Q17 5 27 16Q37 13 39 22ZM105 29Q111 22 117 25Q125 14 133 23Q144 20 150 29Z"/>
+  <g stroke="#382659" stroke-width="2">
+    <path d="M45 48V33Q80-5 115 33v15" fill="#389987"/>
+    <path d="M59 45Q78-1 101 45M78 17v25" fill="none" stroke="#a4f6c5"/>
+    <path d="M77 18l-4-10 7 4 7-4-4 10zm-53 24-6-15 9 5 8-6-4 16zm105 0-4-16 8 6 9-5-6 15Z" fill="#ffcd48"/>
+    <path d="M7 95V49l21-12 16 7h73l16-7 20 12v46z" fill="#ffbf78"/>
+    <path d="M6 51h148M6 74h148M7 94h146" stroke="#fff6cf" stroke-width="5"/>
+    <use href="#bay" x="19"/><use href="#bay" x="37"/><use href="#bay" x="54"/><use href="#bay" x="71"/><use href="#bay" x="89"/><use href="#bay" x="106"/><use href="#bay" x="123"/><use href="#bay" x="141"/>
+    <path d="M1 100l9-8h140l9 8" fill="#e6c3b4"/>
+    <path d="M56 46h48" stroke="#fff194" stroke-width="3"/>
+  </g>
+</svg>
