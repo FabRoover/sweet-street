@@ -20,7 +20,6 @@ h2{font-size:clamp(25px,4.6vmin,38px);text-wrap:balance;color:#fff5bf;text-shado
 h3{font-size:22px}
 #sky,#world,#play,#veil,#town,#overlay{position:absolute;inset:0;width:100%;height:100%}
 #sky{background-repeat:no-repeat;z-index:-1}
-#home{position:absolute;top:49%;left:50%;transform:translate(-50%,-50%);width:min(35vw,50vh,500px);text-align:center;display:flex;flex-direction:column;align-items:center;gap:clamp(13px,2.15vh,24px);font-size:min(1.43vw,2.05vh,20px)}
 h1{width:108%;filter:drop-shadow(0 .14em .02em #2511354d);margin-bottom:-.1em}
 h1 img{width:100%;display:block}
 #tools,#badge,.mini{position:absolute;z-index:4;display:flex;align-items:center;gap:10px}
@@ -32,11 +31,7 @@ h1 img{width:100%;display:block}
 #badge svg{color:#fff488}
 .mini{bottom:max(12px,env(safe-area-inset-bottom));left:var(--edge);font-size:13px;padding:6px 12px;border-radius:25px;background:#201944ac;box-shadow:none;border:1px solid #ffffff80}
 .card{background:linear-gradient(158deg,#6851c9,#4936a5 53%,#392479);border:4px solid var(--ink);border-radius:1.65em;box-shadow:0 .34em 0 #21113d,0 .6em 1.2em #3915474d,inset 0 .22em #b2a3ff,inset 0 -.2em #25146477;text-align:center;padding:1.4em}
-#address{width:100%;padding:1.22em 1.15em .7em}
-#address label{display:block;font-size:1.62em;text-shadow:0 .09em var(--ink);margin-bottom:.52em}
-#search,.side,#enter,.popup,#rules,#about,#result,#paired{display:flex;flex-direction:column;gap:.86em}
-.field{position:relative}
-.field svg{position:absolute;top:50%;left:.66em;transform:translateY(-50%);color:#fa4067;font-size:1.18em}
+.side,#enter,.popup,#rules,#about,#result,#paired{display:flex;flex-direction:column;gap:.86em}
 input{color:var(--ink);font-size:max(16px,1em);width:100%;min-width:0;border-radius:.93em;background:white;padding:.8em 1em .8em 2.65em;border:3px solid var(--ink);box-shadow:inset 0 .22em #e2dbf0;user-select:text;-webkit-user-select:text}
 input:focus{outline:3px solid #64ebff}
 input::placeholder{color:#776994;opacity:1}
@@ -44,9 +39,6 @@ input::placeholder{color:#776994;opacity:1}
 .gold{background:linear-gradient(#fff687 0,#ffe33d 51%,#ffce29 53%,#ffb323 100%);color:#3b1944;border:3px solid var(--ink);box-shadow:inset 0 3px #ffffbe,inset 0 -4px #f5891b,0 4px var(--ink),0 6px 8px #25134038;text-shadow:0 1px #fff5a7}
 .ice{background:linear-gradient(175deg,#74fbfd,#22dcec 55%,#14c6ee 56%,#05b3e5);color:#251445;text-shadow:0 1px #bbfcff;box-shadow:inset 0 3px #e1ffff,inset 0 -4px #0b92c6,0 4px var(--ink),0 6px 8px #25134038}
 .text{font-size:.94em;color:#f1edff;text-decoration:underline;text-underline-offset:.2em;padding:.32em}
-.placesBar{margin-top:.68em;font-size:min(.98em,4.1vw)}
-#join{font-size:1.23em;min-width:79%}
-#join svg{width:1.32em;height:1.32em}
 #world{background:radial-gradient(ellipse at 30% 30%,#bcf3ff,#68cdff 61%,#63b6f3);touch-action:none}
 #world{overflow:hidden}
 #overlay{pointer-events:none}
@@ -173,8 +165,6 @@ body[data-state=play] #tools{--round:43px}
   #street{font-size:12px;bottom:calc(max(32px,env(safe-area-inset-bottom)) + 10px);max-width:40%}
 }
 @media (max-width:365px) and (orientation:portrait){
-  #home{width:85vw;top:27%;font-size:12px}h1{width:57%}
-  #query{font-size:15px;padding-block:.42em}
   #scores{font-size:14px}
   #badge,.mini{font-size:10px;padding-inline:7px}
   #preview{gap:.46em;padding-inline:.9em;max-height:63%}
@@ -187,11 +177,6 @@ body[data-state=play] #tools{--round:43px}
   #preview h2{font-size:1.6em}
 }
 @media (max-height:540px) and (orientation:landscape){
-  #home{width:40vw;font-size:clamp(11px,2.9vh,15px);top:48%;gap:3vh}
-  h1{width:64%;max-width:51vh}
-  #address{padding:.78em .9em .35em}#address label{font-size:1.38em}
-  #query{font-size:max(14px,1em);padding:.46em .4em .46em 2.15em}
-  #search{gap:.6em}.placesBar{margin-top:.45em}
   .side{right:2%;top:50%;width:42vw;font-size:13px;max-height:93%;padding:.9em;gap:.52em}
   .side h2{font-size:21px}
   #preview{gap:.5em;padding:.85em}
@@ -303,7 +288,6 @@ body[data-state=play] #tools{--round:43px}
   .demoLane.sprint b{opacity:1}
 }
 @media(max-height:620px) and (orientation:portrait){
-  #home{gap:7px}
   #preview{gap:.32em;padding:.65em;font-size:13px;max-height:65%}
   #preview h2{font-size:1.4em}
   #preview h3{font-size:17px}
@@ -315,12 +299,9 @@ body[data-state=play] #tools{--round:43px}
   #hint{bottom:22%}
   #dash{width:72px;font-size:17px}
   #count{top:27%}
-  #address{padding-block:.65em .3em}
-  .placesBar{margin-top:.33em}
 }
 @media (orientation:landscape) and (max-height:365px){
   #credits{font-size:11px;padding:5px 9px}
-  #query::placeholder{font-size:11.6px}
   #attribution{font-size:9px;padding-inline:5px}
   #preview{gap:.39em;padding:.52em;font-size:12px}
   #preview #choices{margin:.16em 0 .38em}
@@ -331,79 +312,27 @@ body[data-state=play] #tools{--round:43px}
 
 /* Place the menu in the clear part of each illustration. */
 #sky{background-image:url('/street-girls.webp');background-size:cover;background-position:center 42%}
-#openMap{width:100%;margin-top:.63em}
-#join{background:linear-gradient(#7963db,#4e37aa);color:white;text-shadow:0 2px #33175b;box-shadow:inset 0 3px #ab98fe,inset 0 -4px #352078,0 4px var(--ink)}
 body[data-state=pin] #tools{display:none}
-@media(min-aspect-ratio:7/5){
-  #home{width:min(36vw,51vh,500px);gap:clamp(10px,1.9vh,21px);font-size:min(1.48vw,2vh,20px)}
-  #home h1{width:min(100%,46vh)}
-  #address{padding:1em 1.1em .55em}
-  #address label{margin-bottom:.4em}
-  #search{gap:.64em}
-  .placesBar{margin-top:.45em}
-  #query{padding-block:.65em}
-}
 @media(min-aspect-ratio:7/5) and (max-aspect-ratio:5/3){
   #sky{background-size:100% 100%}
 }
 @media(min-aspect-ratio:4/5) and (max-aspect-ratio:13999/10000){
   #sky{background-image:url('/street-fold-girls.webp');background-size:cover;background-position:center 69%}
-  #home{width:min(40vw,49vh,485px);top:max(5.4vh,env(safe-area-inset-top));transform:translateX(-50%);gap:clamp(10px,1.8vh,20px);font-size:clamp(13px,min(1.92vw,2vh),20px)}
-  #home h1{width:min(106%,43vh)}
-  #address{padding:.93em .87em .45em;border-width:3px}
-  #address label{font-size:1.55em;margin-bottom:.42em}
-  #query{padding:.61em .5em .61em 2.22em;font-size:max(15px,1em)}
-  #search{gap:.66em}
-  .placesBar{font-size:.92em;margin-top:.53em}
-  #join{font-size:1.24em}
   body[data-state=home] #tools{left:auto}
   #badge{top:auto;bottom:max(12px,env(safe-area-inset-bottom));font-size:12px;padding:5px 10px;gap:5px;height:auto;background:#201944ca;box-shadow:none;border:1px solid #ffffff80}
   #credits{left:auto;right:var(--edge);font-size:12px;padding:5px 10px}
 }
-@media(min-aspect-ratio:4/5) and (max-aspect-ratio:1/1){
-  #home{width:min(43vw,430px)}
-  #home h1{width:99%}
-}
 @media(max-aspect-ratio:7999/10000){
   #sky{background-image:url('/street-tall-girls.webp');background-size:cover;background-position:center 37%}
-  #home{top:max(1.4vh,env(safe-area-inset-top));transform:translateX(-50%);gap:clamp(8px,1.25vh,16px);font-size:min(3.7vw,1.65vh,18px);width:min(87vw,42.5vh,455px)}
-  #home h1{width:min(66%,22vh)}
-  #home .action{padding-block:.42em}
-  #openMap{margin-top:.52em}
-  #query{padding-block:.48em}
-  .placesBar{margin-top:.4em}
-}
-@media(max-aspect-ratio:4/5) and (max-height:725px){
-  #home{font-size:clamp(11.6px,1.8vh,13px);width:min(87vw,302px);gap:8px}
-  #home h1{width:22vh}
-  #address{padding:.64em .8em .32em}
-  #address label{margin-bottom:.32em}
-  #query{font-size:15px;padding-block:.38em}
-  #home .action{padding-block:.38em;min-height:2.1em}
-  .placesBar{margin-top:.24em}
 }
 @media(max-aspect-ratio:4/5) and (max-height:620px){
   #sky{background-size:auto 110%;background-position:center top}
-  #home h1{width:20vh}
 }
 @media(max-height:540px) and (orientation:landscape){
   #badge{font-size:11px;padding:4px 10px;height:auto;gap:5px}
-  #home{top:49%;width:min(41vw,335px);font-size:clamp(11px,2.94vh,15px);gap:2.5vh;transform:translate(-50%,-50%)}
-  #home h1{width:min(64%,39vh)}
-  #address{padding:.74em .83em .3em;border-width:3px}
-  #address label{font-size:1.38em;margin-bottom:.4em}
-  #home .action{padding-block:.33em}
-  #query{font-size:max(14px,1em);padding:.42em .4em .42em 2.15em}
-  #search{gap:.6em}
-  .placesBar{margin-top:.36em}
 }
 @media(max-width:640px) and (min-aspect-ratio:4/5) and (max-aspect-ratio:7/5){
-  #home{width:min(64vw,283px);font-size:12px;gap:9px;top:4%;transform:translateX(-50%)}
-  #home h1{width:min(63%,29vh)}
   #sky{background-size:cover;background-position:center top}
-  #address{padding:.6em .72em .32em}
-  #query{font-size:14px;padding-block:.38em}
-  #home .action{padding-block:.32em;min-height:2.04em}
 }
 
 /* Keep every race button on the right so the left thumb can steer. */
@@ -630,8 +559,6 @@ body:not([data-state=home]) #club{display:none}
 @media(max-height:715px) and (orientation:landscape){
  #club{bottom:max(12px,env(safe-area-inset-bottom));font-size:clamp(12px,2.55vh,16px)}
  #club button{padding:.6em .8em .68em}
- #home{top:calc(50% - 24px);transform:translate(-50%,-50%);gap:min(1.8vh,10px)}
- #home h1{width:min(80%,37vh)}
  #badge{display:none}
  #preview{gap:.33em;font-size:clamp(11.7px,2.35vh,15px);padding:.7em}
  #preview #choices img{max-width:min(34%,7.1vh)}
@@ -649,10 +576,6 @@ body:not([data-state=home]) #club{display:none}
 @media(max-height:450px) and (orientation:landscape){
  #club{bottom:max(9px,env(safe-area-inset-bottom));gap:.36em}
  #club button{padding:.55em .57em .68em}
- #home h1{width:min(50%,30vh)}
- #home{top:calc(50% - 21px);gap:1.6vh}
- #home #address{padding-block:.46em .2em}
- #home #join{min-height:2em}
  body[data-state=home] #paceButton span{display:none}
  #waiting{gap:.39em}
 }
@@ -687,9 +610,5 @@ body[data-state=play].partyRace #scores{font-size:min(2.4vmin,2.75vw,22px);gap:.
  #credits{font-size:9px}
 }
 @media(max-height:345px) and (orientation:landscape){
- #home{top:calc(50% - 25px);gap:6px}
- #home h1{width:26vh}
- #home #query{padding-block:.3em}
- #home #address{padding-block:.32em .12em}
  #club button{padding-block:.46em .54em}
 }

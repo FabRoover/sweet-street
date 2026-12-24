@@ -171,11 +171,12 @@ function toast(s:string,hold=false){
   if(!hold)toastTimer=window.setTimeout(()=>show('toast',false),2800)
 }
 function close(){
-  modal='';show('veil',false);el('pinBoard').inert=false;playing()
+  modal='';show('veil',false);el('pinBoard').inert=false;el('home').inert=false;playing()
 }
 function popup(what:string,heading:string,message='',canClose=true){
   if(solo||what==='result')quiet()
   el('pinBoard').inert=true
+  el('home').inert=true
   modal=what;playing();title('heading',heading);title('message',message)
   show('options',false)
   for(const id of ['loader','alternatives','places','enter','rules','about','result','cancel','confirm'])show(id,id===what)
@@ -189,6 +190,7 @@ function popup(what:string,heading:string,message='',canClose=true){
   show('veil')
   document.querySelector<HTMLElement>('.popup')!.scrollTop=0
   if(what==='enter')input('code').focus()
+  if(what==='places'||what==='alternatives')el(what).querySelector('button')?.focus({preventScroll:true})
 }
 function error(message:string){
   popup('confirm','One moment!',message)
@@ -218,7 +220,10 @@ function leave(){
 function dismiss(){
   if(modal==='rules'&&solo&&state==='play'){pauseSolo();return}
   if(modal==='loader'){session++;abort?.abort()}
+  const previous=modal
   close()
+  if(state==='home'&&previous==='places')btn('build').focus()
+  if(state==='home'&&previous==='alternatives')btn('morePlaces').focus()
 }
 function setPaused(value:boolean){
   paused=value;playing()
@@ -289,10 +294,19 @@ async function searchPlaces(query:string){
   }
   finally{window.clearTimeout(timer)}
 }
+const searchBox=input('query')
+searchBox.oninput=()=>searchBox.setCustomValidity('')
+btn('clearQuery').onclick=()=>{
+  searchBox.value=''
+  searchBox.setCustomValidity('')
+  searchBox.focus()
+}
 async function find(){
+  const query=searchBox.value.trim()
+  searchBox.setCustomValidity(query.length<2?'Type at least two letters or numbers to search.':'')
+  if(!searchBox.reportValidity())return
   const id=++session
-  const query=input('query').value.trim()
-  input('query').blur()
+  searchBox.blur()
   popup('loader','Finding your streets…')
   const slow=setTimeout(()=>{if(session===id&&modal==='loader')show('options')},2600)
   try{
@@ -303,7 +317,20 @@ async function find(){
     const list=el('places');list.replaceChildren()
     for(const p of results){
       const b=document.createElement('button')
-      b.textContent=p.label+(p.approximate?' (area only)':'')
+      const [name,...region]=p.label.split(/,\s*/)
+      const label=document.createElement('span')
+      const primary=document.createElement('strong')
+      primary.textContent=name
+      label.append(primary)
+      if(region.length)label.append(region.join(', '))
+      if(p.approximate){
+        const note=document.createElement('small')
+        note.textContent='Approximate area'
+        label.append(note)
+      }
+      b.innerHTML=icons('pin')
+      b.append(label)
+      b.insertAdjacentHTML('beforeend',icons('arrow'))
       b.onclick=()=>void build(p)
       list.append(b)
     }
@@ -316,10 +343,10 @@ async function find(){
     credit.append(osm.cloneNode(true))
     list.append(credit)
     popup('places',results.length===1?'Use this area?':'Which place?',
-      results.some(p=>p.approximate)?'To pick the exact spot, choose Explore 3D and then Move pin.':'')
+      results.some(p=>p.approximate)?'To fine-tune the spot, choose Explore 3D, then Move pin.':'')
   }catch(e){
     if(session!==id)return
-    if(readable(e).startsWith('Place search is unavailable'))alternatives('Address search is unavailable. Drop a pin on the map or pick a landmark below.')
+    if(readable(e).startsWith('Place search is unavailable'))alternatives('Address search is unavailable. Drop a pin or choose a city below.')
     else error(readable(e))
   }finally{clearTimeout(slow)}
 }
@@ -346,9 +373,12 @@ btn('closeMap').onclick=()=>{mode('home');btn('openMap').focus()}
 btn('openMap').onclick=btn('altMap').onclick=()=>void chooseOnMap()
 btn('options').onclick=()=>alternatives('The map and these landmarks work without address search.')
 btn('morePlaces').onclick=()=>alternatives('')
-btn('london').onclick=()=>void build()
-btn('paris').onclick=()=>void build({label:'Eiffel Tower, Paris',lat:48.8584,lon:2.2945})
-btn('newYork').onclick=()=>void build({label:'Washington Square Arch, New York',lat:40.731234,lon:-73.997104})
+btn('demo').onclick=btn('london').onclick=()=>void build()
+btn('quickParis').onclick=btn('paris').onclick=()=>void build({label:'Eiffel Tower, Paris',lat:48.8584,lon:2.2945})
+btn('quickNewYork').onclick=btn('newYork').onclick=()=>void build({label:'Washington Square Arch, New York',lat:40.731234,lon:-73.997104})
+btn('tokyo').onclick=()=>void build({label:'Tokyo Station, Tokyo',lat:35.6813,lon:139.7671})
+btn('sydney').onclick=()=>void build({label:'The Rocks, Sydney',lat:-33.86,lon:151.21})
+btn('rio').onclick=()=>void build({label:'Copacabana, Rio de Janeiro',lat:-22.9687,lon:-43.1865})
 el('postcodeForm').onsubmit=async e=>{
   e.preventDefault()
   const value=input('postcode').value
@@ -381,12 +411,20 @@ function displayTown(town:Town){
 }
 async function build(place?:Place){
   const id=++session
-  popup('loader','Building your town…','Finding streets, rooftops and trees around your pin.')
+  const name=place?.label.split(',')[0]
+  popup('loader','Building your town…',name&&name.length<=50&&name!=='Dropped pin'?'Finding streets around '+name+'…':'Finding streets, rooftops and trees around your pin.')
   try{
     const data=place?await fetchBoard({lat:place.lat,lon:place.lon,via:place.via}):{town:coventGarden as Town}
     if(session!==id)return
     preview(data,place?.label.split(',').slice(0,2).map(s=>s.trim()).join(', ')||'Covent Garden, London')
-  }catch(e){if(session===id)error(readable(e))}
+  }catch(e){
+    if(session!==id)return
+    error(readable(e).replace('the example map','the London map'))
+    if(place){
+      title('confirm','Play in London instead')
+      btn('confirm').onclick=()=>void build()
+    }
+  }
 }
 function preview(data:Board,label:string){
   board=data
@@ -397,7 +435,8 @@ function preview(data:Board,label:string){
   const routes=new Set(data.town.edges.map(e=>e.name).filter(Boolean)).size
   title('scale',data.town.radius*2+' m across'+(routes?' · '+routes+' named route'+(routes===1?'':'s'):''))
   mode('preview')
-  input('query').value=''
+  searchBox.value=''
+  searchBox.setCustomValidity('')
   select(seat,true)
   fx('pickup')
 }
@@ -961,7 +1000,6 @@ document.querySelectorAll<HTMLButtonElement>('.dismiss').forEach(b=>b.onclick=di
 document.querySelectorAll<HTMLButtonElement>('.leave').forEach(b=>b.onclick=leave)
 document.querySelectorAll<HTMLButtonElement>('#choices button').forEach((b,i)=>b.onclick=()=>{select(i as Seat);fx('pickup',.93+.19*i)})
 btn('change').onclick=leave
-btn('demo').onclick=()=>void build()
 btn('solo').onclick=playSolo
 btn('pick').onclick=pickAgain
 btn('create').onclick=()=>void connect()

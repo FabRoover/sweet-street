@@ -1,0 +1,304 @@
+/* The three background paintings leave different amounts of room for the menu. */
+#home {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 92%;
+  margin: auto;
+  width: min(38vw, 58vh, 510px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1em;
+  font-size: min(1.5vw, 2.18vh, 20px);
+  --line: 3px;
+  --rise: 4px;
+  --row: 3.05em;
+  --gutter: .68em;
+}
+#home h1 { width: min(80%, 41vh); flex: none }
+#address {
+  width: 100%;
+  container-type: inline-size;
+  padding: 1em 1.05em 1.15em;
+  border-width: calc(var(--line) + 1px);
+  background: linear-gradient(160deg, #7758e1, #5940b6 48%, #39257f);
+}
+#whereTitle {
+  font-size: 1.72em;
+  color: white;
+  text-shadow: 0 .085em var(--ink);
+  margin-bottom: .43em;
+}
+#search, .mapMethods, .cityPicks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--gutter, .6em);
+}
+#search, .mapMethods { height: var(--row) }
+.placeField {
+  display: flex;
+  align-items: center;
+  border: var(--line) solid var(--ink);
+  box-shadow: inset 0 .19em #e5dff8;
+  background: white;
+  border-radius: 1em;
+  padding-left: .61em;
+  gap: .4em;
+}
+.placeField:focus-within { outline: 3px solid #89fff4 }
+.placeField > svg { color: #fb3567; width: 1.35em; height: 1.35em }
+#query {
+  border: none;
+  outline: none;
+  background: transparent;
+  padding: 0;
+  box-shadow: none;
+  border-radius: 0;
+  font-size: max(16px, .96em);
+  height: 100%;
+}
+#query::placeholder { font-size: clamp(12px, 4.48cqw, 18px); color: #73678b }
+#query:placeholder-shown + #clearQuery { display: none }
+#clearQuery {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2em;
+  height: 100%;
+  color: #5b448f;
+  border-radius: 50%;
+  outline-offset: -4px;
+  outline-color: #7857c2;
+}
+#clearQuery svg { background: #ede8fc; border-radius: 50%; padding: 4px; width: 1.35em; height: 1.35em }
+#build, .mapMethods button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .32em;
+  padding: 0 .68em .08em;
+  font: 400 1.2em/1 var(--head);
+  border-radius: .84em;
+  border-width: var(--line);
+}
+#build svg { width: .95em; height: .95em }
+.mapMethods {
+  grid-template-columns: 1fr 1fr;
+  margin-top: calc(var(--gutter) + var(--rise));
+}
+.mapMethods button { padding-inline: 0 }
+.mapMethods svg { width: 1.57em; height: 1.57em; filter: drop-shadow(0 1px #fff9) }
+#myMaps {
+  background: linear-gradient(175deg, #92ffde, #4aefc9 55%, #27dfb4 56%, #16c9b0);
+  box-shadow: inset 0 3px #d4ffef, inset 0 -4px #079e9c, 0 4px var(--ink), 0 6px 8px #25134038;
+}
+.pickHeading {
+  display: flex;
+  align-items: center;
+  gap: .68em;
+  margin: calc(.42em + var(--rise)) .1em .22em;
+}
+.pickHeading h3 { font-size: 1.18em; text-shadow: 0 2px var(--ink) }
+.pickHeading::after { content: ""; flex: 1; height: 2px; background: #e2cfff54; border-radius: 2px }
+#morePlaces {
+  order: 1;
+  display: flex;
+  align-items: center;
+  gap: .1em;
+  font-size: max(13px, .9em);
+  font-weight: 900;
+  color: #97ffff;
+  min-height: 2.38em;
+}
+.cityPicks { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+.cityPicks button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  overflow: hidden;
+  gap: .19em;
+  padding-bottom: .33em;
+  border: var(--line, 3px) solid var(--ink);
+  border-radius: .87em;
+  background: #fffaf2;
+  color: var(--ink);
+  box-shadow: inset 0 -3px #dacff3, 0 var(--rise, 4px) var(--ink);
+  font: 400 1.06em/1.04 var(--head);
+}
+.cityPicks img {
+  display: block;
+  width: 100%;
+  height: 3.68em;
+  object-fit: cover;
+  background: #8de1ff;
+  border-bottom: 2px solid var(--ink);
+}
+.cityPicks button:is(:hover,:focus-visible) { border-color: #ffe36a }
+.homeLinks { width: 100%; display: flex; justify-content: center }
+#club { position: fixed }
+#join {
+  margin-top: .1em;
+  font-size: 1.25em;
+  padding: .39em 1.35em .46em;
+  min-width: 70%;
+  background: linear-gradient(#7963db, #4e37aa);
+  color: white;
+  text-shadow: 0 2px #33175b;
+  box-shadow: inset 0 3px #ab98fe, inset 0 -4px #352078, 0 4px var(--ink);
+}
+#join svg { width: 1.32em; height: 1.32em }
+
+/* Foldable and tablet. Keep the girls visible either side of the chooser. */
+@media (min-aspect-ratio:4/5) and (max-aspect-ratio:13999/10000) {
+  #home {
+    height: 86%;
+    width: clamp(300px, 41.5vw, min(56vh, 490px));
+    font-size: clamp(12px, min(1.72vw, 2.1vh), 19px);
+  }
+  #home h1 { width: min(82%, 39vh) }
+}
+/* Portrait phones have the characters below the menu. */
+@media (max-aspect-ratio:7999/10000) {
+  #home {
+    top: max(1.2vh, env(safe-area-inset-top));
+    justify-content: flex-start;
+    width: min(92vw, 47vh, 488px);
+    gap: .72em;
+    --gutter: .62em;
+    font-size: clamp(12px, min(3.72vw, 1.61vh), 19px);
+  }
+  #home h1 { width: min(62%, 19.5vh) }
+  #address { padding: .8em .9em .94em }
+  #whereTitle { margin-bottom: .34em }
+  #address .cityPicks img { height: 3.5em }
+  #join { min-width: 73% }
+}
+@media (max-aspect-ratio:3/5) and (min-height:621px) {
+  #sky { background-size: max(100%, 57.6vh) auto; background-position: center top }
+}
+@media (max-width:600px), (max-height:650px) {
+  #home { --line: 2px; --rise: 3px }
+  .cityPicks button { font-size: 1.12em }
+}
+@container (width < 365px) {
+  #build svg { display: none }
+  #build { padding-inline: .76em }
+}
+@container (width < 280px) {
+  #build { padding-inline: .6em }
+  .placeField { gap: .25em; padding-left: .35em }
+}
+@container (width < 247px) {
+  .placeField > svg { display: none }
+  .placeField { padding-left: .64em }
+  #query::placeholder { font-size: 11.5px }
+}
+@media (max-height:740px) and (max-aspect-ratio:4/5), (max-height:540px) {
+  #home { gap: .7em; --gutter: .55em }
+  #address { padding: .63em .7em .85em }
+  #whereTitle { font-size: 1.6em; margin-bottom: .34em }
+  .pickHeading { margin: .37em .12em .07em }
+  #address .cityPicks img { height: 3.28em }
+  #join { font-size: 1.2em; padding-block: .32em .4em }
+}
+@media (min-aspect-ratio:4/5) and (max-height:715px) {
+  #home {
+    height: calc(100% - 68px);
+    width: clamp(278px, 40vw, 435px);
+    font-size: clamp(11.5px, min(1.68vw, 2.54vh), 16px);
+  }
+  #home h1 { width: min(75%, 34vh) }
+  #club { bottom: max(12px, env(safe-area-inset-bottom)) }
+  body[data-state=home] #paceButton span { display: none }
+}
+@media (min-aspect-ratio:4/5) and (max-height:450px) {
+  #home { height: calc(100% - 50px); --row: 2.95em; font-size: clamp(11px, 3.14vh, 13px) }
+  #home h1 { width: 26vh }
+  #morePlaces { min-height: 2em }
+}
+@media (min-aspect-ratio:7/5) and (max-width:665px) {
+  #home { width: max(244px, 42vw) }
+}
+@media (max-width:665px) and (min-aspect-ratio:4/5) and (max-aspect-ratio:13999/10000) {
+  #sky { background-size: auto max(100%, 620px); background-position: center top }
+  #home { width: min(265px, 90vw) }
+  #home h1 { width: min(30vh, 40vw) }
+  #club { width: auto; font-size: 12px }
+  #credits { font-size: 10px; padding-inline: 6px }
+}
+/* On short phones put all non-location actions in one row. */
+@media (max-height:450px), (max-height:710px) and (max-aspect-ratio:7999/10000), (max-width:490px) and (min-aspect-ratio:4/5) {
+  .homeLinks {
+    position: fixed;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    left: 0;
+    width: 100%;
+    gap: .45em;
+    font-size: clamp(12px, 3.65vw, 14px);
+  }
+  .homeLinks #club { position: static; transform: none; width: auto; gap: inherit; font-size: inherit }
+  .homeLinks #join, .homeLinks #club button { min-width: 0; margin: 0; padding: .59em .62em .72em; font-size: inherit; gap: .26em; border-width: 2px }
+  .homeLinks svg { width: 1.12em; height: 1.12em }
+}
+@media (max-height:710px) and (max-aspect-ratio:7999/10000), (max-width:490px) and (min-aspect-ratio:4/5) and (min-height:420px) {
+  .homeLinks { bottom: calc(61px + env(safe-area-inset-bottom)) }
+  #home { width: min(92vw, 52vh) }
+  #home h1 { width: 21vh }
+}
+@media (max-width:490px) and (min-aspect-ratio:4/5) {
+  #home { width: min(265px, 92vw); height: calc(100% - 112px) }
+  #home h1 { width: 23vh }
+}
+@media (max-width:380px) and (max-height:710px), (max-width:590px) and (max-height:450px) {
+  .homeLinks #join, .homeLinks #club button { padding-inline: .51em; font-size: 12px }
+  .homeLinks #club svg { display: none }
+}
+
+/* More places and address matches use the existing game dialog. */
+.popup:has(#alternatives:not([hidden])) { width: min(528px, 95vw); padding: 1.3em 1em; max-height: 94dvh }
+#alternatives .cityPicks { row-gap: .85em }
+#alternatives .cityPicks img { height: auto; aspect-ratio: 8/5 }
+#alternatives .cityPicks small { font: 800 .71em/1.1 Nunito, sans-serif; color: #66557e; padding: 0 .3em .16em }
+#places button {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: .65em;
+  padding: .72em;
+  color: #f2eaff;
+  font-size: .9em;
+}
+#places strong { display: block; font: 400 1.3em/1.1 var(--head); margin-bottom: .1em; color: white }
+#places button svg:first-child { color: #ff87ae; width: 1.55em; height: 1.55em }
+#places button svg:last-child { color: #85f9ff }
+#places button small { display: block; color: #ffed82; font-size: .94em }
+@media (max-width:380px) {
+  #alternatives .cityPicks { --line: 2px; --gutter: .36em; font-size: .9em }
+}
+@media (max-height:530px) and (min-width:550px) {
+  .popup:has(#alternatives:not([hidden])) {
+    width: min(720px, 96vw);
+    padding: .75em 1em 1em;
+    gap: .68em;
+    font-size: clamp(13px, 3.75vh, 16px);
+  }
+  #alternatives {
+    grid-template-columns: 1.4fr 1fr;
+    align-items: center;
+    grid-template-rows: auto 1fr;
+    gap: .6em 1.2em;
+  }
+  #alternatives .cityPicks {
+    grid-column: 1;
+    grid-row: 1 / 3;
+    --line: 2px;
+    --gutter: .48em;
+    row-gap: .66em;
+  }
+  #alternatives .cityPicks img { max-height: 17vh }
+  #alternatives .cityPicks small { font-size: .76em }
+  #alternatives .action { font-size: 1em }
+  #postcodeForm { padding-top: .64em }
+}
