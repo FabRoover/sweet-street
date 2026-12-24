@@ -24,8 +24,11 @@ for(const root of deps){
 await writeFile(resolve(dir,'server-notices.txt'),text)
 await cp('dist',resolve(dir,'dist'),{recursive:true})
 await cp('server/maps-notes.md',resolve(dir,'maps-notes.md'))
+await mkdir(resolve(dir,'server'),{recursive:true})
+for (const name of ['uk_os_OSTN15_NTv2_OSGBtoETRS.tif','OSTN15-LICENSE.txt']){
+  await cp(resolve('server',name),resolve(dir,'server',name))
+}
 await cp('art/SOURCES.md',resolve(dir,'art-notes.md'))
 await cp('windows',dir,{recursive:true})
 const launcher=resolve(dir,'Play Sweet Street.cmd')
 await writeFile(launcher,(await readFile(launcher,'utf8')).replace(/\r?\n/g,'\r\n'))
-

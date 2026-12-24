@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>How the map is made · Sweet Street</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#332255;background:linear-gradient(#b9eaff,#f1edff 36rem) #f1edff;font:16px/1.48 system-ui,sans-serif}
+main{margin:auto;max-width:46rem;padding:2.2rem 1rem 3rem}
+header{padding:0 .6rem}
+img{width:9rem}
+h1{font-size:clamp(1.75rem,5.5vw,2.55rem);line-height:1.08;letter-spacing:-.04em;margin:.6em 0 .35em}
+h2{font-size:1.15rem;margin:0 0 .4rem}
+p{margin:.5em 0 0}
+section{background:#fff;border-radius:1.25rem;margin-top:1rem;padding:1.1rem 1.3rem;border:2px solid #41337b;box-shadow:0 4px #423380}
+a{color:#4d2fb0;font-weight:650;text-underline-offset:.13em}
+small{color:#524668;font-size:.84rem;display:block;margin-top:.62rem}
+strong{color:#26144e}
+mark{background:#ffdf70;color:#30195a;font-size:.73rem;border-radius:.7rem;padding:.2em .7em;vertical-align:middle;white-space:nowrap;display:inline-block}
+footer{padding:1.5rem .6rem 0;font-size:.92rem}
+</style>
+</head>
+<body>
+<main>
+<header>
+<img src="./title.svg" alt="Sweet Street">
+<h1>How your town takes shape</h1>
+<p>We start with real streets. Then we use light reflected from roofs, leaves and grass to choose cartoon colours. Where we have a laser survey, we can also tell a row of little houses from a tall block of flats.</p>
+<p id="summary">Every place has different coverage. If a source is unavailable, you can still play on the street map.</p>
+</header>
+<section>
+<h2>Streets and buildings</h2>
+<p>Roads, building outlines, water and points of interest come from <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>, via <a href="https://openfreemap.org/">OpenFreeMap</a> and <a href="https://openmaptiles.org/">© OpenMapTiles</a>. We select connected streets, widen the lanes for play and draw a few famous landmarks by hand.</p>
+<small>Street data under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database Licence</a>. Use this map for play only.</small>
+</section>
+<section id="sentinel">
+<h2>Satellite colours</h2>
+<p>Red and near-infrared light help us find patches of grass. We also sample roof colours. At 10 metres per pixel, several small houses can share one colour.</p>
+<small><a href="https://registry.opendata.aws/esa-worldcover-vito-composites/">ESA WorldCover Sentinel-2 annual composites</a>, accessed <span class="date">24 December 2026</span>. © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. Zanaga, D. et al. (2022), <a href="https://doi.org/10.5281/zenodo.7254221">ESA WorldCover 10 m 2021 v200</a>. <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</small>
+</section>
+<section id="canopy">
+<h2>Tree cover</h2>
+<p>We turn high points in the canopy into individual cartoon trees. We leave the lanes clear, group nearby trees and scale down tall ones so you can see where to run.</p>
+<small>Meta and World Resources Institute (WRI), 2026. <a href="https://registry.opendata.aws/dataforgood-fb-forestsv2/">Version 2 High Resolution Canopy Height Maps (CHMv2)</a>. Source imagery for CHM © 2016 Vantor. Accessed <span class="date">24 December 2026</span>. <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</small>
+</section>
+<section id="ea">
+<h2>Building heights in England</h2>
+<p>We subtract ground level from the tops of buildings using one-metre laser scans. These differences help estimate heights, pitched roofs and raised roof sections. Very tall buildings shrink to fit the game.</p>
+<small>Environment Agency LiDAR composite <a href="https://www.data.gov.uk/dataset/cf3f1137-c12b-44a1-a835-e80fe4a60b92/lidar-composite-digital-surface-model-dsm-1m">surface</a> and <a href="https://www.data.gov.uk/dataset/01b3ee39-da3f-47b6-83da-dc98e73a461f/lidar-composite-digital-terrain-model-dtm-1m">terrain</a> models. © Environment Agency copyright and/or database right 2022. All rights reserved. <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3.0</a>. Grid alignment via <a href="https://cdn.proj.org/uk_os_README.txt">OSTN15</a>.</small>
+</section>
+<section id="ign">
+<h2>Aerial photos in France</h2>
+<p>In parts of France, detailed aerial photos help us distinguish individual rooftops, lawns and paths.</p>
+<small><a href="https://www.data.gouv.fr/datasets/bd-ortho-r">BD ORTHO® © IGN et partenaires</a>, 21 December 2026. <a href="https://www.data.gouv.fr/pages/legal/licences/etalab-2-0">Licence Ouverte 2.0</a>.</small>
+</section>
+<section id="usgs">
+<h2>Aerial photos in the United States</h2>
+<p>In parts of the contiguous US we sample aerial photos to refine roof colours and the edges of green spaces.</p>
+<small>Map services and data available from U.S. Geological Survey, National Geospatial Program. <a href="https://www.usgs.gov/faqs/what-are-terms-uselicensing-map-services-and-data-national-map">The National Map</a>.</small>
+</section>
+<footer>
+<strong>About your location</strong>
+<p>The game server requests tiles or a survey area around your chosen point. Providers can tell which area these requests cover. We send them no player names or search text. Both players receive the exact map centre and the same scenery. The invitation contains a room code.</p>
+</footer>
+</main>
+<script>
+const query=new URLSearchParams(location.search)
+if(query.has('layers')){
+  const layers=query.get('layers').split(',')
+  const active=[...document.querySelectorAll('section[id]')].filter(s=>layers.includes(s.id))
+  document.getElementById('summary').textContent=active.length?'Look for the yellow tags to see which extra sources loaded for your map.':'This map uses street data alone. The extra sources below are available in other places or when their services are back online.'
+  for(const section of active){
+    const tag=document.createElement('mark')
+    tag.textContent='On your map'
+    section.querySelector('h2').append(' ',tag)
+    const date=query.get('date')||''
+    if(/^\d{4}-\d{2}-\d{2}$/.test(date)&&Number.isFinite(Date.parse(date))){
+      for(const node of section.querySelectorAll('.date'))node.textContent=new Date(date).toLocaleDateString('en-GB',{dateStyle:'long',timeZone:'UTC'})
+    }
+  }
+}
+</script>
+</body>
+</html>

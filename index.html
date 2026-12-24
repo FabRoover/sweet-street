@@ -93,7 +93,7 @@
 <button class="round" id="paceButton" aria-label="Game speed" title="Game speed"><svg><use href="#speedIcon"/></svg><span>Game speed</span><b id="paceBadge">1×</b></button>
 <div id="badge"><svg><use href="#users"/></svg>Solo or with a friend</div>
 <button id="credits" class="mini">Search &amp; credits</button>
-<div id="attribution" hidden><span id="sourceCredit" hidden></span><a href="https://openfreemap.org/" target="_blank">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap contributors</a></div>
+<div id="attribution" hidden><span class="imagery"><span id="sourceCredit" hidden></span><a id="imageCredit" target="_blank" rel="noreferrer" href="./imagery.html">Map sources</a></span><a href="https://openfreemap.org/" target="_blank">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap contributors</a></div>
 <section class="card side" id="preview" hidden>
   <h2 id="placeName"></h2>
   <p id="scale"></p>
@@ -221,9 +221,9 @@
   <section id="about" hidden>
     <p>When you submit an address, we try <a href="https://photon.komoot.io/" target="_blank" rel="noreferrer">Photon</a> first. If it’s unavailable or finds no match, we try <a href="https://opengeocoder.net/privacy/" target="_blank" rel="noreferrer">OpenGeocoder</a>. It may log your search and cache the result for up to seven days. Powered by <a href="https://www.geoapify.com/" target="_blank" rel="noreferrer">Geoapify</a>.</p>
     <p>Drop a pin uses <a href="https://leafletjs.com" target="_blank" rel="noreferrer">Leaflet</a> and <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>. The map requests the tiles you view. Only Play here sends the pin to the game server.</p>
-    <p>The game server loads map tiles from OpenFreeMap. The invitation contains a room code. Both players receive the exact map centre.</p>
+    <p>The game server requests map tiles from OpenFreeMap and nearby imagery or elevation data from <a href="./imagery.html" target="_blank" rel="noreferrer">public map sources</a>. Those requests identify the area. The invitation contains a room code. Both players receive the exact map centre.</p>
     <p>Street shapes and names can reveal the area to your friend. Use a public landmark if you prefer.</p>
-    <p>Streets, building outlines and landmarks use OpenStreetMap data. Road widths, heights and architectural details are approximate. Scenery fades near the runners so you can see their next turn.</p>
+    <p>Streets, building outlines and landmarks use OpenStreetMap data. Satellite and aerial data help place trees and colour roofs. In England, laser surveys can also give buildings their height and roof shape. Details are approximate. Scenery fades near the runners so you can see their next turn.</p>
     <p>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap contributors</a> · <a href="https://openmaptiles.org/" target="_blank">OpenMapTiles</a> · <a href="https://openfreemap.org/" target="_blank">OpenFreeMap</a></p>
     <p>Optional UK postcode lookup via <a href="https://postcodes.io/docs/licences/" target="_blank">Postcodes.io</a>. Contains Ordnance Survey, National Statistics and NRS data © Crown copyright and database right 2025 and Royal Mail data © Royal Mail copyright and database right 2025.</p>
     <p>Sound effects from <a href="https://elevenlabs.io/sound-effects" target="_blank">ElevenLabs</a> · <a href="./notices.txt" target="_blank">Software &amp; fonts</a></p>

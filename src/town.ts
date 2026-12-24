@@ -5,13 +5,15 @@ import { prepareOcclusion } from './occlusion'
 export { updateOcclusion } from './occlusion'
 import { buildings } from './buildings'
 import { tree, shrub } from './town-details'
+import { planting } from './planting'
 
-function polygon(f:Frame, ring:Point[], ink:number, y:number) {
+function polygon(f:Frame, ring:Point[], ink:number, y:number,holes:Point[][]=[]) {
   if (ring.length<3) return
   const points=ring.map(p=>new T.Vector2(p.x,p.y))
-  const triangles=T.ShapeUtils.triangulateShape(points,[])
+  const inner=holes.map(h=>h.map(p=>new T.Vector2(p.x,p.y)))
+  const triangles=T.ShapeUtils.triangulateShape(points,inner)
   const start=f.batch.position.length/3
-  for(const p of points) f.vertex(p.x,y,p.y,ink)
+  for(const layer of [points,...inner])for(const p of layer)f.vertex(p.x,y,p.y,ink)
   for(const [i,j,k] of triangles) f.batch.index.push(start+i,start+j,start+k)
 }
 
@@ -52,7 +54,9 @@ function contains(x:number,y:number,ring:Point[]) {
 }
 
 function parks(world:District,town:Town,paths:ReturnType<typeof lanes>){
-  if(!town.parks.length&&!town.water.length)return
+  const measured=planting(town)
+  if(measured)for(const {x,y,size,ink,rnd} of measured)tree(world,world.at(x,y),size,rnd,ink)
+  if(!town.water.length&&(measured||!town.parks.length))return
   const monuments=town.landmarks?.filter(l=>l.kind==='monument'||l.kind==='tower')??[]
   const r=town.radius
   // Sample cells tied to map coordinates, rather than to the order of the
@@ -72,7 +76,7 @@ function parks(world:District,town:Town,paths:ReturnType<typeof lanes>){
         world.ground.floor(0xabf5ef,x+1.24,.067,z+.94,1.56,.31)
         continue
       }
-      if(!town.parks.some(p=>contains(x,z,p)))continue
+      if(measured||!town.parks.some(p=>contains(x,z,p)))continue
       if(monuments.some(m=>Math.hypot(m.x-x,m.y-z)<13))continue
       if(paths.some(p=>{
         const u=x-p.a.x,v=z-p.a.y,t=Math.min(p.len,Math.max(0,u*p.c+v*p.s))
@@ -105,10 +109,14 @@ function trim(p:number[]|Float32Array,r:number) {
 
 export function makeTownView(town:Town):T.Group {
   const world=new District(), ground=world.ground, r=town.radius
-  ground.floor(0xbad9ad,0,0,0,2*r,2*r)
+  const aerial=town.scenery
+  ground.floor(aerial?.sources.some(s=>s!=='ea')?0xead9bf:0xbad9ad,0,0,0,2*r,2*r)
   for (const shape of town.plazas??[]) polygon(ground,shape,0xedd6ae,.02)
   // A broad pedestrian area can encompass whole gardens and lawns.
-  for (const shape of town.parks) polygon(ground,shape,0x70d98f,.034)
+  const photo=aerial?.sources.some(s=>s==='ign'||s==='usgs')
+  for(const shape of town.parks)polygon(ground,shape,photo?0xe5daae:0x94dc89,.032)
+  for(const [shape,...holes] of aerial?.lawns??[])polygon(ground,shape,0x76da87,.037,holes)
+  for(const [shape,...holes] of aerial?.groves??[])polygon(ground,shape,0x61c486,.042,holes)
   for (const shape of town.water) polygon(ground,shape,0x5ccbdf,.05)
   const paths=lanes(ground,town)
   parks(world,town,paths)

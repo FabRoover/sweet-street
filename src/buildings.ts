@@ -164,6 +164,29 @@ function windows(g:Frame,len:number,profile:Architecture,top:number,light:number
   }
 }
 
+// The survey stores measured upper decks in the same local coordinates as
+// the roof ridge. Low housings get a metal lip, full storeys share the facade.
+function upperDecks(f:Frame,profile:Architecture,cornice:number) {
+  const {axis:{c,s},roof,wall,steps}=profile
+  if(!steps)return
+  for(const [u,v,w,d,h] of steps){
+    const g=new Frame(f.batch,c*u-s*v,s*u+c*v,c,s)
+    const rise=h-cornice,full=rise>=3.7&&w*d>=22
+    const lip=Math.min(.21,rise*.18)
+    g.box(full?wall:roof,0,cornice+(rise-lip)*.5,0,w,rise-lip,d,.72)
+    g.box(roof,0,h-.5*lip,0,w+.15,lip,d+.15)
+    const x=w*.5,z=d*.5
+    g.quad(roof,[-x,h+.025,-z],[x,h+.025,-z],[x,h+.025,z],[-x,h+.025,z],1.32,1.08)
+    if(full){
+      const upper={...profile,base:cornice,levels:Math.max(1,Math.round(rise/3.45))}
+      for(const face of [g.shift(0,z),g.shift(0,-z,Math.PI),g.shift(x,0,-Math.PI/2),g.shift(-x,0,Math.PI/2)]){
+        if(.9*face.c-.44*face.s<=0)continue
+        windows(face,Math.abs(face.c*c+face.s*s)>.5?w:d,upper,h-lip,face.light(0,.42,1),false)
+      }
+    }
+  }
+}
+
 export function buildings(world:District,town:Town) {
   const r=town.radius
   for(let i=0; i<town.buildings.length; i++) {
@@ -180,6 +203,7 @@ export function buildings(world:District,town:Town) {
     const bevel=form==='flat'?Math.min(.51,(top-base)*.15):0
     const cornice=eave-bevel
     slab(f,rings,cornice+.024,roof,profile)
+    upperDecks(f,profile,cornice)
     if(base>.05)slab(f,rings,base,wall)
     for(const boundary of rings)for(const [j,a] of boundary.entries()){
       const b=boundary[(j+1)%boundary.length]

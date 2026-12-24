@@ -23,12 +23,18 @@ function clip(poly:Point[],distance:Distance) {
   return out
 }
 
+function hipPlanes(profile:Architecture):Distance[]{
+  const {axis:{c,s,u0,u1,v0,v1},form}=profile
+  const u=(p:Point)=>c*p.x+s*p.y, v=(p:Point)=>c*p.y-s*p.x
+  const ratio=form==='pyramidal'?(v1-v0)/(u1-u0):1
+  return [p=>(u(p)-u0)*ratio,p=>(u1-u(p))*ratio,p=>v(p)-v0,p=>v1-v(p)]
+}
+
 function facets(profile:Architecture,triangle:Point[],emit:(p:Point[])=>void){
   const {axis:{c,s,u0,u1,v0,v1},form}=profile
   const u=(p:Point)=>c*p.x+s*p.y, v=(p:Point)=>c*p.y-s*p.x
   if(form==='pyramidal'||form==='hipped'){
-    const ratio=form==='pyramidal'?(v1-v0)/(u1-u0):1
-    const edges:Distance[]=[p=>(u(p)-u0)*ratio,p=>(u1-u(p))*ratio,p=>v(p)-v0,p=>v1-v(p)]
+    const edges=hipPlanes(profile)
     for(const edge of edges){
       let poly=triangle
       for(const other of edges)if(other!==edge)poly=clip(poly,p=>other(p)-edge(p))
@@ -100,6 +106,16 @@ export function gable(f:Frame,a:Point,b:Point,profile:Architecture,light:number)
   for(let i=0;i<=count;i++){
     const t=(-Math.cos(i*Math.PI/count)-a0)/(b0-a0)
     if(t>.00001&&t<.99999)cuts.push(t)
+  }
+  // A stepped or skew wall can intersect more than one slope at a hip.
+  // Split it at the same plane crossings as the roof to avoid daylight gaps.
+  if(form==='hipped'||form==='pyramidal'){
+    const planes=hipPlanes(profile)
+    for(let i=0;i<4;i++)for(let j=i+1;j<4;j++){
+      const l=planes[i](a)-planes[j](a),r=planes[i](b)-planes[j](b)
+      const t=l/(l-r)
+      if(t>.00001&&t<.99999&&!cuts.some(c=>Math.abs(t-c)<.00001))cuts.push(t)
+    }
   }
   cuts.sort((l,r)=>l-r)
   const glass=style==='vault'

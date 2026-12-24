@@ -5,6 +5,7 @@ import {extract,type Tile} from './map-data.js'
 import coventGarden from './maps-example.json' with {type:'json'}
 import {lookup, supported} from '../shared/places.js'
 import {gridFor} from '../shared/mercator.js'
+import {enhance} from './scenery.js'
 
 const headers = {'User-Agent':'SweetStreet/1.1 (street chase game)'}
 
@@ -131,7 +132,8 @@ export async function makeTown(lat:number,lon:number):Promise<Town> {
   }
   if (!best || best.nodes.length<8) throw Error('Too few mapped streets here. Try a nearby town or a busier road.')
   best.grid={x,y,width}
-  return best
+  // A delayed or unavailable image service must never prevent a race.
+  try{return await enhance(best)}catch{return best}
 }
 
 export async function example():Promise<Town> {

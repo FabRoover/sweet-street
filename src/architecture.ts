@@ -1,12 +1,13 @@
-import type { BuildingInfo, Landmark, Point, Town } from '../shared/types'
+import type { Landmark, Point, Town } from '../shared/types'
+import { basis, siteOf, type Site } from '../shared/roof-basis'
 
-type Axis = {c:number;s:number;u0:number;u1:number;v0:number;v1:number}
+type Axis = ReturnType<typeof basis>
 type Form = 'flat'|'gabled'|'hipped'|'barrel'|'dome'|'pyramidal'
 type Style = 'standard'|'glass'|'church'|'civic'|'market'|'opera'|'vault'|'portico'
-type Site = 'paul'|'covent'|'royal'|'museum'|'eiffel'|'washington'|''
 export type Architecture = {
   wall:number;roof:number;base:number;top:number;eave:number
   form:Form;style:Style;site:Site;levels:number;axis:Axis
+  steps?:[number,number,number,number,number][]
 }
 
 const elevation=(h:number)=>h<=25?h:25+25*(1-Math.exp(-(h-25)/25))
@@ -23,40 +24,9 @@ function tint(stone:number,colour:number|undefined,amount:number) {
   return (mix(16)<<16)|(mix(8)<<8)|mix(0)
 }
 
-// Use the longest edge as the axis of the ridge, independent of ring order.
-function basis(ring:Point[]):Axis {
-  let c=1,s=0,best=0
-  for(let i=0;i<ring.length;i++){
-    const a=ring[i],b=ring[(i+1)%ring.length]
-    const x=b.x-a.x,y=b.y-a.y,len=Math.hypot(x,y)
-    if(len>best){best=len;c=x/len;s=y/len}
-  }
-  if(c<0||c===0&&s<0){c=-c;s=-s}
-  let u0=Infinity,u1=-Infinity,v0=Infinity,v1=-Infinity
-  for(const p of ring){
-    const u=p.x*c+p.y*s,v=p.y*c-p.x*s
-    u0=Math.min(u0,u);u1=Math.max(u1,u)
-    v0=Math.min(v0,v);v1=Math.max(v1,v)
-  }
-  return {c,s,u0,u1,v0,v1}
-}
-
-// Only apply site-specific profiles to identified structures. Names shared
-// with churches and theatres elsewhere must not inherit London's details.
-function siteOf(town:Town,info:BuildingInfo):Site{
-  const name=(info.name??'').toLowerCase().replace(/’/g,"'")
-  if(!name)return ''
-  if(name==='tour eiffel'||name==='eiffel tower')return 'eiffel'
-  if(name==='washington square arch')return 'washington'
-  const close=town.grid ?
-    Math.hypot(town.grid.x-8186.41684,town.grid.y-5447.78108)*town.grid.width<850 :
-    town.landmarks?.some(m=>m.name==='Covent Garden Market')
-  if(!close)return ''
-  if(name==='covent garden market')return 'covent'
-  if(name==='london transport museum')return 'museum'
-  if(name==="st paul's church"||name==='church of st paul')return 'paul'
-  if(/^(royal opera house|royal ballet and opera|paul hamlyn hall|floral hall|linbury theatre)$/.test(name))return 'royal'
-  return ''
+function crossRidge(axis:Axis) {
+  const {c,s,u0,u1,v0,v1}=axis
+  Object.assign(axis,{c:s,s:-c,u0:-v1,u1:-v0,v0:u0,v1:u1})
 }
 
 const profiles=new WeakMap<Town,Architecture[]>()
@@ -66,8 +36,9 @@ export function architecture(town:Town,index:number):Architecture {
   if(cache[index])return cache[index]
   const ring=town.buildings[index],info=town.buildingInfo?.[index]??{}
   const axis=basis(ring),length=axis.u1-axis.u0,width=axis.v1-axis.v0
-  const raw=info.height||(info.levels?info.levels*3.3:2.5)
   const bottom=info.base||0,site=siteOf(town,info),kind=info.kind||''
+  const survey=!site&&info.group==null&&!bottom?info.survey:undefined
+  const raw=survey?.height||info.height||(info.levels?info.levels*3.3:2.5)
   const top=site==='eiffel'?raw*190/330:elevation(Math.max(.5,raw))
   const base=Math.max(0,Math.min(top-.05,site==='eiffel'?bottom*190/330:elevation(bottom)))
   const rise=top-base
@@ -78,11 +49,15 @@ export function architecture(town:Town,index:number):Architecture {
     /^(museum|gallery|courthouse|library|town_hall|arts_centre|theatre)$/.test(kind)?'civic':'standard'
   const forms:Record<string,Form>={gabled:'gabled',gable:'gabled',hipped:'hipped',hip:'hipped',
     pyramidal:'pyramidal',dome:'dome',round:'barrel',barrel:'barrel',flat:'flat'}
-  let form:Form=forms[info.roofShape||'']??'flat'
+  let form:Form=forms[info.roofShape||'']??survey?.form??'flat'
   const tall=raw>18
   let wall=tint(tall?0xe5e7da:raw<9?0xffdeba:0xffeac9,info.colour??masonry[material],.62)
   let roof=raw<=7?0xd28467:raw<=12?0xc77768:raw<=18?0x6997aa:raw<=25?0x6a83a4:0x787b9d
   let roofRise=Math.min(width*.31,rise*.32,5)
+  if(survey?.rise&&form===survey.form){
+    roofRise=top-elevation(raw-survey.rise)
+    if(survey.cross)crossRidge(axis)
+  }
   if(style==='church'||style==='civic'){roof=0x667f92;wall=tint(0xecdac3,info.colour,.56)}
   if(style==='glass')roof=0x6c9baa
 
@@ -118,8 +93,7 @@ export function architecture(town:Town,index:number):Architecture {
     }else if(length>20&&length<31&&width>4&&width<8&&bottom===18){
       style='portico';form='gabled';wall=0xffefd3;roof=0x74929d;roofRise=rise*.78
       // The pediment spans the long facade, with its ridge running back.
-      const {c,s,u0,u1,v0,v1}=axis
-      Object.assign(axis,{c:s,s:-c,u0:-v1,u1:-v0,v0:u0,v1:u1})
+      crossRidge(axis)
     }else if(info.colour!=null)wall=tint(wall,info.colour,.73)
   }else if(site==='museum'){
     wall=0xc66c50;roof=0x5b7d87
@@ -133,10 +107,13 @@ export function architecture(town:Town,index:number):Architecture {
     wall=bottom===0?0xae9584:0x895336;roof=bottom===0?0x96684c:raw===61?0xcb9862:0x946447
   }
   wall=tint(wall,masonry[material],info.colour==null?.57:0)
-  roof=tint(roof,info.roofColour??masonry[info.roofMaterial||''],.88)
+  const sampled=(!site&&!info.roofMaterial)?info.imageColour:undefined
+  roof=tint(roof,info.roofColour??masonry[info.roofMaterial||'']??sampled,.88)
   const eave=form==='flat'?top:top-Math.min(rise*.98,roofRise)
   const levels=Math.min(8,Math.max(1,Math.round(info.levels||(eave-base)/3.45)))
-  return cache[index]={wall,roof,top,base,eave,form,style,site,levels,axis}
+  const steps=form==='flat'?survey?.steps?.map(([u,v,w,d,h]):[number,number,number,number,number]=>
+    [u,v,w,d,elevation(h)]):undefined
+  return cache[index]={wall,roof,top,base,eave,form,style,site,levels,axis,steps}
 }
 
 export function roofHeight(profile:Architecture,p:Point) {
@@ -156,8 +133,10 @@ export function landmarkHeight(town:Town,landmark:Landmark):number {
   let top=0
   for(const [i,info] of (town.buildingInfo||[]).entries()){
     if(i===landmark.building||(id>=0&&info.landmark===id)||
-       (landmark.building!=null&&info.group===landmark.building))
-      top=Math.max(top,architecture(town,i).top)
+       (landmark.building!=null&&info.group===landmark.building)){
+      const profile=architecture(town,i)
+      top=Math.max(top,profile.top,...(profile.steps?.map(step=>step[4])??[]))
+    }
   }
   return top
 }

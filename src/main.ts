@@ -270,16 +270,25 @@ async function fetchBoard(place?:Pick<Place,'lat'|'lon'|'via'>):Promise<Board>{
   // Room creation keys expire after ten minutes. Solo rematches can run for longer.
   return {...data,place,refreshAt:Date.now()+9*60_000}
 }
+function displayTown(town:Town){
+  view??=new View()
+  view.setTown(town)
+  const sources=town.scenery?.sources??[]
+  const names={sentinel:'Sentinel-2',canopy:'Tree cover',ea:'LiDAR',ign:'IGN aerial',usgs:'USGS aerial'}
+  const credit=el('imageCredit') as HTMLAnchorElement
+  credit.textContent=sources.length?sources.map(s=>names[s]).join(' · '):'Street data only'
+  credit.href='./imagery.html?layers='+sources.join(',')+'&date='+encodeURIComponent(town.scenery?.date??'')
+  credit.title='Map sources and credits'
+}
 async function build(place?:Place){
   const id=++session
-  popup('loader','Building your town…','Finding streets and buildings around your pin.')
+  popup('loader','Building your town…','Finding streets, rooftops and trees around your pin.')
   try{
     const data=place?await fetchBoard({lat:place.lat,lon:place.lon,via:place.via}):{town:coventGarden as Town}
     if(session!==id)return
     board=data
     searchCredit(el('sourceCredit'),place?.via)
-    view??=new View()
-    view.setTown(board.town)
+    displayTown(board.town)
     const label=place?.label.split(',').slice(0,2).map(s=>s.trim()).join(', ')||'Covent Garden, London'
     title('placeName',label.length>54?label.slice(0,52)+'…':label)
     const namesHere=new Set(data.town.edges.map(e=>e.name).filter(Boolean))
@@ -351,7 +360,7 @@ async function connect(code?:string){
       const fresh=await fetchBoard(board.place)
       if(id!==session)return
       board=fresh
-      view!.setTown(board.town)
+      displayTown(board.town)
     }else{
       abort?.abort();abort=new AbortController()
       const controller=abort
@@ -365,7 +374,7 @@ async function connect(code?:string){
     r.onMessage('welcome',({seat:i,town}:{seat:Seat;town:Town})=>{
       if(session!==id)return
       seat=i
-      if(code){view??=new View();view.setTown(town);searchCredit(el('sourceCredit'),town.via)}
+      if(code){displayTown(town);searchCredit(el('sourceCredit'),town.via)}
       mode('waiting');invitation(r)
       lobby({seats:[!code&&i===0||!!code,!code&&i===1||!!code],ready:[false,false],paused:false})
     })
@@ -401,7 +410,7 @@ function playSolo(){
 function pickAgain(){
   if(!solo||!board)return
   solo=undefined;current=undefined;keys.clear();start=undefined
-  view!.setTown(board.town)
+  displayTown(board.town)
   mode('preview')
 }
 function pauseSolo(){

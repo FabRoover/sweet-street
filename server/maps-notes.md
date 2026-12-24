@@ -1,6 +1,6 @@
 # Streets and place search
 
-The host can search for a public landmark, postcode, road or full address. Including the city and country helps disambiguate results. To skip address search, enter decimal coordinates in latitude, longitude order. The example is a bundled map of Covent Garden, London. It works even when both map services are offline.
+The host can search for a public landmark, postcode, road or full address. Including the city and country helps disambiguate results. To skip address search, enter decimal coordinates in latitude, longitude order. The example is a bundled map of Covent Garden, London. It works even when the map and imagery services are offline.
 
 ## What the game builds
 
@@ -10,7 +10,15 @@ The game follows mapped street and path centre lines in either direction. It spl
 
 Blue no-through-road signs mark the turn into a dead end on the playable network. A street can end at the edge of the course even if it continues in real life. The crown starts near the pin with equal approach distances for both players where possible. Without WebGL, the game draws the same isometric neighbourhood using Canvas.
 
-The 3D model extrudes individual building footprints, courtyards and elevated parts. It uses height estimates and facade colours from the [OpenMapTiles building layer](https://openmaptiles.org/docs/schema/#building) where present. Mapped outlines and points of interest link building parts to landmarks. Certain landmarks have custom models, including the Eiffel Tower and Covent Garden Market. Heights above 25 metres are compressed. Buildings retain 70% of their display height during races. Streets pass behind buildings. Scenery near each runner fades so players can see the next turn. Roofs, windows, colours, park trees and lane widths are stylised. The map can omit features, particularly where the source is incomplete, underground or split across a tile boundary. Use this map only for play.
+The 3D model extrudes individual building footprints, courtyards and elevated parts. It uses height estimates and facade colours from the [OpenMapTiles building layer](https://openmaptiles.org/docs/schema/#building) where present. Mapped outlines and points of interest link building parts to landmarks. Certain landmarks have custom models, including the Eiffel Tower and Covent Garden Market. Heights above 25 metres are compressed. Buildings retain 70% of their display height during races. Streets pass behind buildings. Scenery near each runner fades so players can see the next turn. Roof shapes, windows, colours, trees and lane widths are stylised. The map can omit features, particularly where the source is incomplete, underground or split across a tile boundary. Use this map only for play.
+
+## How the scenery is estimated
+
+Once the course is fixed, the server reads small windows of public imagery for the same ground area. Extra sources run in parallel with a 6.7 second budget. Missing sources drop out independently. Both players receive the same scenery and street graph. WebGL and the Canvas fallback share the tree positions, vegetation polygons, roof colours and roof survey estimates. No images are supplied to the players.
+
+- The 2021 Sentinel-2 annual composite gives red, green, blue and near-infrared reflectance. Vegetation indices become smoothed contour polygons. At 10 m resolution several small roofs can share a colour. Where available, finer IGN or USGS aerial photos refine roof samples and vegetation edges. We omit deep shadows, tree crowns and courtyard holes and keep mapped roof colours and materials.
+- The Meta/WRI tree canopy model supplies local height peaks. The game thins crowded trees, caps the count at 470 and avoids planting on running lanes, buildings and water. It falls back to decorative park trees without this layer.
+- In England the server aligns Environment Agency LiDAR data with the street map using the bundled OSTN15 grid. Subtracting the terrain model from the surface model gives a height above ground for each valid pixel. Samples inside each building help estimate its height and roof structure. Landmark models and mapped building parts keep their own shapes. Survey dates, shadows, foliage and alignment errors can affect the results. The game cannot infer an exact façade.
 
 ## Services and privacy
 
@@ -21,11 +29,14 @@ The 3D model extrudes individual building footprints, courtyards and elevated pa
 - The game keeps up to 12 successful searches in memory for ten minutes and limits new public searches to one per 1.5 seconds, 30 per minute and 40 per hour per online tab or local server. It observes provider cooldowns and skips Photon briefly after an outage. The public services are for occasional use. For a larger audience set `VITE_PHOTON_URL` when building the client and `PHOTON_URL` on the server to your own Photon endpoint including the `/api/` path. A custom endpoint disables public fallback.
 - Choosing **Find area** in **More places** sends only the UK postcode directly to [Postcodes.io](https://postcodes.io/). A returned point represents the postcode area. The rest of a street address is never sent to this service. This lookup is optional. The three landmark shortcuts use preset centres.
 - OpenFreeMap receives the requested tile IDs, which identify an area. The server reuses up to 16 complete tiles in memory and limits concurrent tile requests to four. Review the [OpenFreeMap terms](https://openfreemap.org/tos/) and [privacy information](https://openfreemap.org/privacy/) before hosting. The operator must be an adult. Players can be any age.
+- The server reads imagery tiles from AWS Open Data, IGN and USGS as available. In England it may send a survey square with its centre rounded to 50 m to the Environment Agency. These requests identify the area but exclude search text, room codes and player identities. Up to 24 decoded aerial tiles are reused in memory for up to one day. Satellite image windows are discarded after sampling.
 - The game server does not save searches to disk. The game sends both players the exact map centre in tile coordinates, local street names and geometry. For privacy, consider playing around a public place. The game does not need GPS permission.
 
 ## Data licence
 
-Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), via [OpenFreeMap](https://openfreemap.org/) and © [OpenMapTiles](https://openmaptiles.org/). The derived street and scenery data, including `maps-example.json`, are available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Keep these credits and links with redistributed maps. The example uses the 20 December 2026 OpenFreeMap planet release, centred at 51.5117363, −0.1226769. Rebuilding from newer tiles may change the layout.
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), via [OpenFreeMap](https://openfreemap.org/) and © [OpenMapTiles](https://openmaptiles.org/). The derived street database and building geometry, including those in `maps-example.json`, are available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Keep these credits and links with redistributed maps. The example uses the 20 December 2026 OpenFreeMap planet release, centred at 51.5117363, −0.1226769. Rebuilding from newer tiles may change the layout.
+
+The additional scenery layers have separate [imagery acknowledgements and licences](../public/imagery.html) (also available from the bottom of the game and in `dist/imagery.html` for Windows). Retain those with any copies of the map. The Covent Garden example uses ESA WorldCover 2021, Meta/WRI CHMv2 and Environment Agency LiDAR, accessed 24 December 2026. The OSTN15 grid licence is in `server/OSTN15-LICENSE.txt`.
 
 UK postcode data via [Postcodes.io](https://postcodes.io/docs/licences/). The game is non-commercial. Check Northern Ireland licensing before any commercial use.
 

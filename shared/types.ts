@@ -5,6 +5,9 @@ export type BuildingInfo = {
   height?:number;base?:number;holes?:Point[][];colour?:number
   name?:string;kind?:string;material?:string;levels?:number
   roofShape?:string;roofColour?:number;roofMaterial?:string
+  // Image-derived estimates are separate from mapped colours and heights.
+  imageColour?:number
+  survey?:{height:number;rise?:number;form?:'gabled'|'hipped';cross?:boolean;steps?:[number,number,number,number,number][]}
   group?:number // index of the main part of a multipart building
   landmark?:number // index in Town.landmarks
 }
@@ -13,7 +16,16 @@ export type Landmark = Point & {
   building?:number // main part in Town.buildings
   footprint?:Point[] // complete mapped outline, when available
 }
+export type Scenery = {
+  sources: ('sentinel'|'canopy'|'ign'|'ea'|'usgs')[]
+  date: string
+  // Open land, then denser vegetation. First ring is exterior, rest are holes.
+  lawns: Point[][][]
+  groves: Point[][][]
+  trees: (Point & {height:number})[]
+}
 export type Town = {
+  scenery?: Scenery
   via?:Place['via']
   // Centre in fractional z14 Mercator tiles and local metres per tile.
   grid?: Point & {width:number}

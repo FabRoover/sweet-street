@@ -3,8 +3,8 @@ import { District, Frame } from './town-geometry'
 const leaves = [0x8bd953,0x56ce74,0x4abd7d,0xabe35d,0x5ee28c,0x56cb69,0xfca1b9,0xf7ca54]
 export type Random = () => number
 
-export function tree(world: District, f: Frame, size: number, rnd: Random) {
-  const ink = leaves[Math.floor(rnd()*leaves.length)]
+export function tree(world: District, f: Frame, size: number, rnd: Random, colour?:number) {
+  const ink = colour??leaves[Math.floor(rnd()*leaves.length)]
   const r = size*(.32+rnd()*.11)
   world.shadow(f.x+size*.22,f.z-size*.18,r*1.61,r*1.57,.66)
   world.shadow(f.x,f.z,r*.86,r*.69,.61)

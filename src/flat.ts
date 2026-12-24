@@ -1,4 +1,5 @@
 import type { Point, Town } from '../shared/types'
+import { planting } from './planting'
 import type { Frame } from '../shared/play'
 import type { Kind } from './figures'
 import { architecture, roofHeight } from './architecture'
@@ -50,7 +51,7 @@ function blocks(town: Town) {
     }
     const group = info?.group == null ? undefined : town.landmarks?.[info.landmark ?? -1] ?? town.buildings[info.group]?.[0]
     result.push({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, radius: Math.hypot(x1 - x0, y1 - y0) / 2,
-      group, profile, rings, base: profile.base, top: profile.top })
+      group, profile, rings, base: profile.base, top: Math.max(profile.top, ...(profile.steps?.map(s => s[4]) ?? [])) })
   })
   return result
 }
@@ -108,10 +109,23 @@ function paintLanes(ctx: Brush, paths: Lanes) {
 function ground(ctx: Brush, town: Town, paths: Lanes, project: Project) {
   ctx.save()
   groundPlane(ctx, town, project)
-  ctx.fillStyle = '#bad9ad'
+  ctx.fillStyle = town.scenery?.sources.some(s=>s!=='ea') ? '#ead9bf' : '#bad9ad'
   ctx.fill()
+  function area(rings:Point[][],colour:string){
+    ctx.beginPath()
+    for(const ring of rings){
+      ctx.moveTo(ring[0].x,ring[0].y)
+      for(const p of ring)ctx.lineTo(p.x,p.y)
+      ctx.closePath()
+    }
+    ctx.fillStyle=colour
+    ctx.fill('evenodd')
+  }
   for (const ring of town.plazas || []) polygon(ctx, '#edd6ae', ring)
-  for (const ring of town.parks) polygon(ctx, '#70d98f', ring)
+  const photo=town.scenery?.sources.some(s=>s==='ign'||s==='usgs')
+  for (const ring of town.parks) polygon(ctx, photo?'#e5daae':'#94dc89', ring)
+  for(const rings of town.scenery?.lawns??[])area(rings,'#76da87')
+  for(const rings of town.scenery?.groves??[])area(rings,'#61c486')
   for (const ring of town.water) polygon(ctx, '#5ccbdf', ring)
   paintLanes(ctx, paths)
   ctx.restore()
@@ -406,6 +420,39 @@ function eiffel(ctx: Brush, block: Block, project: Project, scale: number, verti
   }
 }
 
+function upperDecks(ctx: Brush, profile: Building, project: Project, scale: number, vertical: number) {
+  const { steps, axis: { c, s }, roof, top } = profile
+  if (!steps) return
+  const unit = project(zero).y - project(zero, vertical).y
+  const plan = (u: number, v: number) => ({ x: c * u - s * v, y: s * u + c * v })
+  const decks = steps.map(([u, v, w, d, h]) => {
+    const ring = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) =>
+      project(plan(u + i * w / 2, v + j * d / 2), h * vertical))
+    return { ring, w, d, h, depth: project(plan(u, v)).y }
+  })
+  for (const { ring, w, d, h } of decks.sort((a, b) => a.depth - b.depth)) {
+    const full = h - top >= 3.7 && w * d >= 22
+    const upper = { ...profile, base: top, eave: h, levels: Math.max(1, Math.round((h - top) / 3.45)) }
+    for (const [i, a] of ring.entries()) {
+      const b = ring[(i + 1) % 4]
+      if (a.x < b.x + .02) continue
+      if (full) facade(ctx, a, b, i % 2 ? d : w, unit, upper)
+      else {
+        const dy = (h - top) * unit
+        polygon(ctx, paint(roof), [a, b, { x: b.x, y: b.y + dy }, { x: a.x, y: a.y + dy }])
+        ctx.fillStyle = a.y > b.y ? '#37294b54' : '#37294b88'
+        ctx.fill()
+      }
+    }
+    polygon(ctx, paint(roof), ring)
+    ctx.fillStyle = '#fff8de26'
+    ctx.fill()
+    ctx.strokeStyle = '#fff8de70'
+    ctx.lineWidth = Math.min(1.5, scale * .18)
+    ctx.stroke()
+  }
+}
+
 function building(ctx: Brush, block: Block, project: Project, scale: number, vertical: number, radius: number) {
   const { rings, profile } = block
   if (profile.site === 'eiffel') return eiffel(ctx, block, project, scale, vertical)
@@ -470,9 +517,12 @@ function building(ctx: Brush, block: Block, project: Project, scale: number, ver
   ctx.strokeStyle = '#ffefcebf'
   ctx.stroke(outline)
   ctx.restore()
+  upperDecks(ctx, profile, project, scale, vertical)
 }
 
 function parkTrees(town: Town) {
+  const measured=planting(town)
+  if(measured)return measured.map(({x,y,size,ink})=>({x,y,radius:size*.4,colour:paint(ink)}))
   const result: Tree[] = []
   let seed = 711
   const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296)
