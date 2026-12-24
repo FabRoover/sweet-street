@@ -14,7 +14,7 @@ If you join by link, QR code or room code, enter your name in the lobby before t
 - **Chaos** adds seven powers, four special sweets, a royal procession and two surprise events to each crown race. Watch for the warning before chocolate starts falling or a giant rubber duck crosses the road.
 - **Sweet Apocalypse** puts everyone on one team. Survive four 30-second waves with six shared hearts plus one per runner. An unshielded hit costs one heart. Collect fruit and veg for one point each or dash through a sweet for two. Eight points restore a heart. Lose your last heart and the round ends early. In solo play the computer joins your team.
 
-Tap **How to play** to see what each power and sweet does. When buildings obscure a pickup, a short pointer marks its street location. Tap the icon or the end of its pointer to run there. Streets look 15% wider on new and saved maps. Distances and junctions stay the same.
+Tap **How to play** to see what each power and sweet does. Buildings fade in a small circle around each power-up. Tap the icon or its location on the street to run there. Streets look 15% wider on new and saved maps. Distances and junctions stay the same.
 
 Every round closes with a short celebration, a comment about the finish and a half-speed replay. Choose **Results** at either stage to skip straight to the scores or **Watch replay** to see the highlight again. With reduced motion enabled the celebration stays still and the replay waits for you to start it. Use **Settings** to switch the commentator on or off independently of the music and fanfare. The speaker button mutes all game audio.
 

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { TILT, toScreen } from '../shared/play'
 import type { Point } from '../shared/types'
+import { pickupWindow } from './pickups'
 
 const inner = 10, outer = 24, minimum = .22
 const vertical = Math.cos(TILT)
@@ -14,14 +15,17 @@ type Block = {
   back: number
   height: number
 }
-type Mask = { feet:T.Vector2[]; blocks:Block[]; surface:T.ShaderMaterial }
+// Four-player rooms have at most six uncollected specials.
+const slots=6
+type Windows={centres:T.Vector2[]; count:{value:number}; ratio:{value:number}}
+type Mask = { feet:T.Vector2[]; blocks:Block[]; surface:T.ShaderMaterial; windows:Windows }
 const masks = new WeakMap<T.Group,Mask>()
 
 // View-space XY is already in projected metres with an orthographic
 // camera. All runners and the fragments use the actual camera transform.
-function maskMaterial(feet:T.Vector2[],second:boolean) {
+function maskMaterial(feet:T.Vector2[],windows:Windows,second:boolean) {
   const mat = new T.ShaderMaterial({
-    uniforms: { feet: {value:feet} },
+    uniforms: { feet: {value:feet}, prizes:{value:windows.centres}, prizeCount:windows.count, prizeRatio:windows.ratio },
     // Queue both passes after opaque street actors and their translucent
     // details. The first pass still writes depth, even inside a window.
     vertexColors:true, side:T.DoubleSide, transparent:true,
@@ -50,6 +54,9 @@ function maskMaterial(feet:T.Vector2[],second:boolean) {
       }
     `,
     fragmentShader: `
+      uniform vec2 prizes[${slots}];
+      uniform int prizeCount;
+      uniform float prizeRatio;
       varying vec3 tint;
       varying vec4 delta0;
       varying vec4 delta1;
@@ -59,6 +66,13 @@ function maskMaterial(feet:T.Vector2[],second:boolean) {
       }
       void main() {
         float d2 = min(min(nearest(delta0),nearest(delta1)),dot(deltaGoal,deltaGoal));
+        // Use the same origin as delta0 so the opening follows the pickup
+        // during camera motion. Overlapping reveals never add their opacity.
+        for(int i=0;i<${slots};i++){
+          if(i>=prizeCount) break;
+          vec2 d=(delta0.xy-prizes[i])*prizeRatio;
+          d2=min(d2,dot(d,d));
+        }
         const float radius2 = ${(outer*outer).toFixed(1)};
         #ifdef REVEAL
           if (d2 >= radius2) discard;
@@ -80,7 +94,8 @@ function maskMaterial(feet:T.Vector2[],second:boolean) {
 
 export function prepareOcclusion(model:T.Group) {
   const feet = Array.from({length:5},()=>new T.Vector2().setScalar(10000))
-  const surface = maskMaterial(feet,false), material = maskMaterial(feet,true)
+  const windows={centres:Array.from({length:slots},()=>new T.Vector2()),count:{value:0},ratio:{value:1}}
+  const surface = maskMaterial(feet,windows,false), material = maskMaterial(feet,windows,true)
   const blocks:Block[] = []
   for(const solid of model.children) {
     if(!(solid instanceof T.Mesh) || !solid.userData.occluder)continue
@@ -103,10 +118,11 @@ export function prepareOcclusion(model:T.Group) {
       height:max.y*vertical
     })
   }
-  masks.set(model,{feet,blocks,surface})
+  masks.set(model,{feet,blocks,surface,windows})
 }
 
-export function updateOcclusion(model:T.Group,players:readonly Point[],scale:number,goal?:Point) {
+export function updateOcclusion(model:T.Group,players:readonly Point[],scale:number,goal?:Point,
+    powers:readonly (Point & {hidden:boolean})[]=[]){
   const mask = masks.get(model)
   if(!mask)return
   // The radii are defined in projected metres, so CSS scale cancels out
@@ -114,6 +130,20 @@ export function updateOcclusion(model:T.Group,players:readonly Point[],scale:num
   const active = players.length>0 && scale>0
   const projected=active?players.map(p=>toScreen(p.x,p.y)):[]
   if(active&&goal)projected.push(toScreen(goal.x,goal.y))
+  const {windows}=mask
+  windows.count.value=0
+  if(active&&powers.length){
+    const {lift,radius}=pickupWindow(scale)
+    windows.ratio.value=outer*scale/radius
+    const origin=projected[0]
+    for(const power of powers){
+      if(power.hidden||windows.count.value>=slots)continue
+      const p=toScreen(power.x,power.y)
+      p.y-=lift/scale
+      projected.push(p)
+      windows.centres[windows.count.value++].set(p.x-origin.x,origin.y-p.y)
+    }
+  }
   for(const [i,feet] of mask.feet.entries()){
     const point=i===4?goal:players[i]
     if(active&&point)feet.set(point.x,point.y)

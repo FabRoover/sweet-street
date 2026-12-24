@@ -542,7 +542,7 @@ export class View{
     cam.lookAt(this.target.x,0,z)
     ctx.clearRect(0,0,this.w,this.h)
     if(this.renderer){
-      if(this.model)updateOcclusion(this.model,this.preview||!f?[]:f.players,this.scale,f&&streetTarget(f))
+      if(this.model)updateOcclusion(this.model,this.preview||!f?[]:f.players,this.scale,f&&streetTarget(f),f?.powers)
       this.renderer.render(this.scene,cam)
       if(!this.preview){
         // Only the runners and crown stay legible through a building.
@@ -562,8 +562,7 @@ export class View{
       const a=this.screen(p,5)
       return {x:a.x,y:a.y,w:5*this.scale,h:8*this.scale}
     })
-    const blockHeight=this.renderer?this.blockHeight:active(f,'tiny')?.23:.70
-    this.pickups=pickupLayout(this.town,f,this.screen,this.scale,blockHeight,this.w,this.h,this.replay?[]:this.hud,reducedMotion.matches)
+    this.pickups=pickupLayout(f,this.screen,this.scale,this.w,this.h,this.replay?[]:this.hud,reducedMotion.matches)
     occupied.push(...this.pickups)
     if(f.landing)occupied.push({...this.screen(f.landing),w:58,h:65})
     drawWeather(ctx,f,this.screen,this.scale,this.w,this.h)

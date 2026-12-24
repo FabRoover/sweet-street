@@ -10,6 +10,7 @@ import { drawWorld } from './mayhem-world'
 import { architecture, roofHeight } from './architecture'
 import { drawPulls } from './bonuses'
 import { streetTarget } from './landing'
+import { pickupWindow } from './pickups'
 
 type Brush = CanvasRenderingContext2D
 type Project = (p: Point, h?: number) => Point
@@ -600,9 +601,15 @@ function makeMask() {
 }
 
 let mask: ReturnType<typeof makeMask> | undefined
-function fadeScenery(ctx: Brush, points: Point[], scale: number, goal?: Point) {
+function fadeScenery(ctx: Brush, points: Point[], scale: number, goal: Point|undefined, prizes: Point[]) {
+  const runners=points.length
   if(goal)points.push(goal)
-  const radius=(p:Point)=>(p===goal?16:24)*scale
+  const {lift,radius:opening}=pickupWindow(scale)
+  const radii=points.map((_,i)=>(i<runners?24:16)*scale)
+  for(const pin of prizes){
+    points.push({x:pin.x,y:pin.y-lift})
+    radii.push(opening)
+  }
   mask ??= makeMask()
   ctx.save()
   ctx.globalCompositeOperation = 'destination-out'
@@ -610,12 +617,12 @@ function fadeScenery(ctx: Brush, points: Point[], scale: number, goal?: Point) {
   // before erasing so a crowd never wipes out the scenery completely.
   for (const [i, p] of points.entries()) {
     if (points.some((q, j) => j < i && p.x === q.x && p.y === q.y)) continue
-    const r=radius(p)
+    const r=radii[i]
     ctx.save()
     ctx.translate(p.x, p.y)
-    for (const q of points) {
+    for (const [j,q] of points.entries()) {
       const dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy)
-      const other=radius(q)
+      const other=radii[j]
       if (!d || d >= r + other) continue
       const a = Math.atan2(dy, dx)
       ctx.rotate(a)
@@ -710,7 +717,8 @@ function landscape(ctx: Brush, town: Town, frame: Frame | undefined, project: Pr
   ctx.restore()
   if (frame && layer.floor) {
     const goal=streetTarget(frame)
-    fadeScenery(ctx, frame.players.map(p => project(p)), scale, goal&&project(goal))
+    const prizes=frame.powers?.filter(p=>!p.hidden).map(p=>project(p))??[]
+    fadeScenery(ctx, frame.players.map(p => project(p)), scale, goal&&project(goal),prizes)
     // Work from the camera towards the ground. Opaque walls hide street
     // actors, while arches, lattice gaps and player windows let them show.
     ctx.globalCompositeOperation = 'destination-over'
