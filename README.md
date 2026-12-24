@@ -6,7 +6,9 @@ Race for the crown or team up against the sweets in real neighbourhoods. Choose 
 
 ## Choose a game
 
-Pick a mode on the map preview, then choose **Play solo** or invite friends for a game with two to four players.
+Pick a mode on the map preview. Enter a nickname under **Your name**, tap **Suggest** or leave it blank for your runner’s default name. Choose **Play solo** or invite friends for a game with two to four players.
+
+If you join by link, QR code or room code, enter your name in the lobby before tapping **I’m ready**. Everyone can change their name there until they are ready. Use one nickname of up to 14 characters. The game remembers it on this device. Friends see your nickname during the game and in replays. Posting it to the global leaderboard is optional.
 
 - **Classic** is the original two-minute race. Hold the crown the longest to win.
 - **Chaos** adds seven powers, five sweet villains, a royal procession and two surprise events to each crown race. Watch for the warning before chocolate starts falling or a giant rubber duck crosses the road.
@@ -42,7 +44,7 @@ Clara and Eloise are joined by Pip the cat and Sunny the fox. Use **Change my ru
 
 Use **AI creator** at home or on a map. Describe your character, then ask for edits such as “keep the eyes, make the hoodie green and add headphones”. Use **Style** for individual parts and colours. Undo and redo let you compare changes. **Save** keeps a copy on this device. **Saved** reopens or deletes a copy. **Use runner** selects it for racing.
 
-A small on-device text classifier learns from examples for 26 styles. It combines a suggested style with the specific features and colours in the prompt. It works best in English and fits designs to eight cartoon character types and the available model parts. Design text stays in the browser. Other players receive the chosen visual settings and see the seat name.
+A small on-device text classifier learns from examples for 26 styles. It combines a suggested style with the specific features and colours in the prompt. It works best in English and fits designs to eight cartoon character types and the available model parts. Design text and saved character names stay in the browser. Other players receive the chosen visual settings and see your game nickname.
 
 ## Save a map
 
@@ -54,9 +56,9 @@ Each race ends with a different title for every runner, including the computer i
 
 Open **Leaderboard** from home. Choose Classic, Chaos or Sweet Apocalypse and the number of human players. Each board shows the top 25 results in each category. Equal scores share a rank.
 
-**Classic** and **Chaos** rank individual crown times to the hundredth of a second. Enter a short nickname or choose **Suggest**, then tap **Post score**.
+**Classic** and **Chaos** rank individual crown times to the hundredth of a second. Tap **Post score** at the finish to share the score under your game nickname.
 
-**Sweet Apocalypse** ranks teams by the total sweets smashed by everyone in the round. At the finish, each player enters their own public nickname and taps **Join team** on their screen. The counter shows how many players have joined. Once everyone opts in, one score appears with all the names in runner order. In solo play, **Post score** includes the computer's smashes and labels its name with **CPU**. A team can post a score even if it ran out of hearts.
+**Sweet Apocalypse** ranks teams by the total sweets smashed by everyone in the round. At the finish, each player taps **Join team** on their screen. The counter shows how many players have joined. Once everyone opts in, one score appears with all the names in runner order. In solo play, **Post score** includes the computer's smashes and labels its name with **CPU**. A team can post a score even if it ran out of hearts.
 
 Posting is optional. The server checks solo moves and movement settings against the map, simulation and computer runner. Multiplayer scores come from the shared simulation. Incomplete team entries stay on the game server for up to an hour. Supabase stores the public nicknames, score, game, player count, submission date and an opaque run ID. No map coordinates, room codes, prompts or contact details are needed in the ranking database.
 

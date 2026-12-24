@@ -20,20 +20,22 @@ export function restore(saved:{town?:Town;stamp?:unknown}){
   if(!saved?.town||!equal(saved.stamp,stamp(saved.town)))throw Error('This saved map needs refreshing. Build it again to invite friends.')
   return saved.town
 }
-type Score={game:GameMode;mode:number;points:number;id:string;seat:number}
-export function finishTicket(points:number,mode:number,game:GameMode='classic',seat=0,id:string=randomUUID()){
-  const record=[id,mode,points,Date.now()+3600000,game,seat].join('.')
+type Score={game:GameMode;mode:number;points:number;id:string;seat:number;nickname?:string}
+export function finishTicket(points:number,mode:number,game:GameMode='classic',seat=0,id:string=randomUUID(),nickname=''){
+  // Validated nicknames cannot contain the field separator. Leave the old
+  // format intact for older clients that only name their runner at the end.
+  const name=displayName(nickname)
+  const record=[id,mode,points,Date.now()+3600000,game,seat,...(name?[name]:[])].join('.')
   return record+'.'+sign('finish:'+record)
 }
 export function readTicket(ticket:string):Score|undefined{
   if(typeof ticket!=='string'||ticket.length>160)return
   const parts=ticket.split('.')
-  if(![5,7].includes(parts.length)||!equal(parts.pop(),sign('finish:'+parts.join('.'))))return
-  // Classic tickets issued just before an update remain valid until expiry.
-  const [id,mode,points,until,game='classic',seat='0']=parts
+  if(![5,7,8].includes(parts.length)||!equal(parts.pop(),sign('finish:'+parts.join('.'))))return
+  const [id,mode,points,until,game='classic',seat='0',nickname]=parts
   if(+until<Date.now()||!validGame(game)||![2,3,4].includes(+mode)||
     !Number.isInteger(+seat)||+seat<0||+seat>=+mode)return
-  return {mode:+mode,points:+points,id,game,seat:+seat}
+  return {mode:+mode,points:+points,id,game,seat:+seat,nickname}
 }
 
 const local=new Map<string,Map<string,Entry>>()
@@ -118,7 +120,7 @@ export function rankingRoutes(app:Application){
   app.post('/api/team-status',async(req,res)=>{
     const score=readTicket(req.body?.ticket)
     if(score?.game!=='apocalypse'||!teams.get(score.id)?.players[score.seat]){
-      res.status(400).json({error:'Your team entry expired. Submit your nickname again.'});return
+      res.status(400).json({error:'Your team entry expired. Try joining again.'});return
     }
     try{res.json(await teamReply(score))}
     catch{res.status(503).json({error:'Could not confirm the team score. Try again.'})}
@@ -128,6 +130,9 @@ export function rankingRoutes(app:Application){
     if(!name){res.status(400).json({error:'Choose a short, friendly nickname without spaces.'});return}
     if(limited(req.ip||'')){res.status(429).json({error:'Please wait a minute before trying again.'});return}
     let score=readTicket(req.body?.ticket)
+    if(score?.nickname&&name!==score.nickname){
+      res.status(400).json({error:'Use the nickname you raced with.'});return
+    }
     if(!score&&req.body?.recording){
       if(checking){res.status(429).json({error:'Checking another run. Try again in a moment.'});return}
       checking=true

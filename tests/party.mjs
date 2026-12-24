@@ -42,6 +42,7 @@ async function service(t){
 
 async function race({key,client,api},mode,count){
   const coop=mode==='apocalypse'
+  const labels=['Clover','Éloïse','Pear','Sunny'].slice(0,count)
   const group=[]
   for(let seat=0;seat<count;seat++){
     const room=seat?await client().joinById(group[0].room.roomId,{mode:'classic',speed:.5,count:3}):
@@ -59,12 +60,12 @@ async function race({key,client,api},mode,count){
     room.send('hello',{})
     assert.equal((await until(()=>info.welcome)).seat,seat)
   }
-  for(const p of group){
+  for(const [i,p] of group.entries()){
     await until(()=>p.lobby?.seats.every(Boolean))
     assert.equal(p.lobby.mode,mode)
     assert.equal(p.lobby.speed,.8)
     assert.equal(p.lobby.seats.length,count)
-    p.room.send('ready',{mode:'classic'})
+    p.room.send('ready',{mode:'classic',nickname:labels[i]})
   }
   const first=await until(()=>group[0].starts[0])
   assert.equal(first.mode,mode)
@@ -74,6 +75,7 @@ async function race({key,client,api},mode,count){
   assert.ok(first.powers.length>0)
   for(const p of group){
     assert.deepEqual(await until(()=>p.starts[0]),first)
+    assert.deepEqual(p.lobby.nicknames,labels)
     // Leave the cooperative team idle to exercise a loss before timeout.
     if(!coop)p.room.send('move',{type:'go',...first.crown})
   }
@@ -95,7 +97,6 @@ async function race({key,client,api},mode,count){
       assert.equal(group[0].events.size,2)
     }
     const {ticket:_,...shared}=result
-    const labels=['Clover','Berry','Pear','Sunny']
     const combined=result.players.reduce((s,p)=>s+p.smashes,0)
     const tickets=new Set()
     for(const [i,p] of group.entries()){
@@ -103,6 +104,11 @@ async function race({key,client,api},mode,count){
       tickets.add(ticket)
       assert.deepEqual(frame,shared)
       const points=coop?combined:Math.round(frame.players[i].score*100)
+      if(i===0){
+        const wrong=await fetch(api+'score',{method:'POST',headers:{'content-type':'application/json'},
+          body:JSON.stringify({name:labels[1],points,ticket,game:mode})})
+        assert.equal(wrong.status,400)
+      }
       const res=await fetch(api+'score',{method:'POST',headers:{'content-type':'application/json'},
         body:JSON.stringify({name:labels[i],points,ticket,game:mode})})
       assert.equal(res.status,200)
@@ -117,14 +123,17 @@ async function race({key,client,api},mode,count){
       assert.deepEqual(entries[0].names,labels.slice(0,count))
       assert.equal(entries[0].points,combined)
     }
-    for(const p of group)p.room.send('ready',{})
+    for(const p of group)p.room.send('ready',{nickname:'LateEdit'})
     const next=await until(()=>group[0].starts[1])
     assert.equal(next.time,-COUNTDOWN)
     assert.equal(next.mode,mode)
     assert.equal(next.team?.lives,coop?6+count:undefined)
     assert.equal(next.awards,undefined)
     assert.ok(next.players.every(p=>p.smashes===0))
-    for(const p of group)assert.deepEqual(await until(()=>p.starts[1]),next)
+    for(const p of group){
+      assert.deepEqual(await until(()=>p.starts[1]),next)
+      assert.deepEqual(p.lobby.nicknames,labels)
+    }
   }
   await Promise.all(group.map(p=>p.room.leave()))
 }

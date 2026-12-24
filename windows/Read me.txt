@@ -19,7 +19,9 @@ Save map keeps a snapshot of the whole course on this device. In My maps you can
 
 The results show a funny title for every runner and how they earned it. Everyone sees the same awards. Start a rematch to earn new ones.
 
-Open Leaderboard to choose the game and number of human players. Classic and Chaos rank your crown time on separate boards. Enter a nickname and tap Post score. Sweet Apocalypse ranks the total sweets smashed by your whole team. Each player enters their own nickname and taps Join team. The score appears once with all the names when everyone opts in. In solo play, Post score includes your CPU teammate. This Windows copy shares rankings within your local game server until you close it. Play the online edition for worldwide leaderboards.
+Enter a nickname under Your name on the map preview or in the lobby before tapping I'm ready. You can tap Suggest or leave the field blank for the runner's default name. Your device remembers your nickname. It appears during the game and in replays. Posting scores is optional.
+
+Open Leaderboard to choose the game and number of human players. Classic and Chaos rank your crown time on separate boards. Tap Post score to share it with your nickname. Sweet Apocalypse ranks the total sweets smashed by your whole team. Each player taps Join team. The score appears once with all the names when everyone opts in. In solo play, Post score includes your CPU teammate. This Windows copy shares rankings within your local game server until you close it. Play the online edition for worldwide leaderboards.
 
 Solo races run on your device. Use the pause button or Escape to take a break or change runners on the same map. In a multiplayer game, anyone on the same network with the room code can take an open seat. Don't share an invitation with strangers. If a connection drops, the round pauses for up to 18 seconds. Refreshing the page leaves your seat.
 

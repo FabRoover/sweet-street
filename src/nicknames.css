@@ -1,0 +1,116 @@
+.nameLine{
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:.43em;
+  padding:.22em .32em .22em .73em;border-radius:1.18em;background:#2c1a68;
+  box-shadow:inset 0 2px #21124c
+}
+.nameLine label{font-size:1em}
+.nameLine input{padding:.42em .59em;border-radius:.85em;border-width:2px;min-height:38px}
+.nameLine .suggestNick{
+  font:900 .89em/1.12 Nunito;color:#9ffcff;min-height:38px;padding-inline:.36em;
+  text-decoration:underline;text-underline-offset:.18em
+}
+.nameLine input[aria-invalid=true]{outline:3px solid #ff99a7}
+.nameError{color:#fff197;font-size:.86em;line-height:1.18}
+#statusCards{align-items:stretch}
+#statusCards .portrait{justify-content:center}
+#statusCards span,.awardRunner span{
+  white-space:normal;overflow-wrap:anywhere;overflow:visible;min-width:0
+}
+#statusCards span{margin-block:.13em;line-height:1.04;word-break:break-all;text-wrap:balance}
+#statusCards small{margin-top:auto}
+#statusCards:has(#statusCard2:not([hidden])){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#statusCards:has(#statusCard2:not([hidden])) .portrait{
+  display:grid;grid-template-columns:auto minmax(0,1fr);font-size:.91em;
+  padding:.26em .3em .42em;text-align:left;column-gap:.3em
+}
+#statusCards:has(#statusCard2:not([hidden])) img{
+  grid-row:span 2;width:2.6em;max-width:9vh;align-self:center
+}
+#statusCards:has(#statusCard2:not([hidden])) small{margin-top:0;font-size:.74em}
+#waiting{gap:.5em}
+#waiting #iam{font-size:.94em}
+#waiting #connectionHint{font-size:.91em}
+#postRace #sendScore{text-align:center;gap:.62em}
+#postRace #sendScore button{font-size:1.18em;min-height:38px;white-space:normal}
+#heading,#message,#postHint,#banner,#hint{overflow-wrap:anywhere}
+#postHint{line-height:1.24}
+.awardRunner{flex-wrap:wrap;row-gap:.03em}
+
+/* Leave room for player names on small screens without covering the map. */
+@media (orientation:portrait){
+  #preview{max-height:71%}
+  #waiting{max-height:78%;padding:.9em}
+}
+@media (max-height:750px) and (orientation:portrait){
+  #waiting{font-size:clamp(12px,1.91vh,14px);max-height:81%}
+}
+@media (orientation:landscape) and (min-height:541px){
+  #waiting{width:min(42vw,390px);font-size:clamp(13px,1.95vh,17px)}
+  #waiting #qr{max-width:17vh}
+  #preview{font-size:clamp(12px,1.87vh,17px)}
+}
+@media (max-height:540px) and (orientation:landscape){
+  #waiting{width:48vw;gap:.35em;font-size:12px;padding:.7em}
+  #waiting #qr{max-width:22vh}
+  #waiting .pair img{max-width:8vh}
+  #waiting #ready{font-size:1.22em;padding-block:.32em}
+  #preview .nameLine,#waiting .nameLine{padding-block:.1em}
+  .nameLine input,.nameLine .suggestNick{min-height:32px;padding-block:.21em}
+}
+@media (max-height:450px) and (orientation:landscape){
+  #waiting{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:.26em .56em}
+  #waiting>*{grid-column:1/-1}
+  #waiting #waitingTitle,#waiting #roomDesign{grid-column:1}
+  #waiting #roomGame{grid-column:2;grid-row:1}
+  #waiting #roomDesign:not([hidden])+#ready{grid-column:2}
+  #waiting #waitingTitle{font-size:1.38em}
+  #waiting #invite{display:grid;grid-template-columns:1fr auto;align-items:center;gap:.4em}
+  #waiting #url{grid-column:1/-1}
+  #waiting #qr{max-width:18vh}
+  #waiting .portrait{padding-block:.18em .42em}
+  #waiting .invitegrid{margin-block:.24em}
+  #waiting #roomNameLine{margin-block:.24em}
+  #waiting #statusCards .portrait{padding-block:.12em .35em}
+  #waiting #statusCards img{max-width:7.5vh}
+  #waiting #statusCards span{margin-block:.08em}
+}
+
+/* Let crown cues and events move down when a long name needs a second line. */
+#play:has(small[data-length=long]){
+  display:flex;flex-direction:column;align-items:center;gap:clamp(7px,1.1vh,12px);padding-top:var(--safe)
+}
+#play:has(small[data-length=long]) :is(#scores,#transfer,#eventFlag){
+  position:relative;inset:auto;transform:none;flex:none;width:max-content
+}
+#play #scores{max-width:96%}
+#play #scores .score small{
+  white-space:normal;overflow:visible;overflow-wrap:anywhere;line-height:1.12;max-width:16em
+}
+#play #scores .score small[data-length=long]{word-break:break-all;text-wrap:balance}
+#scores .score>div{min-width:min-content}
+#scores .score img{flex:none}
+#scores .score[data-self=true]:has(small[data-length=long])::before{
+  content:'YOU';position:absolute;top:-.84em;right:.62em;line-height:1.1;
+  border-radius:1em;color:#2c1a68;background:#ffef88;padding:.16em .56em;
+  font-size:max(9px,.59em);font-weight:900;text-shadow:none
+}
+#transfer #jumpLabel{white-space:normal;overflow-wrap:anywhere;text-wrap:balance;min-width:0}
+#transfer img,#jumpTime{flex:none}
+@media(min-width:601px){
+  #play #scores[data-total="2"]{max-width:calc(100% - 238px)}
+  #play #transfer{max-width:calc(100% - 230px)}
+}
+@media(min-width:941px){
+  #play #scores{max-width:calc(100% - 260px)}
+}
+@media(max-width:600px){
+  body[data-state=play] #tools{top:calc(var(--safe) + 70px)}
+  #play #scores[data-total="2"] .score{min-width:0;padding-right:.64em;gap:.19em}
+  #play #scores[data-total="2"] .score img{width:2em;height:2em}
+  #play #scores[data-total="2"] .score small{font-size:.66em}
+  #play #transfer{max-width:calc(100% - 110px)}
+}
+@media(max-width:540px){
+  .partyRace #play #scores[data-total]{width:96%}
+  .partyRace #play #scores .score{width:auto;flex:1;align-self:stretch;justify-content:center}
+}

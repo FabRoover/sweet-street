@@ -21,6 +21,7 @@ import {cleanLook,defaultLook,seatColors,type Look} from '../shared/look'
 import {portrait} from './portrait'
 import {boardPoints,displayName,type Entry,type ScoreReply} from '../shared/scores'
 import coventGarden from '../server/maps-example.json'
+import './nicknames.css'
 
 type Mode='home'|'pin'|'preview'|'atlas'|'waiting'|'play'|'result'
 type MapReply={town:Town;key:string;invite:string;stamp:string}
@@ -68,6 +69,68 @@ let ticket=''
 const publicLook=()=>localLook?{...localLook,name:'Runner'}:null
 const party=el('party') as HTMLSelectElement
 const playing=()=>music(state==='play'&&!paused&&!(solo&&modal),silent)
+
+// A player's public nickname is independent of their private character design.
+let nickname=''
+try{nickname=displayName(localStorage.getItem('street.nickname'))}catch{}
+input('playerName').value=nickname
+type NameField='playerName'|'roomName'
+function nameError(id:NameField,message=''){
+  const field=input(id)
+  field.setAttribute('aria-invalid',String(!!message))
+  title(id+'Error',message);show(id+'Error',!!message)
+}
+function confirmName(id:NameField){
+  const field=input(id),value=displayName(field.value)
+  if(field.value.trim()&&!value){
+    nameError(id,'Use one friendly nickname, up to 14 letters or numbers. Leave blank for '+names[seat]+'.')
+    field.focus()
+    return ''
+  }
+  nameError(id)
+  nickname=value
+  field.value=value
+  if(id==='roomName'){
+    input('playerName').value=value
+    nameError('playerName')
+  }
+  try{
+    if(value)localStorage.setItem('street.nickname',value)
+    else localStorage.removeItem('street.nickname')
+  }catch{}
+  return value||names[seat]
+}
+function roomIdentity(name:string,speed?:number){
+  el('statusCard'+seat).querySelector('span')!.textContent=name
+  title('iam','You’re '+name+(speed===undefined?'.':' · Game speed '+pace(speed)+'×'))
+}
+for(const id of ['playerName','roomName'] as const){
+  const field=input(id)
+  const edit=()=>{
+    nameError(id)
+    if(id==='roomName'&&state==='waiting')roomIdentity(displayName(field.value)||names[seat],lastLobby?.speed)
+  }
+  const shareNickname=()=>{
+    if(id!=='roomName'||state!=='waiting'||lastLobby?.ready[seat])return
+    if(field.value.trim()&&!displayName(field.value))return
+    room?.send('nickname',{nickname:confirmName(id)})
+  }
+  field.oninput=edit
+  // Never send each keystroke to other players. Ready also commits the final value.
+  field.onchange=shareNickname
+  field.onkeydown=e=>{
+    if(e.key==='Enter'&&!e.isComposing){
+      e.preventDefault()
+      if(confirmName(id))field.blur()
+    }
+  }
+  btn(id==='playerName'?'suggestName':'suggestRoomName').onclick=()=>{
+    const pick=(words:string[])=>words[Math.floor(Math.random()*words.length)]
+    field.value=pick(['Mint','Jolly','Sunny','Brave','Cosmic','Zippy','Fizzy','Lucky','Mango'])+
+      pick(['Fox','Panda','Owl','Tiger','Dash','Kitten','Kiwi','Bee','Bunny','Berry'])
+    edit();shareNickname()
+  }
+}
 
 const slider=input('speed')
 function setSpeed(value:number,store=false){
@@ -348,6 +411,7 @@ btn('saveMap').onclick=()=>{
 btn('myMaps').onclick=()=>void myMaps(preview)
 function select(i:Seat,keep=false){
   seat=i
+  input('playerName').placeholder=names[i]
   if(!keep)localLook=null
   if(state==='preview')chooseMode(game)
   title('opponent',game==='apocalypse'?names[1-i]+' is your teammate in solo mode.':'The computer plays '+names[1-i]+' in solo mode.')
@@ -359,12 +423,12 @@ function select(i:Seat,keep=false){
     b.title=change?'Return to '+names[j]:names[j]
   })
 }
-function roster(looks:(Look|null)[],count:number){
+function roster(looks:(Look|null)[],count:number,nicknames:string[]=[]){
   playerTotal=count
   const list=Array.from({length:count},(_,i)=>i===seat?localLook:looks[i]??null)
-  labels=list.map((look,i)=>look?.name||names[i])
+  labels=list.map((_,i)=>displayName(nicknames[i])||(i===seat?nickname:'')||names[i])
   faces=list.map((look,i)=>look||i>=2?portrait(look??defaultLook(i)):'./icons/'+(i?'bob':'curl')+'.png')
-  view?.setLooks(list)
+  view?.setLooks(list,labels)
   for(let i=0;i<4;i++){
     const active=i<count
     const card=el('statusCard'+i)
@@ -384,7 +448,6 @@ async function design(){
     try{localStorage.setItem('street.selected',JSON.stringify(custom))}catch{}
     if(state==='waiting'&&lastLobby){
       room?.send('look',{look:publicLook()})
-      roster(lastLobby.looks??[],lastLobby.seats.length)
       lobby(lastLobby)
     }else select(seat,true)
     if(state==='home')toast(changed?changed.name+' is ready to race!':'Original runners restored')
@@ -427,10 +490,12 @@ function lobby(m:Lobby){
   }
   title('roomGame',games[game]+(game==='apocalypse'?' · Co-op':''))
   title('roomRules',roomRules[game])
-  roster(m.looks??[],count)
+  roster(m.looks??[],count,m.nicknames)
   const full=m.seats.every(Boolean)
   title('waitingTitle',full?'Ready to race?':m.seats.filter(Boolean).length+' of '+count+' players')
-  title('iam','You’re '+labels[seat]+(m.speed===undefined?'.':' · Game speed '+pace(m.speed)+'×'))
+  show('roomNameLine',!m.ready[seat])
+  if(m.ready[seat])nameError('roomName')
+  roomIdentity(m.ready[seat]?labels[seat]:displayName(input('roomName').value)||names[seat],m.speed)
   show('paired',full);show('invite',!full)
   el('statusCards').classList.toggle('waiting',!full)
   for(let i=0;i<count;i++){
@@ -443,6 +508,7 @@ function lobby(m:Lobby){
   view?.invalidate()
 }
 async function connect(code?:string){
+  if(!code&&!confirmName('playerName'))return
   const id=++session
   popup('loader',code?'Joining your friend…':'Creating your room…')
   let left=false
@@ -479,6 +545,9 @@ async function connect(code?:string){
     r.onMessage('welcome',({seat:i,town}:{seat:Seat;town:Town})=>{
       if(session!==id)return
       seat=i
+      input('roomName').value=nickname
+      input('roomName').placeholder=names[i]
+      nameError('roomName')
       if(code){displayTown(town);searchCredit(el('sourceCredit'),town.via)}
       mode('waiting');invitation(r)
       const slots=Array(code?Math.max(i+1,2):Number(party.value)).fill(false)
@@ -493,7 +562,7 @@ async function connect(code?:string){
     r.onDrop(()=>{if(session===id)setPaused(true)})
     r.onReconnect(()=>{if(session===id)setPaused(false)})
     r.onLeave(()=>lost())
-    r.send('hello',{look:publicLook()})
+    r.send('hello',{look:publicLook(),...(!code?{nickname:nickname||names[seat]}:{})})
   }catch{
     if(session!==id)return
     error(code?'That room is full, closed or unknown. Check the six-character code and the host’s game link.':'Couldn’t open a room. Please rebuild the map and try again.')
@@ -507,14 +576,27 @@ function begin(f:Frame){
   document.body.dataset.replay='false'
   dashed=false;landing=-1;posted=undefined;ticket=''
   playerTotal=f.players.length
-  if(solo||labels.length!==playerTotal)roster([],playerTotal)
+  if(solo)roster([],playerTotal)
+  else roster(lastLobby?.looks??[],playerTotal,lastLobby?.nicknames)
   el('scores').dataset.total=String(playerTotal)
   document.body.classList.toggle('partyRace',playerTotal>2)
   for(let i=0;i<4;i++){
     const p=el('p'+i)
     p.hidden=i>=playerTotal
     p.classList.toggle('score',!p.hidden)
-    if(!p.hidden)p.querySelector('img')!.src=faces[i]
+    if(p.hidden){
+      delete p.querySelector('small')!.dataset.length
+      continue
+    }
+    p.querySelector('img')!.src=faces[i]
+    const tag=p.querySelector('small')!
+    const long=Array.from(labels[i]).length>6
+    const fullName=labels[i]+(i===seat?' · YOU':solo?' · CPU':'')
+    tag.textContent=long?labels[i]:fullName
+    tag.setAttribute('aria-label',fullName)
+    tag.dataset.length=long?'long':'short'
+    p.dataset.self=String(i===seat)
+    p.dataset.cpu=String(!!solo&&i!==seat)
   }
   music(true,silent,true)
   current=f;notice=0;keys.clear();start=undefined;lastCount='';hideBanner=0;turnAt=0
@@ -527,6 +609,7 @@ function begin(f:Frame){
 }
 function playSolo(){
   if(!board||room)return
+  if(state==='preview'&&!confirmName('playerName'))return
   solo=new SoloRace(board.town,seat,raceSpeed,game)
   begin(solo.frame())
 }
@@ -551,19 +634,13 @@ async function loadBoard(mode:number,kind:GameMode){
 btn('rankings').onclick=()=>rankings(loadBoard,1,undefined,game)
 btn('seeRanks').onclick=()=>rankings(loadBoard,solo?1:playerTotal,undefined,game)
 const submitScore=el('sendScore').querySelector('button[type=submit]')! as HTMLButtonElement
-btn('suggestName').onclick=()=>{
-  const pick=(words:string[])=>words[Math.floor(Math.random()*words.length)]
-  input('playerName').value=pick(['Mint','Jolly','Sunny','Brave','Cosmic','Zippy','Fizzy','Lucky','Mango'])+
-    pick(['Fox','Panda','Owl','Tiger','Dash','Kitten','Kiwi','Bee','Bunny','Berry'])
-}
 el('sendScore').onsubmit=async e=>{
   e.preventDefault()
   if(!current||state!=='result'||posted||submitScore.disabled)return
-  const name=displayName(input('playerName').value)
-  if(!name){title('postHint','Try one friendly nickname, up to 14 letters or numbers.');return}
+  const name=labels[seat]
   const points=boardPoints(current,seat),result=current
   const stillHere=()=>result===current&&state==='result'
-  submitScore.disabled=true;input('playerName').disabled=true;show('suggestName',false)
+  submitScore.disabled=true
   title('postHint','Checking your race…')
   try{
     const proof=solo&&board?{recording:solo.recording,...(board.stamp?{town:board.town,stamp:board.stamp}:{example:true})}:{ticket}
@@ -578,14 +655,12 @@ el('sendScore').onsubmit=async e=>{
       if(!stillHere())return
     }
     posted=reply.entries
-    try{localStorage.setItem('street.nickname',name)}catch{}
     title('postHint',game==='apocalypse'?'Team score posted! '+points+' smashed together.':'Score posted as '+name+'!')
     submitScore.textContent='Posted!'
     if(!replay&&!document.querySelector('dialog[open]:not(.rankBoard)'))rankings(loadBoard,solo?1:playerTotal,posted,game)
   }catch(e){
     if(!stillHere())return
     title('postHint',readable(e));submitScore.disabled=false;submitScore.textContent='Try again'
-    input('playerName').disabled=false;show('suggestName')
   }
 }
 function watch(){
@@ -637,13 +712,10 @@ function finish(f:Finish){
     return {card,t:coop?0:t}
   })
   el('resultCards').replaceChildren(...cards.sort((a,b)=>b.t-a.t).map(s=>s.card))
-  input('playerName').disabled=false;show('suggestName')
-  input('playerName').value=''
-  try{input('playerName').value=localStorage.getItem('street.nickname')||''}catch{}
-  submitScore.textContent=coop&&!solo?'Join team':'Post score';submitScore.disabled=false
-  title('postHint',coop?(solo?'Optional · Post your nickname and your CPU teammate with your combined score.':
-    'Optional · Each player taps Join team on their screen. All nicknames and the team score go public together.'):
-    'Optional · This name will be public. Use a nickname.')
+  submitScore.textContent=coop&&!solo?'Join team':'Post score'
+  submitScore.disabled=false
+  title('postHint',coop&&!solo?'Post as '+labels[seat]+'. Everyone’s name and team score go public once all players join.':
+    'Optional · Share '+(coop?'the team score':'your score')+' publicly as '+labels[seat]+(coop?' with '+names[1-seat]+' (CPU)':'')+'.')
   show('leaveRoom',!solo)
   btn('again').disabled=false;title('again','Race again')
   fx(won?'win':'loss')
@@ -692,8 +764,6 @@ function hud(f:Frame){
     a.classList.toggle('holder',f.holder===i)
     const score=f.team?'×'+(f.players[i].smashes??0):f.players[i].score.toFixed(1)+'s'
     if(a.querySelector('b')!.textContent!==score)a.querySelector('b')!.textContent=score
-    const name=i===seat&&labels[i].length>6?'YOU · '+labels[i]:labels[i]+(i===seat?' · YOU':solo?' · CPU':'')
-    if(a.querySelector('small')!.textContent!==name)a.querySelector('small')!.textContent=name
   }
   const me=f.players[seat]
   const left=Math.ceil(DURATION-Math.max(0,f.time))
@@ -906,7 +976,10 @@ el('search').onsubmit=e=>{e.preventDefault();void find()}
 btn('share').onclick=()=>void share()
 btn('ready').onclick=btn('again').onclick=()=>{
   if(solo){playSolo();return}
-  if(room&&!paused){room.send('ready',{});fx('pickup')}
+  if(!room||paused)return
+  const name=state==='waiting'?confirmName('roomName'):labels[seat]
+  if(!name)return
+  room.send('ready',{nickname:name});fx('pickup')
 }
 audio()
 class Street extends Phaser.Scene{

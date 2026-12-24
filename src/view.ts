@@ -28,14 +28,11 @@ function circle(x:number,y:number,r:number,fill:string,outline?:string,weight=2)
   ctx.beginPath();ctx.arc(x,y,r,0,tau);ctx.fillStyle=fill;ctx.fill()
   if(outline){ctx.lineWidth=weight;ctx.strokeStyle=outline;ctx.stroke()}
 }
-function label(x:number,y:number,text:string,size:number,ink:string,bg:string,used:{x:number;y:number;r:number}[]){
+function label(x:number,y:number,text:string,size:number,ink:string,bg:string,used:{x:number;y:number;r:number}[],local:boolean){
   ctx.font=size+'px "Lilita One", sans-serif';ctx.textAlign='center';ctx.textBaseline='middle'
-  if(ctx.measureText(text).width>size*7){
-    const chars=Array.from(text)
-    while(chars.length>2&&ctx.measureText(chars.join('')+'…').width>size*7)chars.pop()
-    text=chars.join('')+'…'
-  }
-  const width=ctx.measureText(text).width+size*1.2,h=1.55*size
+  // Fit the complete nickname, including names with identical prefixes.
+  const limit=Math.min(size*10,innerWidth*.4)
+  const width=Math.min(ctx.measureText(text).width,limit)+size*1.2,h=1.55*size
   const r=width/2
   if(x<0||y<0||x>innerWidth||y>innerHeight+h)return
   x=Math.max(r+3,Math.min(innerWidth-r-3,x))
@@ -47,7 +44,11 @@ function label(x:number,y:number,text:string,size:number,ink:string,bg:string,us
   used.push({x,y,r})
   ctx.fillStyle=bg;ctx.strokeStyle=edge;ctx.lineWidth=2
   ctx.beginPath();ctx.roundRect(x-width/2,y-h/2,width,h,h/2);ctx.fill();ctx.stroke()
-  ctx.fillStyle=ink;ctx.fillText(text,x,y+1)
+  if(local){
+    ctx.beginPath();ctx.moveTo(x-5,y+h/2-1);ctx.lineTo(x,y+h/2+5);ctx.lineTo(x+5,y+h/2-1)
+    ctx.stroke();ctx.fill()
+  }
+  ctx.fillStyle=ink;ctx.fillText(text,x,y+1,limit)
 }
 function disk(r:number,colour:number,opacity:number,inner=0){
   const mat=new T.MeshBasicMaterial({color:colour,transparent:true,opacity,depthWrite:false,side:T.DoubleSide})
@@ -75,6 +76,7 @@ export class View{
   private impacts=new Impacts()
   private units:Token[]=[]
   private looks=names.map((_,i)=>defaultLook(i))
+  private runnerNames:readonly string[]=names
   private rival=-1
   private tokens:T.Group=new T.Group()
   private preview=true
@@ -163,7 +165,8 @@ export class View{
     this.zoom=z
   }
   crownJump(to:number,time:number){this.motion.jump(to,time)}
-  setLooks(looks:(Look|null)[]){
+  setLooks(looks:(Look|null)[],labels:readonly string[]=names){
+    this.runnerNames=labels
     for(let i=0;i<names.length;i++){
       const next=cleanLook(looks[i])??defaultLook(i)
       const before=this.looks[i]
@@ -485,8 +488,8 @@ export class View{
       }
       const e=g.effects
       const txt=e?.bubble?'Pop in '+Math.ceil(e.bubble):e?.spin?'Whoops!':e?.chicken?'Bawk!':e?.toot?'Pfffft!':e?.giant?'Stomp!':e?.vacuum?'Slurp!':
-        g.stun>0?'Ouch!':g.burst>0?'Smash!':g.magnet>0?'Magnet':g.boost>0?'Speed '+Math.ceil(g.boost)+'s':i===this.seat&&!this.replay?'YOU':this.looks[i].name||names[i]
-      label(a.x,top,txt,Math.min(16,Math.max(12,this.scale*2.2)),edge,colours[i],used)
+        g.stun>0?'Ouch!':g.burst>0?'Smash!':g.magnet>0?'Magnet':g.boost>0?'Speed '+Math.ceil(g.boost)+'s':this.runnerNames[i]||names[i]
+      label(a.x,top,txt,Math.min(16,Math.max(12,this.scale*2.2)),edge,colours[i],used,i===this.seat&&!this.replay)
     }
     if(f.team||this.replay)return
     const other=f.holder===this.seat

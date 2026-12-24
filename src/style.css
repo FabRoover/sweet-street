@@ -486,7 +486,7 @@ body:not([data-state=home]) #club{display:none}
 #club svg{color:#76fff4;width:1.34em;height:1.34em;stroke-width:2.3}
 #myRunner svg{color:#ffaed5}
 #rankings svg{color:#ffeb51}
-#placeActions,#team,#runnerHead,#sendScore>div,#musicLine{display:flex;align-items:center;justify-content:center;gap:.48em}
+#placeActions,#team,#runnerHead,#musicLine{display:flex;align-items:center;justify-content:center;gap:.48em}
 #placeActions{gap:1.4em;margin-top:-.2em}
 #placeActions button,#design,#roomDesign,#seeRanks{display:inline-flex;align-items:center;gap:.32em;color:#acfaff;font:900 .89em/1.2 'Nunito';padding:.24em .15em;min-height:1.95em}
 #placeActions button.saved{color:#ffee80}
@@ -574,8 +574,7 @@ body:not([data-state=home]) #club{display:none}
   #postRace button.action,#pick{font-size:1.24em;padding-block:.4em}
 }
 #sendScore{text-align:left;background:#2e1c6d;border-radius:1em;padding:.72em .85em;display:grid;gap:.47em}
-#sendScore label{font-size:1.12em}
-#sendScore input,.extraBox input{padding:.52em .72em}
+.extraBox input{padding:.52em .72em}
 #sendScore button{white-space:nowrap;font-size:1.03em;padding-inline:.86em}
 #postHint{font-size:.76em;color:#ebdcff}
 .extraBox{width:min(465px,94vw);max-height:90dvh;padding:1.1em;overflow:auto;color:white;font-size:clamp(14px,2.15vmin,17px);scrollbar-width:thin}
@@ -677,8 +676,6 @@ body[data-state=play].partyRace #scores{font-size:min(2.4vmin,2.75vw,22px);gap:.
  body[data-state=play].partyRace #tools{top:calc(var(--safe) + 76px)}
 }
 
-#sendScore .scoreLabel{justify-content:space-between}
-#suggestName{color:#9df7ff;text-decoration:underline;font-size:.84em}
 #scores[data-total="4"] #p2{order:3}
 #scores[data-total="4"] #p1{order:1}
 #scores[data-total="4"] #timer{order:2}

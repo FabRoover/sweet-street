@@ -149,11 +149,11 @@ async function roomServer(t){
   return {key,client:()=>new Client('ws://'+address)}
 }
 
-async function track(room,seat,look=defaultLook(seat)){
+async function track(room,seat,look=defaultLook(seat),nickname){
   room.reconnection.enabled=false
   const all={}
   room.onMessage('*',(type,message)=>(all[type]??=[]).push(message))
-  room.send('hello',{look})
+  room.send('hello',nickname===undefined?{look}:{look,nickname})
   const welcome=await until(()=>all.welcome?.[0])
   assert.equal(welcome.seat,seat)
   return {room,all,lobby:()=>all.lobby?.at(-1),ready:()=>room.send('ready',{})}
@@ -163,7 +163,7 @@ test('private 3- and 4-player rooms fill vacancies, wait for all runners and pre
   const {key,client}=await roomServer(t)
   for(const count of [3,4]){
     const human={...defaultLook(0),name:'My private name',hat:'wizard'}
-    const host=await track(await client().create('chase',{key,count,seat:1,speed:1.5}),1,human)
+    const host=await track(await client().create('chase',{key,count,seat:1,speed:1.5}),1,human,'  E\u0301toile ')
     const id=host.room.roomId
     const join=async(seat,look)=>track(await client().joinById(id,{seat:1,count:2}),seat,look)
     const old=await join(0)
@@ -173,32 +173,46 @@ test('private 3- and 4-player rooms fill vacancies, wait for all runners and pre
     assert.equal(host.lobby().seats.length,count)
     assert.deepEqual(host.lobby().looks[1],{...human,name:names[1]})
     assert.ok(!JSON.stringify(host.lobby()).includes(human.name))
+    assert.deepEqual(host.lobby().nicknames,['','Étoile',...Array(count-2).fill('')])
     await assert.rejects(client().joinById(id),/full|locked|capacity/i)
     const outfit={...defaultLook(3),hat:'beanie',name:'Local nickname'}
+    old.room.send('nickname',{nickname:'Mint',seat:1})
+    await until(()=>host.lobby().nicknames[0]==='Mint')
+    assert.equal(host.lobby().nicknames[1],'Étoile')
+    old.room.send('nickname',{nickname:'private@example.org'})
+    old.room.send('ready',{nickname:'First Last'})
     old.room.send('look',{look:{...outfit,unknown:'invalid'}})
     await until(()=>host.lobby().looks[0]===null)
+    assert.equal(host.lobby().nicknames[0],'Mint')
+    assert.equal(host.lobby().ready[0],false)
     old.room.send('look',{look:outfit})
     await until(()=>host.lobby().looks[0]?.hat==='beanie')
     assert.deepEqual(host.lobby().looks[0],{...outfit,name:names[0]})
     old.ready()
     old.room.send('look',{look:defaultLook(0)})
+    old.room.send('nickname',{nickname:'LateEdit'})
     await until(()=>old.lobby().ready[0])
     // Another valid update forces a fresh lobby snapshot after the rejected
     // edit. A runner who is already ready must retain the agreed appearance.
     host.room.send('look',{look:defaultLook(1)})
     await until(()=>old.lobby().looks[1]?.hat===defaultLook(1).hat)
     assert.equal(old.lobby().looks[0].hat,'beanie')
+    assert.equal(old.lobby().nicknames[0],'Mint')
     await old.room.leave(count===3)
     await until(()=>!host.lobby().seats[0])
     assert.equal(host.lobby().ready[0],false)
     assert.equal(host.lobby().looks[0],null)
+    assert.equal(host.lobby().nicknames[0],'')
     group[0]=await join(0,{...defaultLook(0),extra:'ignored'})
+    group.at(-1).room.send('nickname',{nickname:'JellyBee'})
     for(let i=1;i<count;i++)group[i].ready()
     await until(()=>host.lobby().ready.slice(1).every(Boolean))
     assert.equal(host.lobby().looks[0],null)
     assert.equal(host.all.start,undefined)
-    group[0].ready()
+    group[0].room.send('ready',{nickname:'Mango'})
     const frame=await until(()=>host.all.start?.[0])
+    const roster=['Mango','Étoile',...Array(count-3).fill(''),'JellyBee']
+    assert.deepEqual(host.lobby().nicknames,roster)
     assert.equal(frame.time,-COUNTDOWN)
     assert.equal(frame.players.length,count)
     for(const p of group)assert.deepEqual(await until(()=>p.all.start?.[0]),frame)
@@ -212,9 +226,11 @@ test('private 3- and 4-player rooms fill vacancies, wait for all runners and pre
     await last.room.leave(false)
     await until(()=>host.lobby().paused)
     const frozen=host.all.frame.at(-1).time
-    const restored=await track(await client().reconnect(token),count-1,human)
+    const restored=await track(await client().reconnect(token),count-1,human,'NewName')
     await until(()=>!host.lobby().paused)
     assert.deepEqual(host.lobby().looks.at(-1),defaultLook(count-1))
+    assert.deepEqual(host.lobby().nicknames,roster)
+    assert.deepEqual((await until(()=>restored.lobby())).nicknames,roster)
     const resumed=await until(()=>host.all.frame.find(f=>f.time>frozen+.25))
     assert.deepEqual(await until(()=>restored.all.frame?.find(f=>f.time===resumed.time)),resumed)
     if(process.env.FULL==='1'&&count===4){
@@ -242,6 +258,7 @@ test('private 3- and 4-player rooms fill vacancies, wait for all runners and pre
       assert.equal(next.awards,undefined)
       assert.deepEqual(next.players.map(p=>p.score),[0,0,0,0])
       assert.equal(host.lobby().speed,1.5)
+      assert.deepEqual(host.lobby().nicknames,roster)
       for(const p of active)assert.deepEqual(await until(()=>p.all.start?.[p===restored?0:1]),next)
     }
     await restored.room.leave()

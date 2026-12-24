@@ -8,7 +8,14 @@ import express from 'express'
 delete process.env.STREET_DB
 delete process.env.STREET_PUBLISHABLE
 delete process.env.RENDER
-const {finishTicket,rankingRoutes}=await import('../build/server/rankings.js')
+const {finishTicket,readTicket,rankingRoutes}=await import('../build/server/rankings.js')
+
+test('a multiplayer result carries the chosen nickname, while earlier clients can still post',()=>{
+  const ticket=finishTicket(1100,4,'chaos',3,undefined,'  E\u0301toile  ')
+  assert.equal(readTicket(ticket).nickname,'Étoile')
+  assert.equal(readTicket(ticket.replace('Étoile','Other')),undefined)
+  assert.equal(readTicket(finishTicket(1100,4,'chaos',3)).nickname,undefined)
+})
 
 test('party submissions stay in their own board, one nickname per seat, one row per team',async t=>{
   const app=express()
@@ -30,11 +37,12 @@ test('party submissions stay in their own board, one nickname per seat, one row 
   }
   assert.equal((await fetch(base+'ranks?mode=3&game=bogus')).status,400)
   const teamId=randomUUID(),game='apocalypse'
-  const team=['Berry','Pip','Éloïse'].map((name,i)=>({game,name,points:11,ticket:finishTicket(11,3,game,i,teamId)}))
+  const team=['Berry','Pip','Éloïse'].map((name,i)=>({game,name,points:11,ticket:finishTicket(11,3,game,i,teamId,name)}))
   await send({...team[0],points:99},400)
   await send({...team[0],game:'chaos'},400)
   await send({...team[0],name:'First Last'},400)
-  assert.deepEqual(await send(team[2]),{pending:true,joined:1,total:3,waiting:[0,1]})
+  await send({...team[0],name:'Other'},400)
+  assert.deepEqual(await send({...team[2],name:' E\u0301loïse '}),{pending:true,joined:1,total:3,waiting:[0,1]})
   assert.equal((await send(team[2])).joined,1)
   await send({ticket:team[1].ticket},400,'team-status')
   assert.equal((await send(team[0])).joined,2)

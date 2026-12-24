@@ -9,7 +9,7 @@ import { Chase } from './simulation.js'
 import type {Town} from '../shared/types.js'
 import {gameMode,names,playerCount,type Seat,type Move,type GameMode} from '../shared/play.js'
 import {Director} from '../shared/reel.js'
-import {boardPoints} from '../shared/scores.js'
+import {boardPoints,displayName} from '../shared/scores.js'
 import {cleanLook,type Look} from '../shared/look.js'
 import {finishTicket,rankingRoutes,restore,stamp} from './rankings.js'
 import {DEFAULT_PACE,pace,RaceClock} from '../shared/pace.js'
@@ -35,6 +35,7 @@ class Match extends Room{
   private welcomed=new WeakSet<Client>()
   private ready:boolean[]=[]
   private looks:(Look|null)[]=[]
+  private nicknames:string[]=[]
   private absent=new Set<string>()
   private tickets:string[]=[]
   private result(client:Client){
@@ -50,7 +51,8 @@ class Match extends Room{
   private lobby(){
     const seats=this.ready.map(()=>false)
     for(const i of this.seats.values())seats[i]=true
-    this.broadcast('lobby',{seats,ready:this.ready,looks:this.looks,paused:this.absent.size>0,speed:this.speed,mode:this.mode})
+    this.broadcast('lobby',{seats,ready:this.ready,looks:this.looks,nicknames:this.nicknames,
+      paused:this.absent.size>0,speed:this.speed,mode:this.mode})
   }
   onCreate(opts:{key:string;seat:number;speed?:unknown;count?:unknown;mode?:unknown}){
     const entry=maps.get(opts?.key)
@@ -61,19 +63,21 @@ class Match extends Room{
     this.maxClients=playerCount(opts.count)
     this.ready=Array(this.maxClients).fill(false)
     this.looks=Array(this.maxClients).fill(null)
+    this.nicknames=Array(this.maxClients).fill('')
     this.speed=pace(opts.speed)
     this.mode=gameMode(opts.mode)
     do{this.roomId=Array.from({length:6},()=>alphabet[randomInt(alphabet.length)]).join('')}while(occupied.has(this.roomId))
     occupied.add(this.roomId)
     void this.setPrivate(true)
-    this.onMessage('hello',(client,message:{look?:unknown})=>{
+    this.onMessage('hello',(client,message:{look?:unknown;nickname?:unknown})=>{
       const seat=this.seats.get(client.sessionId)
       if(seat===undefined||this.welcomed.has(client))return
       this.welcomed.add(client)
       if(this.phase==='waiting'){
         const look=cleanLook(message?.look)
-        // A custom nickname stays on its owner's device.
+        // Never infer a public nickname from a private character design.
         this.looks[seat]=look?{...look,name:names[seat]}:null
+        this.nicknames[seat]=displayName(message?.nickname)
       }
       client.send('welcome',{seat,town:this.town})
       this.lobby()
@@ -85,10 +89,25 @@ class Match extends Room{
       this.looks[i]=look?{...look,name:names[i]}:null
       this.lobby()
     })
-    this.onMessage('ready',client=>{
+    this.onMessage('nickname',(client,data:{nickname?:unknown})=>{
+      const seat=this.seats.get(client.sessionId)
+      if(this.phase!=='waiting'||seat===undefined||this.ready[seat]||!this.welcomed.has(client))return
+      const name=displayName(data?.nickname)
+      if((!name&&data?.nickname!=='')||name===this.nicknames[seat])return
+      this.nicknames[seat]=name
+      this.lobby()
+    })
+    this.onMessage('ready',(client,data:{nickname?:unknown})=>{
       if(this.phase==='closed'||this.phase==='live'||this.absent.size)return
       const seat=this.seats.get(client.sessionId)
       if(seat===undefined||this.ready[seat]||this.phase==='waiting'&&!this.welcomed.has(client))return
+      // Commit the final edit in the same lobby snapshot as Ready. Rematches
+      // use the original roster, even if a late edit is still in flight.
+      if(this.phase==='waiting'&&data?.nickname!==undefined){
+        const name=displayName(data.nickname)
+        if(!name)return
+        this.nicknames[seat]=name
+      }
       this.ready[seat]=true
       this.lobby()
       if(this.ready.every(Boolean)&&this.seats.size===this.maxClients){
@@ -119,7 +138,7 @@ class Match extends Room{
           const end=this.match.frame()
           this.director.capture(end)
           const teamId=this.mode==='apocalypse'?randomUUID():undefined
-          this.tickets=end.players.map((_,seat)=>finishTicket(boardPoints(end,seat),this.maxClients,this.mode,seat,teamId))
+          this.tickets=end.players.map((_,seat)=>finishTicket(boardPoints(end,seat),this.maxClients,this.mode,seat,teamId,this.nicknames[seat]))
           this.clients.forEach(c=>this.result(c))
           this.lobby()
           break
@@ -159,6 +178,7 @@ class Match extends Room{
     if(this.phase==='waiting'){
       this.ready[seat]=false
       this.looks[seat]=null
+      this.nicknames[seat]=''
       this.lobby()
       return
     }

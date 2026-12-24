@@ -42,7 +42,7 @@ export type Frame = {
   team?:{lives:number;max:number;wave:number;snacks:number;goal:number}
   done?:boolean;royal?:number
 }
-export type Lobby = {seats:boolean[]; ready:boolean[]; paused:boolean; speed?:number; looks?:(Look|null)[];mode?:GameMode}
+export type Lobby = {seats:boolean[]; ready:boolean[]; paused:boolean; speed?:number; looks?:(Look|null)[];nicknames?:string[];mode?:GameMode}
 export type Move = {type:'turn'|'go'; x:number; y:number} | {type:'dash'}
 export function toScreen(x:number,y:number):Point{
   return {x:x*Math.cos(ANGLE)-y*Math.sin(ANGLE), y:(x*Math.sin(ANGLE)+y*Math.cos(ANGLE))*Math.sin(TILT)}
