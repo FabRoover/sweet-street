@@ -3,6 +3,7 @@ import type {Place,Town} from '../shared/types'
 import type {GameMode} from '../shared/play'
 import {games} from './modes'
 import {guestImage} from './portrait'
+import {hasRoofData} from './saved-refresh'
 import './rankings.css'
 
 type StoredMap=SavedBoard & {place?:Pick<Place,'lat'|'lon'|'via'>;buildingCheck?:{version:number;at:number}}
@@ -50,7 +51,7 @@ export async function refreshMap(board:Board,fetchUpdate:()=>Promise<SavedBoard|
   const {saved:id,stamp,buildingCheck:check}=board
   if(!id)return
   const age=Date.now()-(check?.at??0)
-  if(check?.version===buildingVersion&&age>=0&&age<86400000)return
+  if(check?.version===buildingVersion&&age>=0&&age<(hasRoofData(board.town)?86400000:900000))return
   const key=id+':'+(stamp??'')
   const waiting=pending.get(key)
   if(waiting)return waiting

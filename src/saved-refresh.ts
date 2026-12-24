@@ -12,7 +12,22 @@ function sameCourse(a:Town,b:Town){
 }
 
 type Send=(path:string,data:unknown)=>Promise<Response>
+// An otherwise valid footprint layer can arrive before any of the optional
+// building surveys or roof imagery. Don't cache that as a full day's check.
+export function hasRoofData(town:Town){
+  return !!(town.scenery?.sources.some(s=>s!=='canopy'&&s!=='dem')||
+    town.buildingInfo?.some(b=>b?.roofShape||b?.survey||b?.roofMaterial||b?.roofColour!=null||b?.imageColour!=null))
+}
+
 export async function latestBuildings(board:Board,demo:Town,send:Send){
+  const first=await check(board,demo,send)
+  if(!first||hasRoofData(first.town))return first
+  // A second pass can use the server's now-warm tiles. Send the verified
+  // copy even for legacy maps so this never builds the same course twice.
+  try{return await check(first,demo,send)??first}catch{return first}
+}
+
+async function check(board:Board,demo:Town,send:Send){
   const {town,stamp,place}=board
   const example=!place&&sameCourse(town,demo)
   if(stamp||example){

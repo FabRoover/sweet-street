@@ -7,7 +7,7 @@ const {outputFiles}=await build({
   entryPoints:[fileURLToPath(new URL('../src/saved-refresh.ts',import.meta.url))],
   write:false,bundle:true,platform:'node',format:'esm'
 })
-const {latestBuildings}=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'))
+const {latestBuildings,hasRoofData}=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'))
 
 const town={
   grid:{x:8192,y:8192,width:2400},radius:220,
@@ -37,6 +37,25 @@ test('an unsigned bundled example only needs a reference to the server copy',asy
     return Response.json({refreshed:true,town:demo,stamp:'new'})
   })
   assert.equal(result.stamp,'new')
+})
+
+test('when only outlines arrive, retry once with the signed copy and keep it if surveys stay offline',async()=>{
+  const bare={...town,buildingInfo:[{height:8}]}
+  assert.equal(hasRoofData({...bare,scenery:{sources:['canopy','dem']}}),false)
+  assert.equal(hasRoofData({...bare,scenery:{sources:['overture']}}),true)
+  for(const online of [false,true]){
+    const calls=[]
+    const result=await latestBuildings({town:bare},demo,async(path,data)=>{
+      calls.push(path)
+      if(path==='build')return Response.json({town:bare,stamp:'first'})
+      assert.deepEqual(data,{town:bare,stamp:'first',refresh:true})
+      if(!online)throw Error('offline')
+      return Response.json({refreshed:true,town:updated,stamp:'second'})
+    })
+    assert.deepEqual(calls,['build','restore'])
+    assert.equal(hasRoofData(result.town),online)
+    assert.equal(result.stamp,online?'second':'first')
+  }
 })
 
 test('an outage, missing data or a changed course cannot replace a save',async()=>{
