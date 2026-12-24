@@ -19,7 +19,7 @@ import {antics,comment,loadVoice,quiet,resetVoice,silence} from './commentary'
 import {games,explain,roomRules,specials,chooseMode,extraMessage} from './modes'
 import {cleanLook,defaultLook,seatColors,type Look} from '../shared/look'
 import {portrait} from './portrait'
-import {displayName,type Entry} from '../shared/scores'
+import {boardPoints,displayName,type Entry,type ScoreReply} from '../shared/scores'
 import coventGarden from '../server/maps-example.json'
 
 type Mode='home'|'pin'|'preview'|'atlas'|'waiting'|'play'|'result'
@@ -541,15 +541,15 @@ function pauseSolo(){
   keys.clear();start=undefined;view?.steering(0,0)
   popup('resume','Race paused','You’re '+labels[seat]+'. The computer is '+names[1-seat]+'.')
 }
-async function loadBoard(mode:number){
+async function loadBoard(mode:number,kind:GameMode){
   const signal=AbortSignal.timeout(116000)
   await online(signal)
-  const r=await fetch(serverOrigin+'/api/ranks?mode='+mode,{signal,cache:'no-store'})
+  const r=await fetch(serverOrigin+'/api/ranks?mode='+mode+'&game='+kind,{signal,cache:'no-store'})
   if(!r.ok)throw Error()
   return (await r.json() as {entries:Entry[]}).entries
 }
-btn('rankings').onclick=()=>rankings(loadBoard)
-btn('seeRanks').onclick=()=>rankings(loadBoard,solo?1:playerTotal,posted)
+btn('rankings').onclick=()=>rankings(loadBoard,1,undefined,game)
+btn('seeRanks').onclick=()=>rankings(loadBoard,solo?1:playerTotal,undefined,game)
 const submitScore=el('sendScore').querySelector('button[type=submit]')! as HTMLButtonElement
 btn('suggestName').onclick=()=>{
   const pick=(words:string[])=>words[Math.floor(Math.random()*words.length)]
@@ -558,25 +558,34 @@ btn('suggestName').onclick=()=>{
 }
 el('sendScore').onsubmit=async e=>{
   e.preventDefault()
-  if(!current||state!=='result'||game!=='classic'||posted||submitScore.disabled)return
+  if(!current||state!=='result'||posted||submitScore.disabled)return
   const name=displayName(input('playerName').value)
   if(!name){title('postHint','Try one friendly nickname, up to 14 letters or numbers.');return}
-  const points=Math.round(current.players[seat].score*100),result=current
-  submitScore.disabled=true
+  const points=boardPoints(current,seat),result=current
+  const stillHere=()=>result===current&&state==='result'
+  submitScore.disabled=true;input('playerName').disabled=true;show('suggestName',false)
   title('postHint','Checking your race…')
   try{
     const proof=solo&&board?{recording:solo.recording,...(board.stamp?{town:board.town,stamp:board.stamp}:{example:true})}:{ticket}
-    const {entries}=await post<{entries:Entry[]}>('score',{name,points,...proof})
-    if(result!==current)return
-    posted=entries
+    let reply=await post<ScoreReply>('score',{game,name,points,...proof})
+    if(!stillHere())return
+    while(reply.pending){
+      submitScore.textContent=reply.joined+' of '+reply.total
+      title('postHint','Name added! Waiting for '+reply.waiting.map(i=>labels[i]).join(', ')+' to join. All names will go public together.')
+      await new Promise(resolve=>setTimeout(resolve,2200))
+      if(!stillHere())return
+      reply=await post<ScoreReply>('team-status',{ticket})
+      if(!stillHere())return
+    }
+    posted=reply.entries
     try{localStorage.setItem('street.nickname',name)}catch{}
-    title('postHint','Score posted as '+name+'!')
+    title('postHint',game==='apocalypse'?'Team score posted! '+points+' smashed together.':'Score posted as '+name+'!')
     submitScore.textContent='Posted!'
-    input('playerName').disabled=true;show('suggestName',false)
-    rankings(loadBoard,solo?1:playerTotal,entries)
+    if(!replay&&!document.querySelector('dialog[open]:not(.rankBoard)'))rankings(loadBoard,solo?1:playerTotal,posted,game)
   }catch(e){
-    if(result!==current)return
-    title('postHint',readable(e));submitScore.disabled=false
+    if(!stillHere())return
+    title('postHint',readable(e));submitScore.disabled=false;submitScore.textContent='Try again'
+    input('playerName').disabled=false;show('suggestName')
   }
 }
 function watch(){
@@ -603,10 +612,10 @@ function finish(f:Finish){
   const coop=f.team
   const won=coop?coop.lives>0:winners.includes(seat)
   const heading=coop?(won?'Town saved!':'Out of hearts!'):winners.length>1?'It’s a tie!':won?'You won!':labels[winners[0]]+' wins!'
-  const smashes=f.players.reduce((s,p)=>s+(p.smashes??0),0)
+  const smashes=coop?boardPoints(f,seat):0
   const summary=coop?(won?'All 4 waves survived!':'Wave '+coop.wave+' · Lasted '+Math.floor(f.time)+'s')+' · '+smashes+' sweets smashed together':game==='chaos'?'Chaos · Time wearing the crown':''
   popup('result',heading,summary,false)
-  show('sendScore',game==='classic');show('seeRanks',game==='classic')
+  show('sendScore',!!solo||!!ticket);show('seeRanks')
   show('watchReel',!!f.reel?.frames.length)
   el('result').classList.toggle('coop',!!coop)
   const template=(el('awardCard') as HTMLTemplateElement).content.firstElementChild!
@@ -631,8 +640,10 @@ function finish(f:Finish){
   input('playerName').disabled=false;show('suggestName')
   input('playerName').value=''
   try{input('playerName').value=localStorage.getItem('street.nickname')||''}catch{}
-  submitScore.textContent='Post score';submitScore.disabled=false
-  title('postHint','Optional · This name will be public. Use a nickname.')
+  submitScore.textContent=coop&&!solo?'Join team':'Post score';submitScore.disabled=false
+  title('postHint',coop?(solo?'Optional · Post your nickname and your CPU teammate with your combined score.':
+    'Optional · Each player taps Join team on their screen. All nicknames and the team score go public together.'):
+    'Optional · This name will be public. Use a nickname.')
   show('leaveRoom',!solo)
   btn('again').disabled=false;title('again','Race again')
   fx(won?'win':'loss')

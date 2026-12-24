@@ -25,7 +25,7 @@ async function service(t){
   const address='127.0.0.1:'+port
   const server=spawn(process.execPath,[process.env.CHECK_BUNDLE?'sweet-street.mjs':'build/server/main.js'],{
     cwd:process.env.CHECK_BUNDLE||new URL('../',import.meta.url),windowsHide:true,
-    env:{...process.env,HOST:'127.0.0.1',PORT:String(port)},stdio:['ignore','pipe','pipe']
+    env:{...process.env,STREET_DB:'',STREET_PUBLISHABLE:'',RENDER:'',HOST:'127.0.0.1',PORT:String(port)},stdio:['ignore','pipe','pipe']
   })
   let logs=''
   server.stdout.on('data',s=>logs+=s)
@@ -37,10 +37,10 @@ async function service(t){
     method:'POST',headers:{'content-type':'application/json'},body:'{"example":true}'
   })
   const {key}=await response.json()
-  return {key,client:()=>new Client('ws://'+address)}
+  return {key,client:()=>new Client('ws://'+address),api:'http://'+address+'/api/'}
 }
 
-async function race({key,client},mode,count){
+async function race({key,client,api},mode,count){
   const coop=mode==='apocalypse'
   const group=[]
   for(let seat=0;seat<count;seat++){
@@ -83,19 +83,40 @@ async function race({key,client},mode,count){
     const result=await until(()=>group[0].end,(DURATION+15)*1000)
     assert.equal(result.mode,mode)
     assert.ok(result.done)
-    assert.equal(result.ticket,undefined)
+    assert.equal(typeof result.ticket,'string')
     assert.equal(new Set(result.awards.map(a=>a.title)).size,count)
     assert.ok(result.reel.frames.length>1)
     assert.ok(result.reel.frames.every(f=>f.mode===mode))
     if(coop){
-      assert.equal(result.team.lives,0)
-      assert.ok(result.time<DURATION)
+      assert.ok(result.team.lives===0||result.time===DURATION)
       assert.equal(result.holder,-1)
     }else{
       assert.equal(result.time,DURATION)
       assert.equal(group[0].events.size,2)
     }
-    for(const p of group)assert.deepEqual(await until(()=>p.end),result)
+    const {ticket:_,...shared}=result
+    const labels=['Clover','Berry','Pear','Sunny']
+    const combined=result.players.reduce((s,p)=>s+p.smashes,0)
+    const tickets=new Set()
+    for(const [i,p] of group.entries()){
+      const {ticket,...frame}=await until(()=>p.end)
+      tickets.add(ticket)
+      assert.deepEqual(frame,shared)
+      const points=coop?combined:Math.round(frame.players[i].score*100)
+      const res=await fetch(api+'score',{method:'POST',headers:{'content-type':'application/json'},
+        body:JSON.stringify({name:labels[i],points,ticket,game:mode})})
+      assert.equal(res.status,200)
+      const reply=await res.json()
+      if(coop&&i+1<count)assert.equal(reply.joined,i+1)
+      else assert.equal(reply.entries.length,coop?1:i+1)
+    }
+    assert.equal(tickets.size,count)
+    if(coop){
+      const {entries}=await (await fetch(api+'ranks?game=apocalypse&mode='+count)).json()
+      assert.equal(entries.length,1)
+      assert.deepEqual(entries[0].names,labels.slice(0,count))
+      assert.equal(entries[0].points,combined)
+    }
     for(const p of group)p.room.send('ready',{})
     const next=await until(()=>group[0].starts[1])
     assert.equal(next.time,-COUNTDOWN)
@@ -110,5 +131,5 @@ async function race({key,client},mode,count){
 test('Chaos and cooperative parties keep the host mode and share frames, results, replay and rematch',
   {timeout:165000},async t=>{
     const local=await service(t)
-    await Promise.all([race(local,'apocalypse',2),race(local,'chaos',4)])
+    await Promise.all([race(local,'apocalypse',4),race(local,'chaos',4)])
   })

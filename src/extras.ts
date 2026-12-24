@@ -1,5 +1,9 @@
 import type {SavedBoard,Entry} from '../shared/scores'
 import type {Place,Town} from '../shared/types'
+import type {GameMode} from '../shared/play'
+import {games} from './modes'
+import {guestImage} from './portrait'
+import './rankings.css'
 
 export type Board=SavedBoard & {key?:string;invite?:string;place?:Pick<Place,'lat'|'lon'|'via'>;refreshAt?:number;saved?:string}
 type Favourite=SavedBoard & {id:string;name:string;place?:Board['place'];added:number;star:boolean}
@@ -136,34 +140,81 @@ export async function myMaps(open:(board:Board,name:string)=>void){
   search.oninput=draw
   try{records=await library(s=>s.getAll());draw()}catch{search.hidden=true;info.textContent=trouble}
 }
-export function rankings(load:(mode:number)=>Promise<Entry[]>,mode=1,posted?:Entry[]){
+let openBoard:{box:HTMLDialogElement;update:(game:GameMode,mode:number,entries:Entry[])=>void}|undefined
+export function rankings(load:(mode:number,game:GameMode)=>Promise<Entry[]>,mode=1,posted?:Entry[],initialGame:GameMode='classic'){
+  // A teammate can finish posting while this player is already browsing.
+  if(openBoard?.box.open){
+    if(posted)openBoard.update(initialGame,mode,posted)
+    return
+  }
   const box=panel('Global leaderboard')
+  box.classList.add('rankBoard')
+  const boards=node('div','','rankGames')
   const tabs=node('div','','rankTabs'),list=node('ol','','ranks')
-  const desc=node('p','Most time wearing the crown · Top 25','note')
-  let token=0
-  async function choose(category:number,data?:Entry[]){
+  const desc=node('p','','note')
+  boards.setAttribute('role','group');boards.ariaLabel='Game mode'
+  tabs.setAttribute('role','group');tabs.ariaLabel='Players'
+  list.setAttribute('aria-live','polite')
+  let token=0,selected=initialGame,count=mode
+  async function choose(game:GameMode,category:number,data?:Entry[]){
     const id=++token
+    const team=game==='apocalypse'
+    selected=game;count=category
+    desc.textContent=team?'Top 25 teams · Total sweets smashed together':'Top 25 · Most time wearing the crown'
+    list.classList.toggle('teamRanks',team)
+    list.ariaLabel=games[game]+(team?' · Team smashes':' · Crown time')
+    for(const option of boards.querySelectorAll('button'))option.setAttribute('aria-pressed',String(option.dataset.board===game))
     Array.from(tabs.children).forEach((t,i)=>t.setAttribute('aria-pressed',String(category===i+1)))
     list.replaceChildren(node('li','Loading scores…','emptyNote'))
     try{
-      const entries=data??await load(category)
+      const entries=data??await load(category,game)
       if(id!==token||!box.open)return
       list.replaceChildren()
-      if(!entries.length)list.append(node('li','Finish a race and post your time to take the first spot!','emptyNote'))
+      if(!entries.length){
+        const empty=node('li','','emptyNote')
+        const image=node('img')
+        image.src=team?'./icons/candy.png':'./icons/crown.png';image.alt=''
+        empty.append(image,node('h3',team?'Your team could be first!':'You could be first!'),
+          team?'Post your team score after a round of Sweet Apocalypse.':'Finish a '+games[game]+' race and post your time.')
+        list.append(empty)
+      }
       let rank=1
       for(const [i,entry] of entries.entries()){
         if(i&&entry.points!==entries[i-1].points)rank=i+1
         const row=node('li')
         row.dataset.rank=String(rank)
-        row.append(node('b',String(rank)),node('strong',entry.name),node('span',(entry.points/100).toFixed(2)+'s'))
+        const players=node('div','','rankNames')
+        for(const name of entry.names??[entry.name]){
+          const label=node('strong',name)
+          label.dir='auto'
+          players.append(label)
+        }
+        const score=node('span',team?String(entry.points):(entry.points/100).toFixed(2)+'s')
+        row.append(node('b',String(rank)),players,score)
         list.append(row)
       }
       list.scrollTop=0
     }catch{
-      if(id===token)list.replaceChildren(node('li','Can’t reach the leaderboard.','emptyNote'),button('Try again',()=>choose(category),'action ice'))
+      if(id!==token||!box.open)return
+      const error=node('li','Can’t reach the leaderboard.','emptyNote')
+      error.append(button('Try again',()=>choose(game,category),'action ice'))
+      list.replaceChildren(error)
     }
   }
-  ;['Solo','2 players','3 players','4 players'].forEach((s,i)=>tabs.append(button(s,()=>choose(i+1))))
-  box.append(desc,tabs,list)
-  void choose(mode,posted)
+  for(const game of Object.keys(games) as GameMode[]){
+    const option=button(games[game],()=>choose(game,count))
+    option.dataset.board=game
+    const icon=node('img')
+    icon.src=game==='classic'?'./icons/crown.png':guestImage(game==='chaos'?'chicken':'donut').toDataURL()
+    icon.alt=''
+    option.prepend(icon)
+    boards.append(option)
+  }
+  ;['Solo','2 players','3 players','4 players'].forEach((s,i)=>tabs.append(button(s,()=>choose(selected,i+1))))
+  box.append(boards,tabs,desc,list)
+  openBoard={box,update(game,category,entries){
+    if(game===selected&&category===count)void choose(game,category,entries)
+  }}
+  box.addEventListener('close',()=>{if(openBoard?.box===box)openBoard=undefined})
+  void choose(initialGame,mode,posted)
 }

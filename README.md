@@ -8,7 +8,7 @@ Race for the crown or team up against the sweets in real neighbourhoods. Choose 
 
 Pick a mode on the map preview, then choose **Play solo** or invite friends for a game with two to four players.
 
-- **Classic** is the original two-minute race. Hold the crown the longest to win. Only Classic races count towards the global leaderboard.
+- **Classic** is the original two-minute race. Hold the crown the longest to win.
 - **Chaos** adds seven powers, five sweet villains, a royal procession and two surprise events to each crown race. Watch for the warning before chocolate starts falling or a giant rubber duck crosses the road.
 - **Sweet Apocalypse** puts everyone on one team. Survive four 30-second waves with six shared hearts plus one per runner. An unshielded hit costs one heart. Collect fruit and veg for one point each or dash through a sweet for two. Eight points restore a heart. Lose your last heart and the round ends early. In solo play the computer joins your team.
 
@@ -52,7 +52,13 @@ Choose **Save map** on a preview. **My maps** lists snapshots in this browser, i
 
 Each race ends with a different title for every runner, including the computer in solo play. The results show everyone's title and what earned it. Smash several sweets in one dash or try stealing the crown in the final five seconds. Titles stay in the race and reset for a rematch.
 
-After a Classic race enter a short nickname or select **Suggest**. Choose **Post score** to share it publicly. Skipping this step keeps the score off the board. The leaderboard shows the top 25 runs by hundredths of a second in each category, with equal times sharing a rank. For a solo submission, the server checks your moves and movement settings against the same map, simulation and computer runner. Multiplayer scores come from the shared simulation. Supabase stores the name, time, category, submission date and an opaque run ID. No map coordinates, room codes, prompts or contact details are needed in the ranking database.
+Open **Leaderboard** from home. Choose Classic, Chaos or Sweet Apocalypse and the number of human players. Each board shows the top 25 results in each category. Equal scores share a rank.
+
+**Classic** and **Chaos** rank individual crown times to the hundredth of a second. Enter a short nickname or choose **Suggest**, then tap **Post score**.
+
+**Sweet Apocalypse** ranks teams by the total sweets smashed by everyone in the round. At the finish, each player enters their own public nickname and taps **Join team** on their screen. The counter shows how many players have joined. Once everyone opts in, one score appears with all the names in runner order. In solo play, **Post score** includes the computer's smashes and labels its name with **CPU**. A team can post a score even if it ran out of hearts.
+
+Posting is optional. The server checks solo moves and movement settings against the map, simulation and computer runner. Multiplayer scores come from the shared simulation. Incomplete team entries stay on the game server for up to an hour. Supabase stores the public nicknames, score, game, player count, submission date and an opaque run ID. No map coordinates, room codes, prompts or contact details are needed in the ranking database.
 
 **Crown Hop** is an original instrumental race loop created with Sound. **Game speed** also has a **Race music** switch. Turning it off leaves sound effects on. The speaker button mutes both.
 

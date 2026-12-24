@@ -15,7 +15,7 @@ export class SoloRace {
   constructor(town:Town, private seat:Seat, speed:number=DEFAULT_PACE,mode:GameMode='classic') {
     const seed=crypto.getRandomValues(new Uint32Array(1))[0]
     this.run=recordedRace(town,seat,seed,mode)
-    this.recording={seat,seed,moves:[],paces:[]}
+    this.recording={game:mode,seat,seed,moves:[],paces:[]}
     this.setSpeed(speed)
   }
   setSpeed(n:number) {
@@ -28,6 +28,7 @@ export class SoloRace {
     else if(last?.[1]!==rate)paces.push([this.tick,rate])
   }
   input(move:Move) {
+    if(this.match.done)return
     if(this.recording.moves.length<=maxMoves)this.recording.moves.push([this.tick,move])
     this.match.input(this.seat,move)
   }

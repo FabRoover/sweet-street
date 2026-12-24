@@ -9,6 +9,7 @@ import { Chase } from './simulation.js'
 import type {Town} from '../shared/types.js'
 import {gameMode,names,playerCount,type Seat,type Move,type GameMode} from '../shared/play.js'
 import {Director} from '../shared/reel.js'
+import {boardPoints} from '../shared/scores.js'
 import {cleanLook,type Look} from '../shared/look.js'
 import {finishTicket,rankingRoutes,restore,stamp} from './rankings.js'
 import {DEFAULT_PACE,pace,RaceClock} from '../shared/pace.js'
@@ -38,8 +39,8 @@ class Match extends Room{
   private tickets:string[]=[]
   private result(client:Client){
     const seat=this.seats.get(client.sessionId)
-    if(seat!==undefined)client.send('end',{...this.match.frame(),...(this.mode==='classic'?
-      {ticket:this.tickets[seat]}:{reel:this.director.clip})})
+    if(seat!==undefined)client.send('end',{...this.match.frame(),ticket:this.tickets[seat],
+      ...(this.mode==='classic'?{}:{reel:this.director.clip})})
   }
   private phase:'waiting'|'live'|'finished'|'closed'='waiting'
   private idle=Date.now()
@@ -117,7 +118,8 @@ class Match extends Room{
           this.phase='finished';this.idle=Date.now()
           const end=this.match.frame()
           this.director.capture(end)
-          this.tickets=this.mode==='classic'?end.players.map(p=>finishTicket(Math.round(p.score*100),this.maxClients)):[]
+          const teamId=this.mode==='apocalypse'?randomUUID():undefined
+          this.tickets=end.players.map((_,seat)=>finishTicket(boardPoints(end,seat),this.maxClients,this.mode,seat,teamId))
           this.clients.forEach(c=>this.result(c))
           this.lobby()
           break

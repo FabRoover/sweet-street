@@ -2,12 +2,13 @@ import { Chase } from '../server/simulation.js'
 import { Bot } from './bot.js'
 import { pace } from './pace.js'
 import { COUNTDOWN, DURATION, type Move, type Seat, type GameMode } from './play.js'
+import { boardPoints, validGame } from './scores.js'
 import type { Town } from './types.js'
 
 export type Action=[number,Move]
 // Old recordings ran at the original 1× movement per simulation tick. New
 // recordings include the initial pace and any adjustments made while paused.
-export type Recording={seat:Seat;seed:number;moves:Action[];paces?:[number,number][]}
+export type Recording={game?:GameMode;seat:Seat;seed:number;moves:Action[];paces?:[number,number][]}
 export const maxMoves=12000
 const raceTicks=(DURATION+COUNTDOWN)*40
 // Give the bot and the simulation a reproducible stream for score checks.
@@ -21,6 +22,8 @@ export function recordedRace(town:Town,seat:Seat,seed:number,mode:GameMode='clas
 export function validRun(r:Recording){
   if(!r||![0,1].includes(r.seat)||!Number.isInteger(r.seed)||r.seed<0||r.seed>4294967295||
     !Array.isArray(r.moves)||r.moves.length>maxMoves)return false
+  // Only older Classic recordings can omit the game.
+  if(r.game!==undefined&&!validGame(r.game))return false
   if(r.paces!==undefined){
     if(!Array.isArray(r.paces)||r.paces.length>raceTicks||r.paces[0]?.[0]!==0)return false
     let previous=-1
@@ -45,14 +48,16 @@ export function validRun(r:Recording){
 }
 export async function replay(town:Town,r:Recording){
   if(!validRun(r))throw Error('Invalid recording')
-  const {match,step}=recordedRace(town,r.seat,r.seed)
+  const {match,step}=recordedRace(town,r.seat,r.seed,r.game)
   let pos=0,change=0
-  for(let i=0;i<raceTicks;i++){
+  for(let i=0;i<raceTicks&&!match.done;i++){
     if(r.paces?.[change]?.[0]===i)match.setSpeed(r.paces[change++][1])
     while(r.moves[pos]?.[0]===i)match.input(r.seat,r.moves[pos++][1])
     step()
     // Share time with any live rooms on the free server.
     if(i%100===99)await new Promise<void>(resolve=>setTimeout(resolve,0))
   }
-  return Math.round(match.frame().players[r.seat].score*100)
+  // A team can run out of hearts before the clock expires.
+  if(!match.done||pos!==r.moves.length||change!==(r.paces?.length??0))throw Error('Invalid recording')
+  return boardPoints(match.frame(),r.seat)
 }

@@ -1,7 +1,8 @@
 import {createHmac,randomBytes,randomUUID,timingSafeEqual} from 'node:crypto'
 import type {Application} from 'express'
 import type {Town} from '../shared/types.js'
-import {displayName,type Entry} from '../shared/scores.js'
+import {displayName,validGame,type Entry,type ScoreReply} from '../shared/scores.js'
+import {names,type GameMode} from '../shared/play.js'
 import {replay,type Recording} from '../shared/record.js'
 import {example} from './maps.js'
 
@@ -19,35 +20,43 @@ export function restore(saved:{town?:Town;stamp?:unknown}){
   if(!saved?.town||!equal(saved.stamp,stamp(saved.town)))throw Error('This saved map needs refreshing. Build it again to invite friends.')
   return saved.town
 }
-type Score={mode:number;points:number;id:string}
-export function finishTicket(points:number,mode:number){
-  const record=[randomUUID(),mode,points,Date.now()+3600000].join('.')
+type Score={game:GameMode;mode:number;points:number;id:string;seat:number}
+export function finishTicket(points:number,mode:number,game:GameMode='classic',seat=0,id:string=randomUUID()){
+  const record=[id,mode,points,Date.now()+3600000,game,seat].join('.')
   return record+'.'+sign('finish:'+record)
 }
 export function readTicket(ticket:string):Score|undefined{
   if(typeof ticket!=='string'||ticket.length>160)return
   const parts=ticket.split('.')
-  if(parts.length!==5||!equal(parts.pop(),sign('finish:'+parts.join('.'))))return
-  const [id,mode,points,until]=parts
-  if(+until<Date.now())return
-  return {mode:+mode,points:+points,id}
+  if(![5,7].includes(parts.length)||!equal(parts.pop(),sign('finish:'+parts.join('.'))))return
+  // Classic tickets issued just before an update remain valid until expiry.
+  const [id,mode,points,until,game='classic',seat='0']=parts
+  if(+until<Date.now()||!validGame(game)||![2,3,4].includes(+mode)||
+    !Number.isInteger(+seat)||+seat<0||+seat>=+mode)return
+  return {mode:+mode,points:+points,id,game,seat:+seat}
 }
 
-const local=new Map<string,Entry>()
-async function scores(mode:number,score?:Score,name?:string):Promise<Entry[]>{
+const local=new Map<string,Map<string,Entry>>()
+const boardKey=(game:GameMode,mode:number)=>game+':'+mode
+async function scores(game:GameMode,mode:number,score?:Score,players?:string[]):Promise<Entry[]>{
   if(!database||!key){
     if(process.env.RENDER)throw Error('The leaderboard is unavailable.')
     // LAN edition. All browsers joining this process share the same table.
-    if(score&&name&&!local.has(score.id)){
-      if(local.size>=5000)local.delete(local.keys().next().value!)
-      local.set(score.id,{name,points:score.points,mode})
+    const bucket=boardKey(game,mode),rows=local.get(bucket)??new Map<string,Entry>()
+    if(score&&players&&!rows.has(score.id)){
+      if(rows.size>=5000)rows.delete(rows.keys().next().value!)
+      rows.set(score.id,{name:players.join(' & '),points:score.points,mode,...(game==='apocalypse'?{names:players}:{})})
+      local.set(bucket,rows)
     }
-    return [...local.values()].filter(e=>e.mode===mode).sort((a,b)=>b.points-a.points).slice(0,25)
+    return [...rows.values()].sort((a,b)=>b.points-a.points).slice(0,25)
   }
-  const response=await fetch(database+'/rest/v1/rpc/street_ranks',{
+  const classic=game==='classic'
+  const response=await fetch(database+'/rest/v1/rpc/'+(classic?'street_ranks':'street_party_ranks'),{
     method:'POST',signal:AbortSignal.timeout(9500),
     headers:{apikey:key,'Content-Type':'application/json'},
-    body:JSON.stringify({passcode:secret,category:mode,run_id:score?.id??null,nickname:name??null,centis:score?.points??null})
+    body:JSON.stringify({passcode:secret,category:mode,run_id:score?.id??null,
+      ...(classic?{nickname:players?.[0]??null,centis:score?.points??null}:
+        {game_kind:game,roster:players??null,amount:score?.points??null})})
   })
   if(!response.ok)throw Error('Score service unavailable')
   return await response.json() as Entry[]
@@ -60,19 +69,59 @@ function limited(ip:string){
   if(recent.size>=512)recent.delete(recent.keys().next().value!)
   recent.set(ip,[...times,now]);return false
 }
-const cache=new Map<number,{data:Entry[];until:number}>()
+const cache=new Map<string,{data:Entry[];until:number}>()
+async function publish(score:Score,players:string[]){
+  const entries=await scores(score.game,score.mode,score,players)
+  cache.set(boardKey(score.game,score.mode),{data:entries,until:Date.now()+5000})
+  return {entries}
+}
+
+// Wait for each seat to opt in. Partial rosters stay in memory and never
+// appear on a public board. The server signs one shared ID and distinct seats.
+type Team={players:string[];expires:number;saving?:Promise<{entries:Entry[]}>}
+const teams=new Map<string,Team>()
+setInterval(()=>{
+  for(const [id,team] of teams)if(team.expires<Date.now())teams.delete(id)
+},60000).unref()
+async function teamReply(score:Score,name?:string):Promise<ScoreReply>{
+  let team=teams.get(score.id)
+  if(!team){
+    if(!name)throw Error('Team expired')
+    team={players:Array(score.mode).fill(''),expires:Date.now()+3600000}
+    teams.set(score.id,team)
+  }
+  if(name&&!team.players[score.seat])team.players[score.seat]=name
+  const joined=team.players.filter(Boolean).length
+  if(joined<score.mode)return {pending:true,joined,total:score.mode,
+    waiting:team.players.flatMap((n,i)=>n?[]:[i])}
+  if(!team.saving){
+    team.saving=publish(score,team.players)
+    try{return await team.saving}catch(e){team.saving=undefined;throw e}
+  }
+  return team.saving
+}
 export function rankingRoutes(app:Application){
   app.get('/api/ranks',async(req,res)=>{
-    const mode=Number(req.query.mode)
-    if(![1,2,3,4].includes(mode)){res.status(400).end();return}
+    const mode=Number(req.query.mode),game=req.query.game??'classic'
+    if(!validGame(game)||![1,2,3,4].includes(mode)){res.status(400).end();return}
     try{
-      let data=cache.get(mode)
+      const bucket=boardKey(game,mode)
+      let data=cache.get(bucket)
       if(!data||data.until<Date.now()){
-        data={data:await scores(mode),until:Date.now()+5000}
-        cache.set(mode,data)
+        const old=data
+        data={data:await scores(game,mode),until:Date.now()+5000}
+        if(cache.get(bucket)===old)cache.set(bucket,data)
       }
       res.json({entries:data.data})
     }catch{res.status(503).json({error:'Could not load scores. Try again soon.'})}
+  })
+  app.post('/api/team-status',async(req,res)=>{
+    const score=readTicket(req.body?.ticket)
+    if(score?.game!=='apocalypse'||!teams.get(score.id)?.players[score.seat]){
+      res.status(400).json({error:'Your team entry expired. Submit your nickname again.'});return
+    }
+    try{res.json(await teamReply(score))}
+    catch{res.status(503).json({error:'Could not confirm the team score. Try again.'})}
   })
   app.post('/api/score',async(req,res)=>{
     const name=displayName(req.body?.name)
@@ -85,17 +134,22 @@ export function rankingRoutes(app:Application){
       try{
         const town=req.body.example===true?await example():restore(req.body)
         const r=req.body.recording as Recording
+        const game=r.game??'classic'
+        if(!validGame(game))throw Error('Unknown game')
         const points=await replay(town,r)
-        score={points,mode:1,id:sign('run:'+r.seed+':'+r.seat+':'+stamp(town))}
+        const prefix=game==='classic'?'run:':'run:'+game+':'
+        score={points,mode:1,game,seat:r.seat,id:sign(prefix+r.seed+':'+r.seat+':'+stamp(town))}
       }catch{score=undefined}finally{checking=false}
     }
-    if(!score||score.points!==req.body?.points||score.points<0||score.points>12000){
+    if(!score||score.game!==(req.body?.game??'classic')||score.points!==req.body?.points||score.points<0||score.points>12000){
       res.status(400).json({error:'We couldn’t verify this round. Try a fresh race.'});return
     }
     try{
-      const entries=await scores(score.mode,score,name)
-      cache.set(score.mode,{data:entries,until:Date.now()+5000})
-      res.json({entries})
+      if(score.game==='apocalypse'&&score.mode>1){
+        res.json(await teamReply(score,name));return
+      }
+      const players=score.game==='apocalypse'?names.slice(0,2).map((n,i)=>i===score.seat?name:n+' (CPU)'):[name]
+      res.json(await publish(score,players))
     }catch{res.status(503).json({error:'Could not save your score. Try again in a moment.'})}
   })
 }

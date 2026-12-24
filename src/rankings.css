@@ -1,0 +1,55 @@
+/* Keep both filters still when moving between populated and empty boards. */
+.extraBox.rankBoard[open]{
+  width:min(31em,95vw);height:min(35em,90dvh);gap:.65em;padding:1em
+}
+.rankBoard header button{flex:none}
+.rankBoard h2{font-size:min(1.82em,7vw)}
+.rankGames{
+  display:grid;grid-template-columns:1fr .94fr 1.4fr;gap:.24em;padding:.28em;
+  border-radius:1.12em;background:#2d1867;box-shadow:inset 0 3px #21134c
+}
+.rankGames button{
+  display:flex;align-items:center;justify-content:center;gap:.22em;min-width:0;
+  border-radius:.88em;padding:.45em .15em;font:400 min(1.04em,4vw)/1.06 var(--head)
+}
+.rankGames img{width:2.05em;height:2.05em;object-fit:contain;filter:drop-shadow(0 2px 1px #22124877)}
+.rankGames button[aria-pressed=true]{
+  color:var(--ink);background:linear-gradient(#fff783,#ffc434);
+  box-shadow:inset 0 2px #fff8,inset 0 -3px #0002,0 2px #1d1146
+}
+.rankGames [data-board=chaos][aria-pressed=true]{background:linear-gradient(#ffaccd,#ff639e)}
+.rankGames [data-board=apocalypse][aria-pressed=true]{background:linear-gradient(#a8fff6,#35eac3)}
+.rankBoard .rankTabs{grid-template-columns:.7fr repeat(3,1fr)}
+.rankBoard .rankTabs button{font-size:min(.88em,3.82vw);min-height:3em}
+.rankBoard .note{text-align:center;color:#fff3ad;line-height:1.15}
+.rankBoard .ranks{min-height:0;flex:1;align-content:start;grid-template-columns:minmax(0,1fr);padding:0 .1em .3em}
+.rankBoard .ranks li[data-rank]{gap:.56em;padding:.55em .68em}
+.rankBoard .ranks li b,.rankBoard .ranks li span{flex:none}
+.rankNames{display:flex;flex-wrap:wrap;gap:.22em .64em;min-width:0;line-height:1.25}
+.rankNames strong{min-width:0;overflow-wrap:anywhere}
+.teamRanks strong{display:flex;gap:.28em}
+.teamRanks strong::before{
+  content:'';flex:none;margin-top:.38em;width:.48em;height:.48em;border-radius:50%;background:#ff8fb3
+}
+.teamRanks strong:nth-child(2)::before{background:#79f9ff}
+.teamRanks strong:nth-child(3)::before{background:#d6aaff}
+.teamRanks strong:nth-child(4)::before{background:#ffcd79}
+.rankBoard .teamRanks span{display:flex;align-items:center;gap:.15em;color:#86ffea;font-size:1.32em}
+.teamRanks span::before{content:'';width:1.34em;height:1.34em;background:url(/icons/candy.png) center/contain no-repeat}
+.rankBoard .ranks:has(>.emptyNote){align-content:stretch}
+.rankBoard .emptyNote{display:grid;justify-items:center;align-content:center;gap:.5em;color:#ece6ff}
+.rankBoard .emptyNote img{width:3.4em}
+.rankBoard .emptyNote h3{color:#ffed97}
+.rankBoard .emptyNote button{margin-top:.4em;font-size:1.12em}
+@media(max-width:350px){
+  .extraBox.rankBoard[open]{padding:.8em}
+  .rankGames img{width:1.76em;height:1.76em}
+}
+@media(max-height:480px){
+  .extraBox.rankBoard[open]{width:min(40em,95vw);height:94dvh;max-height:94dvh;gap:.38em;padding:.56em 1em}
+  .rankBoard h2{font-size:1.56em}
+  .rankGames button{padding-block:.24em}
+  .rankBoard .rankTabs button{min-height:2.72em;padding-block:.56em}
+  .rankBoard .emptyNote{padding:.78em;gap:.26em}
+  .rankBoard .emptyNote img{display:none}
+}

@@ -1,4 +1,13 @@
-export type Entry={name:string;points:number;mode:number}
+import type {Frame,GameMode} from './play.js'
+
+export type Entry={name:string;points:number;mode:number;names?:string[]}
+export type ScoreReply={entries:Entry[];pending?:false}|{pending:true;joined:number;total:number;waiting:number[]}
+export function boardPoints(f:Frame,seat:number){
+  return f.team?f.players.reduce((total,p)=>total+(p.smashes??0),0):Math.round(f.players[seat].score*100)
+}
+export function validGame(game:unknown):game is GameMode{
+  return game==='classic'||game==='chaos'||game==='apocalypse'
+}
 export type SavedBoard={town:import('./types.js').Town;stamp?:string}
 export function displayName(raw:unknown){
   if(typeof raw!=='string'||raw.length>60)return ''
