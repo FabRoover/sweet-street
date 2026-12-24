@@ -146,7 +146,11 @@ export class Atlas {
       used.add(c.name)
       if(++count>=(race?(small?3:7):preview?(small?3:8):42))break
     }
-    if(!race){
+    if(!race&&!pin&&this.places.some(({p,alt})=>alt>0&&Math.hypot(p.x,p.y)<10)){
+      // A full pin hides small structures such as a gate or triumphal arch.
+      ctx.beginPath();ctx.arc(centre.x,centre.y,4,0,2*Math.PI)
+      ctx.fillStyle='#ec345b';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='white';ctx.stroke()
+    }else if(!race){
       const {x,y}=centre
       ctx.strokeStyle=ink;ctx.fillStyle='#fb496b';ctx.lineWidth=2.2
       ctx.beginPath();ctx.arc(x,y-20,11,Math.PI*.81,Math.PI*2.19);ctx.lineTo(x,y);ctx.closePath();ctx.fill();ctx.stroke()

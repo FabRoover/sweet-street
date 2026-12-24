@@ -3,6 +3,7 @@ import QRCode from 'qrcode'
 import {Client,type Room} from '@colyseus/sdk'
 import type {Place,Town} from '../shared/types'
 import {lookup} from '../shared/places'
+import {extractPostcode,lookupPostcode} from '../shared/postcode'
 import {DURATION,names,type Seat,type Frame,type Lobby,type Move,type Notice} from '../shared/play'
 import {View} from './view'
 import {SoloRace} from './solo'
@@ -48,7 +49,8 @@ function close(){
 }
 function popup(what:string,heading:string,message='',canClose=true){
   modal=what;title('heading',heading);title('message',message)
-  for(const id of ['loader','places','enter','rules','about','result','cancel','confirm'])show(id,id===what)
+  show('options',false)
+  for(const id of ['loader','alternatives','places','enter','rules','about','result','cancel','confirm'])show(id,id===what)
   const soloMenu=!!solo&&(what==='result'||what==='resume')
   show('pick',soloMenu);show('quitSolo',soloMenu)
   show('resume',what==='resume')
@@ -134,10 +136,11 @@ async function find(){
   const query=input('query').value.trim()
   input('query').blur()
   popup('loader','Finding your streets…')
+  const slow=setTimeout(()=>{if(session===id&&modal==='loader')show('options')},2600)
   try{
     const results=await searchPlaces(query)
     if(id!==session)return
-    if(!results.length){error('No match found. Add the town and country, or try a nearby landmark.');return}
+    if(!results.length){alternatives('No match found. Try adding the city and country, or pick a place below.');return}
     if(results.length===1){void build(results[0]);return}
     const list=el('places');list.replaceChildren()
     for(const p of results){
@@ -146,7 +149,36 @@ async function find(){
       list.append(b)
     }
     popup('places','Which place?')
-  }catch(e){if(session===id)error(readable(e))}
+  }catch(e){
+    if(session!==id)return
+    if(readable(e).startsWith('Place search is unavailable'))alternatives('Address search is unavailable. Pick a landmark below or enter coordinates on the home screen.')
+    else error(readable(e))
+  }finally{clearTimeout(slow)}
+}
+function alternatives(message:string){
+  session++;abort?.abort()
+  input('postcode').value=extractPostcode(input('query').value)||''
+  popup('alternatives','Pick a place',message)
+}
+btn('options').onclick=()=>alternatives('These landmarks work without address search.')
+btn('morePlaces').onclick=()=>alternatives('')
+btn('london').onclick=()=>void build()
+btn('paris').onclick=()=>void build({label:'Eiffel Tower, Paris',lat:48.8584,lon:2.2945})
+btn('newYork').onclick=()=>void build({label:'Washington Square Arch, New York',lat:40.731234,lon:-73.997104})
+el('postcodeForm').onsubmit=async e=>{
+  e.preventDefault()
+  const value=input('postcode').value
+  input('postcode').blur()
+  const id=++session,controller=new AbortController()
+  abort=controller
+  const timer=setTimeout(()=>controller.abort(),8500)
+  popup('loader','Finding the postcode…')
+  try{
+    const place=await lookupPostcode(value,controller.signal)
+    if(session===id)void build(place)
+  }catch(err){
+    if(session===id)popup('alternatives','Pick a place',controller.signal.aborted?'Postcode search is taking too long. Try a landmark instead.':readable(err))
+  }finally{clearTimeout(timer)}
 }
 async function fetchBoard(place?:Pick<Place,'lat'|'lon'>):Promise<Board>{
   const data=await post<MapReply>('build',place||{example:true})

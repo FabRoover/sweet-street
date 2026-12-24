@@ -15,9 +15,17 @@ The 3D model extrudes individual building footprints, courtyards and elevated pa
 ## Services and privacy
 
 - Only an explicit text search sends a query to [Photon](https://github.com/komoot/photon#demo-server). The online client contacts Photon directly. Photon can see the device's network address. The game server receives the coordinates of the chosen place. The local HTTP version uses its Node.js server for the search. The game limits demo searches to one per 1.5 seconds and 40 per hour per browser tab online or per local server. The demo is for occasional use. For a larger audience set `VITE_PHOTON_URL` when building the client and `PHOTON_URL` on the server to your own Photon endpoint, including the `/api/` path.
+- Choosing **Find area** in **More places** sends only the UK postcode directly to [Postcodes.io](https://postcodes.io/). A returned point represents the postcode area. The rest of a street address is never sent to this service. This lookup is optional. The three landmark shortcuts use preset centres.
 - OpenFreeMap receives the requested tile IDs, which identify an area. The server reuses up to 16 complete tiles in memory and limits concurrent tile requests to four. Review the [OpenFreeMap terms](https://openfreemap.org/tos/) and [privacy information](https://openfreemap.org/privacy/) before hosting. The operator must be an adult. Players can be any age.
 - The game server does not save searches to disk. The game sends both players the exact map centre in tile coordinates, local street names and geometry. For privacy, consider playing around a public place. The game does not need GPS permission.
 
 ## Data licence
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), via [OpenFreeMap](https://openfreemap.org/) and © [OpenMapTiles](https://openmaptiles.org/). The derived street and scenery data, including `maps-example.json`, are available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Keep these credits and links with redistributed maps. The example uses the 20 December 2026 OpenFreeMap planet release, centred at 51.5117363, −0.1226769. Rebuilding from newer tiles may change the layout.
+
+UK postcode data via [Postcodes.io](https://postcodes.io/docs/licences/). The game is non-commercial. Check Northern Ireland licensing before any commercial use.
+
+- Contains Ordnance Survey data © Crown copyright and database right 2025.
+- Contains Royal Mail data © Royal Mail copyright and database right 2025.
+- Contains National Statistics data © Crown copyright and database right 2025.
+- Contains NRS data © Crown copyright and database right 2025.

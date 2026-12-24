@@ -4,6 +4,8 @@
 
 A crown chase through real neighbourhoods for one or two players. Choose a public landmark, postcode, address or coordinates, or try the built-in Covent Garden map. Preview the streets and pick Poppy or Pip.
 
+**More places** opens shortcuts to Covent Garden, the Eiffel Tower and Washington Square Arch. It also offers a UK postcode lookup via Postcodes.io. Select **Find area** to send just the postcode. The pin starts near the centre of that postcode. This works independently of the usual address search.
+
 ## Explore your neighbourhood
 
 Choose **Explore 3D** to inspect the neighbourhood before racing. Drag to pan, pinch or scroll to zoom, and use the target button to return to your pin. On a keyboard, use the arrows, +, −, 0 and Escape. To correct an approximate search result, choose **Move pin**, tap the building or junction, then choose **Use this pin**. This builds a fresh race around that spot.

@@ -35,7 +35,7 @@
       <div class="field"><svg><use href="#pin"/></svg><input id="query" placeholder="Address, postcode or place" maxlength="180" minlength="2" enterkeyhint="search" autocomplete="off" required/></div>
       <button class="action gold" id="build">Build my map <svg><use href="#arrow"/></svg></button>
     </form>
-    <button class="text" id="demo">Try Covent Garden, London</button>
+    <div class="placesBar"><button class="text" id="demo" aria-label="Try Covent Garden, London">Try Covent Garden</button> · <button class="text" id="morePlaces">More places</button></div>
   </section>
   <button id="join" class="action ice"><svg><use href="#pad"/></svg> Join with a code</button>
 </main>
@@ -118,7 +118,17 @@
   <button id="close" class="round" aria-label="Close"><svg><use href="#x"/></svg></button>
   <h2 id="heading"></h2>
   <div id="message" aria-live="polite"></div>
-  <div id="loader" hidden><img src="./icons/crown.png" alt=""></div>
+  <div id="loader" hidden><img src="./icons/crown.png" alt=""><button class="text" id="options" hidden>Pick a landmark or use a UK postcode</button></div>
+  <div id="alternatives" hidden>
+    <button class="ice action" id="london">Covent Garden, London</button>
+    <button class="ice action" id="paris">Eiffel Tower, Paris</button>
+    <button class="ice action" id="newYork">Washington Square Arch, NYC</button>
+    <form id="postcodeForm">
+      <label for="postcode">Or try a UK postcode</label>
+      <div><input id="postcode" placeholder="SW1A 2AA" autocomplete="off" maxlength="10" required><button class="action gold">Find area</button></div>
+      <small>Find area sends just this postcode to Postcodes.io. Use Move pin to fine-tune the location.</small>
+    </form>
+  </div>
   <form id="enter" hidden>
     <input id="code" aria-label="Six-character room code" placeholder="ABC123" maxlength="6" autocapitalize="characters" autocomplete="off" required/>
     <button class="action gold">Join game <svg><use href="#arrow"/></svg></button>
@@ -139,6 +149,7 @@
     <p>Street shapes and names can reveal the area to your friend. Use a public landmark if you prefer.</p>
     <p>Streets, building outlines and landmarks use OpenStreetMap data. Road widths, heights and architectural details are approximate. Buildings lower during a race so you can see the runners.</p>
     <p>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap contributors</a> · <a href="https://openmaptiles.org/" target="_blank">OpenMapTiles</a> · <a href="https://openfreemap.org/" target="_blank">OpenFreeMap</a></p>
+    <p>Optional UK postcode lookup via <a href="https://postcodes.io/docs/licences/" target="_blank">Postcodes.io</a>. Contains Ordnance Survey, National Statistics and NRS data © Crown copyright and database right 2025 and Royal Mail data © Royal Mail copyright and database right 2025.</p>
     <p>Sound effects from <a href="https://elevenlabs.io/sound-effects" target="_blank">ElevenLabs</a> · <a href="./notices.txt" target="_blank">Software &amp; fonts</a></p>
     <button class="action ice dismiss">Back</button>
   </section>
