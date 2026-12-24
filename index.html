@@ -7,10 +7,10 @@
   <meta name="referrer" content="no-referrer">
   <title>Sweet Street · Crown races and co-op for 1–4 players</title>
   <link rel="icon" href="./icons/crown.png"/>
-  <script type="module" crossorigin src="./assets/index-CLRNZiFH.js"></script>
+  <script type="module" crossorigin src="./assets/index-Cyl9Tqva.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/phaser-Dk_jDRwk.js">
   <link rel="modulepreload" crossorigin href="./assets/three-fiETNxYy.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-C_538y0y.css">
+  <link rel="stylesheet" crossorigin href="./assets/index-LDCvV2c-.css">
 </head>
 <body data-state="home">
 <svg aria-hidden="true" style="display:none" xmlns="http://www.w3.org/2000/svg">
@@ -253,7 +253,10 @@
   </div>
   <div id="street"></div>
   <div id="count"></div>
-  <div id="banner" aria-live="polite"></div>
+  <div id="banner" aria-live="polite" hidden>
+    <span id="raceCall"></span>
+    <span id="crownLock" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v2"/></svg>Steals locked <b></b></span>
+  </div>
   <div id="eventFlag" hidden><b></b><span></span></div>
   <div id="hint"></div>
   <button id="usePower" hidden disabled aria-keyshortcuts="E">
@@ -343,10 +346,11 @@
       <button id="tryDash" class="action gold">Try Dash</button>
     </div>
     <p class="crownRule"><img src="./icons/crown.png" alt=""><span>Every <strong>30 seconds</strong> the crown lands on a new street. Look for the gold target 5 seconds early. Tap it to run there!</span></p>
-    <p class="crownRule"><img src="./icons/candy.png" alt=""><span><strong>Dash can’t steal a worn crown.</strong> Race to grab it when it jumps or a sweet knocks it loose. A veg shield blocks one hit.</span></p>
+    <p class="crownRule"><svg><use href="#bolt"/></svg><span><strong>Dash Steal</strong> · Dash into the crown wearer to take it! Ordinary bumps are safe. A stolen crown can’t be stolen again for 3 seconds.</span></p>
+    <p class="crownRule"><img src="./icons/broccoli.png" alt=""><span><strong>Veg shield</strong> · It breaks to stop one steal or sweet. An unblocked sweet knocks the crown loose, even during the 3-second lock.</span></p>
     <div class="snacks">
       <div><img src="./icons/apple.png" alt=""><span><strong>Fruit</strong>Run faster for 4s</span></div>
-      <div><img src="./icons/broccoli.png" alt=""><span><strong>Veg shield · 8s</strong>Blocks one sweet</span></div>
+      <div><img src="./icons/broccoli.png" alt=""><span><strong>Veg shield · 8s</strong>Blocks one hit</span></div>
     </div>
     <div id="newRules"></div>
     <p class="noExit"><i></i>Blue signs mark dead ends.</p>
