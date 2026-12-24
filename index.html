@@ -7,10 +7,10 @@
   <meta name="referrer" content="no-referrer">
   <title>Sweet Street · Crown races and co-op for 1–4 players</title>
   <link rel="icon" href="./icons/crown.png"/>
-  <script type="module" crossorigin src="./assets/index-Cyl9Tqva.js"></script>
+  <script type="module" crossorigin src="./assets/index-CKbt1_yM.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/phaser-Dk_jDRwk.js">
   <link rel="modulepreload" crossorigin href="./assets/three-fiETNxYy.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-LDCvV2c-.css">
+  <link rel="stylesheet" crossorigin href="./assets/index-Czt8yuDc.css">
 </head>
 <body data-state="home">
 <svg aria-hidden="true" style="display:none" xmlns="http://www.w3.org/2000/svg">
@@ -335,24 +335,28 @@
   <button id="speedDone" class="action gold dismiss" hidden>Done <svg><use href="#check"/></svg></button>
   <section id="rules" hidden>
     <div id="ruleModes" role="group" aria-label="Read rules for"><button data-rule="classic">Classic</button><button data-rule="chaos">Chaos</button><button data-rule="apocalypse">Sweet Apocalypse</button></div>
-    <p class="winRule"><img src="./icons/crown.png" alt=""><span></span></p>
-    <p><svg><use href="#pad"/></svg><span><strong>Run</strong> on golden streets. Tap a road or the mini-map. Steer with swipes, arrows or WASD.</span></p>
-    <p><img src="./icons/candy.png" alt=""><span><strong>Sweets</strong> are the enemies. They chase you and stun you if they catch you.</span></p>
-    <p><svg><use href="#bolt"/></svg><span>Tap <strong>Dash</strong> or press Space just before a sweet hits. Smash through sweets for <strong>1.5 seconds</strong>! They stay away for 4s. Dash recharges in 5s.</span></p>
+    <p class="winRule"><img src="./icons/crown.png" alt=""><span></span><small>2 min</small></p>
+    <p><svg><use href="#pad"/></svg><span class="touchRule"><strong>Swipe</strong> to steer or tap a street or the mini‑map.</span><span class="keyRule"><strong>Steer</strong> with arrows or WASD, or click a street or the mini‑map.</span></p>
+    <p class="crownRule"><img src="./icons/crown.png" alt=""><span><strong>Run over the crown</strong> to grab it. It jumps every 30s. Tap the gold target when it appears 5s early.</span></p>
+    <p><img src="./icons/candy.png" alt=""><span><strong>Sweets</strong> <span id="sweetHit"></span></span></p>
+    <p><svg><use href="#bolt"/></svg><span><strong class="touchRule">Tap Dash</strong><strong class="keyRule">Press Space</strong> to smash sweets for 1.5s. Ready again in 5s.</span></p>
+    <p class="crownRule"><img src="./icons/bob-run.png" alt=""><span><strong>Dash into the crown holder</strong> to steal it. Bumps don’t count. Steals pause for 3s.</span></p>
+    <p id="healRule" hidden><svg><use href="#heart"/></svg><span><strong>Restore a heart</strong> with 8 points.<br>Fruit or veg +1 · Smashed sweet +2</span></p>
     <div class="demoLane" id="dashTrial">
       <img src="./icons/curl-run.png" alt="">
       <img class="demoSweet" src="./icons/candy.png" alt="Candy">
       <b aria-hidden="true">POW!</b>
       <button id="tryDash" class="action gold">Try Dash</button>
     </div>
-    <p class="crownRule"><img src="./icons/crown.png" alt=""><span>Every <strong>30 seconds</strong> the crown lands on a new street. Look for the gold target 5 seconds early. Tap it to run there!</span></p>
-    <p class="crownRule"><svg><use href="#bolt"/></svg><span><strong>Dash Steal</strong> · Dash into the crown wearer to take it! Ordinary bumps are safe. A stolen crown can’t be stolen again for 3 seconds.</span></p>
-    <p class="crownRule"><img src="./icons/broccoli.png" alt=""><span><strong>Veg shield</strong> · It breaks to stop one steal or sweet. An unblocked sweet knocks the crown loose, even during the 3-second lock.</span></p>
     <div class="snacks">
-      <div><img src="./icons/apple.png" alt=""><span><strong>Fruit</strong>Run faster for 4s</span></div>
-      <div><img src="./icons/broccoli.png" alt=""><span><strong>Veg shield · 8s</strong>Blocks one hit</span></div>
+      <div><img src="./icons/apple.png" alt=""><span><strong>Fruit · 4s</strong>Run faster</span></div>
+      <div><img src="./icons/broccoli.png" alt=""><span><strong>Veg shield · 8s</strong><span id="shieldRule"></span></span></div>
     </div>
-    <div id="newRules"></div>
+    <p id="powerRule" hidden><svg><use href="#wand"/></svg><span><strong>Power-ups</strong> wait above Dash. <span class="touchRule">Tap the icon</span><span class="keyRule">Press E</span> to use them in pickup order.</span></p>
+    <details id="ruleGuide" hidden>
+      <summary>Power-ups &amp; special sweets</summary>
+      <div id="newRules"></div>
+    </details>
     <p class="noExit"><i></i>Blue signs mark dead ends.</p>
     <button class="action gold dismiss">Got it!</button>
   </section>
