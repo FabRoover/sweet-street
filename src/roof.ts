@@ -87,6 +87,19 @@ export function pitchedRoof(f:Frame,vertices:Point[],triangles:number[][],profil
   const n=Math.max(2,Math.min(28,Math.round((u1-u0)/3.6)))
   for(const [i,j,k] of triangles)facets(profile,[vertices[i],vertices[j],vertices[k]],poly=>{
     paint(f,poly,profile,roof)
+    if(profile.detail?.hallHeight){
+      // Follow each slope of the hall with ribs, clipped to the actual
+      // outline so the trim never bridges an alley or a courtyard.
+      const bay=(u1-u0)/n
+      const projected=poly.map(p=>c*p.x+s*p.y-u0)
+      const first=Math.ceil((Math.min(...projected)-.23)/bay)
+      const last=Math.floor((Math.max(...projected)+.23)/bay)
+      for(let r=first;r<=last;r++){
+        const u=u0+bay*r
+        const rib=clip(clip(poly,p=>c*p.x+s*p.y-u+.23),p=>u+.23-c*p.x-s*p.y)
+        if(rib.length>=3)paint(f,rib,profile,0xfce4b2,.09)
+      }
+    }
     if(style!=='vault'&&profile.form!=='gabled')return
     // Glass vaults with a cap rail and exposed iron ribs.
     const v=(v1+v0)*.5

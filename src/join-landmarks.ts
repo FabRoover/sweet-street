@@ -1,5 +1,6 @@
 import type {BuildingInfo,Point,Town} from '../shared/types'
 import {siteOf} from '../shared/roof-basis'
+import {assemble} from './assembly'
 
 type Edge={i:number;group:number;cut:number;from:number;to:number;side:number}
 type Pair={a:Edge;b:Edge}
@@ -53,7 +54,13 @@ function stitch(a:Point[],i:number,b:Point[],j:number){
 export function joinLandmarkParts(town:Town):Town{
   const prior=cache.get(town)
   if(prior)return prior
-  cache.set(town,town)
+  const result=assemble(joinSeams(town))
+  cache.set(town,result)
+  cache.set(result,result)
+  return result
+}
+
+function joinSeams(town:Town):Town{
   const {grid,buildingInfo:info,landmarks}=town
   if(!grid||!info||!landmarks?.length||!(grid.width>town.radius))return town
   const labelled=new Set(landmarks.map(m=>m.building))
@@ -113,8 +120,5 @@ export function joinLandmarkParts(town:Town):Town{
       metadata[b.i]={}
     }
   }
-  if(!result)return town
-  cache.set(town,result)
-  cache.set(result,result)
-  return result
+  return result??town
 }

@@ -9,6 +9,8 @@ import { buildPantheon, macuteo } from './rotunda'
 import { arenas } from './arenas'
 import { archways } from './archways'
 import { landmarkRoof, arcades, clockFace, drumFace } from './landmark-detail'
+import { drawShaft } from './structural-shafts'
+import { belfry,stem,keepFace,lancets } from './stonework'
 import { siteOf } from '../shared/roof-basis'
 import {frontages,shop,terrace,chimney,rail,dormers,type Accent} from './frontage'
 
@@ -126,6 +128,8 @@ function windows(g:Frame,len:number,profile:Architecture,top:number,light:number
   const rise=top-base
   if(len<2.65||rise<2.28||style==='portico'||style==='vault'||site==='eiffel')return
   if(profile.detail?.use==='monument'||profile.detail?.shaft||profile.detail?.colonnades)return
+  if(profile.detail?.use==='keep')return keepFace(g,len,base,top,light)
+  if(profile.detail?.tracery&&rise>9)return lancets(g,len,base,top,light,profile.wall)
   if(profile.detail?.clock)return clockFace(g,len,base,top)
   if(profile.detail?.pointed&&profile.form==='dome'&&rise>22&&len>10)
     return drumFace(g,len,base,top,light)
@@ -320,6 +324,12 @@ export function buildings(world:District,town:Town) {
     world.anchor(town.buildings[info?.group??i]??ring)
     if(monument(world,town,i,profile))continue
     const f=world.building(ring[0].x,ring[0].y)
+    if(profile.detail?.structure&&form==='flat'&&!profile.site&&!holes.length){
+      drawShaft(f,ring,profile,profile.detail.structure)
+      continue
+    }
+    if(profile.detail?.stem)stem(f,ring,profile.detail.stem,base)
+    if(!holes.length&&(profile.detail?.spire||profile.detail?.taper)&&belfry(f,ring,profile))continue
     if(profile.style==='portico')portico(f,profile)
     const bevel=form==='flat'?Math.min(.51,(top-base)*.15):0
     const cornice=eave-bevel

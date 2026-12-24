@@ -60,7 +60,7 @@ export function architecture(town:Town,index:number):Architecture {
   const bottom=detail?.foundation?0:info.base||0,site=siteOf(town,info),kind=info.kind||''
   const survey=!site&&info.group==null&&!bottom?info.survey:undefined
   const raw=site==='allSaints'?info.survey?.height||14:
-    survey?.height||info.height||(info.levels?info.levels*3.3:2.5)
+    survey?.height||detail?.hallHeight||info.height||(info.levels?info.levels*3.3:2.5)
   const top=elevation(Math.max(.5,raw))
   const base=Math.max(0,Math.min(top-.05,elevation(bottom)))
   const rise=top-base
@@ -193,6 +193,14 @@ export function architecture(town:Town,index:number):Architecture {
       style='civic'
       wall=tint(0xf0d7ae,info.colour,.69)
       roof=0xc09a77
+    }else if(detail.use==='keep'){
+      style='civic'
+      wall=tint(0xe5d8bc,info.colour,.78)
+      roof=0x636879
+    }else if(detail.use==='structure'){
+      wall=tint(0xe5dbcd,info.colour,.75)
+    }else if(detail.use==='hall'&&style==='standard'&&/^(civic|government|train_station)$/.test(kind)){
+      style='civic'
     }
     if(detail.form){
       form=detail.form
@@ -201,11 +209,17 @@ export function architecture(town:Town,index:number):Architecture {
       if(form==='gabled'&&detail.use==='sanctuary')roof=0x687c90
       roofRise=detail.rise??roofRise
     }
+    if(detail.alabaster){
+      wall=tint(0xfff2d9,info.colour,.82)
+      roof=0xf4ecde
+    }
+    if(detail.spire||detail.taper||detail.tracery)roof=tint(wall,0x966236,.28)
+    if(detail.hallHeight)roof=tint(wall,0xbd7850,.55)
   }
   if(!site&&shape&&info.roofRise&&!detail?.rise&&info.roofRise>0&&info.roofRise<=rise)
     roofRise=info.roofRise
   wall=tint(wall,masonry[material],info.colour==null?.57:0)
-  const sampled=(!site&&!info.roofMaterial&&(!detail||!base))?info.imageColour:undefined
+  const sampled=(!site&&!info.roofMaterial&&(!detail||!base)&&!detail?.spire&&!detail?.alabaster&&!detail?.tracery)?info.imageColour:undefined
   roof=tint(roof,info.roofColour??masonry[info.roofMaterial||'']??sampled,.88)
   const eave=form==='flat'?top:top-Math.min(rise*.98,roofRise)
   const levels=Math.min(80,Math.max(1,Math.round(info.levels&&info.levels<=rise/2&&info.levels>=rise/6?

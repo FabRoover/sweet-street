@@ -511,8 +511,52 @@ function upperDecks(ctx: Brush, profile: Building, project: Project, scale: numb
   }
 }
 
+// Reuse the same spring line and taper as the WebGL structure. The
+// lightweight renderer only needs the visible outline and a few openings.
+function pinnacle(ctx:Brush,b:Block,project:Project,scale:number,vertical:number){
+  const {wall,roof,base,eave,top,detail}=b.profile
+  const step=detail?.taper
+  const r=b.radius*scale*.69
+  const y=(h:number)=>project(b,h*vertical).y
+  const x=project(b).x,low=y(step?.low??base),edge=y(step?.low??eave),peak=y(top)
+  const width=(u:number)=>r*(step?1-u*(1-step.scale):1-u**1.56)
+  ctx.save()
+  ctx.translate(x,0)
+  ctx.fillStyle=paint(wall)
+  ctx.fillRect(-r,edge,r*2,low-edge)
+  const shape:Point[]=[]
+  for(const side of [-1,1])for(let i=0;i<=8;i++){
+    const u=side<0?i/8:1-i/8
+    shape.push({x:side*width(u),y:edge+(peak-edge)*u})
+  }
+  polygon(ctx,paint(roof),shape)
+  ctx.fillStyle='#4c314144'
+  ctx.beginPath()
+  ctx.moveTo(0,low);ctx.lineTo(-r,low)
+  for(const a of shape.slice(0,9))ctx.lineTo(a.x,a.y)
+  ctx.lineTo(0,peak);ctx.fill()
+  if(r>=2){
+    const n=Math.min(12,Math.max(1,Math.round((low-peak)/(r*2.3))))
+    const dy=(low-peak)/n
+    ctx.fillStyle='#493445'
+    for(let j=0;j<n;j++){
+      const v=low-(j+.8)*dy
+      const w=width(Math.min(1,Math.max(0,(edge-v)/(edge-peak||1))))
+      for(const t of [-.53,0,.53])ctx.fillRect((t-.14)*w,v,.28*w,dy*.62)
+    }
+    if(!step)oval(ctx,'#ffd457',0,peak+r*.14,r*.16,r*.19)
+  }
+  ctx.restore()
+}
+
 function building(ctx: Brush, block: Block, project: Project, scale: number, vertical: number, radius: number) {
   const { rings, profile } = block
+  if(profile.detail?.spire||profile.detail?.taper)return pinnacle(ctx,block,project,scale,vertical)
+  if(profile.detail?.stem!=null){
+    const a=project(block,profile.detail.stem*vertical),b=project(block,profile.base*vertical)
+    ctx.fillStyle='#d7aa5e'
+    ctx.fillRect(a.x,b.y,Math.max(.8,scale*.65),a.y-b.y)
+  }
   if (block.pantheon) return drawPantheon(ctx, project(block), block.pantheon.angle, scale, vertical)
   if (profile.site === 'eiffel') return eiffel(ctx, block, project, scale, vertical)
   if (profile.site === 'washington') return washingtonArch(ctx, block, project, scale, vertical)

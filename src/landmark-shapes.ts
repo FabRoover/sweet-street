@@ -1,13 +1,15 @@
 import type {Town,Point,BuildingInfo} from '../shared/types'
 import {basis,siteOf} from '../shared/roof-basis'
 import {pantheonPlan} from './pantheon'
+import {worship,cultural,masonry} from './assembly'
+import {structuralShafts} from './structural-shafts'
 
 // A landmark can consist of hundreds of individually mapped courses,
 // roofs, towers and decks. Read the assembly once, before drawing any part.
 // The rules refer to geometry and building use, never a list of addresses.
 export type Detail={
-  use:'sanctuary'|'tower'|'monument'|'hall'
-  form?:'dome'|'pyramidal'|'gabled'|'barrel'
+  use:'sanctuary'|'tower'|'monument'|'hall'|'keep'|'structure'
+  form?:'dome'|'pyramidal'|'gabled'|'barrel'|'hipped'
   rise?:number
   pointed?:boolean
   colonnades?:number[]
@@ -15,6 +17,14 @@ export type Detail={
   clock?:boolean
   dialPanel?:boolean
   foundation?:boolean
+  structure?:'chimney'|'mast'
+  spire?:boolean
+  taper?:{low:number;scale:number}
+  stem?:number
+  alabaster?:boolean
+  onion?:boolean
+  hallHeight?:number
+  tracery?:boolean
 }
 const cache=new WeakMap<Town,Map<number,Detail>>()
 const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y)
@@ -38,12 +48,36 @@ function measure(i:number,ring:Point[],info:BuildingInfo){
 type Part=ReturnType<typeof measure>
 const above=(p:Part,q:Part)=>q.top>p.top+.5&&q.width>=p.width*.77&&
   distance(p,q)<Math.max(1.25,p.width*.15)
-const worship=/^(place_of_worship|church|cathedral|chapel|temple|mosque|synagogue|basilica|religious|shrine|monastery)$/
-const cultural=/^(theatre|museum|town_hall|government|courthouse|marketplace|arts_centre|gallery|library|civic|railway|train_station)$/
 const landmark=/^(tower|monument|memorial|historic|attraction|castle|lighthouse)$/
+const coaxial=(p:Part,q:Part)=>distance(p,q)<Math.max(1.25,Math.min(p.width,q.width)*.16)
+const isCap=(p:Part)=>p.round&&p.width>3&&p.top>=10&&p.rise>.17*p.width
+const hardEvidence=(p:Part)=>!!(p.info.holes?.length||p.info.survey||p.info.levels||p.info.material==='glass')
+
+// A series of progressively smaller outlines can all have min_height=0.
+// Treat the exposed intervals as a continuous profile. Never smooth a
+// survey, an explicit roof, a non-circular floor or a single setback.
+function taper(parts:Part[],result:Map<number,Detail>){
+  const volumes=parts.filter(p=>!p.base&&p.round&&p.top>20&&p.width>=2&&!hardEvidence(p))
+    .sort((a,b)=>a.top-b.top)
+  for(const p of volumes){
+    if(p.info.roofShape||p.top<p.width*2.2)continue
+    const column=volumes.filter(q=>coaxial(p,q))
+    if(column.length<3)continue
+    const i=column.indexOf(p),prev=column[i-1],next=column[i+1]
+    if(!prev||!next||prev.width<p.width*.98||next.width>=p.width*.98||
+       next.width<p.width*.48||p.top-prev.top<2||next.top-p.top<2)continue
+    const detail=result.get(p.i)
+    if(!detail)continue
+    detail.taper={low:prev.top,scale:next.width/p.width}
+    detail.shaft=true
+    delete detail.form
+    delete detail.rise
+  }
+}
 
 function classify(parts:Part[],result:Map<number,Detail>){
-  const kind=parts.find(p=>p.info.kind)?.info.kind??''
+  const root=parts.find(p=>p.i===p.info.group)
+  const kind=root?.info.kind??parts.find(p=>p.info.kind)?.info.kind??''
   const high=Math.max(...parts.map(p=>p.top))
   const lanterns=parts.filter(p=>p.round&&p.width>=8&&p.base>0)
   const tall=parts.filter(p=>p.width>1.5&&p.length<22&&p.top>24&&p.rise>p.length*2.2)
@@ -53,12 +87,24 @@ function classify(parts:Part[],result:Map<number,Detail>){
   const ridges=parts.filter(p=>p.n===4&&p.base>12&&p.rise>3&&p.length>1.65*p.width)
   const gothic=kind==='attraction'&&parts.length>=10&&ridges.length>=2&&
     tall.some(p=>p.round&&p.top>60&&p.width<10)
-  const sanctuary=religious||gothic
+  // Generic tourist labels can obscure the building's purpose. Require
+  // corroborating roof geometry before choosing an arcaded facade.
+  const domes=parts.filter(p=>p.info.roofShape==='dome'||p.info.roofShape==='onion')
+  const domed=landmark.test(kind)&&domes.length>=3&&domes.some(p=>p.width>12)&&
+    domes.some(p=>p.base>0)&&high<170&&!parts.some(p=>p.info.material==='glass')
+  const sanctuary=religious||gothic||domed
   const type=sanctuary?'sanctuary':cultural.test(kind)?'hall':
+    kind==='castle'?'keep':
     kind==='tower'||kind==='lighthouse'||(landmark.test(kind)&&tall.length&&parts.every(p=>p.length<32))?'tower':
     kind==='monument'||kind==='memorial'?'monument':undefined
   const stacked=landmark.test(kind)&&lanterns.length>=4&&high>30&&parts.every(p=>p.length<35)
   const assembly=type??(stacked?'tower':undefined)
+  const capGroup=sanctuary&&parts.filter(isCap).length>=3
+  const spires=sanctuary?tall.filter(p=>p.round&&p.width>=2&&p.top>42&&
+    p.top-(root!==p&&root&&root.width>p.width*2?root.top:0)>p.length*3.4):[]
+  const cluster=spires.length>=3&&spires.some(p=>spires.filter(q=>!coaxial(p,q)).length>=2)
+  const multipleDomes=domed||sanctuary&&!!root&&root.width>65&&parts.filter(p=>
+    isCap(p)&&p.top>root.top&&p.top-root.top<p.width*1.8).length>=6
   for(const p of parts){
     const {i,width,length,round,base,top,rise,n,info}=p
     if(!(rise>0&&width>.15))continue
@@ -66,19 +112,40 @@ function classify(parts:Part[],result:Map<number,Detail>){
     const detail:Detail={use:assembly??'hall'}
     if(!assembly&&!tag)continue
     if(assembly)result.set(i,detail)
+    if(multipleDomes)detail.alabaster=true
     if(info.holes?.length||info.survey?.steps?.length||info.survey?.form)continue
+    const support=root&&root!==p&&root.width>width*1.65&&root.top<top&&!root.base?root.top:0
+    const exposed=top-Math.max(base,support)
+    const head=isCap(p)&&(sanctuary||type==='hall'&&masonry(kind))
+    const terminal=head&&!parts.some(q=>above(p,q)||coaxial(p,q)&&q.top>top&&q.width>=width*.52)
+    const clustered=cluster&&spires.includes(p)&&terminal&&!hardEvidence(p)
+    const drum=head&&terminal&&!hardEvidence(p)&&width>=5&&width<=80&&exposed>=width*.2&&
+      exposed<=width*1.9&&(base>=3||support>=7)&&
+      (sanctuary&&capGroup||parts.some(q=>q.top<=Math.max(base,support)+1&&
+        q.width>=width*.92&&q.width<width*1.75&&coaxial(p,q)))
     // A mapped roof type always beats guesses, including explicit flat roofs.
     if(tag){
       if(tag==='dome'||tag==='onion'){
         detail.form='dome'
-        detail.pointed=tag==='onion'||sanctuary&&!base&&n===8&&rise>=width*1.25&&width>15
+        detail.onion=tag==='onion'
+        detail.pointed=!detail.onion&&sanctuary&&!base&&n===8&&rise>=width*1.25&&width>15
       }else if(tag==='pyramidal'||tag==='pyramid'||tag==='cone'||tag==='conical'){
         detail.form='pyramidal'
         if(sanctuary&&round&&tall.includes(p))detail.shaft=true
+        if(!assembly&&!kind&&round&&width<10&&rise>length*4&&!hardEvidence(p)){
+          detail.use='structure'
+          detail.shaft=true
+        }
       }else continue
+    }else if(info.survey||info.levels||info.material==='glass')continue
+    else if(clustered){
+      detail.form='pyramidal'
+      detail.shaft=true
+    }else if(drum){
+      detail.form='dome'
     }else if(sanctuary&&round&&width>=6&&width<=80&&n>=7&&rise>=width*.19&&
       (base>=3||parts.length>=2&&top>20&&top>=high*.78&&width>=15)&&
-      !parts.some(q=>above(p,q))){
+      terminal&&!(exposed>width*3&&cluster)){
       detail.form='dome'
       detail.pointed=!base&&n===8&&rise>=width*1.25
     }else if(sanctuary&&tall.includes(p)&&round&&top>=high*.79&&
@@ -90,15 +157,23 @@ function classify(parts:Part[],result:Map<number,Detail>){
     }else if(sanctuary&&n===4&&width>=6&&length>=width*1.75&&
         (base>=8&&rise>=2&&rise<width*1.5||religious&&!base&&rise>8&&length>=24&&length<110)){
       detail.form='gabled'
+    }else if(type==='keep'&&n===4&&!base&&width>=6&&length<width*1.7&&rise>length*.82&&
+        !parts.some(q=>above(p,q))){
+      detail.form='hipped'
+      detail.rise=Math.min(width*.31,rise*.24)
+      continue
     }
     if(detail.form){
+      detail.spire=detail.form==='pyramidal'&&clustered&&p.top>width*4&&
+        (!domes.length||spires.length>domes.length)&&!info.roofMaterial
       const guess=detail.form==='dome'?width*(detail.pointed?.94:.59):
-        detail.form==='gabled'?width*.47:detail.shaft?Math.min(rise*.36,width*4.4):
+        detail.form==='gabled'?width*.47:detail.spire?Math.min(exposed*.54,width*8):
+          detail.shaft?Math.min(rise*.36,width*4.4):
           width*(base?1.65:.85)
       const declared=info.roofRise
       const limit=detail.form==='dome'?width*1.08:detail.form==='gabled'?width*1.3:rise
       const h=declared&&declared>0&&declared<=limit&&declared<rise+.5?declared:guess
-      detail.rise=Math.min(rise*(base?.985:.89),h)
+      detail.rise=Math.min(rise*(base?.985:.89),!tag&&drum?Math.min(h,exposed*.94):h)
       result.set(i,detail)
     }
     if(!tag&&stacked&&round&&rise>18&&width>=6){
@@ -107,6 +182,39 @@ function classify(parts:Part[],result:Map<number,Detail>){
         distance(p,q)<1.6&&q.top<=top).map(q=>q.top).sort((a,b)=>a-b)
       const decks=rows.filter((y,i)=>!i||y-rows[i-1]>2.5)
       if(decks.length>=4)detail.colonnades=decks
+    }
+  }
+  if(sanctuary){
+    if(cluster){
+      taper(parts,result)
+      // Some visible footprints are just a default-height slab. Estimate
+      // the hall only when several separate spires spring above that slab,
+      // with no intervening volume, roof, floor count or survey to contradict it.
+      const peaks=spires.filter(p=>!p.base&&result.get(p.i)?.spire)
+      if(root&&root.top<=5&&root.width>=25&&!hardEvidence(root)&&!root.info.roofShape&&
+          peaks.length>=4&&peaks.some(p=>peaks.some(q=>distance(p,q)>root.width*.42))){
+        const hall=result.get(root.i)
+        const eaves=peaks.map(p=>p.top-result.get(p.i)!.rise!).sort((a,b)=>a-b)
+        const max=Math.min(36,root.width*.43,eaves[Math.floor(eaves.length*.25)]*.73)
+        if(hall&&max>14&&!parts.some(p=>p!==root&&p.width>root.width*.32&&p.top<=max)){
+          hall.hallHeight=max
+          hall.form='hipped'
+          hall.rise=max*.22
+          for(const p of parts){
+            const d=result.get(p.i)
+            if(d&&!p.base&&!hardEvidence(p)&&p.top>max*.85)d.tracery=true
+          }
+          hall.tracery=true
+        }
+      }
+    }
+    // Reconnect a mapped finial to its unique support when only the thin
+    // connecting rod is missing. Do not extend the recorded summit.
+    for(const p of parts){
+      if(!p.base||p.width>3||p.length>5||p.rise>4||hardEvidence(p)||p.info.roofShape)continue
+      const peaks=parts.filter(q=>q.top<p.base&&p.base-q.top<12&&q.width>p.width*1.3&&
+        coaxial(p,q)&&result.get(q.i)?.form==='pyramidal')
+      if(peaks.length===1&&result.get(p.i))result.get(p.i)!.stem=peaks[0].top
     }
   }
 }
@@ -165,6 +273,15 @@ export function landmarkShapes(town:Town){
   for(const [i,info] of (town.buildingInfo??[]).entries()){
     const ring=town.buildings[i]
     if(!ring||ring.length<3||!info||pantheon?.parts.has(i)||siteOf(town,info))continue
+    // Without a parent, use a neutral solid shaft on exceptionally thin
+    // round structures. Neither dozens of office floors nor a particular
+    // architectural style are supported by these outlines.
+    if(!info.kind&&info.group==null&&!info.roofShape&&!info.survey&&!info.levels&&
+       (info.height??0)>22&&ring.length>=6&&ring.length<=48){
+      const p=measure(i,ring,info)
+      if(p.round&&p.width<6&&p.rise>p.length*7&&!hardEvidence(p))
+        result.set(i,{use:'structure',shaft:true})
+    }
     if(!info.roofShape&&info.group==null&&(!info.kind||!(
       worship.test(info.kind)||cultural.test(info.kind)||landmark.test(info.kind))))continue
     const key=info.group??i
@@ -173,6 +290,10 @@ export function landmarkShapes(town:Town){
   }
   for(const group of groups.values())classify(group,result)
   towers(town,result)
+  for(const [i,structure] of structuralShafts(town)){
+    if(!result.get(i)?.form&&!result.get(i)?.shaft&&!pantheon?.parts.has(i))
+      result.set(i,{use:'structure',structure,shaft:true})
+  }
   cache.set(town,result)
   return result
 }
