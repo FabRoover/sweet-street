@@ -676,9 +676,18 @@ function drawRunners(ctx: Brush, frame: Frame, project: Project, scale: number, 
     oval(ctx, '#5b345366', x, y, size * .35, size * .14)
     if (player) {
       ctx.lineWidth = Math.max(2, size * .064)
-      ctx.strokeStyle = actor.kind === 'curl' ? '#f42c63' : '#00cadb'
+      const safe = actor === frame.players[frame.holder] && frame.grace > 0
+      const fraction = safe ? Math.min(1, frame.grace / (frame.graceTotal || 2.7)) : 1
       ctx.beginPath()
-      ctx.ellipse(x, y, size * .405, size * .198, 0, 0, Math.PI * 2)
+      ctx.ellipse(x, y, size * .405, size * .198, 0, 0, Math.PI * 2 * fraction)
+      if (safe) {
+        ctx.save()
+        ctx.lineWidth += 3
+        ctx.strokeStyle = '#4a2147'
+        ctx.stroke()
+        ctx.restore()
+      }
+      ctx.strokeStyle = safe ? '#ffe530' : actor.kind === 'curl' ? '#f42c63' : '#00cadb'
       ctx.stroke()
     }
     const bob = Math.sin(frame.time * 8 + actor.facing) * size * .036

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { Bot } from '../build/shared/bot.js'
 import { Chase } from '../build/server/simulation.js'
 import { example } from '../build/server/maps.js'
-import { DURATION, COUNTDOWN, JUMP } from '../build/shared/play.js'
+import { DURATION, COUNTDOWN, JUMP, shieldDuration } from '../build/shared/play.js'
 import { distance } from '../build/shared/roads.js'
 
 const dt = .025
@@ -47,6 +47,7 @@ for (const seat of [0, 1]) {
     advance(game, bot, 12 / dt)
     assert.ok(game.events.some(e => e.what === 'steal' && e.who === seat))
     assert.equal(rival.moving, false)
+    assert.equal(distance(initial.players[1-seat],rival),0)
   })
 
   test('seat ' + seat + ' chooses a safe exit and diverts for useful food', () => {
@@ -72,7 +73,11 @@ for (const seat of [0, 1]) {
       assert.equal(me.stun, 0)
     }
     for (const fruit of ['apple', 'berry']) assert.ok(atFork(fruit, 2).boost > 0)
-    for (const veg of ['carrot', 'broccoli']) assert.equal(atFork(veg, 2).guard, true)
+    for (const veg of ['carrot', 'broccoli']) {
+      const me=atFork(veg,2)
+      assert.equal(me.guard,true)
+      assert.ok(me.shield>shieldDuration-1.5 && me.shield<=shieldDuration)
+    }
   })
 
   test('seat ' + seat + ' uses only its legal controls across a complete neighbourhood match', async () => {

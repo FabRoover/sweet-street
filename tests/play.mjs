@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { Chase } from '../build/server/simulation.js'
 import { example } from '../build/server/maps.js'
 import { distance,Roads } from '../build/shared/roads.js'
-import { COUNTDOWN, DURATION, JUMP, JUMP_WARNING, dashBuffer, dashDelay, dashDuration, fromScreen, names, toScreen } from '../build/shared/play.js'
+import { COUNTDOWN, DURATION, JUMP, JUMP_WARNING, dashBuffer, dashDelay, dashDuration, shieldDuration, fromScreen, names, toScreen } from '../build/shared/play.js'
 
 const junction = {
   nodes: [{ x: -60, y: 0 }, { x: 60, y: 0 }, { x: 60, y: 70 },
@@ -33,12 +33,18 @@ function fixture() {
   for (const p of game.pieces) p.rest = DURATION + 10
   return game
 }
-function encounter(game, kind) {
-  const { x, y, a, b } = game.girls[0]
+function encounter(game, kind, seat=0) {
+  const { x, y, a, b } = game.girls[seat]
   const piece = game.pieces.find(p => p.kind === kind)
   Object.assign(piece, { x, y, a, b, rest: 0, moving: false, path: [] })
   step(game)
   return piece
+}
+function sweetAt(game,index,x){
+  game.nextHunt=DURATION
+  const o=game.pieces[index]
+  Object.assign(o,{a:0,b:1,x,y:0,moving:false,path:[],rest:0})
+  return o
 }
 
 test('a pin beside a winding street starts both runners equally close across short segments', () => {
@@ -129,6 +135,7 @@ test('the five-second warning pauses on a drop, then transfers after 30 earned s
   encounter(game,'candy').rest=DURATION
   assert.equal(game.holder,-1)
   const dropped=game.frame()
+  assert.equal(dropped.graceTotal,.18)
   assert.equal(dropped.jump,JUMP_WARNING)
   assert.equal(dropped.players[0].score,25)
   step(game,20)
@@ -145,6 +152,7 @@ test('the five-second warning pauses on a drop, then transfers after 30 earned s
   assert.equal(game.girls[0].score,JUMP)
   assert.equal(game.jump,JUMP)
   assert.equal(game.events.at(-1).what,'jump')
+  assert.equal(game.frame().graceTotal,2.7)
   assert.ok(game.grace>0)
 })
 
@@ -195,14 +203,19 @@ test('a fractional tick crossing a transfer awards time to both wearers',()=>{
 
 test('simultaneous pickups have a single winner, with protected periods between steals in either direction', () => {
   const game = fixture()
+  assert.equal(game.frame().graceTotal,0)
   for (const p of game.girls) Object.assign(p, game.crown)
   step(game)
   const winner = game.holder
   assert.equal(winner, game.tie)
+  assert.equal(game.frame().graceTotal,2.35)
   step(game, 92)
   assert.equal(game.holder, winner)
+  assert.equal(game.frame().graceTotal,2.35)
+  assert.equal(game.frame().grace,.05)
   step(game, 4)
   assert.equal(game.holder, 1 - winner)
+  assert.equal(game.frame().graceTotal,2.7)
   step(game, 100)
   assert.equal(game.holder, 1 - winner)
   step(game, 12)
@@ -237,8 +250,10 @@ test('veg absorbs one sweet, brief immunity prevents double hits, next hit stuns
     game.holder = 0
     encounter(game, veg)
     assert.ok(p.guard)
+    assert.equal(game.frame().players[0].shield,shieldDuration)
     const piece = encounter(game, sweet)
     assert.ok(!p.guard && p.stun === 0 && p.immune > 0)
+    assert.equal(game.frame().players[0].shield,0)
     assert.equal(game.holder, 0)
     encounter(game, sweet)
     assert.equal(p.stun, 0)
@@ -261,6 +276,26 @@ test('veg absorbs one sweet, brief immunity prevents double hits, next hit stuns
     assert.equal(game.holder, 1)
     step(game, 42)
     assert.ok(distance(p, before) > 0)
+  }
+})
+
+test('vegetables renew one twelve-second shield that expires exactly on time',()=>{
+  assert.equal(shieldDuration,12)
+  for(const seat of [0,1]){
+    const game=fixture(), p=game.girls[seat]
+    encounter(game,'carrot',seat).rest=DURATION
+    step(game,5/dt)
+    assert.equal(game.frame().players[seat].shield,7)
+    encounter(game,'broccoli',seat).rest=DURATION
+    assert.equal(p.shield,12)
+    step(game,shieldDuration/dt-1)
+    assert.equal(p.shield,dt)
+    assert.equal(p.guard,true)
+    encounter(game,'choco',seat)
+    assert.equal(game.frame().players[seat].shield,0)
+    assert.equal(p.guard,false)
+    assert.ok(p.stun>0)
+    assert.equal(game.events.at(-1).what,'hit')
   }
 })
 
@@ -302,7 +337,10 @@ test('tap routing, screen-relative turns, reversing, dash cooldown and invalid i
   assert.equal(game.events.filter(e => e.what === 'dash').length, 2)
 })
 
-test('both girls dash from a standstill for the full sprint, including its partial last tick', () => {
+test('both girls can dash from a standstill for 1.5 s, including a fractional last tick', () => {
+  assert.equal(dashDuration,1.5)
+  assert.equal(dashDelay,5)
+  assert.equal(dashBuffer,.2)
   for(const seat of [0,1]){
     const game=fixture(), p=game.girls[seat]
     assert.deepEqual([names[seat],p.kind],seat===0?['Clara','curl']:['Eloise','bob'])
@@ -311,15 +349,101 @@ test('both girls dash from a standstill for the full sprint, including its parti
     const start={...p}
     assert.equal(p.moving,false)
     game.input(seat,{type:'dash'})
-    step(game,20)
-    assert.equal(p.burst,.02)
-    near(distance(start,p),game.speed*1.11*2.25*.5)
+    step(game,dashDuration/dt-1)
+    game.step(.01)
+    assert.equal(p.burst,.015)
+    near(distance(start,p),game.speed*1.11*2.25*1.485)
     step(game)
     assert.equal(p.burst,0)
-    near(distance(start,p),game.speed*1.11*(2.25*dashDuration+.005))
-    assert.equal(p.cooldown,dashDelay-.525)
+    near(distance(start,p),game.speed*1.11*(2.25*dashDuration+.01))
+    assert.equal(p.cooldown,dashDelay-1.51)
     assert.equal(game.girls[1-seat].cooldown,0)
   }
+})
+
+test('a dash clears every sweet in reach, keeps the crown and shield, and reports each impact',()=>{
+  for(const seat of [0,1]){
+    const game=fixture(), p=game.girls[seat]
+    game.holder=game.lastHolder=seat
+    Object.assign(p,game.roads.point(0,1,.15))
+    Object.assign(game.girls[1-seat],game.roads.point(0,1,.97))
+    encounter(game,'carrot',seat).rest=DURATION
+    p.immune=2.2
+    const xs=[-48.4,-30,-30,-11]
+    const sweets=xs.map((x,j)=>sweetAt(game,j,x))
+    game.input(seat,{type:'dash'})
+    // This first sweet would be out of reach after a single movement tick.
+    assert.equal(sweets[0].rest,4)
+    step(game,32)
+    assert.equal(game.holder,seat)
+    assert.equal(p.stun,0)
+    assert.equal(p.guard,true)
+    assert.equal(p.shield,shieldDuration-.8)
+    assert.equal(p.immune,1.4)
+    assert.ok(game.frame().pieces.slice(0,4).every(o=>o.hidden))
+    const smashes=game.frame().events.filter(e=>e.what==='smash')
+    assert.deepEqual(smashes.map(e=>[e.who,e.at,e.sweet]),
+      sweets.map((s,i)=>[seat,{x:xs[i],y:0},s.kind]))
+    // The defeated sweet is hidden for four seconds, then respawns.
+    p.moving=false
+    step(game,4/dt-33)
+    assert.equal(sweets[0].rest,dt)
+    step(game)
+    assert.equal(game.frame().pieces[0].hidden,false)
+    assert.deepEqual(smashes[0].at,{x:xs[0],y:0})
+  }
+})
+
+test('the final movement tick still smashes, the next tick is vulnerable',()=>{
+  const game=fixture(), p=game.girls[0]
+  game.crown=game.roads.point(1,3,.95)
+  Object.assign(p,game.roads.point(0,1,.1))
+  Object.assign(game.girls[1],game.roads.point(0,1,.97))
+  const finish=p.x+game.speed*1.11*2.25*dashDuration
+  const last=sweetAt(game,0,finish+6.25), after=sweetAt(game,1,finish+6.7)
+  game.input(0,{type:'dash'})
+  step(game,dashDuration/dt-1)
+  assert.equal(last.rest,0)
+  step(game)
+  assert.equal(last.rest,4)
+  assert.equal(after.rest,0)
+  assert.equal(p.burst,0)
+  assert.equal(p.stun,0)
+  step(game)
+  assert.ok(p.stun>0)
+  assert.deepEqual(game.events.map(e=>e.what),['dash','smash','hit'])
+})
+
+test('either runner smashing a shared sweet takes priority over ordinary damage',()=>{
+  for(const seat of [0,1]){
+    const game=fixture()
+    game.crown=game.roads.point(1,3,.95)
+    Object.assign(game.girls[seat],game.roads.point(0,1,.44))
+    Object.assign(game.girls[1-seat],game.roads.point(0,1,.5))
+    const sweet=sweetAt(game,1,0)
+    game.input(seat,{type:'dash'})
+    assert.equal(sweet.rest,0)
+    step(game)
+    assert.equal(sweet.rest,4)
+    assert.ok(game.girls.every(g=>g.stun===0))
+    assert.deepEqual(game.events.map(e=>[e.what,e.who]),[['dash',seat],['smash',seat]])
+  }
+})
+
+test('a nearby sweet on the other side of a wall survives a dash',()=>{
+  const game=new Chase({...junction,
+    nodes:[{x:-60,y:0},{x:60,y:0},{x:60,y:3},{x:-60,y:3}],
+    edges:[{a:0,b:1},{a:1,b:2},{a:2,b:3}]},seeded(7))
+  game.time=0
+  for(const o of game.pieces)o.rest=DURATION
+  Object.assign(game.girls[0],game.roads.point(0,1,.25))
+  Object.assign(game.girls[1],game.roads.point(0,1,.8))
+  const across=sweetAt(game,0,-26)
+  Object.assign(across,{a:2,b:3,y:3})
+  game.input(0,{type:'dash'})
+  step(game,8)
+  assert.equal(across.rest,0)
+  assert.deepEqual(game.events.map(e=>e.what),['dash'])
 })
 
 test('only recent presses survive the countdown and they preserve the latest steering', () => {
@@ -388,7 +512,7 @@ test('a loose crown stays on its street until a runner reaches it',()=>{
   assert.equal(game.holder,1)
 })
 
-test('a tag separates the runners, then the pursuer can close a long gap',()=>{
+test('a tag separates the runners briefly, then both keep their normal speeds even far apart',()=>{
   const game=fixture()
   const [a,b]=game.girls
   game.holder=1
@@ -401,9 +525,10 @@ test('a tag separates the runners, then the pursuer can close a long gap',()=>{
   game.grace=0
   Object.assign(a,game.roads.point(0,1,.72))
   Object.assign(b,game.roads.point(0,1,.12))
-  const gap=a.x-b.x
+  const first=a.x,second=b.x
   step(game,24)
-  assert.ok(a.x-b.x<gap-6)
+  near(a.x-first,game.speed*.93*24*dt)
+  near(b.x-second,game.speed*1.11*24*dt)
 })
 
 test('both villains approach their assigned players and unguarded contact costs movement', () => {

@@ -56,11 +56,11 @@ export class Bot {
         for (const o of nearby) {
           const d = distance(o, q)
           if (o.kind === 'choco' || o.kind === 'candy') {
-            if (d < 12 && !me.guard && me.immune < eta) {
+            if (d < 12 && Math.max(me.shield,me.immune,me.burst) < eta) {
               risk = Math.max(risk, (1 - eta * .31) * Math.min(1, (12 - d) / 5))
             }
           } else if (d < 7) {
-            const useful = o.kind === 'carrot' || o.kind === 'broccoli' ? !me.guard : me.boost < 1.5
+            const useful = o.kind === 'carrot' || o.kind === 'broccoli' ? me.shield < 1.5 : me.boost < 1.5
             if (useful) treat = Math.max(treat, 1 - eta * .33)
           }
         }

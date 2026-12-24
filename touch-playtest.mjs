@@ -35,18 +35,27 @@ async function check(width,height,online){
   }else await page.locator('#solo').tap()
   await page.locator('#play').waitFor()
   const d=await centre('dash',2)
-  const c=await centre('objective',3)
   const left={x:Math.round(width*.15),y:Math.round(height*.69),id:1}
   const moved={...left,x:left.x+50,y:left.y-43}
-  assert(c.y<d.y)
-  for(const id of ['dash','objective','audio','exit']){
+  assert.equal(await page.getByRole('button',{name:/chase/i}).count(),0)
+  for(const id of ['dash','audio','exit']){
     const box=await page.locator('#'+id).boundingBox()
     assert.ok(box.x>width/2 && box.y+box.height<=height && box.x+box.width<=width,id+' should be on the right')
   }
   await page.evaluate(()=>{
+    // Sample the game clock when the button changes phases. Real elapsed
+    // time can vary with rendering speed, network latency and input buffering.
+    const button=document.querySelector('#dash')
+    let sprinting=false
     window.presses=[]
-    new MutationObserver(()=>{if(document.querySelector('#dash').classList.contains('sprinting'))window.presses.push('sprint')})
-      .observe(document.querySelector('#dash'),{attributes:true,attributeFilter:['class']})
+    new MutationObserver(()=>{
+      const next=button.classList.contains('sprinting')
+      if(next===sprinting)return
+      sprinting=next
+      const seconds=parseFloat(button.querySelector('small').textContent)
+      if(next)window.presses.push({sprint:seconds,label:button.querySelector('span').textContent})
+      else if(button.classList.contains('cooling'))window.presses.at(-1).cooldown=seconds
+    }).observe(button,{attributes:true,attributeFilter:['class']})
     window.orders=[]
     document.addEventListener('pointerdown',e=>window.orders.push([e.target.closest('button')?.id||e.target.id,e.isPrimary]))
   })
@@ -59,6 +68,10 @@ async function check(width,height,online){
   await touch('Move',{...moved,x:moved.x+18})
   await touch('End')
   await page.locator('#dash.cooling').waitFor()
+  assert(await dash.isDisabled())
+  // An extra tap on cooldown must not restart or queue a sprint.
+  await touch('Start',d)
+  await touch('End')
   assert(await dash.isDisabled())
   await page.screenshot({path:out+width+'-'+endpoint+'.png'})
   assert.equal(await page.locator(online?'#p1 small':'#p0 small').textContent(),(online?'Eloise':'Clara')+' · YOU')
@@ -76,6 +89,12 @@ async function check(width,height,online){
   assert(result.orders.some(([target,primary])=>target==='dash'&&!primary))
   assert(result.orders.some(([target,primary])=>target==='town'&&!primary))
   assert.equal(result.presses.length,2)
+  for(const {sprint,cooldown,label} of result.presses){
+    assert.equal(label,'Smash!')
+    // Allow one slow solo frame or skipped online snapshots at either end.
+    assert.ok(sprint>=1.2&&sprint<=1.5,'expected a 1.5s sprint, saw '+sprint)
+    assert.ok(cooldown>=3.2&&cooldown<=3.5,'expected 3.5s remaining on the 5s cooldown, saw '+cooldown)
+  }
   if(online){
     await page.locator('#exit').tap()
     await page.locator('#confirm').tap()

@@ -4,7 +4,7 @@ import {Client,type Room} from '@colyseus/sdk'
 import type {Place,Town} from '../shared/types'
 import {lookup} from '../shared/places'
 import {extractPostcode,lookupPostcode} from '../shared/postcode'
-import {DURATION,names,type Seat,type Frame,type Lobby,type Move,type Notice} from '../shared/play'
+import {DURATION,names,shieldDuration,type Seat,type Frame,type Lobby,type Move,type Notice} from '../shared/play'
 import {View} from './view'
 import {guide,hint} from './guide'
 import {SoloRace} from './solo'
@@ -28,13 +28,12 @@ let solo:SoloRace|undefined
 let state:Mode='home',session=0,modal='',paused=false,turnAt=0
 let notice=0,invite='',toastTimer=0,silent=muted()
 let lastCount='',hideBanner=0
-let tracking=-1,guideAt=0,launched=false
 let engine:Phaser.Scene|undefined
 let abort:AbortController|undefined
 let releaseMap:(()=>void)|undefined
 let swipeTimer=0
 let keys=new Set<string>()
-let dashed=false,chased=false,landing=-1
+let dashed=false,landing=-1
 function fx(name:string,rate=1){
   if(!silent&&engine?.cache.audio.exists(name))engine.sound.play(name,{volume:.38,rate})
 }
@@ -354,7 +353,7 @@ async function connect(code?:string){
   }
 }
 function begin(f:Frame){
-  dashed=false;chased=false;landing=-1;tracking=-1;guideAt=0;launched=false
+  dashed=false;landing=-1
   current=f;notice=0;keys.clear();start=undefined;lastCount='';hideBanner=0;turnAt=0
   set('exit',icons(solo?'pause':'x'))
   btn('exit').ariaLabel=solo?'Pause game':'Leave game'
@@ -396,21 +395,22 @@ function event(e:Notice,f:Frame){
   const self=e.who===seat
   const who=self?'You':names[e.who]
   const text={
-    grab:self?'You have it! Run!':who+' has it! Chase her!',
+    grab:self?'You have it! Run!':who+' has the crown!',
     steal:self?'You stole the crown!':who+' stole the crown!',
     jump:self?'Crown jumped to you!':'Crown jumped to '+who+'!',
     drop:who+' dropped the crown!',hit:'Stunned by a sweet!',save:'Shield blocked a hit!',
-    fruit:'Fruit! Faster for 4s',veg:'Veg! One free shield',dash:''
+    fruit:'Fruit! Faster for 4s',veg:'Shield up! '+shieldDuration+'s',dash:'',smash:e.sweet==='choco'?'Chocolate smashed!':'Candy smashed!'
   }[e.what]
   if(e.what==='jump'){landing=f.time+1.1;view?.crownJump(e.who,f.time)}
   if(e.what==='dash'&&self)dashed=true
+  if(e.what==='smash')view?.impact(e,f)
   const hit=e.what==='hit'||e.what==='drop'
   const big=['steal','grab','drop','jump'].includes(e.what)
   if((self||big)&&text){
-    title('banner',text);hideBanner=f.time+(e.what==='jump'?2.25:1.45)
+    title('banner',text);hideBanner=f.time+(e.what==='jump'?2.25:e.what==='smash'?.95:1.45)
     fx(hit?'hit':'pickup',big?1:1.25)
   }
-  view?.burst(f.players[e.who],hit?'#ff684b':big?'#ffdf35':e.who?'#0cedef':'#ff63ae')
+  if(e.what!=='smash')view?.burst(f.players[e.who],hit?'#ff684b':big?'#ffdf35':e.who?'#0cedef':'#ff63ae')
 }
 function hud(f:Frame){
   for(let i=0;i<2;i++){
@@ -422,7 +422,6 @@ function hud(f:Frame){
     if(a.querySelector('small')!.textContent!==name)a.querySelector('small')!.textContent=name
   }
   const me=f.players[seat]
-  if(f.holder===seat)tracking=-1
   const left=Math.ceil(DURATION-Math.max(0,f.time))
   el('timer').classList.toggle('final',left<=10)
   title('timer',Math.floor(left/60)+':'+String(left%60).padStart(2,'0'))
@@ -433,16 +432,12 @@ function hud(f:Frame){
   if(f.time>hideBanner)title('banner','')
   title('street',me.street)
   for(const e of f.events)event(e,f)
-  guide(f,seat,tracking,f.time<landing)
-  title('hint',el('banner').textContent?'':hint(f,seat,dashed,chased))
+  guide(f,seat,f.time<landing)
+  title('hint',el('banner').textContent?'':hint(f,seat,dashed))
 }
-function turn(m:Move,guided=false){
+function turn(m:Move){
   if(state!=='play'||paused||modal)return
-  if(m.type!=='dash'){
-    window.clearTimeout(swipeTimer)
-    launched=true
-    if(!guided)tracking=-1
-  }
+  if(m.type!=='dash')window.clearTimeout(swipeTimer)
   if(solo)solo.input(m)
   else if(room)room.send('move',m)
   else return
@@ -536,9 +531,7 @@ field.onpointerup=e=>{
     if(far)turn({type:'turn',x,y})
     swipeTimer=window.setTimeout(()=>view?.steering(0,0),400)
   }else{
-    const point=view.aim(e.clientX,e.clientY,current)
-    if(current.holder!==seat&&Math.hypot(point.x-current.crown.x,point.y-current.crown.y)<1)followCrown()
-    else turn({type:'go',...point})
+    turn({type:'go',...view.aim(e.clientX,e.clientY,current)})
   }
 }
 function cancelPointer(e:PointerEvent){
@@ -572,7 +565,6 @@ window.addEventListener('keydown',e=>{
   }
   if(state!=='play'||modal)return
   if(e.code==='Space'){e.preventDefault();if(!e.repeat)btn('dash').click()}
-  if(e.code==='KeyC'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.repeat)btn('objective').click()
   if(/^(Arrow(Up|Down|Left|Right)|Key[WASD])$/.test(e.code)){
     e.preventDefault();if(!e.repeat){keys.add(e.code);steer()}
   }
@@ -592,15 +584,6 @@ function bindPower(id:string,action:()=>void){
   control.oncontextmenu=e=>e.preventDefault()
 }
 bindPower('dash',()=>turn({type:'dash'}))
-function followCrown(){
-  if(current&&view&&current.holder!==seat){
-    chased=true
-    tracking=Math.max(0,current.time)+4
-    guideAt=Math.max(0,current.time)+.24
-    turn({type:'go',...view.chase(current)},true)
-  }
-}
-bindPower('objective',followCrown)
 btn('exit').onclick=()=>{
   if(solo){pauseSolo();return}
   keys.clear();popup('confirm','Leave the race?','This ends the round for both players.')
@@ -609,14 +592,14 @@ btn('exit').onclick=()=>{
 function rules(){
   const demo=document.querySelector<HTMLImageElement>('.demoLane img')!
   demo.src=seat?'./icons/bob-run.png':'./icons/curl-run.png'
-  demo.classList.remove('sprint')
+  el('dashTrial').classList.remove('sprint')
   title('tryDash','Try Dash')
   popup('rules','How to play')
 }
 btn('help').onclick=rules
 document.querySelectorAll<HTMLButtonElement>('.guide').forEach(b=>b.onclick=rules)
 btn('tryDash').onclick=()=>{
-  const runner=document.querySelector<HTMLElement>('.demoLane img')!
+  const runner=el('dashTrial')
   runner.classList.remove('sprint');void runner.offsetWidth
   runner.classList.add('sprint');title('tryDash','Again!')
 }
@@ -654,14 +637,6 @@ class Street extends Phaser.Scene{
   create(){engine=this}
   update(t:number,ms:number){
     if(state==='play'&&keys.size&&performance.now()>=turnAt)steer()
-    if(state==='play'&&view&&current&&!paused&&!modal){
-      if(!launched&&current.time>.8&&current.holder!==seat){
-        turn({type:'go',...view.chase(current)})
-      }else if(tracking>current.time&&current.time>=guideAt&&current.holder!==seat){
-        guideAt=current.time+.24
-        turn({type:'go',...view.chase(current)},true)
-      }
-    }
     if(solo&&state==='play'&&!modal&&!document.hidden){
       const f=solo.advance(ms)
       if(f){

@@ -34,9 +34,11 @@ Open **Play Sweet Street.cmd** in the Windows game folder. Keep the PC awake. Ch
 
 * Wear the crown for the most time in two minutes. Tag the wearer once her gold ring fades to steal it. Run over a dropped crown to pick it up.
 * The crown jumps to the other girl after 30 seconds of possession. A drop pauses the countdown. Taking it from the other runner resets it. Watch the bar under the match timer for the next recipient and a five-second warning.
-* Fruit gives four seconds of speed. A carrot or broccoli protects you from one sweet. A hit stuns you and knocks the crown loose. Chocolates follow and wrapped sweets try to intercept you.
-* Tap a street or the small map at the upper left to run there. Swipe or use the arrow keys or WASD to steer. Tap **Chase** or press C to follow the crown for four seconds. Steer to take over. You get a little extra speed when running towards a distant rival with the crown.
-* Keep steering with your left thumb. Tap **Dash** on the right or press Space to sprint straight ahead for half a second. The ring refills in five seconds. When it turns gold, you can press again. A press in the last fifth of a second before the start, recharge or recovery from a stun queues one sprint.
+* Tap a road or the mini-map to run to that spot. Change direction with a swipe, the arrow keys or WASD. You choose where to go even when the crown moves.
+* Chocolates follow you and wrapped sweets try to cut you off. An unprotected hit stuns you and knocks the crown loose.
+* Keep steering and tap **Dash** on the right or press Space just before contact. For 1.5 seconds you smash through sweets at 2.25 times your usual speed. Each sweet you hit disappears for four seconds. You keep your shield and any crown you are wearing, but the other runner can still tag you.
+* Dash is ready five seconds after you start it. A press in the last fifth of a second before the start, recharge or recovery from a stun queues one sprint.
+* Fruit speeds you up for four seconds. A carrot or broccoli gives you a shield for 12 seconds or one hit, whichever comes first. Each segment of the bubble lasts a second. It cracks and flashes orange for the last three seconds. Collect another vegetable to refill it.
 * Open **How to play** before the race or during a solo pause to practise Dash. The practice run does not affect your score.
 
 ## Run from source

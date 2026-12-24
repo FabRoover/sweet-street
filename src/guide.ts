@@ -1,14 +1,13 @@
 import {crownCue} from '../shared/cues'
-import {dashBuffer,dashDelay,names,type Frame,type Seat} from '../shared/play'
+import {dashBuffer,dashDelay,dashDuration,shieldDuration,names,type Frame,type Seat} from '../shared/play'
 
 const element=(id:string)=>document.getElementById(id)!
 const touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0&&!matchMedia('(any-pointer:fine)').matches
 const write=(node:Element,s:string)=>{if(node.textContent!==s)node.textContent=s}
 const countdown=(value:number)=>(Math.ceil(value*10)/10).toFixed(1)+'s'
 const dash=element('dash') as HTMLButtonElement
-const chase=element('objective') as HTMLButtonElement
-const dashKey=dash.querySelector('small')!,chaseKey=chase.querySelector('small')!
-const chaseText=chase.querySelector('span')!
+const dashKey=dash.querySelector('small')!,dashText=dash.querySelector('span')!
+const shield=element('shieldMeter'),shieldTime=element('shieldTime'),energy=shield.querySelector('i')!
 const chip=element('transfer'),clock=element('jumpTime'),bar=element('jumpTrack')
 const jumper=element('jumpLabel'),fill=bar.querySelector('i')!
 
@@ -17,7 +16,7 @@ function power(button:HTMLButtonElement,disabled:boolean,fraction:number){
   const ring=Math.round(100*fraction)+'%'
   if(button.style.getPropertyValue('--fill')!==ring)button.style.setProperty('--fill',ring)
 }
-export function guide(f:Frame,seat:Seat,tracking:number,landing:boolean){
+export function guide(f:Frame,seat:Seat,landing:boolean){
   const me=f.players[seat],own=f.holder===seat
   const cue=landing&&f.holder>=0?
     {label:'Crown jumping to '+(own?'YOU':names[f.holder])+'!',seconds:0,progress:0,warning:true}:
@@ -34,35 +33,33 @@ export function guide(f:Frame,seat:Seat,tracking:number,landing:boolean){
   const wait=Math.max(-f.time,me.cooldown,me.stun)
   const running=me.burst>0
   const ready=wait<=dashBuffer
-  power(dash,!ready,ready?1:1-wait/dashDelay)
+  power(dash,!ready,running?me.burst/dashDuration:ready?1:1-wait/dashDelay)
   dash.classList.toggle('cooling',!ready&&!running)
   dash.classList.toggle('sprinting',running)
-  const status=running?'Go!':ready?(touch?'Tap':'Space'):me.stun>me.cooldown?'Stunned':countdown(wait)
+  write(dashText,running?'Smash!':'Dash')
+  const status=running?countdown(me.burst):ready?(touch?'Tap':'Space'):me.stun>me.cooldown?'Stunned':countdown(wait)
   write(dashKey,status)
 
-  const left=tracking-Math.max(0,f.time)
-  const follow=!own&&left>0
-  power(chase,own,follow?Math.min(1,left/4):1)
-  chase.classList.toggle('following',follow)
-  chase.classList.toggle('escape',own)
-  write(chaseText,own?'Run!':follow?'Chasing':'Chase')
-  write(chaseKey,own?(f.grace>0?'Safe '+Math.ceil(f.grace)+'s':'Dodge '+names[1-seat]):follow?countdown(left):touch?'Tap · 4s':'C · 4s')
-  const target=f.holder<0?'the crown':names[f.holder]
-  const description=own?'Keep away from '+names[1-seat]:'Chase '+target+' for four seconds (C)'
-  if(chase.title!==description)chase.title=description
+  const remaining=me.shield||0
+  shield.hidden=remaining<=0
+  if(remaining>0){
+    shield.classList.toggle('low',remaining<=3)
+    write(shieldTime,Math.ceil(remaining)+'s')
+    energy.style.transform='scaleX('+(remaining/shieldDuration).toFixed(3)+')'
+  }
 }
 
-export function hint(f:Frame,seat:Seat,dashed:boolean,chased:boolean){
+export function hint(f:Frame,seat:Seat,dashed:boolean){
   const me=f.players[seat],own=f.holder===seat
-  if(f.time<1.5)return touch?'Swipe to steer · Tap a street to run':'Click a street or steer with arrows'
   if(me.stun>0)return 'A sweet got you! Wait for the stun to wear off.'
-  if(me.burst>0)return ''
-  if(!dashed&&f.time<10)return touch?'Tap Dash for a quick sprint!':'Press Space for a quick dash!'
-  if(!chased&&!own&&f.time<19)return touch?'Tap Chase to follow the crown for 4s':'Press C to follow the crown for 4s'
+  if(me.burst>0)return 'Smash through sweets!'
+  if(me.shield>0&&me.shield<=3)return 'Shield fading! Grab more veg'
+  if(f.time<1.5)return touch?'Swipe to steer · Tap a street to run':'Click a street or steer with arrows'
   if(own&&f.grace>0)return 'Your gold ring blocks tags'
   if(!own&&f.holder>=0&&f.grace>0)return 'Tag '+names[f.holder]+' when the gold ring fades'
+  if(!dashed&&f.time<12)return touch?'Tap Dash to smash sweets!':'Press Space to smash sweets!'
   if(f.holder<0)return 'Run over the crown to grab it'
   if(f.time>=20&&f.time<24)return 'Fruit speeds you up · Veg blocks a hit'
-  if(f.time>=28&&f.time<32)return 'Dodge sweets or drop the crown!'
+  if(f.time>=28&&f.time<32)return 'Dash through sweets or dodge them!'
   return ''
 }

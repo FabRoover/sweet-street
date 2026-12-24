@@ -141,14 +141,20 @@
     <span id="jumpLabel">Grab the crown!</span><b id="jumpTime" hidden></b>
     <div id="jumpTrack" hidden><i></i></div>
   </div>
-  <button id="objective" class="power ice" title="Chase the crown for four seconds (C)">
-    <svg><use href="#targetIcon"/></svg><span>Chase</span><small>4s</small>
-  </button>
+  <div id="shieldMeter" hidden>
+    <svg viewBox="0 0 30 34" aria-hidden="true">
+      <path d="M15 2 28 7v8c0 8-6 14-13 17C8 29 2 23 2 15V7Z" fill="currentColor" stroke="white" stroke-width="2"/>
+      <path d="M15 6v21c6-3 9-8 9-13v-4Z" fill="#332459" opacity=".36" stroke="none"/>
+      <path d="m8 16 5 5 9-10" fill="none" stroke="#25163f" stroke-width="3"/>
+    </svg>
+    <span>Shield <b id="shieldTime"></b></span>
+    <div><i></i></div>
+  </div>
   <div id="street"></div>
   <div id="count"></div>
   <div id="banner" aria-live="polite"></div>
   <div id="hint"></div>
-  <button id="dash" class="power gold" aria-label="Dash" title="Sprint forward for half a second (Space). Ready again in five seconds.">
+  <button id="dash" class="power gold" aria-label="Dash" title="Smash through sweets for 1.5 seconds (Space). Ready again in five seconds.">
     <svg><use href="#bolt"/></svg><span>Dash</span><small>Space</small>
   </button>
 </section>
@@ -177,14 +183,19 @@
   <section id="rules" hidden>
     <p class="winRule"><img src="./icons/crown.png" alt=""><span>Wear the crown for the most time in 2 minutes to win.</span></p>
     <p><svg><use href="#pad"/></svg><span><strong>Run</strong> on golden streets. Tap a road or the mini-map. Steer with swipes, arrows or WASD.</span></p>
-    <p><svg><use href="#targetIcon"/></svg><span><strong>Chase</strong> or C follows the crown for 4 seconds. Steer to take over. Tag the wearer when her gold ring fades.</span></p>
-    <p><svg><use href="#bolt"/></svg><span>Steer with your left thumb. Tap the gold <strong>Dash</strong> with your right thumb or press Space for a half-second sprint. It recharges in 5 seconds.</span></p>
-    <div class="demoLane"><img src="./icons/curl-run.png" alt=""><button id="tryDash" class="action gold">Try Dash</button></div>
+    <p><svg><use href="#targetIcon"/></svg><span><strong>Tag</strong> the other girl to steal her crown once the gold ring runs out.</span></p>
+    <p><svg><use href="#bolt"/></svg><span>Tap <strong>Dash</strong> or press Space just before a sweet hits. Smash through sweets for <strong>1.5 seconds</strong>! They stay away for 4s. Dash recharges in 5s.</span></p>
+    <div class="demoLane" id="dashTrial">
+      <img src="./icons/curl-run.png" alt="">
+      <img class="demoSweet" src="./icons/candy.png" alt="Candy">
+      <b aria-hidden="true">POW!</b>
+      <button id="tryDash" class="action gold">Try Dash</button>
+    </div>
     <p><img src="./icons/crown.png" alt=""><span>The <strong>crown jumps</strong> to the other girl after 30 seconds. A drop pauses the clock. Watch for the 5-second warning!</span></p>
-    <p><img src="./icons/candy.png" alt=""><span><strong>Dodge sweets!</strong> They stun you. If you drop the crown, run back to get it.</span></p>
+    <p><img src="./icons/candy.png" alt=""><span>Without protection, <strong>sweets stun you</strong> and knock your crown loose. Run over it to get it back.</span></p>
     <div class="snacks">
-      <div><img src="./icons/apple.png" alt="Fruit"><span>Speed for 4s</span></div>
-      <div><img src="./icons/broccoli.png" alt="Veg"><span>Block one hit</span></div>
+      <div><img src="./icons/apple.png" alt="Fruit"><span>Faster for 4s</span></div>
+      <div><img src="./icons/broccoli.png" alt="Veg"><span>Shield for 12s or one hit</span></div>
     </div>
     <p class="noExit"><i></i>Blue signs mark dead ends.</p>
     <button class="action gold dismiss">Got it!</button>

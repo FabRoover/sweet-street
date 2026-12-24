@@ -1,12 +1,13 @@
 import * as T from 'three'
 import { makeTownView, updateOcclusion } from './town'
 import { Motion } from './motion'
+import { drawPower,Impacts } from './effects'
 import { makeFigure,type Kind } from './figures'
 import { drawFlat } from './flat'
 import { position } from '../shared/mercator'
 import { Atlas } from './atlas'
 import { Roads,distance } from '../shared/roads'
-import { ANGLE,TILT,toScreen,fromScreen,names,type Frame,type Seat,type Piece } from '../shared/play'
+import { ANGLE,TILT,toScreen,fromScreen,names,type Frame,type Seat,type Piece,type Notice } from '../shared/play'
 import type { Town,Point } from '../shared/types'
 
 const ice='#00e7eb', pink='#ff407c', gold='#ffe530', edge='#2b194a'
@@ -14,7 +15,7 @@ const colours=[pink,ice]
 const angles=[Math.sin(ANGLE),Math.cos(ANGLE)]
 const tau=2*Math.PI
 const ease=(ms:number,delay:number)=>1-Math.exp(-ms/delay)
-type Token=ReturnType<typeof makeFigure> & {shadow:T.Mesh;ring?:T.Mesh;at:Point}
+type Token=ReturnType<typeof makeFigure> & {shadow:T.Mesh;ring?:T.Mesh;outline?:T.Mesh;at:Point}
 const img=new Image();img.src='./icons/crown.png'
 const surface=document.getElementById('town') as HTMLCanvasElement
 const canvas=document.getElementById('overlay') as HTMLCanvasElement
@@ -48,6 +49,7 @@ export class View{
   private model?:T.Group
   private roads?:Roads
   private motion=new Motion()
+  private impacts=new Impacts()
   private units:Token[]=[]
   private tokens:T.Group=new T.Group()
   private preview=true
@@ -134,6 +136,7 @@ export class View{
   crownJump(to:number,time:number){this.motion.jump(to,time)}
   start(frame:Frame,seat:Seat){
     this.motion=new Motion()
+    this.impacts=new Impacts()
     this.exploring=false
     this.preview=false;this.dirty=true;this.seat=seat
     this.route=[];this.destination=undefined;this.particles=[];this.touched=false;this.pointer={x:0,y:0}
@@ -147,8 +150,12 @@ export class View{
         const shadow=disk(i<2?4.6:3.15,0x612528,.24)
         const ring=i<2?disk(5.6,0xffffff,.98,4.35):undefined
         this.tokens.add(fig.group,shadow)
-        if(ring)this.tokens.add(ring)
-        this.units.push({...fig,shadow,ring,at:{x:0,y:0}})
+        const outline=i<2?disk(5.94,0x4a2147,.97,4.01):undefined
+        if(ring&&outline){
+          this.tokens.add(outline,ring)
+          ring.renderOrder=1
+        }
+        this.units.push({...fig,shadow,ring,outline,at:{x:0,y:0}})
       }
       const obj=this.units[i]
       obj.at={x:p.x,y:p.y}
@@ -190,9 +197,8 @@ export class View{
         if(rect.left<left+this.mapSize+10 || (id==='transfer'&&w<560))top=Math.max(top,rect.bottom+12)
       }
       this.mx=left+half;this.my=top+half
-      const chase=document.getElementById('objective')!.getBoundingClientRect()
       const dash=document.getElementById('dash')!.getBoundingClientRect()
-      this.powers={left:Math.min(chase.left,dash.left)-31,top:chase.top-31}
+      this.powers={left:dash.left-31,top:dash.top-31}
       this.mapScale=this.mapSize/(this.town!.radius*2.96)
     }
     this.model?.traverse(o=>{
@@ -224,9 +230,7 @@ export class View{
       const close=hits.find(h=>distance({x,y},this.screen(h,5))<Math.max(18,this.scale*5))
       if(close)q=close
     }
-    return this.chase(frame,q)
-  }
-  chase(frame:Frame,q:Point=frame.crown){
+    // A tap sets one fixed destination, even if a runner moves away.
     const r=this.roads!,p=frame.players[this.seat]
     const goal=r.nearest(q)
     this.route=r.route(r.nearest(p),goal).slice(0,-1).map(i=>r.nodes[i])
@@ -237,11 +241,12 @@ export class View{
     this.route=[];this.destination=undefined
     this.pointer={x:dx,y:dy};this.touched=false
   }
+  impact(e:Notice,f:Frame){this.impacts.add(e,f)}
   burst(p:Point,colour:string){
-    const at=this.screen(p,7)
+    const at=this.screen(p,5),offset=Math.max(18,6.4*this.scale*(this.renderer?this.actorScale():1))
     for(let i=0;i<17;i++){
       const a=Math.random()*tau,r=45+Math.random()*105
-      this.particles.push({x:at.x,y:at.y,dx:r*Math.cos(a),dy:r*Math.sin(a)-70,life:.4*(1+Math.random()),ink:i%3===0?'white':colour})
+      this.particles.push({x:at.x+offset*Math.cos(a),y:at.y+offset*Math.sin(a),dx:r*Math.cos(a),dy:r*Math.sin(a)-70,life:.4*(1+Math.random()),ink:i%3===0?'white':colour})
     }
   }
   private place(p:Piece,i:number,time:number,ms:number,f:Frame){
@@ -260,11 +265,23 @@ export class View{
     group.rotation.z=stunned?.24*Math.sin(time*21):0
     group.scale.setScalar((i<2?5.8:(i<6?7:5.9))*this.actorScale())
     obj.shadow.position.set(g.x,.36,g.z)
-    if(obj.ring){
+    if(obj.ring&&obj.outline){
       const ring=obj.ring as T.Mesh<T.BufferGeometry,T.MeshBasicMaterial>
       ring.position.set(g.x,.41,g.z)
-      ring.material.color.set(f.holder===i&&f.grace>0?gold:colours[i])
+      const safe=f.holder===i&&f.grace>0
+      ring.material.color.set(safe?gold:colours[i])
+      // Each segment of the ground ring contains a pair of triangles.
+      const fraction=safe?Math.min(1,f.grace/(f.graceTotal||2.7)):1
+      ring.geometry.setDrawRange(0,6*Math.ceil(40*fraction))
       ring.scale.setScalar(this.actorScale()*(1+.045*Math.sin(time*7)))
+      // The gold tag timer needs contrast against yellow roads.
+      const outline=obj.outline
+      outline.visible=safe
+      if(safe){
+        outline.position.copy(ring.position)
+        outline.scale.copy(ring.scale)
+        outline.geometry.setDrawRange(0,ring.geometry.drawRange.count)
+      }
     }
     obj.animate(time+i*1.92,running&&!stunned)
   }
@@ -331,14 +348,18 @@ export class View{
   private heads(f:Frame,t:number){
     for(const [i,g] of f.players.entries()){
       const h=(f.holder===i?20:14)*this.actorScale()+(f.holder===i&&f.grace>1.95?4:0)
-      const a=this.screen(g,h)
-      if(g.guard||g.immune>0){
-        const pos=this.screen(g,5.5)
-        circle(pos.x,pos.y,6.75*this.scale,g.guard?'#83faff26':'#ffffff40',g.guard?'#adffff':'white',2.5)
+      const at=this.renderer?this.units[i].at:g
+      const a=this.screen(at,h)
+      const size=this.scale*(this.renderer?this.actorScale():1)
+      let top=a.y-9+Math.sin(t*3)*1.5
+      if(g.shield>0||g.immune>0||g.burst>0){
+        const centre=this.screen(at,this.renderer?5.7*this.actorScale():5)
+        const rim=drawPower(ctx,centre,Math.max(21,7.25*size),g,f.time)
+        top=Math.min(top,rim-12)
       }
-      const txt=g.stun>0?'Ouch!':g.burst>0?'Dash!':g.guard?'Shield':g.boost>0?'Speed '+Math.ceil(g.boost)+'s':i===this.seat?'YOU':names[i]
+      const txt=g.stun>0?'Ouch!':g.burst>0?'Smash!':g.shield>0?'Shield '+Math.ceil(g.shield)+'s':g.boost>0?'Speed '+Math.ceil(g.boost)+'s':i===this.seat?'YOU':names[i]
       if(i===this.seat||distance(...f.players)>15)
-        label(a.x,a.y-9+Math.sin(t*3)*1.5,txt,Math.min(16,Math.max(12,this.scale*2.2)),i===1?edge:'white',i===1?ice:'#d9155d')
+        label(a.x,top,txt,Math.min(16,Math.max(12,this.scale*2.2)),i===1?edge:'white',i===1?ice:'#d9155d')
     }
     const other=f.holder===this.seat
     const goal=other?f.players[1-this.seat]:f.crown
@@ -352,9 +373,10 @@ export class View{
         if(limitX-tx<limitY-ty)tx=limitX
         else ty=limitY
       }
-      if(tx>this.powers.left&&ty>this.powers.top){
-        if(tx-this.powers.left<ty-this.powers.top)tx=this.powers.left
-        else ty=this.powers.top
+      const powerTop=this.powers.top-(f.players[this.seat].shield>0?75:0)
+      if(tx>this.powers.left&&ty>powerTop){
+        if(tx-this.powers.left<ty-powerTop)tx=this.powers.left
+        else ty=powerTop
       }
       ctx.save();ctx.translate(tx,ty);ctx.rotate(Math.atan2(y,x))
       ctx.beginPath();ctx.moveTo(25,0);ctx.lineTo(11,-10);ctx.lineTo(11,10);ctx.closePath();ctx.lineWidth=3;ctx.strokeStyle=edge
@@ -428,6 +450,7 @@ export class View{
     occupied.push({x:this.mx,y:this.my,w:this.mapSize/2,h:this.mapSize/2})
     occupied.push({x:this.w*.5,y:80,w:Math.min(this.w*.34,196),h:this.h<480?18:66})
     this.atlas!.annotate(ctx,this.screen,this.scale,this.w,this.h,'race',occupied)
+    this.impacts.draw(ctx,this.screen,f,this.scale*this.actorScale())
     this.minimap(actual!)
     this.heads(f,t)
     if(flight)this.motion.crown(ctx,this.screen,f,img,this.actorScale(),this.w,this.h)

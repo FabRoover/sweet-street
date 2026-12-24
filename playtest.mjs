@@ -20,13 +20,16 @@ async function freshRound(p){
   assert.equal(await p.locator('#transfer').count(),1)
   assert.equal(await p.locator('#jumpTime').isVisible(),false)
   assert.equal(await p.locator('#dash span').textContent(),'Dash')
+  assert.equal(await p.getByRole('button',{name:/chase/i}).count(),0)
 }
 async function transfer(p){
   await p.locator('#jumpTime').waitFor({state:'visible',timeout:15000})
-  assert.doesNotMatch(await p.locator('#objective').textContent(),/jump in/i)
+  assert.match(await p.locator('#jumpTime').textContent(),/^\d+s$/)
 }
 async function recharging(p){
-  await p.waitForFunction(()=>parseFloat(document.querySelector('#dash small')?.textContent)>0,null,{timeout:6000})
+  await p.locator('#dash.sprinting').waitFor({timeout:3000})
+  await p.locator('#dash.cooling').waitFor({timeout:6000})
+  assert.ok(parseFloat(await p.locator('#dash small').textContent())>0)
   assert.equal(await p.locator('#dash').isEnabled(),false)
   assert.equal(await p.locator('#dash span').textContent(),'Dash')
 }
@@ -55,13 +58,24 @@ try{
   await b.locator('#ready').tap();await a.locator('#ready').click()
   await Promise.all([freshRound(a),freshRound(b)])
   console.log('Playing')
-  await a.locator('#objective').click()
   await shot(a,'count');await shot(b,'count-m')
   await a.locator('#dash:enabled').waitFor()
+  // Neither the old shortcut nor waiting for the game to start should
+  // send a runner towards the crown. Leave the second player untouched.
+  await a.keyboard.press('c')
+  await a.waitForFunction(()=>document.querySelector('#timer').textContent<='1:58')
+  for(const p of [a,b]){
+    assert.deepEqual(await p.locator('#scores .score b').allTextContents(),['0.0s','0.0s'])
+    assert.equal(await p.locator('#jumpTime').isVisible(),false)
+  }
+  // On the Covent Garden start, the crown is to Eloise's right.
+  await a.keyboard.press('ArrowRight')
   await Promise.all([transfer(a),transfer(b)])
+  for(const p of [a,b])assert.ok(await p.locator('#p1.holder').isVisible())
   await shot(a,'match');await shot(b,'match-m')
   await a.keyboard.down('ArrowLeft')
   await b.touchscreen.tap(202,315)
+  await Promise.all([a.locator('#dash:enabled').waitFor(),b.locator('#dash:enabled').waitFor()])
   await Promise.all([a.keyboard.press('Space'),b.locator('#dash').tap()])
   await Promise.all([recharging(a),recharging(b)])
   await a.waitForTimeout(650)
