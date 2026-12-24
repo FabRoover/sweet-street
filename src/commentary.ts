@@ -11,6 +11,10 @@ const music=document.getElementById('music') as HTMLInputElement
 const extras=['photo','tie','bow','whistle','lastGasp','oneHeart','bananas','pudding','carrots','dentists',
   'legs','target','springs','tuesday','bacon','loose','ten','glove','banana','rewind']
 let pressbox:Phaser.Sound.BaseSound|undefined
+let heist:Phaser.Sound.BaseSound|undefined
+type Duel='steal'|'block'
+const takes:Record<Duel,number[]>={steal:[],block:[]}
+let pending:{kind:Duel;time:number}|undefined
 let fanfare:Phaser.Sound.WebAudioSound|Phaser.Sound.HTML5AudioSound|undefined
 let voice:Phaser.Sound.BaseSound|undefined
 let effects:Phaser.Sound.BaseSound|undefined
@@ -27,6 +31,12 @@ toggle.onchange=()=>{
 export function loadVoice(scene?:Phaser.Scene){
   if(voice||loading||!scene)return
   loading=true
+  scene.load.once('filecomplete-audio-heist',()=>{
+    heist=scene.sound.add('heist')
+    for(let i=0;i<12;i++)heist.addMarker({name:'duel'+i,start:4*i,duration:3.52})
+    heist.on('complete',restoreMusic)
+  })
+  scene.load.audio('heist','./heist.mp3')
   scene.load.once('filecomplete-audio-announcer',()=>{
     voice=scene.sound.add('announcer')
     calls.forEach((name,i)=>{if(name)voice!.addMarker({name,start:4*i,duration:3.8})})
@@ -50,13 +60,16 @@ export function loadVoice(scene?:Phaser.Scene){
   scene.load.audio('mischief','./mischief.mp3')
   scene.load.start()
 }
-const speaking=()=>voice?.isPlaying||pressbox?.isPlaying
+const speaking=()=>voice?.isPlaying||pressbox?.isPlaying||heist?.isPlaying
 function restoreMusic(){
   if(speaking())return
   duckMusic(false)
   if(fanfare?.isPlaying)fanfare.volume=.52
 }
-function stopSpeaking(){voice?.stop();pressbox?.stop();restoreMusic()}
+function stopSpeaking(){
+  pending=undefined
+  voice?.stop();pressbox?.stop();heist?.stop();restoreMusic()
+}
 export function quiet(){fanfare?.stop();effects?.stop();stopSpeaking()}
 export function celebrate(){
   if(!off&&!document.hidden&&music.checked)fanfare?.play({volume:.52})
@@ -73,7 +86,7 @@ export function resetVoice(){
   quiet();last=-10;heard.clear();started=false;soundAt=-5;duckAt=-1
 }
 function speak(name:string){
-  const mic=extras.includes(name)?pressbox:voice
+  const mic=name.startsWith('duel')?heist:extras.includes(name)?pressbox:voice
   if(!mic||off||!toggle.checked||document.hidden||speaking())return false
   if(!mic.play(name,{volume:1}))return false
   duckMusic(true)
@@ -82,8 +95,17 @@ function speak(name:string){
 export function effectVolume(normal:number){
   return speaking()?normal*.25:normal
 }
-export function describeReplay(which:number){
+function callDuel(kind:Duel){
+  const bag=takes[kind]
+  if(!bag.length)for(let i=0;i<6;i++)bag.push((kind==='steal'?0:6)+i)
+  const index=Math.floor(Math.random()*bag.length)
+  if(!speak('duel'+bag[index]))return false
+  bag.splice(index,1)
+  return true
+}
+export function describeReplay(which:number,moment:string){
   quiet()
+  if((moment==='steal'||moment==='block')&&callDuel(moment))return true
   return speak(['replay','rewind','replay2'][which%3])
 }
 export function antics(f:Frame,seat:number,e?:Notice){
@@ -104,6 +126,17 @@ export function antics(f:Frame,seat:number,e?:Notice){
 }
 export function comment(f:Frame,e?:Notice){
   if(f.time<0||f.done||f.time>=DURATION)return
+  // A steal can coincide with a smash or a snack. Give the latest duel
+  // the next gap in the commentary, without cutting a sentence in half.
+  if(!off&&toggle.checked&&!document.hidden&&(e?.what==='steal'||e?.what==='block'))
+    pending={kind:e.what,time:f.time}
+  if(pending){
+    if(f.time-pending.time>4)pending=undefined
+    else{
+      if(callDuel(pending.kind)){pending=undefined;last=f.time;started=true}
+      return
+    }
+  }
   let cue=''
   if(!e){
     if(!started&&f.time<3)cue=f.team?'team':f.mode==='chaos'?'go':'legs'

@@ -45,7 +45,7 @@ export function guide(f:Frame,seat:Seat,landing:boolean,labels:readonly string[]
   power(dash,!ready,running?me.burst/dashDuration:ready?1:1-wait/dashDelay)
   dash.classList.toggle('cooling',!ready&&!running)
   dash.classList.toggle('sprinting',running)
-  write(dashText,running?'Smash!':'Dash')
+  write(dashText,running?(team?'Smash!':'Dash!'):'Dash')
   const status=running?countdown(me.burst):ready?(touch?'Tap':'Space'):me.stun>me.cooldown?'Stunned':countdown(wait)
   write(dashKey,status)
 
@@ -67,16 +67,21 @@ export function hint(f:Frame,seat:Seat,dashed:boolean,labels:readonly string[]=n
     if(extra)return extra
   }
   if(me.stun>0)return 'A sweet got you! Wait for the stun to wear off.'
-  if(me.burst>0)return 'Smash through sweets!'
+  if(me.burst>0)return f.holder>=0&&!own?'Dash into the crown wearer!':'Smash through sweets!'
   if(me.shield>0&&me.shield<=2)return 'Shield fading! Grab more veg'
   if(f.time<1.5)return touch?'Swipe to steer · Tap a street to run':'Click a street or steer with arrows'
-  if(me.shield>shieldDuration-3)return 'Shield blocks one sweet'
+  if(me.shield>shieldDuration-3)return f.team?'Shield blocks one sweet':'Shield blocks one steal or sweet'
+  if(f.holder>=0&&!own&&me.cooldown<=dashBuffer){
+    if(f.players[f.holder].guard)return 'Dash to break their shield!'
+    return 'Dash into the wearer to steal the crown!'
+  }
   if(!dashed&&f.time<12)return touch?'Tap Dash to smash sweets!':'Press Space to smash sweets!'
   if(f.team){
     if(f.team.lives<f.team.max)return 'Heal together · '+f.team.snacks+'/'+f.team.goal+' points · Snacks +1, smashes +2'
     return f.time%15<6?'Dash to smash sweets · Veg shields you':'Shared hearts · Survive all 4 waves!'
   }
   if(f.holder<0)return 'Run over the crown to grab it'
+  if(own&&!me.guard&&f.time%12<3)return 'Grab veg to block a Dash Steal!'
   if(own&&f.mode==='chaos'&&f.royal){
     const stage=Math.floor(f.royal/5)
     if(stage>0&&stage<6&&f.royal%5<2)return ['','Crown sparkle!','Royal cape unlocked!','Glorious royal moustache!','Your royal guards have arrived!','Make way for the parade!'][stage]

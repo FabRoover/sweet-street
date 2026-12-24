@@ -6,7 +6,7 @@ export function crownCue(f:Pick<Frame,'holder'|'time'|'jump'>,seat:Seat,_labels?
   const inactive={warning:false,seconds:0,progress:0}
   if(time<0)return {...inactive,label:'Most crown time wins!'}
   if(!jump||DURATION-time<=jump+1e-6)return {...inactive,label:holder<0?'Grab the crown!':
-    holder===seat?'Keep it to the finish!':'Watch for a dropped crown!'}
+    holder===seat?'Keep it to the finish!':'Catch the crown wearer!'}
   return {
     label:jump<=JUMP_WARNING?'Race to the marker!':holder<0?'Grab the crown!':'Crown jumps in',
     seconds:Math.max(1,Math.ceil(jump)),

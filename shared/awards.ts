@@ -8,7 +8,7 @@ export class Highlights {
   junctions=new Set<number>()
   food={apple:0,berry:0,broccoli:0,carrot:0}
   pulls=0
-  count={grab:0,collect:0,jump:0,drop:0,hit:0,save:0,fruit:0,veg:0,dash:0,smash:0,power:0,heal:0,wave:0,splat:0,slip:0}
+  count={grab:0,steal:0,block:0,collect:0,jump:0,drop:0,hit:0,save:0,fruit:0,veg:0,dash:0,smash:0,power:0,heal:0,wave:0,splat:0,slip:0}
   chocolates=0
   private streak=0
   combo=0
@@ -33,6 +33,7 @@ export class Highlights {
         if(this.streak===2)this.doubles++
         break
       case 'drop': this.dropped=time;break
+      case 'steal':
       case 'grab':
         this.lastGrab=time
         if(time-this.lastDash<=dashDuration)this.dashGrabs++
@@ -63,6 +64,8 @@ export function raceAwards(highlights:Highlights[],players:{score:number}[],mode
     }
     if(h.lastGrab>=DURATION-5)
       add(128,'The Last-Second Llama','Scooped up the crown in the final 5 seconds!')
+    if(c.steal)add(101+Math.min(18,5*c.steal),'The Tiara Bandit',c.steal===1?'Dashed off with the crown!':`Stole the crown with ${c.steal} perfectly timed dashes!`)
+    if(c.block)add(104+Math.min(18,5*c.block),'Knight of the Round Vegetable',c.block===1?'Saved the crown with a crunchy shield!':`Blocked ${c.block} attempted crown thefts with vegetables!`)
     if(c.heal)add(89+5*c.heal,'The Heart Baker',c.heal===1?'Brought back a team heart!':`Brought back ${c.heal} team hearts!`)
     if(c.slip)add(94+4*c.slip,'The Banana Ballerina',c.slip===1?'Took a spin on a banana skin!':`Slipped on ${c.slip} banana skins!`)
     if(c.power>=3)add(65+3*c.power,'Professor Pick-Me-Up',`Unleashed ${c.power} ridiculous powers!`)

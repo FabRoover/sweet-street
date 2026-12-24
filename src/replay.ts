@@ -5,6 +5,8 @@ import type {Point} from '../shared/types'
 import {describeReplay,quiet} from './commentary'
 
 const cap:Record<string,string>={
+  steal:'Dash steal! That crown just changed heads.',
+  block:'Shield popped. Crown firmly attached!',
   double:'Two sweets. One runner. No crumbs left.',stomp:'The pavement would like a word.',
   smash:'And that’s how you make icing sugar.',chicken:'A poultry excuse for running slowly.',
   giant:'These shoes need their own postcode.',clones:'Even the referee is seeing quadruple.',
@@ -21,6 +23,8 @@ const cap:Record<string,string>={
 const bar=document.querySelector<HTMLElement>('#reelCaption i')!
 const box=document.getElementById('reel')!
 const alternate:Record<string,string>={
+  steal:'A royal robbery in broad daylight!',
+  block:'That vegetable deserves a medal.',
   double:'That was a two-for-one special!',slip:'The judges give that pirouette a ten!',
   duck:'Disqualified for using a very large duck.',splat:'A direct hit from the pudding department!',
   chicken:'The fastest eggs on two legs!',heal:'A snack a day keeps the sweets at bay.',
@@ -51,7 +55,7 @@ export class Replay{
     box.querySelector('#reelCaption span')!.textContent=(Math.round(at*10)%2?alternate[moment]:null)??cap[moment]??cap.start
     bar.style.transform='scaleX(0)'
     view.start(frames[0],focus)
-    describeReplay(Math.round(at*10))
+    describeReplay(Math.round(at*10),moment)
   }
   draw(ms:number){
     if(document.hidden)return false
@@ -63,7 +67,8 @@ export class Replay{
       for(const e of f.events){
         if(e.what==='jump')this.view.crownJump(e.who,f.time,e.at)
         if(e.what==='smash'||e.snack)this.view.impact(e,f)
-        if(['grab','slip','splat','power','heal'].includes(e.what))this.view.burst(f.players[e.who],'#ffeb65')
+        if(['grab','slip','splat','power','heal','steal','block'].includes(e.what))
+          this.view.burst(f.players[e.who],e.what==='block'?'#63edff':'#ffeb65')
       }
     }
     const a=frames[Math.max(0,this.index)],b=frames[this.index+1]

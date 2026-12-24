@@ -7,6 +7,7 @@ export class Bot {
   private delay: number
   private lastTurn = -10
   private marker?: Track
+  private triedPass = false
 
   constructor(private chase: Chase, private seat: Seat, private rand = Math.random) {
     // A human who steers during the countdown gets the first shot at the crown.
@@ -30,8 +31,22 @@ export class Bot {
     const { nodes, exits } = roads
     const running = game.holder === this.seat
     const crown = !coop && (game.landing ?? (game.holder < 0 ? game.crown : undefined))
-    // Aim at loose crowns and marked landing streets. When another runner
-    // is wearing it, build up supplies to survive the next scramble.
+    // One chance per close encounter. Measure along streets so a runner on
+    // the other side of a block or bridge won't draw the bot into a chase.
+    const passing = !coop && !game.landing && game.holder === 1 - this.seat &&
+      roads.within(me,rival,Math.min(24,speed*1.1))
+    if (!passing) this.triedPass = false
+    if (passing && !this.triedPass && game.time > 2 && !game.crownLock && !rival.guard && !me.cooldown) {
+      this.triedPass = true
+      if (this.rand() < (leading ? .22 : .57)) {
+        const oldDirection = me.b
+        game.input(this.seat, { type:'go', x:rival.x, y:rival.y })
+        if (oldDirection !== me.b) this.lastTurn = game.time
+        game.input(this.seat, { type:'dash' })
+        return
+      }
+    }
+    // Otherwise collect supplies, grab a loose crown or race to its marker.
     const supplies = [...game.availablePowers,...pieces.filter(p=>!p.rest&&p.kind!=='choco'&&p.kind!=='candy')]
     const target:Track = crown || supplies.sort((a,b)=>distance(me,a)-distance(me,b))[0] || me
     const roaming = target===me

@@ -20,13 +20,13 @@ export function recap(f:Finish){
   }
   const margin=best-Math.max(...scores.filter((_,i)=>i!==winners[0]))
   const tie=winners.length>1
-  const late=f.reel?.moment==='grab'&&f.reel.at>DURATION-5&&f.reel.focus===winners[0]&&margin<=500
+  const late=f.reel&&(f.reel.moment==='grab'||f.reel.moment==='steal')&&f.reel.at>DURATION-5&&f.reel.focus===winners[0]&&margin<=500
   const cue=tie?'tie':margin<=100?'photo':late?'lastGasp':best>=6000?'bow':'whistle'
   return {scores,best,winners,featured:winners,cue,
     heading:tie?'It’s a tie!':'',
     stat:(best/100).toFixed(2)+'s wearing the crown',
     line:tie?'A perfect match!':cue==='photo'?'Just '+(margin/100).toFixed(2)+'s in it!':
-      late?'Grabbed the crown in the final five seconds!':
+      late?(f.reel?.moment==='steal'?'Stole':'Grabbed')+' the crown in the final five seconds!':
       margin===best?'The only runner to wear the crown!':
       'Won by '+(margin/100).toFixed(2)+' seconds'}
 }

@@ -1,14 +1,14 @@
 import { Roads, distance, sameRoad, type Track } from '../shared/roads.js'
 import { pace } from '../shared/pace.js'
 import { Highlights, raceAwards } from '../shared/awards.js'
-import { COUNTDOWN, DURATION, JUMP, JUMP_WARNING, dashBuffer, dashDelay, dashDuration, shieldDuration, playerCount,
+import { COUNTDOWN, DURATION, JUMP, JUMP_WARNING, dashBuffer, dashDelay, dashDuration, shieldDuration, stealProtection, playerCount,
   toScreen, type Seat, type Frame, type Notice, type Actor,
   type Move, type Player } from '../shared/play.js'
 import type { Point,Town } from '../shared/types.js'
 import type { GameMode, Power, Happening, Enemy } from '../shared/play.js'
 type Mover=Track & {kind:Actor; facing:number; rest:number; moving:boolean; path:number[]; intent?:Point; until:number;
   enemy?:Enemy; panic?:boolean; charging?:boolean; rush?:number}
-type Girl=Mover & Player & {usedAt:number;effects:NonNullable<Player['effects']>}
+type Girl=Mover & Player & {usedAt:number;stealSpent:boolean;effects:NonNullable<Player['effects']>}
 type Prize=Track & {kind:Power;rest:number;age:number}
 type Clone=Mover & {seat:Seat}
 type Shower=Track & {impact:number}
@@ -31,7 +31,7 @@ const origin={x:0,y:0}
 const seconds=(value:number)=>Math.round(value*1e6)/1e6
 const remaining=(value:number,dt:number)=>Math.max(0,seconds(value-dt))
 const mover=(p:Track,kind:Actor):Mover=>({...p,kind,facing:0,rest:0,moving:true,path:[],until:0})
-const girl=(p:Track,kind:Actor):Girl=>({...mover(p,kind),score:0,boost:0,guard:false,shield:0,stun:0,immune:0,burst:0,cooldown:0,hidden:false,street:'',moving:false,queue:[],usedAt:-1,effects:{}})
+const girl=(p:Track,kind:Actor):Girl=>({...mover(p,kind),score:0,boost:0,guard:false,shield:0,stun:0,immune:0,burst:0,cooldown:0,hidden:false,street:'',moving:false,queue:[],usedAt:-1,stealSpent:false,effects:{}})
 const swap=(p:Track)=>{const a=p.a;p.a=p.b;p.b=a}
 const others:Actor[]=['choco','candy','choco','candy','apple','carrot','berry','broccoli','apple','carrot','berry','broccoli','apple','carrot','berry','broccoli']
 const pos=(q:Point)=>({x:Math.round(q.x*100)/100,y:Math.round(q.y*100)/100})
@@ -181,6 +181,7 @@ export class Chase {
   time=-COUNTDOWN
   crown:Track
   holder=-1
+  crownLock=0
   landing?:Track
   private looseAt=0
   tie:Seat
@@ -399,7 +400,10 @@ export class Chase {
     return selected
   }
   private notice(who:Seat,what:Notice['what'],impact?:Pick<Notice,'at'|'sweet'|'snack'|'power'|'target'>){
-    if(what==='jump'||what==='drop'||what==='grab')this.royal=0
+    if(what==='jump'||what==='drop'||what==='grab'||what==='steal'){
+      this.royal=0
+      this.crownLock=what==='steal'?stealProtection:0
+    }
     const event={id:++this.counter,who,what,...impact}
     this.highlights[who].note(event,this.time)
     this.events.push(event)
@@ -421,10 +425,38 @@ export class Chase {
     this.dashAt[i]=Infinity
     p.cooldown=dashDelay
     p.burst=dashDuration
+    p.stealSpent=this.holder===i
     p.moving=true
     this.notice(i,'dash')
     // A sweet already in reach may be behind us after the first step.
     this.smash(i)
+  }
+  // A dash gets one chance at the wearer. A shield or the three-second
+  // lock spends that chance without ending the sprint or its sweet smashes.
+  private dashContacts(attempts:Seat[]){
+    if(this.holder<0||this.team)return
+    const wearer=this.girls[this.holder]
+    for(const i of this.seats){
+      const p=this.girls[i]
+      if(!p.burst||p.stun||p.stealSpent||!this.roads.within(p,wearer,6.5))continue
+      p.stealSpent=true
+      if(i!==this.holder&&!this.crownLock)attempts.push(i)
+    }
+  }
+  private contest(attempts:Seat[]){
+    if(!attempts.length||this.holder<0)return
+    // All contacts in one simulation tick are simultaneous. One shield
+    // deflects the whole collision, regardless of input or seat order.
+    const from=this.holder as Seat,wearer=this.girls[from]
+    const challenger=this.winner(attempts)
+    if(wearer.guard){
+      wearer.guard=false
+      wearer.shield=0
+      this.notice(from,'block',{target:challenger,at:pos(wearer)})
+    }else{
+      this.holder=challenger
+      this.notice(challenger,'steal',{target:from,at:pos(wearer)})
+    }
   }
   private smash(i:Seat){
     for(const o of this.pieces){
@@ -706,7 +738,10 @@ export class Chase {
     // drops, movement speed and pickups never change these times.
     const jump=this.jump
     const boundary=jump?seconds(jump-(jump>JUMP_WARNING?JUMP_WARNING:0)-Math.min(0,this.time)):Infinity
-    const before=Math.min(boundary,seconds(Math.min(...this.dashAt)-this.time),
+    // Keep long catch-up steps from skipping over another runner at a
+    // crossing. Live and recorded races already run in 25 ms ticks.
+    const sprint=dt>.025&&!this.team&&this.girls.some(p=>p.burst>0)
+    const before=Math.min(sprint?.025:Infinity,boundary,seconds(Math.min(...this.dashAt)-this.time),
       ...this.girls.map(p=>p.burst||Infinity))
     if(before>0&&before<dt){
       this.step(before)
@@ -721,6 +756,9 @@ export class Chase {
       return
     }
     if(this.mode!=='classic')this.chaosClock(dt)
+    const attempts:Seat[]=[]
+    this.dashContacts(attempts)
+    this.crownLock=remaining(this.crownLock,dt)
     if(this.holder>=0){
       const wearer=this.girls[this.holder]
       this.royal=seconds(this.royal+dt)
@@ -763,6 +801,7 @@ export class Chase {
       }else if(i>=this.enemyCount)this.move(p,dt*this.speed*.32)
       else this.enemyMove(p,dt)
     }
+    this.dashContacts(attempts)
     // Resolve all runners' smashes before ordinary hits. This includes
     // the final sprint tick and a buffered dash starting at this instant.
     for(const i of this.seats){
@@ -770,6 +809,8 @@ export class Chase {
       if(p.burst>0||this.huge(p)||p.effects.toot){this.smash(i);p.burst=remaining(p.burst,dt)}
     }
     this.releaseDashes()
+    this.dashContacts(attempts)
+    this.contest(attempts)
     for(const i of this.seats)this.collision(i)
     for(const i of this.seats)this.attract(i)
     if(this.team)return
@@ -778,6 +819,9 @@ export class Chase {
       if(picks.length){
         const winner=this.winner(picks)
         this.holder=winner;this.notice(winner,'grab')
+        // Two dashing players may arrive at the loose crown together.
+        // Don't immediately reverse that pickup while they still overlap.
+        this.dashContacts([])
       }
     }
     if(!this.landing&&this.jump>0&&this.jump<=JUMP_WARNING)this.landing=this.chooseLanding()
@@ -787,6 +831,7 @@ export class Chase {
     if(this.done)this.awards??=raceAwards(this.highlights,this.girls,this.mode)
     const players=this.girls.map(detail)
     const extra:Partial<Frame>={}
+    if(this.crownLock>0)extra.crownLock=this.crownLock
     if(this.mode!=='classic'){
       players.forEach((p,i)=>{
         p.effects={...this.girls[i].effects}

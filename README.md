@@ -76,13 +76,14 @@ Open **Play Sweet Street.cmd** in the Windows game folder. Keep the PC awake. Ch
 
 Select **Settings** on the home screen or tap the gear when choosing your runner. The slider changes how fast the runners, sweets, fruit and vegetables move. It goes from 0.5× to 1.5× and defaults to 0.8×. Every race has a three-second countdown and two minutes of play. Crown time, jumps, bonus durations and cooldowns always use real seconds. You can adjust movement while paused in solo. Your device remembers your choice. In multiplayer the host chooses before sending an invitation. All players see the speed in the lobby and use it for the whole match and any rematch.
 
-* Wear the crown for the most time in two minutes to win. Running or dashing into another player never takes their crown. Race to the loose crown after a jump or an unprotected sweet hit. In Chaos, Royal Vacuum can also pull in a loose crown.
+* Wear the crown for the most time in two minutes to win. Race to the loose crown after a jump or an unprotected sweet hit. In Chaos, Royal Vacuum can also pull in a loose crown.
+* In Classic and Chaos, **Dash** into the wearer to steal the crown. Bumping normally is safe. A successful steal prevents another steal for three seconds, shown on the countdown. Sweets and scheduled crown jumps can still dislodge it. A veg shield breaks to stop one steal, even if the dash continues through the wearer.
 * The crown jumps to a nearby street after 30, 60 and 90 seconds. The gold target appears five seconds before it lands. Tap the target to run there.
 * Tap a road or the mini-map to run to that spot. Change direction with a swipe, the arrow keys or WASD. You choose where to go even when the crown moves.
 * Chocolates follow you and wrapped sweets try to cut you off. An unprotected hit stuns you and knocks the crown loose.
 * Keep steering and tap **Dash** on the right or press Space just before contact. For 1.5 seconds you smash through sweets at 2.25 times your usual speed. Each sweet you hit disappears for four seconds. You keep your shield and any crown you are wearing.
 * Dash is ready five seconds after you start it. A press in the last fifth of a second before the start, recharge or recovery from a stun queues one sprint.
-* Fruit speeds you up for four seconds. Each carrot or broccoli gives a fresh eight-second shield. The thin blue ring drains and turns orange in its final two seconds. A shield blocks one hit from a sweet. The crown still jumps on schedule.
+* Fruit speeds you up for four seconds. Each carrot or broccoli gives a fresh eight-second shield. The thin blue ring drains and turns orange in its final two seconds. A shield absorbs one sweet hit or one attempted crown theft.
 * In Chaos and Sweet Apocalypse, pick up a special power to save it. Tap its picture above **Dash** or press **E** when you want to use it. The oldest pickup goes first. The number shows how many you have, and the smaller picture shows what comes next. Fruit and veg take effect immediately.
 * Open **How to play** before the race or during a solo pause to practise Dash. The practice run does not affect your score.
 

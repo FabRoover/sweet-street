@@ -27,6 +27,63 @@ function advance(game, bot, ticks) {
   }
 }
 
+function closePass(seat, mode='classic', town=fork) {
+  const game = new Chase(town, seeded(19), 2, mode)
+  for (const p of game.pieces) p.rest = DURATION + 10
+  for (const p of game.availablePowers) p.rest = DURATION + 10
+  game.time = 10
+  game.nextHunt = DURATION
+  game.holder = 1 - seat
+  const me = game.girls[seat], wearer = game.girls[1 - seat]
+  Object.assign(me, game.roads.point(0, 1, .5))
+  Object.assign(wearer, game.roads.point(0, 1, .4))
+  return { game, me, wearer }
+}
+
+for (const mode of ['classic', 'chaos']) {
+  test(mode + ' bot can turn and dash into a passing crown wearer on either seat', () => {
+    for (const seat of [0, 1]) {
+      const {game} = closePass(seat, mode)
+      const controls = []
+      const input = game.input.bind(game)
+      game.input = (i, move) => { controls.push(move.type); input(i, move) }
+      advance(game, new Bot(game, seat, () => .05), 28)
+      assert.deepEqual(controls, ['go','dash'])
+      assert.equal(game.holder, seat)
+      assert.ok(game.events.some(e => e.what === 'steal' && e.who === seat))
+    }
+  })
+}
+
+test('bot saves a steal dash against a shield or lock, on cooldown, or when leading and distracted', () => {
+  for (const avoid of ['shield','lock','cooldown','leading']) {
+    const {game, me, wearer} = closePass(1)
+    if (avoid === 'shield') Object.assign(wearer, {shield:3,guard:true})
+    if (avoid === 'lock') game.crownLock = 2
+    if (avoid === 'cooldown') me.cooldown = 1
+    if (avoid === 'leading') me.score = 5
+    advance(game, new Bot(game, 1, () => avoid === 'leading' ? .32 : .05), 28)
+    assert.equal(game.events.some(e => e.what === 'dash'), false, avoid)
+    assert.equal(game.holder, 0)
+  }
+})
+
+test('bot cannot reach through a block and gives priority to the marked landing', () => {
+  const town = {...fork, nodes:[...fork.nodes, {x:60,y:7}, {x:-60,y:7}],
+    edges:[...fork.edges,{a:1,b:4},{a:4,b:5}]}
+  const {game, wearer} = closePass(0, 'classic', town)
+  Object.assign(wearer, game.roads.point(4, 5, .5))
+  const bot = new Bot(game, 0, () => .05)
+  advance(game,bot,13)
+  assert.equal(game.events.some(e => e.what === 'dash'),false)
+  const next = closePass(0)
+  next.game.time = 25
+  next.game.landing = next.game.roads.point(0, 1, .55)
+  advance(next.game,new Bot(next.game,0,()=>.05),13)
+  assert.equal(next.game.events.some(e => e.what === 'dash'),false)
+  assert.ok(next.me.x > 0)
+})
+
 for (const seat of [0, 1]) {
   test('seat ' + seat + ' waits, grabs and races for the marked landing', () => {
     const game = emptyRoads()

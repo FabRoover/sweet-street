@@ -41,7 +41,7 @@ let board:Board|undefined,seat:Seat=0,view:View|undefined,room:Room|undefined,cu
 let solo:SoloRace|undefined
 let state:Mode='home',session=0,modal='',paused=false,turnAt=0
 let notice=0,invite='',toastTimer=0,silent=muted()
-let lastCount='',hideBanner=0
+let lastCount='',hideBanner=0,duelUntil=0
 let engine:Phaser.Scene|undefined
 let abort:AbortController|undefined
 let releaseMap:(()=>void)|undefined
@@ -705,7 +705,8 @@ function begin(f:Frame){
   current=f;notice=0;keys.clear();start=undefined;lastCount='';hideBanner=0;turnAt=0
   set('exit',icons(solo?'pause':'x'))
   btn('exit').ariaLabel=solo?'Pause game':'Leave game'
-  title('banner','');mode('play')
+  title('raceCall','');duelUntil=0;show('banner',false);mode('play')
+  btn('dash').title=game==='apocalypse'?'Dash through sweets (Space)':'Dash through sweets or into a rival to steal the crown (Space)'
   ;(document.activeElement as HTMLElement)?.blur()
   view!.start(f,seat)
   hud(f)
@@ -846,6 +847,8 @@ function event(e:Notice,f:Frame){
     power:extraMessage(e,f,seat,labels),slip:'Banana spin!',splat:extraMessage(e,f,seat,labels),
     heal:'Team heart restored!',wave:'Wave '+f.team?.wave+' of 4!',
     grab:self?'You have it! Run!':who+' has the crown!',
+    steal:self?'You stole the crown!':e.target===seat?who+' stole your crown!':who+' stole the crown!',
+    block:self?'Shield saved your crown!':e.target===seat?'Shield blocked your steal!':who+' blocked a steal!',
     collect:extraMessage(e,f,seat,labels),
     jump:'Crown landed! Race for it!',
     drop:who+' dropped the crown!',hit:'Stunned by a sweet!',save:'Shield blocked a hit!',
@@ -857,12 +860,16 @@ function event(e:Notice,f:Frame){
   // Royal Vacuum can gather several snacks in one tick.
   if(e.snack)return
   const hit=e.what==='hit'||e.what==='drop'
-  const big=['grab','drop','jump','heal','wave'].includes(e.what)
-  if((self||big||e.target===seat||(e.what==='power'&&e.power==='chicken'))&&text){
-    title('banner',text);hideBanner=f.time+(e.what==='jump'?2.25:e.what==='smash'?.95:1.45)
+  const duel=e.what==='steal'||e.what==='block'
+  const big=duel||['grab','drop','jump','heal','wave'].includes(e.what)
+  if((self||big||e.target===seat||(e.what==='power'&&e.power==='chicken'))&&text&&
+      (big||hit||f.time>=duelUntil)){
+    if(duel)duelUntil=f.time+1.8
+    el('banner').dataset.call=e.what
+    title('raceCall',text);hideBanner=f.time+(duel?2.05:e.what==='jump'?2.25:e.what==='smash'?.95:1.45)
     fx(hit?'hit':'pickup',big?1:1.25)
   }
-  const tint=hit?'#ff684b':big?'#ffdf35':seatColors[e.who]
+  const tint=e.what==='block'?'#63edff':hit?'#ff684b':big?'#ffdf35':seatColors[e.who]
   if(e.what!=='smash'&&e.what!=='veg')view?.burst(e.at??f.players[e.who],tint)
 }
 function hud(f:Frame){
@@ -883,11 +890,15 @@ function hud(f:Frame){
   title('count',count)
   if(count&&count!==lastCount)fx('pickup',count==='GO!'?1.55:.84)
   lastCount=count
-  if(f.time>hideBanner)title('banner','')
+  if(f.time>hideBanner)title('raceCall','')
   title('street',me.street)
   for(const e of f.events)event(e,f)
   guide(f,seat,f.time<landing,labels)
-  title('hint',el('banner').textContent?'':hint(f,seat,dashed,labels))
+  const lock=Math.ceil(f.crownLock??0)
+  show('crownLock',lock>0)
+  if(lock)el('crownLock').querySelector('b')!.textContent=lock+'s'
+  show('banner',!!lock||!!el('raceCall').textContent)
+  title('hint',el('banner').hidden?hint(f,seat,dashed,labels):'')
 }
 function turn(m:Move){
   if(state!=='play'||paused||modal)return

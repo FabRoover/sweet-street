@@ -21,6 +21,8 @@ export class Director{
     const classic=!f.mode||f.mode==='classic'
     const giant=f.players[e.who].effects?.giant
     switch(e.what){
+      case 'steal':shot('steal',f.time>115?106:99);break
+      case 'block':shot('block',f.time>115?104:95);break
       case 'smash':
         if(f.time-(this.lastSmash[e.who]??-10)<1.4)shot('double',92)
         else if(giant)shot('stomp',85)

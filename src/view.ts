@@ -487,7 +487,7 @@ export class View{
       }
       const e=g.effects
       const txt=e?.bubble?'Pop in '+Math.ceil(e.bubble):e?.spin?'Whoops!':e?.chicken?'Bawk!':e?.toot?'Pfffft!':e?.giant?'Stomp!':e?.vacuum?'Slurp!':
-        g.stun>0?'Ouch!':g.burst>0?'Smash!':g.boost>0?'Speed '+Math.ceil(g.boost)+'s':this.runnerNames[i]||names[i]
+        g.stun>0?'Ouch!':g.burst>0?(f.team?'Smash!':'Dash!'):g.boost>0?'Speed '+Math.ceil(g.boost)+'s':this.runnerNames[i]||names[i]
       label(a.x,top,txt,Math.min(16,Math.max(12,this.scale*2.2)),edge,colours[i],used,i===this.seat&&!this.replay)
     }
   }

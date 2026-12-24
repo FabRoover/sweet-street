@@ -10,6 +10,7 @@ export const dashDelay = 5
 export const dashDuration = 1.5
 export const dashBuffer = .2
 export const shieldDuration = 8
+export const stealProtection = 3
 export const names = ['Clara','Eloise','Pip','Sunny']
 export type Seat = 0 | 1 | 2 | 3
 export type GameMode='classic'|'chaos'|'apocalypse'
@@ -22,13 +23,13 @@ export type Actor = 'curl'|'bob'|'candy'|'choco'|'carrot'|'apple'|'broccoli'|'be
 export type Piece = Point & {kind:Actor; facing:number; hidden:boolean; enemy?:Enemy; panic?:boolean; charging?:boolean}
 export type Player = Piece & {score:number; boost:number; guard:boolean; shield:number; stun:number; immune:number; burst:number; cooldown:number; street:string; queue:Power[];effects?:Partial<Record<Power|'spin',number>>;smashes?:number}
 export type Notice = {
-  id:number; who:Seat; what:'grab'|'jump'|'drop'|'hit'|'save'|'fruit'|'veg'|'dash'|'smash'|'collect'|'power'|'slip'|'wave'|'heal'|'splat'
+  id:number; who:Seat; what:'grab'|'steal'|'block'|'jump'|'drop'|'hit'|'save'|'fruit'|'veg'|'dash'|'smash'|'collect'|'power'|'slip'|'wave'|'heal'|'splat'
   power?:Power;target?:Seat
   at?:Point; sweet?:'candy'|'choco'; snack?:'apple'|'berry'|'carrot'|'broccoli'
 }
 export type Award = {title:string; reason:string}
 export type Frame = {
-  time:number; holder:number; jump:number; crown:Point; landing?:Point
+  time:number; holder:number; jump:number; crown:Point; landing?:Point; crownLock?:number
   players:Player[]; pieces:Piece[]; events:Notice[]
   awards?:Award[]
   mode?:GameMode; powers?:(Point & {kind:Power;hidden:boolean})[]; peels?:Point[]
