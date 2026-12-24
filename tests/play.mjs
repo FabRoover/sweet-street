@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { Chase } from '../build/server/simulation.js'
 import { example } from '../build/server/maps.js'
 import { distance,Roads } from '../build/shared/roads.js'
-import { COUNTDOWN, DURATION, JUMP, dashDelay, fromScreen, toScreen } from '../build/shared/play.js'
+import { COUNTDOWN, DURATION, JUMP, JUMP_WARNING, dashDelay, fromScreen, toScreen } from '../build/shared/play.js'
 
 const junction = {
   nodes: [{ x: -60, y: 0 }, { x: 60, y: 0 }, { x: 60, y: 70 },
@@ -88,7 +88,7 @@ test('screen and world directions round trip for both players',()=>{
   }
 })
 
-test('countdown freezes actors but accepts steering, then awards only crown time and stops at 60 s', () => {
+test('countdown freezes actors but accepts steering, then awards only crown time and stops at 120 s', () => {
   const game = fixture()
   game.time = -COUNTDOWN
   const start = game.frame()
@@ -97,7 +97,7 @@ test('countdown freezes actors but accepts steering, then awards only crown time
   game.input(0, { type: 'go', ...start.crown })
   game.input(1, { type: 'dash' })
   step(game, COUNTDOWN / dt)
-  near(game.time, 0)
+  assert.equal(game.time, 0)
   assert.deepEqual(game.frame().players, start.players)
   assert.equal(game.holder, -1)
   step(game, 45)
@@ -110,29 +110,87 @@ test('countdown freezes actors but accepts steering, then awards only crown time
   assert.equal(second.score, 0)
   step(game, DURATION / dt)
   const end = game.frame()
-  assert.equal(end.time, 60)
+  assert.equal(end.time, 120)
   near(first.score+second.score, DURATION - 45 * dt + previous)
   game.input(0, { type: 'dash' })
   step(game, 5)
   assert.deepEqual(game.frame(), end)
 })
 
-test('the crown changes sides after 12 scored seconds even if the wearer drops and reclaims it', () => {
+test('the five-second warning pauses on a drop, then transfers after 30 earned seconds', () => {
+  assert.equal(JUMP,30)
+  assert.equal(JUMP_WARNING,5)
   const game=fixture()
   Object.assign(game.girls[0],game.crown)
   step(game)
   assert.equal(game.holder,0)
-  step(game,120)
+  step(game,(JUMP-JUMP_WARNING)/dt-1)
+  assert.equal(game.frame().jump,JUMP_WARNING+dt)
   encounter(game,'candy').rest=DURATION
   assert.equal(game.holder,-1)
-  step(game,55)
+  const dropped=game.frame()
+  assert.equal(dropped.jump,JUMP_WARNING)
+  assert.equal(dropped.players[0].score,25)
+  step(game,20)
+  assert.equal(game.holder,-1)
+  assert.equal(game.jump,dropped.jump)
+  while(game.holder<0&&game.time<dropped.time+2)step(game)
   assert.equal(game.holder,0)
-  assert.ok(game.frame().jump<9)
-  step(game,360)
+  assert.equal(game.frame().jump,JUMP_WARNING)
+  step(game,JUMP_WARNING/dt-1)
+  assert.equal(game.holder,0)
+  assert.equal(game.jump,dt)
+  step(game)
   assert.equal(game.holder,1)
-  near(game.girls[0].score,JUMP)
+  assert.equal(game.girls[0].score,JUMP)
+  assert.equal(game.jump,JUMP)
   assert.equal(game.events.at(-1).what,'jump')
   assert.ok(game.grace>0)
+})
+
+test('a steal or a different runner claiming a loose crown starts a full transfer clock',()=>{
+  for(const drop of [false,true]){
+    const game=fixture()
+    Object.assign(game.girls[0],game.crown)
+    step(game)
+    step(game,(JUMP-JUMP_WARNING)/dt)
+    assert.equal(game.frame().jump,JUMP_WARNING)
+    if(drop)encounter(game,'candy').rest=DURATION
+    Object.assign(game.girls[1],game.crown)
+    while(game.holder!==1&&game.time<26)step(game)
+    assert.equal(game.holder,1)
+    assert.equal(game.jump,JUMP)
+    assert.equal(game.events.at(-1).what,drop?'grab':'steal')
+    assert.equal(game.girls[1].tags,drop?0:1)
+  }
+})
+
+test('three automatic transfers split two minutes equally and there is no jump on the whistle',()=>{
+  const game=fixture()
+  game.holder=game.lastHolder=0
+  for(let cycle=0;cycle<4;cycle++){
+    step(game,(JUMP-JUMP_WARNING)/dt)
+    assert.equal(game.jump,JUMP_WARNING)
+    assert.equal(game.holder,cycle%2)
+    step(game,JUMP_WARNING/dt)
+    assert.equal(game.time,(cycle+1)*30)
+  }
+  assert.equal(game.time,120)
+  assert.deepEqual(game.girls.map(p=>p.score),[60,60])
+  assert.deepEqual(game.events.map(e=>[e.what,e.who]),[['jump',1],['jump',0],['jump',1]])
+  assert.equal(game.holder,1)
+  assert.equal(game.jump,0)
+})
+
+test('a fractional tick crossing a transfer awards time to both wearers',()=>{
+  const game=fixture()
+  game.holder=game.lastHolder=0
+  step(game,JUMP/dt-1)
+  game.step(.01)
+  game.step(.025)
+  assert.equal(game.holder,1)
+  assert.deepEqual(game.girls.map(p=>p.score),[30,.01])
+  assert.equal(game.jump,29.99)
 })
 
 test('simultaneous pickups have a single winner, with protected periods between steals in either direction', () => {
@@ -232,7 +290,12 @@ test('tap routing, screen-relative turns, reversing, dash cooldown and invalid i
   const remaining = p.cooldown
   game.input(0, { type: 'dash' })
   assert.equal(p.cooldown, remaining)
-  step(game, dashDelay / dt)
+  step(game, dashDelay / dt - 11)
+  assert.equal(p.cooldown,dt)
+  game.input(0,{type:'dash'})
+  assert.equal(p.cooldown,dt)
+  step(game)
+  assert.equal(p.cooldown,0)
   game.input(0, { type: 'dash' })
   assert.equal(p.cooldown, dashDelay)
   assert.equal(game.events.filter(e => e.what === 'dash').length, 2)

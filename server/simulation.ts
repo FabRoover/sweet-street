@@ -5,6 +5,9 @@ type Mover=Track & {kind:Actor; facing:number; rest:number; moving:boolean; path
 type Girl=Mover & Player
 const seats:Seat[]=[0,1]
 const origin={x:0,y:0}
+// Keep 25 ms ticks exact at countdown, warning and cooldown boundaries.
+const seconds=(value:number)=>Math.round(value*1e6)/1e6
+const remaining=(value:number,dt:number)=>Math.max(0,seconds(value-dt))
 const mover=(p:Track,kind:Actor):Mover=>({...p,kind,facing:0,rest:0,moving:true,path:[],until:0})
 const girl=(p:Track,kind:Actor):Girl=>({...mover(p,kind),score:0,boost:0,guard:false,stun:0,immune:0,burst:0,cooldown:0,hidden:false,street:'',moving:false,tags:0})
 const swap=(p:Track)=>{const a=p.a;p.a=p.b;p.b=a}
@@ -227,16 +230,24 @@ export class Chase {
     }
   }
   step(dt:number){
-    if(this.time>=DURATION)return
+    if(this.time>=DURATION||!Number.isFinite(dt)||dt<=0)return
+    // If a step straddles a transfer, each wearer earns only their own time.
+    if(this.time>=0&&this.holder>=0&&this.jump>0&&dt>this.jump){
+      const before=this.jump
+      this.step(before)
+      this.step(seconds(dt-before))
+      return
+    }
     const prev=this.time
-    this.time=Math.min(DURATION,this.time+dt)
-    dt=this.time-Math.max(0,prev)
+    this.time=seconds(Math.min(DURATION,this.time+dt))
+    dt=seconds(this.time-Math.max(0,prev))
     if(dt<=0)return
-    this.grace=Math.max(0,this.grace-dt)
+    this.grace=remaining(this.grace,dt)
     if(this.holder>=0){
-      this.girls[this.holder].score+=dt
-      this.jump=Math.max(0,this.jump-dt)
-      if(this.jump<1e-7&&this.time<DURATION){
+      const wearer=this.girls[this.holder]
+      wearer.score=seconds(wearer.score+dt)
+      this.jump=remaining(this.jump,dt)
+      if(this.jump===0&&this.time<DURATION){
         const other=(1-this.holder) as Seat
         this.holder=this.lastHolder=other;this.grace=2.7;this.jump=JUMP
         this.girls[other].immune=Math.max(1.2,this.girls[other].immune)
@@ -245,7 +256,7 @@ export class Chase {
     }
     const gap=distance(...this.girls)
     for(const [i,p] of this.girls.entries()){
-      for(const key of ['boost','burst','stun','immune','cooldown'] as const)p[key]=Math.max(0,p[key]-dt)
+      for(const key of ['boost','burst','stun','immune','cooldown'] as const)p[key]=remaining(p[key],dt)
       let speed=this.speed*(this.holder===i?.93:1.11)
       if(p.burst>0)speed*=2.25
       else if(p.boost>0)speed*=1.43

@@ -30,11 +30,12 @@ Open **Play Sweet Street.cmd** in the Windows game folder. Keep the PC awake. Ch
 
 ## How to race
 
-* Hold the crown for the most time in 60 seconds. Tag the wearer when the gold ring fades to steal it. Each new owner gets a short head start and a few seconds of protection from tags. After 12 seconds of possession the crown jumps to the rival. Reclaiming your own dropped crown keeps that countdown.
+* Wear the crown for the most time in two minutes. Tag the wearer once her gold ring fades to steal it. Run over a dropped crown to pick it up.
+* The crown jumps to the other girl after 30 seconds of possession. A drop pauses the countdown. Taking it from the other runner resets it. Watch the bar under the match timer for the next recipient and a five-second warning.
 * Fruit gives four seconds of speed. A carrot or broccoli protects you from one sweet. A hit stuns you and knocks the crown loose. Chocolates follow and wrapped sweets try to intercept you.
-* Tap a street or the small map at the upper left to run there. Swipe or use the arrow keys or WASD to steer. Tap the crown or the goal under the clock to follow it for four seconds. Steer to take over. You get a little extra speed when running towards a distant rival with the crown.
-* Press **Dash** or Space for a burst every five seconds.
-* Run to the crown to pick it up after a drop. Tap the goal under the timer to follow it.
+* Tap a street or the small map at the upper left to run there. Swipe or use the arrow keys or WASD to steer. Tap **Chase** or press C to follow the crown for four seconds. Steer to take over. You get a little extra speed when running towards a distant rival with the crown.
+* Tap **Dash** or press Space to sprint straight ahead for half a second. The ring refills in five seconds. When the button turns gold, Dash is ready again.
+* Open **How to play** before the race or during a solo pause to practise Dash. The practice run does not affect your score.
 
 ## Run from source
 

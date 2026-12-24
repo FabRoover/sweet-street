@@ -1,6 +1,7 @@
 import type {Point} from './types.js'
-export const DURATION = 60
-export const JUMP = 12
+export const DURATION = 120
+export const JUMP = 30
+export const JUMP_WARNING = 5
 export const COUNTDOWN = 3
 export const ANGLE = Math.PI * 0.145
 export const TILT = Math.atan(.92)

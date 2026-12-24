@@ -5,7 +5,7 @@ import { createServer } from 'node:net'
 import { spawn } from 'node:child_process'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { Client } from '@colyseus/sdk'
-import { COUNTDOWN } from '../build/shared/play.js'
+import { COUNTDOWN, JUMP, dashDelay } from '../build/shared/play.js'
 import { distance } from '../build/shared/roads.js'
 
 const host = '127.0.0.1'
@@ -86,11 +86,15 @@ test('two Colyseus clients share a private map, countdown, movement, reconnect a
   const start = await host.next('start')
   assert.deepEqual(await guest.next('start'), start)
   assert.equal(start.time, -COUNTDOWN)
+  assert.equal(start.jump, JUMP)
+  assert.equal(start.holder, -1)
+  assert.ok(start.players.every(p=>p.score===0&&p.cooldown===0))
   assert.deepEqual(start.players.map(p => p.kind), ['curl', 'bob'])
   guest.room.send('move', { type: 'go', ...start.crown })
   const countdown = await host.next('frame', m => m.time < 0)
   assert.deepEqual(countdown.players, start.players)
   assert.deepEqual(countdown.pieces, start.pieces)
+  assert.equal(countdown.jump, JUMP)
   const moved = await host.next('frame', f => f.time >= .22)
   assert.deepEqual(await guest.next('frame', f => f.time === moved.time), moved)
   assert.ok(distance(moved.players[0], start.players[0]) > 1)
@@ -100,6 +104,10 @@ test('two Colyseus clients share a private map, countdown, movement, reconnect a
   assert.deepEqual(await host.next('frame', f => f.time === dash.time), dash)
   assert.ok(distance(dash.players[1], start.players[1]) > 0)
   assert.equal(dash.players[0].cooldown, 0)
+  assert.ok(dash.players[1].cooldown<=dashDelay)
+  const owned=await host.next('frame',f=>f.holder>=0&&f.jump<JUMP)
+  assert.deepEqual(await guest.next('frame',f=>f.time===owned.time),owned)
+  assert.equal(owned.players[owned.holder].score+owned.jump,JUMP)
 
   // A temporary network loss pauses the clock instead of ending the round.
   const token = guest.room.reconnectionToken

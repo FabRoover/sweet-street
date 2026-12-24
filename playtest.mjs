@@ -13,6 +13,23 @@ async function open(phone){
   return p
 }
 const stage=(p,state,timeout=15000)=>p.locator('body[data-state="'+state+'"]').waitFor({timeout})
+async function freshRound(p){
+  await stage(p,'play')
+  assert.equal(await p.locator('#timer').textContent(),'2:00')
+  assert.deepEqual(await p.locator('#scores .score b').allTextContents(),['0.0s','0.0s'])
+  assert.equal(await p.locator('#transfer').count(),1)
+  assert.equal(await p.locator('#jumpTime').isVisible(),false)
+  assert.equal(await p.locator('#dash span').textContent(),'Dash')
+}
+async function transfer(p){
+  await p.locator('#jumpTime').waitFor({state:'visible',timeout:15000})
+  assert.doesNotMatch(await p.locator('#objective').textContent(),/jump in/i)
+}
+async function recharging(p){
+  await p.waitForFunction(()=>parseFloat(document.querySelector('#dash small')?.textContent)>0,null,{timeout:6000})
+  assert.equal(await p.locator('#dash').isEnabled(),false)
+  assert.equal(await p.locator('#dash span').textContent(),'Dash')
+}
 async function shot(p,name){
   await p.waitForTimeout(350)
   await p.screenshot({path:'output/playwright/'+(process.env.PREFIX||'')+name+'.png'})
@@ -36,35 +53,38 @@ try{
   }
   await stage(b,'waiting');await shot(b,'joined')
   await b.locator('#ready').tap();await a.locator('#ready').click()
-  await Promise.all([stage(a,'play'),stage(b,'play')])
+  await Promise.all([freshRound(a),freshRound(b)])
   console.log('Playing')
+  await a.locator('#objective').click()
   await shot(a,'count');await shot(b,'count-m')
   await a.locator('#dash:enabled').waitFor()
+  await Promise.all([transfer(a),transfer(b)])
   await shot(a,'match');await shot(b,'match-m')
   await a.keyboard.down('ArrowLeft')
   await b.touchscreen.tap(202,315)
-  await a.keyboard.press('Space')
-  await b.locator('#dash').tap()
+  await Promise.all([a.keyboard.press('Space'),b.locator('#dash').tap()])
+  await Promise.all([recharging(a),recharging(b)])
   await a.waitForTimeout(650)
   await a.keyboard.up('ArrowLeft')
   console.log('Dash',await a.locator('#dash').textContent(),await b.locator('#dash').textContent())
   await shot(a,'run');await shot(b,'run-m')
   if(process.env.FULL==='1'){
     const dirs=['ArrowRight','ArrowDown','ArrowLeft','ArrowUp']
-    for(let i=0;i<38&&await a.locator('#play').isVisible();i++){
+    const interval=1880
+    for(let i=0;i<Math.ceil(120000/interval)&&await a.locator('body[data-state=play]').count();i++){
       await a.keyboard.press(dirs[(i*3+1)%4])
       await b.touchscreen.tap(178+Math.round(Math.cos(i)*118),420+Math.round(Math.sin(i)*130))
       if(i%3===0)await a.keyboard.press('Space')
       if(i%3===1&&await b.locator('#dash').isEnabled())await b.locator('#dash').tap({timeout:1000}).catch(()=>{})
-      await a.waitForTimeout(1880)
+      await a.waitForTimeout(interval)
       if(i%10===0)console.log('Remaining',await a.locator('#timer').textContent(),await a.locator('#scores').innerText())
     }
-    await Promise.all([stage(a,'result',45000),stage(b,'result',45000)])
+    await Promise.all([stage(a,'result',75000),stage(b,'result',75000)])
     await shot(a,'end');await shot(b,'end-m')
     for(const id of ['#result0','#result1'])assert.equal(await a.locator(id).textContent(),await b.locator(id).textContent())
     console.log('Result',await a.locator('#result').innerText())
     await a.locator('#again').click();await b.locator('#again').tap()
-    await Promise.all([stage(a,'play'),stage(b,'play')])
+    await Promise.all([freshRound(a),freshRound(b)])
     console.log('Rematch started')
   }
   await b.locator('#exit').tap()
@@ -74,4 +94,3 @@ try{
   assert.deepEqual(errors,[])
   console.log('Pass')
 }finally{await browser.close()}
-

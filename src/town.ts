@@ -1,6 +1,8 @@
 import * as T from 'three'
 import type { Point, Town } from '../shared/types'
-import { Batch, District, Frame } from './town-geometry'
+import { District, Frame } from './town-geometry'
+import { prepareOcclusion } from './occlusion'
+export { updateOcclusion } from './occlusion'
 import { buildings } from './buildings'
 import { tree, shrub } from './town-details'
 
@@ -13,7 +15,7 @@ function polygon(f:Frame, ring:Point[], ink:number, y:number) {
   for(const [i,j,k] of triangles) f.batch.index.push(start+i,start+j,start+k)
 }
 
-function lanes(ground:Frame,covered:Frame,town:Town) {
+function lanes(ground:Frame,town:Town) {
   const joints=new Float32Array(town.nodes.length)
   const paths=town.edges.map(e=>{
     const a=town.nodes[e.a],b=town.nodes[e.b],dx=b.x-a.x,dz=b.y-a.y
@@ -25,23 +27,18 @@ function lanes(ground:Frame,covered:Frame,town:Town) {
   })
   // One rounded join per junction. All carriageways share the same top
   // surface so there are no seams or crossbars on short connecting edges.
-  function layer(f:Frame,color:number,y:number,pad:number){
+  function layer(color:number,y:number,pad:number){
     for(const {a,b,len,width,c,s} of paths){
-      const g=new Frame(f.batch,(a.x+b.x)/2,(a.y+b.y)/2,c,s)
+      const g=new Frame(ground.batch,(a.x+b.x)/2,(a.y+b.y)/2,c,s)
       g.floor(color,0,y,0,len,width+pad)
     }
     for(const [i,p] of town.nodes.entries()){
-      if(joints[i])f.disk(color,p.x,y,p.y,(joints[i]+pad)*.5)
+      if(joints[i])ground.disk(color,p.x,y,p.y,(joints[i]+pad)*.5)
     }
   }
-  for(const f of [ground,covered]){
-    // Match exactly at both ends of a covered segment. Lift each overdraw
-    // layer by the same tiny amount so its depth test skips open ground.
-    const offset=f===ground ? 0 : .073
-    layer(f,0xfff4c8,.105+offset,1.6)
-    layer(f,0xdf773c,.135+offset,.85)
-    layer(f,0xffc14f,.16+offset,0)
-  }
+  layer(0xfff4c8,.105,1.6)
+  layer(0xdf773c,.135,.85)
+  layer(0xffc14f,.16,0)
   return paths
 }
 
@@ -113,22 +110,14 @@ export function makeTownView(town:Town):T.Group {
   // A broad pedestrian area can encompass whole gardens and lawns.
   for (const shape of town.parks) polygon(ground,shape,0x70d98f,.034)
   for (const shape of town.water) polygon(ground,shape,0x5ccbdf,.05)
-  const covered=new Frame(new Batch(),0,0)
-  const paths=lanes(ground,covered,town)
+  const paths=lanes(ground,town)
   parks(world,town,paths)
   buildings(world,town)
-  for(const batch of [ground.batch,covered.batch,world.shade])trim(batch.position,r)
+  for(const batch of [ground.batch,world.shade])trim(batch.position,r)
   const model=world.finish()
   for(const mesh of model.children)if(mesh instanceof T.Mesh&&mesh.userData.building){
     trim(mesh.geometry.attributes.position.array,r)
   }
-  // During a chase only, keep the trace legible under a covered arcade.
-  const material=new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:1,
-    depthFunc:T.GreaterDepth,depthWrite:false,side:T.DoubleSide})
-  material.forceSinglePass=true
-  const arcade=covered.batch.finish(material)
-  arcade.userData.coveredRoute=true
-  arcade.renderOrder=2
-  model.add(arcade)
+  prepareOcclusion(model)
   return model
 }

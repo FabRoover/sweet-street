@@ -116,18 +116,7 @@ function ground(ctx: Brush, town: Town, paths: Lanes, project: Project) {
   ctx.restore()
 }
 
-function throughBuildings(ctx: Brush, town: Town, paths: Lanes, project: Project, silhouettes: Path2D) {
-  // A high roof can obscure a playable arcade and its entrances.
-  ctx.save()
-  ctx.clip(silhouettes)
-  groundPlane(ctx, town, project)
-  paintLanes(ctx, paths)
-  ctx.restore()
-}
-
-
-// Give all outward rings the same winding, so overlapping roofs and walls
-// form a union when clipping. Courtyards keep their opposite winding.
+// Courtyards keep their opposite winding.
 function footprint(rings: Point[][], project: Project, height: number) {
   const path = new Path2D()
   for (const [index, ring] of rings.entries()) {
@@ -236,19 +225,18 @@ function colonnade(ctx: Brush, profile: Building, project: Project, scale: numbe
   polygon(ctx, '#dac2a0', [project(ends[0]), project(ends[1]), project(ends[1], .47), project(ends[0], .47)])
 }
 
-function outlinePath(points: Point[], into = new Path2D()) {
-  // Keep projected faces wound consistently when clipping covered routes.
+function outlinePath(points: Point[], into: Path2D) {
+  // Keep projected faces wound consistently when clipping the glass roof ribs.
   if (area(points) < 0) points.reverse()
   into.moveTo(points[0].x, points[0].y)
   for (let i = 1; i < points.length; i++) into.lineTo(points[i].x, points[i].y)
   into.closePath()
-  return into
 }
 
 // Clip each sloped roof panel to the mapped building perimeter.
 // Roof heights are shared with the 3D renderer. The same cross-sections
 // describe a church gable, a glazed market vault and a curved dome.
-function roofPanels(ctx: Brush, block: Block, project: Project, scale: number, vertical: number, silhouettes?: Path2D) {
+function roofPanels(ctx: Brush, block: Block, project: Project, scale: number, vertical: number) {
   const { profile, rings } = block
   const { axis, form, roof, style } = profile
   const { u0, u1, v0, v1, c, s } = axis
@@ -295,7 +283,6 @@ function roofPanels(ctx: Brush, block: Block, project: Project, scale: number, v
     ctx.fillStyle = shade > 0 ? 'rgba(51,43,72,' + shade * .6 + ')' : 'rgba(255,252,223,' + -shade * .74 + ')'
     ctx.fill()
   }
-  silhouettes?.addPath(hull)
   if (glass && scale > .6) {
     ctx.clip(hull)
     ctx.lineWidth = Math.min(2, Math.max(.5, scale * .26))
@@ -316,7 +303,7 @@ function roofPanels(ctx: Brush, block: Block, project: Project, scale: number, v
   ctx.restore()
 }
 
-function washingtonArch(ctx: Brush, block: Block, project: Project, scale: number, vertical: number, silhouettes?: Path2D) {
+function washingtonArch(ctx: Brush, block: Block, project: Project, scale: number, vertical: number) {
   const { c, s } = block.profile.axis
   const p = (u: number, v: number, z: number) =>
     project({ x: block.x + c * u - s * v, y: block.y + s * u + c * v }, z * vertical)
@@ -328,17 +315,12 @@ function washingtonArch(ctx: Brush, block: Block, project: Project, scale: numbe
     face.push(p(-4.5,d,0))
     return face
   }
-  function draw(colour: string, points: Point[]) {
-    polygon(ctx, colour, points)
-    if (silhouettes) outlinePath(points, silhouettes)
-  }
-  draw('#c4ac95', arch(-depth))
+  polygon(ctx, '#c4ac95', arch(-depth))
   const inner = -Math.sign(end)*4.5
-  draw('#b39a82', [p(inner,-depth,0),p(inner,depth,0),p(inner,depth,9),p(inner,-depth,9)])
-  draw('#d8c4aa', [p(end,-depth,0),p(end,depth,0),p(end,depth,21),p(end,-depth,21)])
-  draw('#fff9eb', [p(-end,-depth,21),p(-end,depth,21),p(end,depth,21),p(end,-depth,21)])
-  const face = arch(depth)
-  draw('#f9edd2', face)
+  polygon(ctx, '#b39a82', [p(inner,-depth,0),p(inner,depth,0),p(inner,depth,9),p(inner,-depth,9)])
+  polygon(ctx, '#d8c4aa', [p(end,-depth,0),p(end,depth,0),p(end,depth,21),p(end,-depth,21)])
+  polygon(ctx, '#fff9eb', [p(-end,-depth,21),p(-end,depth,21),p(end,depth,21),p(end,-depth,21)])
+  polygon(ctx, '#f9edd2', arch(depth))
   ctx.strokeStyle = '#bba795'
   ctx.lineWidth = Math.max(.5, scale * .17)
   ctx.stroke()
@@ -355,7 +337,7 @@ function washingtonArch(ctx: Brush, block: Block, project: Project, scale: numbe
 
 // The observation decks and four splayed iron legs share the proportions
 // and vertical compression of the WebGL tower.
-function eiffel(ctx: Brush, block: Block, project: Project, scale: number, vertical: number, silhouettes?: Path2D) {
+function eiffel(ctx: Brush, block: Block, project: Project, scale: number, vertical: number) {
   const p = (u: number, v: number, z: number) => project({
     x: block.x + .71934 * u - .69466 * v, y: block.y + .69466 * u + .71934 * v,
   }, z * 190 / 330 * vertical)
@@ -365,7 +347,6 @@ function eiffel(ctx: Brush, block: Block, project: Project, scale: number, verti
     const dx = (b.y-a.y) * r / length, dy = (a.x-b.x) * r / length
     const face = [{x:a.x+dx,y:a.y+dy},{x:a.x-dx,y:a.y-dy},{x:b.x-dx,y:b.y-dy},{x:b.x+dx,y:b.y+dy}]
     polygon(ctx, colour, face)
-    if (silhouettes) outlinePath(face, silhouettes)
   }
   const stages = [[0,62.5,15],[57,35,11.2],[116,20,8.2],[276,8,4.8],[330,1.7,1.25]]
   for (let i = 1; i < stages.length; i++) {
@@ -416,7 +397,6 @@ function eiffel(ctx: Brush, block: Block, project: Project, scale: number, verti
         const k = (j+1)%4
         const span = [deck[j],deck[k],inside[k],inside[j]]
         polygon(ctx, '#b68964', span)
-        if (silhouettes) outlinePath(span,silhouettes)
         girder(deck[j],deck[k],2.4,'#67443b')
         girder(inside[j],inside[k],1.1,'#835840')
         girder(deck[j],inside[j],.8,'#edc68d')
@@ -425,11 +405,10 @@ function eiffel(ctx: Brush, block: Block, project: Project, scale: number, verti
   }
 }
 
-function building(ctx: Brush, block: Block, project: Project, scale: number, vertical: number,
-    radius: number, silhouettes?: Path2D) {
-  const { base, rings, profile } = block
-  if (profile.site === 'eiffel') return eiffel(ctx, block, project, scale, vertical, silhouettes)
-  if (profile.site === 'washington') return washingtonArch(ctx, block, project, scale, vertical, silhouettes)
+function building(ctx: Brush, block: Block, project: Project, scale: number, vertical: number, radius: number) {
+  const { rings, profile } = block
+  if (profile.site === 'eiffel') return eiffel(ctx, block, project, scale, vertical)
+  if (profile.site === 'washington') return washingtonArch(ctx, block, project, scale, vertical)
   if (profile.style === 'portico') colonnade(ctx, profile, project, scale, vertical)
   const { eave, roof, form } = profile
   const shaped = form !== 'flat' && rings.length === 1
@@ -460,27 +439,16 @@ function building(ctx: Brush, block: Block, project: Project, scale: number, ver
         ctx.strokeStyle = '#fff2d4'
         ctx.lineWidth = Math.min(2.5, scale * .27)
         ctx.stroke()
-        if (silhouettes) outlinePath(edge, silhouettes)
       }
-    }
-    if (silhouettes) {
-      const [left, right] = a.x < b.x ? [a, b] : [b, a]
-      const h = (eave - base) * rise
-      silhouettes.moveTo(left.x, left.y)
-      silhouettes.lineTo(right.x, right.y)
-      silhouettes.lineTo(right.x, right.y + h)
-      silhouettes.lineTo(left.x, left.y + h)
-      silhouettes.closePath()
     }
   }
 
   const outline = footprint(rings, project, eave * vertical)
-  silhouettes?.addPath(outline)
   ctx.save()
   ctx.fillStyle = paint(roof)
   ctx.fill(outline, 'evenodd')
   if (shaped) {
-    roofPanels(ctx, block, project, scale, vertical, silhouettes)
+    roofPanels(ctx, block, project, scale, vertical)
     ctx.restore()
     return
   }
@@ -547,28 +515,93 @@ function tree(ctx: Brush, p: Tree, at: Point, scale: number) {
 // Rasterise only the visible neighbourhood plus a scrolling margin. A large
 // map or a high-DPI tablet must not allocate a canvas for the entire world.
 type Cache = {
-  canvas: HTMLCanvasElement, anchor: Point, margin: number, zoom: number, w: number, h: number,
-  props: (Block | Tree)[], paths: Lanes, racing: boolean, reveal: boolean
+  canvas: HTMLCanvasElement, floor?: HTMLCanvasElement, anchor: Point, margin: number,
+  zoom: number, w: number, h: number, ratio: number, props: (Block | Tree)[], paths: Lanes
 }
 const layers = new WeakMap<Town, Cache>()
-function landscape(ctx: Brush, town: Town, project: Project, scale: number, racing: boolean, reveal: boolean) {
+function placement(layer: Cache, anchor: Point, scale: number) {
+  const k = scale / layer.zoom
+  return { x: anchor.x - (layer.anchor.x + layer.margin) * k,
+    y: anchor.y - (layer.anchor.y + layer.margin) * k,
+    width: (layer.w + 2 * layer.margin) * k, height: (layer.h + 2 * layer.margin) * k, k }
+}
+
+// Pre-render a smoothstep in metres. For nearby runners, join the two
+// halves on a pixel boundary before rotating the mask. The closest runner
+// determines the fade, even when both openings coincide.
+function makeMask() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 384
+  canvas.height = 192
+  const brush = canvas.getContext('2d')!
+  brush.setTransform(4, 0, 0, 4, 192, 96)
+  const fade = brush.createRadialGradient(0, 0, 10, 0, 0, 24)
+  for (let i = 0; i <= 16; i++) {
+    const t = i / 16
+    fade.addColorStop(t, 'rgba(0,0,0,' + .78 * (1 - t * t * (3 - 2 * t)) + ')')
+  }
+  brush.fillStyle = fade
+  let gap = -1
+  return (d: number) => {
+    if (d !== gap) {
+      gap = d
+      brush.clearRect(-48, -24, 96, 48)
+      for (const side of [-1, 1]) {
+        brush.save()
+        brush.scale(side, 1)
+        brush.translate(d, 0)
+        brush.fillRect(-d, -24, d + 24, 48)
+        brush.restore()
+      }
+    }
+    return canvas
+  }
+}
+
+let mask: ReturnType<typeof makeMask> | undefined
+function fadeScenery(ctx: Brush, a: Point, b: Point, scale: number) {
+  const r = 24 * scale, distance = Math.hypot(a.x - b.x, a.y - b.y)
+  mask ??= makeMask()
+  ctx.save()
+  ctx.globalCompositeOperation = 'destination-out'
+  if (distance >= 2 * r) {
+    const circle = mask(0)
+    for (const p of [a, b]) ctx.drawImage(circle, p.x - 2 * r, p.y - r, 4 * r, 2 * r)
+  } else {
+    ctx.translate((a.x + b.x) / 2, (a.y + b.y) / 2)
+    ctx.rotate(Math.atan2(b.y - a.y, b.x - a.x))
+    ctx.drawImage(mask(distance / (2 * scale)), -2 * r, -r, 4 * r, 2 * r)
+  }
+  ctx.restore()
+}
+
+function landscape(ctx: Brush, town: Town, frame: Frame | undefined, project: Project, scale: number) {
   const ratio = ctx.getTransform().a || 1
   const w = ctx.canvas.width / ratio, h = ctx.canvas.height / ratio
   const anchor = project(zero)
+  const racing = !!frame
   let layer = layers.get(town)
-  if (!layer || layer.reveal !== reveal || layer.racing !== racing || layer.w !== w || layer.h !== h || Math.abs(layer.zoom - scale) > .0001 ||
-      Math.abs(anchor.x - layer.anchor.x) > layer.margin || Math.abs(anchor.y - layer.anchor.y) > layer.margin) {
+  let rect = layer && placement(layer, anchor, scale)
+  // The chase camera eases its zoom each frame. Reuse the cached pixels
+  // until the camera leaves the margin or the resolution needs refreshing.
+  if (!layer || !rect || !!layer.floor !== racing || layer.ratio !== ratio || layer.w !== w || layer.h !== h ||
+      rect.k < .85 || rect.k > 1.15 || rect.x > 0 || rect.y > 0 || rect.x + rect.width < w || rect.y + rect.height < h) {
     const margin = Math.min(320, Math.round(Math.max(w, h) / 3))
     const width = w + 2 * margin, height = h + 2 * margin
-    const density = Math.min(ratio, Math.sqrt(2800000 / (width * height)), 3960 / Math.max(width, height))
+    const density = Math.min(ratio, Math.sqrt((racing ? 2100000 : 2800000) / (width * height)), 3960 / Math.max(width, height))
     const canvas = layer?.canvas || document.createElement('canvas')
-    canvas.width = Math.ceil(width * density)
-    canvas.height = Math.ceil(height * density)
-    const ink = canvas.getContext('2d')!
-    ink.scale(canvas.width / width, canvas.height / height)
-    ink.translate(margin, margin)
+    const floor = racing ? layer?.floor || document.createElement('canvas') : undefined
+    function surface(target: HTMLCanvasElement) {
+      target.width = Math.ceil(width * density)
+      target.height = Math.ceil(height * density)
+      const brush = target.getContext('2d')!
+      brush.scale(target.width / width, target.height / height)
+      brush.translate(margin, margin)
+      return brush
+    }
+    const ink = surface(canvas)
     const paths = layer?.paths || lanes(town)
-    ground(ink, town, paths, project)
+    ground(floor ? surface(floor) : ink, town, paths, project)
     const vertical = racing ? .70 : 1
     const props = layer?.props || [...blocks(town), ...parkTrees(town)]
     // Draw connected sections together, from foundation to attic. A centred
@@ -595,17 +628,22 @@ function landscape(ctx: Brush, town: Town, project: Project, scale: number, raci
       } else oval(ink, '#23654944', at.x + p.radius * scale * .35, at.y, p.radius * scale * 1.18, p.radius * scale * .63)
     }
     ink.restore()
-    const silhouettes = reveal ? new Path2D() : undefined
     for (const { p, at } of visible) {
-      if ('top' in p) building(ink, p, project, scale, vertical, town.radius, silhouettes)
+      if ('top' in p) building(ink, p, project, scale, vertical, town.radius)
       else tree(ink, p, at, scale)
     }
-    if (silhouettes) throughBuildings(ink, town, paths, project, silhouettes)
-    layer = { canvas, anchor, margin, zoom: scale, w, h, props, paths, racing, reveal }
+    layer = { canvas, floor, anchor, margin, zoom: scale, w, h, ratio, props, paths }
+    rect = placement(layer, anchor, scale)
     layers.set(town, layer)
   }
-  ctx.drawImage(layer.canvas, anchor.x - layer.anchor.x - layer.margin, anchor.y - layer.anchor.y - layer.margin,
-    w + 2 * layer.margin, h + 2 * layer.margin)
+  // Compose directly on the cleared overlay to avoid a third backing store.
+  const { x, y, width, height } = rect
+  ctx.drawImage(layer.canvas, x, y, width, height)
+  if (frame && layer.floor) {
+    fadeScenery(ctx, project(frame.players[0]), project(frame.players[1]), scale)
+    ctx.globalCompositeOperation = 'destination-over'
+    ctx.drawImage(layer.floor, x, y, width, height)
+  }
 }
 
 function icon(ctx: Brush, kind: Kind, x: number, y: number, size: number) {
@@ -621,14 +659,14 @@ function icon(ctx: Brush, kind: Kind, x: number, y: number, size: number) {
 }
 
 /** Isometric street view for devices without WebGL. */
-export function drawFlat(ctx: Brush, town: Town, frame: Frame | undefined, project: Project, scale: number, reveal = !!frame): void {
+export function drawFlat(ctx: Brush, town: Town, frame: Frame | undefined, project: Project, scale: number, hideCrown = false): void {
   ctx.save()
-  landscape(ctx, town, project, scale, !!frame, reveal)
+  landscape(ctx, town, frame, project, scale)
   ctx.restore()
-  if (frame) drawRunners(ctx, frame, project, scale)
+  if (frame) drawRunners(ctx, frame, project, scale, hideCrown)
 }
 
-function drawRunners(ctx: Brush, frame: Frame, project: Project, scale: number): void {
+function drawRunners(ctx: Brush, frame: Frame, project: Project, scale: number, hideCrown: boolean): void {
   ctx.save()
   for (const actor of [...frame.pieces, ...frame.players]) {
     if (actor.hidden) continue
@@ -651,7 +689,9 @@ function drawRunners(ctx: Brush, frame: Frame, project: Project, scale: number):
     icon(ctx, actor.kind, 0, 0, size)
     ctx.restore()
   }
-  const at = project(frame.crown, frame.holder >= 0 ? 13 : 3)
-  icon(ctx, 'crown', at.x, at.y, Math.max(19, scale * 6.6))
+  if (!hideCrown) {
+    const at = project(frame.crown, frame.holder >= 0 ? 13 : 3)
+    icon(ctx, 'crown', at.x, at.y, Math.max(19, scale * 6.6))
+  }
   ctx.restore()
 }

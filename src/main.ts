@@ -6,6 +6,7 @@ import {lookup} from '../shared/places'
 import {extractPostcode,lookupPostcode} from '../shared/postcode'
 import {DURATION,names,type Seat,type Frame,type Lobby,type Move,type Notice} from '../shared/play'
 import {View} from './view'
+import {guide,hint} from './guide'
 import {SoloRace} from './solo'
 import coventGarden from '../server/maps-example.json'
 
@@ -31,7 +32,7 @@ let tracking=-1,guideAt=0,launched=false
 let engine:Phaser.Scene|undefined
 let abort:AbortController|undefined
 let keys=new Set<string>()
-const isTouch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0
+let dashed=false,chased=false,landing=-1
 function fx(name:string,rate=1){
   if(!silent&&engine?.cache.audio.exists(name))engine.sound.play(name,{volume:.38,rate})
 }
@@ -53,9 +54,10 @@ function popup(what:string,heading:string,message='',canClose=true){
   for(const id of ['loader','alternatives','places','enter','rules','about','result','cancel','confirm'])show(id,id===what)
   const soloMenu=!!solo&&(what==='result'||what==='resume')
   show('pick',soloMenu);show('quitSolo',soloMenu)
-  show('resume',what==='resume')
+  show('resume',what==='resume');show('pauseGuide',what==='resume')
   show('close',canClose)
   show('veil')
+  document.querySelector<HTMLElement>('.popup')!.scrollTop=0
   if(what==='enter')input('code').focus()
 }
 function error(message:string){
@@ -78,6 +80,7 @@ function leave(){
   select(0);mode('home')
 }
 function dismiss(){
+  if(modal==='rules'&&solo&&state==='play'){pauseSolo();return}
   if(modal==='loader'){session++;abort?.abort()}
   close()
 }
@@ -298,7 +301,7 @@ async function connect(code?:string){
   }
 }
 function begin(f:Frame){
-  tracking=-1;guideAt=0;launched=false
+  dashed=false;chased=false;landing=-1;tracking=-1;guideAt=0;launched=false
   current=f;notice=0;keys.clear();start=undefined;lastCount='';hideBanner=0;turnAt=0
   set('exit',icons(solo?'pause':'x'))
   btn('exit').ariaLabel=solo?'Pause game':'Leave game'
@@ -339,11 +342,19 @@ function event(e:Notice,f:Frame){
   notice=e.id
   const self=e.who===seat
   const who=self?'You':names[e.who]
-  const text={grab:who+' got the crown!',steal:who+' stole it!',jump:'Crown jumped to '+(self?'you':who)+'!',drop:who+' dropped it!',hit:'Sugar stun!',save:'Shield saved you!',fruit:'Speed boost!',veg:'Shield up!',dash:''}[e.what]
+  const text={
+    grab:self?'You have it! Run!':who+' has it! Chase her!',
+    steal:self?'You stole the crown!':who+' stole the crown!',
+    jump:self?'Crown jumped to you!':'Crown jumped to '+who+'!',
+    drop:who+' dropped the crown!',hit:'Stunned by a sweet!',save:'Shield blocked a hit!',
+    fruit:'Fruit! Faster for 4s',veg:'Veg! One free shield',dash:''
+  }[e.what]
+  if(e.what==='jump'){landing=f.time+1.1;view?.crownJump(e.who,f.time)}
+  if(e.what==='dash'&&self)dashed=true
   const hit=e.what==='hit'||e.what==='drop'
   const big=['steal','grab','drop','jump'].includes(e.what)
   if((self||big)&&text){
-    title('banner',text);hideBanner=f.time+1.15
+    title('banner',text);hideBanner=f.time+(e.what==='jump'?2.25:1.45)
     fx(hit?'hit':'pickup',big?1:1.25)
   }
   view?.burst(f.players[e.who],hit?'#ff684b':big?'#ffdf35':e.who?'#0cedef':'#ff63ae')
@@ -359,27 +370,18 @@ function hud(f:Frame){
   }
   const me=f.players[seat]
   if(f.holder===seat)tracking=-1
-  const following=tracking>0&&tracking>f.time
   const left=Math.ceil(DURATION-Math.max(0,f.time))
   el('timer').classList.toggle('final',left<=10)
   title('timer',Math.floor(left/60)+':'+String(left%60).padStart(2,'0'))
-  const role=f.holder<0?'Grab the crown!':f.holder===seat?'Run!':(following?'Chasing ':'Chase ')+names[f.holder]+'!'
-  el('objective').classList.toggle('following',following)
-  title('objective',role+(f.holder<0?'':' · Jump in '+Math.ceil(f.jump)+'s'))
-  btn('objective').disabled=f.holder===seat
   const count=f.time<-.03?String(Math.ceil(-f.time)):f.time<.65?'GO!':''
   title('count',count)
   if(count&&count!==lastCount)fx('pickup',count==='GO!'?1.55:.84)
   lastCount=count
   if(f.time>hideBanner)title('banner','')
   title('street',me.street)
-  title('hint',el('banner').textContent?'':f.time<=1.6?(isTouch?'Tap a street or swipe to turn':'Click or steer with arrows · Space to dash'):
-    f.holder<0?'Tap the goal to chase the crown':'')
-  btn('dash').disabled=me.cooldown>0||f.time<0||me.stun>0
-  const dash=el('dash').querySelector('span')!
-  const label=me.cooldown>0?me.cooldown.toFixed(1)+'s':'Dash'
-  if(dash.textContent!==label)dash.textContent=label
   for(const e of f.events)event(e,f)
+  guide(f,seat,tracking,f.time<landing)
+  title('hint',el('banner').textContent?'':hint(f,seat,dashed,chased))
 }
 function turn(m:Move,guided=false){
   if(state!=='play'||paused||modal)return
@@ -496,7 +498,8 @@ window.addEventListener('keydown',e=>{
     return
   }
   if(state!=='play'||modal)return
-  if(e.code==='Space'){e.preventDefault();if(!e.repeat)turn({type:'dash'})}
+  if(e.code==='Space'){e.preventDefault();if(!e.repeat)btn('dash').click()}
+  if(e.code==='KeyC'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.repeat)btn('objective').click()
   if(/^(Arrow(Up|Down|Left|Right)|Key[WASD])$/.test(e.code)){
     e.preventDefault();if(!e.repeat){keys.add(e.code);steer()}
   }
@@ -505,6 +508,7 @@ window.addEventListener('keyup',e=>{if(keys.delete(e.code))steer()})
 btn('dash').onclick=()=>turn({type:'dash'})
 function followCrown(){
   if(current&&view&&current.holder!==seat){
+    chased=true
     tracking=Math.max(0,current.time)+4
     guideAt=Math.max(0,current.time)+.24
     turn({type:'go',...view.chase(current)},true)
@@ -516,7 +520,20 @@ btn('exit').onclick=()=>{
   keys.clear();popup('confirm','Leave the race?','This ends the round for both players.')
   title('confirm','Leave game');btn('confirm').onclick=leave;show('cancel')
 }
-btn('help').onclick=()=>popup('rules','How to play')
+function rules(){
+  const demo=document.querySelector<HTMLImageElement>('.demoLane img')!
+  demo.src=seat?'./icons/bob-run.png':'./icons/curl-run.png'
+  demo.classList.remove('sprint')
+  title('tryDash','Try Dash')
+  popup('rules','How to play')
+}
+btn('help').onclick=rules
+document.querySelectorAll<HTMLButtonElement>('.guide').forEach(b=>b.onclick=rules)
+btn('tryDash').onclick=()=>{
+  const runner=document.querySelector<HTMLElement>('.demoLane img')!
+  runner.classList.remove('sprint');void runner.offsetWidth
+  runner.classList.add('sprint');title('tryDash','Again!')
+}
 btn('credits').onclick=()=>popup('about','Game credits')
 btn('audio').onclick=()=>{
   silent=!silent;audio()

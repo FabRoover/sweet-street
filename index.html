@@ -73,6 +73,7 @@
     <button class="portrait blue" aria-pressed="false"><img src="./icons/bob.png" alt="">Pip</button>
   </div>
   <p id="opponent" aria-live="polite">The computer plays Pip in solo mode.</p>
+  <div class="brief"><img src="./icons/crown.png" alt=""><span>2 minutes · Most crown time wins</span><button class="text guide">How to play</button></div>
   <button class="action gold" id="solo"><svg><use href="#pad"/></svg>Play solo</button>
   <button class="action ice" id="create"><svg><use href="#users"/></svg>Invite a friend</button>
   <p class="privacy">Invited friends see the map and its exact centre.</p>
@@ -95,7 +96,8 @@
       <div class="portrait pink"><img src="./icons/curl.png" alt="">Poppy<small id="status0"></small></div>
       <div class="portrait blue"><img src="./icons/bob.png" alt="">Pip<small id="status1"></small></div>
     </div>
-    <p>Tag to steal the crown. It jumps to your rival after 12 seconds. Most crown time in 90 seconds wins!</p>
+    <p>Tag to steal the crown. Hold it for 30 seconds and it jumps to your rival. Most crown time in 2 minutes wins!</p>
+    <button class="text guide">How to play</button>
   </div>
   <button id="ready" class="action gold">I’m ready <svg><use href="#check"/></svg></button>
   <button class="text leave">Leave room</button>
@@ -103,15 +105,24 @@
 <section id="play" hidden>
   <div id="scores">
     <div id="p0" class="score pink"><img src="./icons/curl.png" alt=""><div><small>Poppy</small><b>0.0s</b></div></div>
-    <div id="timer">1:00</div>
+    <div id="timer">2:00</div>
     <div id="p1" class="score blue"><img src="./icons/bob.png" alt=""><div><small>Pip</small><b>0.0s</b></div></div>
   </div>
-  <button id="objective" title="Follow the crown for four seconds"></button>
+  <div id="transfer">
+    <img src="./icons/crown.png" alt="">
+    <span id="jumpLabel">Grab the crown!</span><b id="jumpTime" hidden></b>
+    <div id="jumpTrack" hidden><i></i></div>
+  </div>
+  <button id="objective" class="power ice" title="Chase the crown for four seconds (C)">
+    <svg><use href="#targetIcon"/></svg><span>Chase</span><small>4s</small>
+  </button>
   <div id="street"></div>
   <div id="count"></div>
   <div id="banner" aria-live="polite"></div>
   <div id="hint"></div>
-  <button id="dash" class="gold" aria-label="Dash"><svg><use href="#bolt"/></svg><span>Dash</span></button>
+  <button id="dash" class="power gold" aria-label="Dash" title="Sprint forward for half a second (Space). Ready again in five seconds.">
+    <svg><use href="#bolt"/></svg><span>Dash</span><small>Space</small>
+  </button>
 </section>
 <div id="veil" hidden>
 <section class="card popup" role="dialog" aria-modal="true" aria-labelledby="heading">
@@ -135,19 +146,24 @@
   </form>
   <div id="places" hidden></div>
   <section id="rules" hidden>
-    <p><svg><use href="#pad"/></svg>Pick Poppy or Pip. Play solo against the computer or invite a friend on a second device.</p>
-    <p><img src="./icons/crown.png" alt="">Most crown time in one minute wins. Tag the wearer when the gold ring fades. After 12 seconds the crown jumps to the other girl.</p>
-    <p><svg><use href="#bolt"/></svg>Tap Dash or press Space for a burst of speed every five seconds. A blue sign with a red bar marks the way into a dead end.</p>
-    <p><img src="./icons/choco.png" alt="">Angry sweets stun you and knock the crown loose.</p>
-    <p><img src="./icons/apple.png" alt="">Catch fruit for four seconds of speed.</p>
-    <p><img src="./icons/broccoli.png" alt="">Eat a vegetable to block one sweet.</p>
-    <p><svg><use href="#mapIcon"/></svg>Follow the golden streets. Tap, swipe or use the arrows or WASD. Tap the goal below the clock to chase for four seconds. Steer to take over.</p>
+    <p class="winRule"><img src="./icons/crown.png" alt=""><span>Wear the crown for the most time in 2 minutes to win.</span></p>
+    <p><svg><use href="#pad"/></svg><span><strong>Run</strong> on golden streets. Tap a road or the mini-map. Steer with swipes, arrows or WASD.</span></p>
+    <p><svg><use href="#targetIcon"/></svg><span><strong>Chase</strong> or C follows the crown for 4 seconds. Steer to take over. Tag the wearer when her gold ring fades.</span></p>
+    <p><svg><use href="#bolt"/></svg><span>Tap <strong>Dash</strong> or press Space to sprint ahead for half a second. It turns gold again in 5 seconds.</span></p>
+    <div class="demoLane"><img src="./icons/curl-run.png" alt=""><button id="tryDash" class="action gold">Try Dash</button></div>
+    <p><img src="./icons/crown.png" alt=""><span>The <strong>crown jumps</strong> to the other girl after 30 seconds. A drop pauses the clock. Watch for the 5-second warning!</span></p>
+    <p><img src="./icons/candy.png" alt=""><span><strong>Dodge sweets!</strong> They stun you. If you drop the crown, run back to get it.</span></p>
+    <div class="snacks">
+      <div><img src="./icons/apple.png" alt="Fruit"><span>Speed for 4s</span></div>
+      <div><img src="./icons/broccoli.png" alt="Veg"><span>Block one hit</span></div>
+    </div>
+    <p class="noExit"><i></i>Blue signs mark dead ends.</p>
     <button class="action gold dismiss">Got it!</button>
   </section>
   <section id="about" hidden>
     <p>Searches go to <a href="https://photon.komoot.io/" target="_blank">Photon</a>. The game server loads map tiles from OpenFreeMap. The invitation contains a room code. Both players receive the exact map centre.</p>
     <p>Street shapes and names can reveal the area to your friend. Use a public landmark if you prefer.</p>
-    <p>Streets, building outlines and landmarks use OpenStreetMap data. Road widths, heights and architectural details are approximate. Buildings lower during a race so you can see the runners.</p>
+    <p>Streets, building outlines and landmarks use OpenStreetMap data. Road widths, heights and architectural details are approximate. Scenery fades near the runners so you can see their next turn.</p>
     <p>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap contributors</a> · <a href="https://openmaptiles.org/" target="_blank">OpenMapTiles</a> · <a href="https://openfreemap.org/" target="_blank">OpenFreeMap</a></p>
     <p>Optional UK postcode lookup via <a href="https://postcodes.io/docs/licences/" target="_blank">Postcodes.io</a>. Contains Ordnance Survey, National Statistics and NRS data © Crown copyright and database right 2025 and Royal Mail data © Royal Mail copyright and database right 2025.</p>
     <p>Sound effects from <a href="https://elevenlabs.io/sound-effects" target="_blank">ElevenLabs</a> · <a href="./notices.txt" target="_blank">Software &amp; fonts</a></p>
@@ -160,6 +176,7 @@
     <button class="text leave" id="leaveRoom">Leave room</button>
   </section>
   <button class="action gold dismiss" id="resume" hidden>Keep playing</button>
+  <button class="text guide" id="pauseGuide" hidden>How to play</button>
   <button class="action ice" id="pick" hidden>Change runner</button>
   <button class="text leave" id="quitSolo" hidden>Leave game</button>
   <button class="action ice" id="confirm" hidden>Okay</button>

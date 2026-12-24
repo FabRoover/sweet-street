@@ -1,9 +1,10 @@
 import * as T from 'three'
-import { makeTownView } from './town'
+import { makeTownView, updateOcclusion } from './town'
+import { Motion } from './motion'
 import { makeFigure,type Kind } from './figures'
 import { drawFlat } from './flat'
 import { position } from '../shared/mercator'
-import { Atlas,showSigns } from './atlas'
+import { Atlas } from './atlas'
 import { Roads,distance } from '../shared/roads'
 import { ANGLE,TILT,toScreen,fromScreen,names,type Frame,type Seat,type Piece } from '../shared/play'
 import type { Town,Point } from '../shared/types'
@@ -46,6 +47,7 @@ export class View{
   private town?:Town
   private model?:T.Group
   private roads?:Roads
+  private motion=new Motion()
   private units:Token[]=[]
   private tokens:T.Group=new T.Group()
   private preview=true
@@ -128,7 +130,9 @@ export class View{
     this.pan((x-this.cx)*(this.zoom/z-1),(y-this.cy)*(this.zoom/z-1))
     this.zoom=z
   }
+  crownJump(to:number,time:number){this.motion.jump(to,time)}
   start(frame:Frame,seat:Seat){
+    this.motion=new Motion()
     this.exploring=false
     this.preview=false;this.dirty=true;this.seat=seat
     this.route=[];this.destination=undefined;this.particles=[];this.touched=false;this.pointer={x:0,y:0}
@@ -179,7 +183,7 @@ export class View{
       this.mapSize=Math.min(158,Math.max(74,Math.min(w,h)*.212))
       const left=12,half=this.mapSize/2
       let top=12
-      for(const id of ["scores","audio","objective"]){
+      for(const id of ["scores","audio","transfer"]){
         const rect=document.getElementById(id)!.getBoundingClientRect()
         if(rect.left<left+this.mapSize+10)top=Math.max(top,rect.bottom+12)
       }
@@ -188,12 +192,10 @@ export class View{
     }
     this.model?.traverse(o=>{
       if(o.userData.building)o.scale.y=this.preview?1:.70
-      if(o.userData.coveredRoute)o.visible=this.revealRoads()
     })
     this.frameCamera()
     this.dirty=false
   }
-  private revealRoads(){return !this.preview||this.exploring&&!this.editingPin&&showSigns(this.scale)}
   private frameCamera(){
     const c=this.camera
     c.left=-this.cx/this.scale;c.right=(this.w-this.cx)/this.scale
@@ -286,6 +288,17 @@ export class View{
     const c=local(f.crown)
     if(img.naturalWidth)ctx.drawImage(img,c.x-9,c.y-17,18,18)
   }
+  // A distant snack on an obscured street should not look like a rooftop
+  // pickup. The mini-map still tracks sweets, even when behind buildings.
+  private visibleFrame(f:Frame){
+    const near=f.players.map(g=>this.screen(g))
+    const pieces=f.pieces.map(piece=>{
+      if(piece.hidden||!this.atlas!.covered(piece))return piece
+      const at=this.screen(piece)
+      return near.some(p=>distance(p,at)<22*this.scale)?piece:{...piece,hidden:true}
+    })
+    return {...f,pieces}
+  }
   private waypoints(f:Frame,dt:number){
     const p=f.players[this.seat]
     if(this.destination){
@@ -318,7 +331,7 @@ export class View{
         const pos=this.screen(g,5.5)
         circle(pos.x,pos.y,6.75*this.scale,g.guard?'#83faff26':'#ffffff40',g.guard?'#adffff':'white',2.5)
       }
-      const txt=g.stun>0?'Ouch!':g.guard?'Shield':g.boost>0?'Speed!':i===this.seat?'YOU':names[i]
+      const txt=g.stun>0?'Ouch!':g.burst>0?'Dash!':g.guard?'Shield':g.boost>0?'Speed '+Math.ceil(g.boost)+'s':i===this.seat?'YOU':names[i]
       if(i===this.seat||distance(...f.players)>15)
         label(a.x,a.y-9+Math.sin(t*3)*1.5,txt,Math.min(16,Math.max(12,this.scale*2.2)),i===1?edge:'white',i===1?ice:'#d9155d')
     }
@@ -345,8 +358,10 @@ export class View{
   render(t:number,ms:number,f?:Frame){
     if(!this.town||(!this.dirty&&this.preview))return
     if(this.dirty||this.w!==innerWidth||this.h!==innerHeight)this.resize()
-    const dt=ms/1000
+    const dt=ms/1000,flight=!!f&&!this.preview&&this.motion.flying(f)
+    const actual=f
     if(f&&!this.preview){
+      f=this.visibleFrame(f)
       const g=f.players[this.seat],k=ease(ms,110)
       // Leave space between the runners for reading the next turn. Limit
       // the lead so the local player always has room to reverse direction.
@@ -368,6 +383,7 @@ export class View{
         const x=v?.x??f.crown.x,z=v?.z??f.crown.y
         c.group.position.set(x,(carried?13.2*this.actorScale()+(v!.y-.45):2.6)+Math.sin(t*4)*.6,z)
         c.group.scale.setScalar((carried?6.7:9.3)*this.actorScale());c.animate(t,false)
+        c.group.visible=!flight
         c.shadow.visible=!carried;c.shadow.position.set(x,.39,z)
       }
     }
@@ -377,6 +393,7 @@ export class View{
     cam.lookAt(this.target.x,0,z)
     ctx.clearRect(0,0,this.w,this.h)
     if(this.renderer){
+      if(this.model)updateOcclusion(this.model,this.preview||!f?[]:f.players,this.scale)
       this.renderer.render(this.scene,cam)
       if(!this.preview){
         // Give moving figures a separate depth pass. A facade can border a
@@ -386,7 +403,7 @@ export class View{
         this.renderer.render(this.cast,cam)
         this.renderer.autoClear=true
       }
-    }else drawFlat(ctx,this.town,this.preview?undefined:f,this.screen,this.scale,this.revealRoads())
+    }else drawFlat(ctx,this.town,this.preview?undefined:f,this.screen,this.scale,flight)
     if(this.preview){
       this.atlas!.annotate(ctx,this.screen,this.scale,this.cx*2,this.cy*2,this.exploring?'model':'preview',[],
         this.editingPin?{x:this.cx,y:this.cy}:undefined)
@@ -397,11 +414,14 @@ export class View{
       const a=this.screen(p,5)
       return {x:a.x,y:a.y,w:5*this.scale,h:8*this.scale}
     })
+    this.motion.trails(ctx,this.screen,f,this.scale,colours)
     this.waypoints(f,dt)
     occupied.push({x:this.mx,y:this.my,w:this.mapSize/2,h:this.mapSize/2})
+    occupied.push({x:this.w*.5,y:80,w:Math.min(this.w*.34,196),h:this.h<480?18:66})
     this.atlas!.annotate(ctx,this.screen,this.scale,this.w,this.h,'race',occupied)
-    this.minimap(f)
+    this.minimap(actual!)
     this.heads(f,t)
+    if(flight)this.motion.crown(ctx,this.screen,f,img,this.actorScale(),this.w,this.h)
     for(const p of this.particles){
       p.life-=dt;p.x+=p.dx*dt;p.y+=p.dy*dt;p.dy+=275*dt
       if(p.life>0)circle(p.x,p.y,Math.min(4,p.life*13),p.ink)

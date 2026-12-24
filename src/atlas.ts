@@ -2,10 +2,11 @@ import type {Town,Point} from '../shared/types'
 import {deadEnds, type DeadEnd} from '../shared/dead-ends'
 import {architecture,landmarkHeight} from './architecture'
 import {distance} from '../shared/roads'
+import {sightlines} from './sightlines'
 
 type Pen=CanvasRenderingContext2D
 type Project=(p:Point,h?:number)=>Point
-export function showSigns(scale:number){return scale>=3.25}
+function showSigns(scale:number){return scale>=3.25}
 type Box={x:number;y:number;w:number;h:number}
 type Candidate={name:string;a:Point;b:Point;weight:number;width:number;length:number}
 const ink='#35284f'
@@ -16,6 +17,12 @@ export class Atlas {
   private candidates:Candidate[]=[]
   private signs:DeadEnd[]
   private places
+  private backdrop?:ReturnType<typeof sightlines>
+  private course?:ReturnType<typeof sightlines>
+  covered(p:Point,race=true){
+    const mask=race?(this.course??=sightlines(this.town,true)):(this.backdrop??=sightlines(this.town,false))
+    return mask(p)
+  }
   constructor(private town:Town){
     this.signs=deadEnds(town)
     this.places=(town.landmarks||[]).map((p,i)=>({p,alt:landmarkHeight(town,p),
@@ -37,6 +44,7 @@ export class Atlas {
     const size=race?Math.max(19,Math.min(29,scale*5)):Math.min(23,scale*5)
     const firstSign=occupied.length
     for(const {from,point:p,direction:d,width} of this.signs){
+      if(!race&&this.covered(p,false))continue
       const a=project(p)
       const verge=Math.max(2.8,Math.min(5.1,(width+2.25)*.5))
       const side=project({x:p.x+d.y*verge,y:p.y-d.x*verge})
@@ -130,6 +138,7 @@ export class Atlas {
     for(const c of this.candidates){
       if(used.has(c.name)||c.length<4)continue
       const a=project(c.a),b=project(c.b)
+      if(this.covered({x:(c.a.x+c.b.x)/2,y:(c.a.y+c.b.y)/2},race))continue
       const x=(a.x+b.x)/2,y=(a.y+b.y)/2
       if(x<0||x>w||y<top||y>h-bottom)continue
       const width=ctx.measureText(c.name).width

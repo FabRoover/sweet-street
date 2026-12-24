@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { Bot } from '../build/shared/bot.js'
 import { Chase } from '../build/server/simulation.js'
 import { example } from '../build/server/maps.js'
-import { DURATION, COUNTDOWN } from '../build/shared/play.js'
+import { DURATION, COUNTDOWN, JUMP } from '../build/shared/play.js'
 import { distance } from '../build/shared/roads.js'
 
 const dt = .025
@@ -42,8 +42,9 @@ for (const seat of [0, 1]) {
     advance(game, bot, 2 / dt)
     assert.ok(distance(me, rival) > gap)
     assert.ok(me.cooldown > 0)
-    advance(game, bot, 22 / dt)
+    advance(game, bot, (JUMP - 2) / dt)
     assert.ok(game.events.some(e => e.what === 'jump' && e.who === 1 - seat))
+    advance(game, bot, 12 / dt)
     assert.ok(game.events.some(e => e.what === 'steal' && e.who === seat))
     assert.equal(rival.moving, false)
   })

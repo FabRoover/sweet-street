@@ -145,13 +145,18 @@ export class District {
     const solid = new T.MeshBasicMaterial({vertexColors:true, side:T.DoubleSide})
     const soft = new T.MeshBasicMaterial({vertexColors:true, side:T.DoubleSide, transparent:true, depthWrite:false})
     soft.forceSinglePass = true
-    group.add(this.ground.batch.finish(solid))
-    for (const b of this.batches.values()) group.add(b.finish(solid))
-    for (const b of this.buildings.values()) {
+    const ground = this.ground.batch.finish(solid)
+    // Draw the street surface before any building masks.
+    ground.renderOrder = -1
+    group.add(ground)
+    const addBlock = (b: Batch,building: boolean) => {
       const mesh = b.finish(solid)
-      mesh.userData.building = true
+      mesh.userData.occluder = true
+      mesh.userData.building = building
       group.add(mesh)
     }
+    for (const b of this.batches.values()) addBlock(b,false)
+    for (const b of this.buildings.values()) addBlock(b,true)
     if (this.shade.index.length) group.add(this.shade.finish(soft))
     return group
   }
