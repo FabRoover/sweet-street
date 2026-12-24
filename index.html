@@ -98,7 +98,7 @@
   <button id="help" class="round" aria-label="How to play">?</button>
   <button id="exit" class="round" aria-label="Leave game" hidden><svg><use href="#x"/></svg></button>
 </div>
-<button class="round" id="paceButton" aria-label="Game speed" title="Game speed"><svg><use href="#speedIcon"/></svg><span>Game speed</span><b id="paceBadge">1×</b></button>
+<button class="round" id="paceButton" aria-label="Game speed" title="Game speed"><svg><use href="#speedIcon"/></svg><span>Game speed</span><b id="paceBadge">0.8×</b></button>
 <div id="badge"><svg><use href="#users"/></svg>1–4 players</div>
 <button id="credits" class="mini">Search &amp; credits</button>
 <div id="attribution" hidden><span class="imagery"><span id="sourceCredit" hidden></span><a id="imageCredit" target="_blank" rel="noreferrer" href="./imagery.html">Map sources</a></span><a href="https://openfreemap.org/" target="_blank">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap contributors</a></div>
@@ -196,11 +196,12 @@
   </form>
   <div id="places" hidden></div>
   <section id="pacePanel" hidden>
-    <label for="speed"><svg><use href="#speedIcon"/></svg> Game speed <output id="paceValue" for="speed">1×</output></label>
-    <input type="range" id="speed" min="0.5" max="1.5" step="0.1" value="1" aria-label="Game speed">
+    <label for="speed"><svg><use href="#speedIcon"/></svg> Movement speed <output id="paceValue" for="speed">0.8×</output></label>
+    <input type="range" id="speed" min="0.5" max="1.5" step="0.1" value="0.8" aria-label="Movement speed" aria-describedby="paceInfo">
     <div id="speedStops">
       <button data-pace="0.5">Slow</button>
-      <button data-pace="1">Normal</button>
+      <button data-pace="0.8">Default</button>
+      <button data-pace="1">1×</button>
       <button data-pace="1.5">Fast</button>
     </div>
     <p id="paceInfo"></p>
@@ -218,7 +219,7 @@
       <b aria-hidden="true">POW!</b>
       <button id="tryDash" class="action gold">Try Dash</button>
     </div>
-    <p><img src="./icons/crown.png" alt=""><span>The <strong>crown jumps</strong> to the next runner after 30 seconds. A drop pauses the clock. Watch for the 5-second warning!</span></p>
+    <p><img src="./icons/crown.png" alt=""><span>The <strong>crown jumps</strong> to the next runner after 30 seconds. A drop pauses the jump countdown. Watch for the 5-second warning!</span></p>
     <p><img src="./icons/candy.png" alt=""><span>A <strong>sweet</strong> can stun you and knock the crown loose. Run over it to get it back.</span></p>
     <div class="snacks">
       <div><img src="./icons/apple.png" alt=""><span><strong>Fruit</strong>Run faster for 4s</span></div>
@@ -242,8 +243,17 @@
     <button class="action ice dismiss">Back</button>
   </section>
   <section id="result" hidden>
-    <div class="pair" id="resultCards"><div class="portrait pink" id="resultCard0"><img alt=""><span></span><b id="result0"></b></div><div class="portrait blue" id="resultCard1"><img alt=""><span></span><b id="result1"></b></div><div class="portrait purple" id="resultCard2"><img alt=""><span></span><b id="result2"></b></div><div class="portrait orange" id="resultCard3"><img alt=""><span></span><b id="result3"></b></div></div>
-    <div id="stats"></div>
+    <template id="awardCard">
+      <li>
+        <img class="awardFace" alt="">
+        <div class="awardRunner"><span></span><em></em></div>
+        <div class="awardScore"><img src="./icons/crown.png" alt="Crown time"><b></b></div>
+        <strong class="awardTitle"></strong>
+        <small class="awardReason"></small>
+      </li>
+    </template>
+    <ol id="resultCards" aria-label="Race titles and crown times"></ol>
+    <div id="postRace">
     <form id="sendScore">
       <div class="scoreLabel"><label for="playerName">Your leaderboard name</label><button type="button" id="suggestName">Suggest</button></div>
       <div><input id="playerName" maxlength="14" placeholder="Nickname" autocomplete="off" required><button class="action ice" type="submit">Post score</button></div>
@@ -252,6 +262,7 @@
     <button class="text" id="seeRanks"><svg><use href="#cup"/></svg> Global leaderboard</button>
     <button class="action gold" id="again">Race again</button>
     <button class="text leave" id="leaveRoom">Leave room</button>
+    </div>
   </section>
   <button class="action gold dismiss" id="resume" hidden>Keep playing</button>
   <button class="text guide" id="pauseGuide" hidden>How to play</button>

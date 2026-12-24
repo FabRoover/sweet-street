@@ -1,4 +1,6 @@
 import { Roads, distance, type Track } from '../shared/roads.js'
+import { pace } from '../shared/pace.js'
+import { Highlights, raceAwards } from '../shared/awards.js'
 import { COUNTDOWN, DURATION, JUMP, dashBuffer, dashDelay, dashDuration, shieldDuration, nextHolder, playerCount,
   freezeDuration, magnetDuration, toScreen, type Seat, type Frame, type Notice, type Actor,
   type Move, type Player, type Bonus } from '../shared/play.js'
@@ -160,16 +162,26 @@ export class Chase {
   tie:Seat
   nextHunt=0
   private seats:Seat[]
+  private highlights:Highlights[]
+  private awards?:Frame['awards']
   private dashAt:number[]
   events:Notice[]=[]
   counter=0
-  speed:number
+  private readonly baseSpeed:number
+  private rate=1
+  // Both movement and the bot's travel estimates use metres per real second.
+  get speed(){return this.baseSpeed*this.rate}
+  setSpeed(value:unknown){
+    this.rate=pace(value)
+    return this.rate
+  }
   constructor(town:Town,public rand=Math.random,count=2) {
     count=playerCount(count)
     this.seats=Array.from({length:count},(_,i)=>i as Seat)
+    this.highlights=this.seats.map(()=>new Highlights())
     this.dashAt=Array(count).fill(Infinity)
     this.roads=new Roads(town)
-    this.speed=17*Math.min(1.8,Math.max(.9,town.radius/225))
+    this.baseSpeed=17*Math.min(1.8,Math.max(.9,town.radius/225))
     this.tie=this.seats[Math.floor(this.rand()*count)]
     const {crown,starts}=startingLine(this.roads,count)
     this.crown=crown
@@ -237,7 +249,7 @@ export class Chase {
   }
   private spawn(i:number){
     const focus=this.girls[i%this.girls.length], enemy=i<4
-    const desired=(enemy?3.7+i*.66:1.8+(i%6)*1.05)*this.speed
+    const desired=(enemy?3.7+i*.66:1.8+(i%6)*1.05)*this.baseSpeed
     const {nodes,edges}=this.roads.town
     const field=this.roads.distances(focus)
     const bonuses=this.bonuses.filter(o=>o.rest<=0)
@@ -258,7 +270,9 @@ export class Chase {
     return selected
   }
   private notice(who:Seat,what:Notice['what'],impact?:Pick<Notice,'at'|'sweet'|'snack'>){
-    this.events.push({id:++this.counter,who,what,...impact})
+    const event={id:++this.counter,who,what,...impact}
+    this.highlights[who].note(event,this.time)
+    this.events.push(event)
     // Two magnets or dashes can collect many pieces between broadcasts.
     if(this.events.length>24)this.events.shift()
   }
@@ -334,14 +348,19 @@ export class Chase {
     }
     this.nextHunt=this.time+.48
   }
-  private move(p:Mover,amount:number,player=false){
+  private move(p:Mover,amount:number,player?:Highlights){
     if(!p.moving)return
     const {nodes,exits}=this.roads
     for(let n=0;n<12&&amount>0;n++){
       const a=nodes[p.a],b=nodes[p.b],left=distance(p,b)
+      if(player)player.metres+=Math.min(amount,left)
       p.facing=Math.atan2(b.x-a.x,b.y-a.y)
       if(left>amount){p.x+=(b.x-p.x)*amount/left;p.y+=(b.y-p.y)*amount/left;break}
       p.x=b.x;p.y=b.y;amount-=left
+      if(player){
+        if(exits[p.b].length===1)player.deadEnds++
+        if(exits[p.b].length>2)player.junctions.add(p.b)
+      }
       let next=p.path.shift()
       if(next===undefined){
         if(player){
@@ -378,6 +397,7 @@ export class Chase {
     const p=this.girls[i],snack=o.kind
     if(snack!=='apple'&&snack!=='berry'&&snack!=='carrot'&&snack!=='broccoli')return
     const fruit=snack==='apple'||snack==='berry'
+    this.highlights[i].food[snack]++
     if(fruit)p.boost=4
     else {p.guard=true;p.shield=shieldDuration}
     this.notice(i,fruit?'fruit':'veg',p.magnet>0?{at:pos(o),snack}:undefined)
@@ -437,7 +457,7 @@ export class Chase {
       // Give a new wearer a brief head start when the runners are close.
       if(p===wearer&&close.some(q=>q.moving))speed*=1.33
       else if(wearer?.moving&&close.includes(p))speed*=.64
-      if(moving>0)this.move(p,moving*speed,true)
+      if(moving>0)this.move(p,moving*speed,this.highlights[i])
     }
     this.collectBonuses(dt)
     if(!this.freeze&&this.time>=this.nextHunt)this.hunt()
@@ -480,7 +500,10 @@ export class Chase {
     }
   }
   frame():Frame{
+    // Reuse the same honours for every seat and any reconnects.
+    if(this.time>=DURATION)this.awards??=raceAwards(this.highlights,this.girls)
     return {time:this.time,holder:this.holder,grace:this.grace,graceTotal:this.graceTotal,jump:this.jump,
+      ...(this.awards?{awards:this.awards}:{}),
       crown:pos(this.holder<0?this.crown:this.girls[this.holder]),
       players:this.girls.map(detail),
       pieces:this.pieces.map(token),freeze:this.freeze,

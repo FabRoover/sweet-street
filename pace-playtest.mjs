@@ -25,7 +25,12 @@ async function choose(page,speed){
 const shot=(p,s)=>p.screenshot({path:'output/playwright/pace-'+s+'.png'})
 try{
   const a=await open(390,844)
+  assert.equal(await a.locator('#paceBadge').innerText(),'0.8×')
   await a.tap('#paceButton')
+  await choose(a,1.5)
+  await a.tap('[data-pace="0.8"]')
+  assert.equal(await a.locator('#speed').inputValue(),'0.8')
+  assert.match(await a.locator('#paceInfo').innerText(),/always last 2 minutes/)
   await choose(a,.7)
   await shot(a,'slider')
   await a.tap('#speedDone')

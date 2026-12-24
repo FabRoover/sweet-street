@@ -4,7 +4,7 @@ Play solo or race up to three friends
 Double-click Play Sweet Street.cmd on the Windows PC. This copy uses the Node.js installation already on the PC. Keep the PC awake during play.
 
 1. Enter a place, street address, postcode or coordinates. Including a town and country helps. You can also choose Drop a pin, tap a place on the world map and zoom into a street. Slide the map under the pin and tap Play here. Try Covent Garden for a ready-made map without an internet connection.
-2. Choose Game speed on the home screen or use the speedometer when you pick Clara or Eloise. The slider adjusts the game clock and movement together from 0.5× to 1.5×. Pause to adjust it in solo. The host chooses the speed for everyone. Select Play solo or choose 2, 3 or 4 players including yourself. Invite friends using the same QR code, link or room code on your home network. Each player presses I'm ready. In Game speed, Race music toggles the soundtrack separately from the speaker button.
+2. Choose Game speed on the home screen or use the speedometer when you pick Clara or Eloise. The slider adjusts movement from 0.5× to 1.5× and starts at 0.8×. Every race lasts two minutes and all timers use real seconds. Pause to adjust movement in solo. The host chooses the speed for everyone. Select Play solo or choose 2, 3 or 4 players including yourself. Invite friends using the same QR code, link or room code on your home network. Each player presses I'm ready. In Game speed, Race music toggles the soundtrack separately from the speaker button.
 
 3. Follow the golden streets. Tap a street or the little map to run there. Swipe, use the arrow keys or use WASD to steer. Keep steering with your left thumb and tap Dash on the right or press Space just before a sweet hits you. For 1.5 seconds, you can smash through sweets without losing your shield or dropping the crown. Each smashed sweet stays away for four seconds. Dash recharges in five seconds. Blue no-through-road signs mark the entrances to dead ends. Use How to play to practise before racing.
 4. Tag the wearer when her gold ring fades. The most time wearing the crown in two minutes wins. Watch the bar below the clock. The crown jumps to the next runner after 30 seconds of possession, with a five-second warning. A drop pauses that countdown. Stealing the crown resets it.
@@ -12,6 +12,8 @@ Double-click Play Sweet Street.cmd on the Windows PC. This copy uses the Node.js
 6. Run over a blue snowflake to freeze all sweets for five seconds. All players can safely pass them. A pink magnet pulls in nearby fruit and vegetables for eight seconds.
 
 Save map keeps a snapshot of the whole course on this device. In My maps you can play, favourite, rename or delete a saved course. AI creator turns descriptions and follow-up edits into cartoon runners. Use Style for manual changes and Saved for your collection.
+
+The results show a funny title for every runner and how they earned it. Everyone sees the same awards. Start a rematch to earn new ones.
 
 You can enter a nickname after the race to post your score. This Windows copy shares rankings within your local game server until you close it. Play the online edition for the worldwide leaderboard.
 

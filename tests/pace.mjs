@@ -2,10 +2,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
-import { pace, RaceClock } from '../build/shared/pace.js'
-import { COUNTDOWN, dashDelay, dashDuration } from '../build/shared/play.js'
+import { DEFAULT_PACE, pace, RaceClock } from '../build/shared/pace.js'
+import { COUNTDOWN, DURATION, JUMP, dashDelay, dashDuration, shieldDuration } from '../build/shared/play.js'
+import { replay, validRun } from '../build/shared/record.js'
 import { distance } from '../build/shared/roads.js'
 import { example } from '../build/server/maps.js'
+import { Chase } from '../build/server/simulation.js'
 
 // The browser-only module isn't emitted by the server build. Load the same
 // solo game in memory so this test exercises the real bot and simulation.
@@ -15,37 +17,60 @@ const { outputFiles } = await build({
 })
 const { SoloRace } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
-test('speed is a finite number in tenths, bounded from 0.5 to 1.5', () => {
+test('speed defaults to 0.8 and is bounded from 0.5 to 1.5 in tenths', () => {
+  assert.equal(DEFAULT_PACE,.8)
   for (const value of [undefined, null, NaN, Infinity, -Infinity, '1.5', false, {}, [1.5]]) {
-    assert.equal(pace(value), 1)
+    assert.equal(pace(value), .8)
   }
   for (const [value, expected] of [[-1,.5],[.54,.5],[.55,.6],[1,1],[1.23,1.2],[9,1.5]]) {
     assert.equal(pace(value), expected)
   }
 })
 
-test('countdown boundary, partial ticks, speed changes and rematch reset', () => {
+test('the clock keeps partial ticks at 40 Hz until a rematch', () => {
   const clock = new RaceClock()
-  assert.equal(clock.speed, 1)
-  clock.speed = .5
-  assert.equal(clock.ticks(90, -.1), 3)
-  // The next 10 real ms finish the countdown. The last 50 earn 25 game ms.
-  assert.equal(clock.ticks(60, -.025), 2)
-  assert.equal(clock.ticks(25, .025), 0)
-  clock.speed = 1.5
-  assert.equal(clock.ticks(25, .025), 2)
-  assert.equal(clock.ticks(15, .075), 0)
+  assert.equal(clock.ticks(90), 3)
+  assert.equal(clock.ticks(60), 3)
+  assert.equal(clock.ticks(25), 1)
+  assert.equal(clock.ticks(15), 0)
   clock.reset()
-  assert.equal(clock.speed, 1.5)
-  assert.equal(clock.ticks(24, -COUNTDOWN), 0)
-  assert.equal(clock.ticks(1, -COUNTDOWN), 1)
-  assert.equal(clock.ticks(5000, 0), 18) // retain the 300 ms stall limit
+  assert.equal(clock.ticks(24), 0)
+  assert.equal(clock.ticks(1), 1)
+  assert.equal(clock.ticks(5000), 12) // retain the 300 ms stall limit
 })
 
-test('solo keeps a real countdown, then scales play, cooldowns and the bot together', async () => {
+test('every moving actor scales by the same factor while shield, crown and scoring use real seconds', () => {
+  const board = {nodes:[{x:-500,y:0},{x:500,y:0}],edges:[{a:0,b:1}],radius:225}
+  const run = rate => {
+    const game = new Chase(board,()=>.25)
+    game.time=0
+    game.setSpeed(rate)
+    game.holder=game.lastHolder=0
+    game.nextHunt=DURATION
+    game.girls[0].shield=shieldDuration
+    for(const item of game.bonuses)item.rest=DURATION
+    const actors = [...game.girls,...game.pieces]
+    actors.forEach((p,i)=>Object.assign(p,{x:-450+50*i,y:0,a:0,b:1,moving:true,path:[]}))
+    const start = actors.map(p=>p.x)
+    for(let i=0;i<40;i++) game.step(.025)
+    assert.equal(game.time,1)
+    assert.equal(game.girls[0].score,1)
+    assert.equal(game.girls[0].shield,shieldDuration-1)
+    assert.equal(game.jump,JUMP-1)
+    return actors.map((p,i)=>p.x-start[i])
+  }
+  const original=run(1)
+  assert.ok(original.every(distance=>distance>0))
+  for(const rate of [.5,.8,1.5]){
+    run(rate).forEach((moved,i)=>assert.ok(Math.abs(moved-original[i]*rate)<1e-7))
+  }
+})
+
+test('solo keeps the countdown, two minutes, dash duration and cooldown at every pace', async () => {
   const town = await example()
-  for (const [value, rate] of [[undefined,1],[NaN,1],[.5,.5],[1.27,1.3],[1.5,1.5]]) {
+  for (const [value, rate] of [[undefined,.8],[NaN,.8],[.5,.5],[1.27,1.3],[1.5,1.5]]) {
     const race = new SoloRace(town, 0, value)
+    assert.deepEqual(race.recording.paces,[[0,rate]])
     const start = race.frame()
     for (let i = 0; i < COUNTDOWN * 4; i++) race.advance(250)
     assert.equal(race.frame().time, 0)
@@ -53,14 +78,36 @@ test('solo keeps a real countdown, then scales play, cooldowns and the bot toget
     race.input({ type: 'dash' })
     for (let i = 0; i < 4; i++) race.advance(250)
     const frame = race.frame()
-    assert.equal(frame.time, rate)
-    assert.equal(frame.players[0].cooldown, dashDelay - rate)
-    assert.ok(Math.abs(frame.players[0].burst - (dashDuration - rate)) < 1e-6)
-    race.setSpeed(.5)
+    assert.equal(frame.time, 1)
+    assert.equal(frame.players[0].cooldown, dashDelay - 1)
+    assert.equal(frame.players[0].burst,dashDuration - 1)
     for (let i = 0; i < 4; i++) race.advance(250)
-    assert.equal(race.frame().time, rate + .5)
+    assert.equal(race.frame().time,2)
     assert.ok(distance(race.frame().players[1], start.players[1]) > 0)
-    race.setSpeed(NaN)
-    assert.equal(race.advance(250).time, rate + .75)
+    for(let i=2*4;i<DURATION*4-1;i++)race.advance(250)
+    assert.equal(race.frame().time,119.75)
+    assert.equal(race.advance(250).time,120)
+  }
+})
+
+test('real solo scores replay with the initial speed and even mid-round changes', async () => {
+  const town=await example(),race=new SoloRace(town,0)
+  race.input({type:'go',...race.frame().crown})
+  for(let i=0;i<(COUNTDOWN+DURATION)*4;i++){
+    if(i===78){race.setSpeed(.5);race.setSpeed(1.5)}
+    if(i===108)race.setSpeed(.6)
+    if(i%27===0)race.input({type:'dash'})
+    race.advance(250)
+  }
+  assert.deepEqual(race.recording.paces,[[0,.8],[780,1.5],[1080,.6]])
+  const points=Math.round(race.frame().players[0].score*100)
+  assert.ok(points>0)
+  assert.equal(await replay(town,JSON.parse(JSON.stringify(race.recording))),points)
+})
+
+test('replay rejects invalid rates, unsorted or out-of-bounds pace adjustments', () => {
+  const rec={seat:0,seed:7,moves:[]}
+  for(const paces of [null,1,[],[null],[[1,1]],[[0,.75]],[[0,1.6]],[[0,'1']],[[0,1],[0,1]],[[0,1],[4920,.8]]]){
+    assert.equal(validRun({...rec,paces}),false)
   }
 })

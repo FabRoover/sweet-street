@@ -6,7 +6,7 @@ import {lookup} from '../shared/places'
 import {extractPostcode,lookupPostcode} from '../shared/postcode'
 import {DURATION,names,shieldDuration,freezeDuration,magnetDuration,type Seat,type Frame,type Lobby,type Move,type Notice} from '../shared/play'
 import {View} from './view'
-import {pace} from '../shared/pace'
+import {DEFAULT_PACE,pace} from '../shared/pace'
 import {prepareBadges} from './bonuses'
 import {guide,hint} from './guide'
 import {SoloRace} from './solo'
@@ -40,7 +40,7 @@ let releaseMap:(()=>void)|undefined
 let swipeTimer=0
 let keys=new Set<string>()
 let dashed=false,landing=-1
-let raceSpeed=1
+let raceSpeed=DEFAULT_PACE
 let custom:Look|null=null
 try{custom=cleanLook(JSON.parse(localStorage.getItem('street.selected')||'null'))}catch{}
 let localLook=custom
@@ -57,15 +57,13 @@ const slider=input('speed')
 function setSpeed(value:number,store=false){
   raceSpeed=pace(value)
   slider.value=String(raceSpeed)
-  slider.setAttribute('aria-valuetext',raceSpeed+' times normal speed')
+  slider.setAttribute('aria-valuetext',raceSpeed+' times movement speed'+(raceSpeed===DEFAULT_PACE?', default':''))
   slider.style.setProperty('--progress',Math.round((raceSpeed-.5)*100)+'%')
   title('paceValue',raceSpeed+'×')
   title('paceBadge',raceSpeed+'×')
-  const seconds=Math.round(DURATION/raceSpeed)
-  const total=Math.floor(seconds/60)+' min'+(seconds%60?' '+seconds%60+' sec':'')
-  title('paceInfo','A round takes '+total+' at this speed.'+(solo?'':' The host sets the speed for everyone.'))
+  title('paceInfo','Only runners, sweets and snacks change speed. Races always last 2 minutes. All timers stay the same.'+(solo?'':' The host sets the speed for everyone.'))
   solo?.setSpeed(raceSpeed)
-  if(store)try{localStorage.setItem('street.pace',String(raceSpeed))}catch{}
+  if(store)try{localStorage.setItem('street.movement',String(raceSpeed))}catch{}
 }
 slider.oninput=()=>setSpeed(slider.valueAsNumber,true)
 for(const stop of document.querySelectorAll<HTMLButtonElement>('[data-pace]')){
@@ -75,7 +73,8 @@ btn('paceButton').onclick=()=>{
   popup('speed','Race settings')
   slider.focus({preventScroll:true})
 }
-try{raceSpeed=pace(Number(localStorage.getItem('street.pace')??1))}catch{}
+// The old street.pace preference changed the length of a race.
+try{raceSpeed=pace(Number(localStorage.getItem('street.movement')??DEFAULT_PACE))}catch{}
 setSpeed(raceSpeed)
 prepareBadges()
 function fx(name:string,rate=1){
@@ -348,13 +347,11 @@ function roster(looks:(Look|null)[],count:number){
   view?.setLooks(list)
   for(let i=0;i<4;i++){
     const active=i<count
-    for(const kind of ['status','result']){
-      const card=el(kind+'Card'+i)
-      card.hidden=!active
-      if(!active)continue
-      card.querySelector('img')!.src=faces[i]
-      card.querySelector('span')!.textContent=labels[i]
-    }
+    const card=el('statusCard'+i)
+    card.hidden=!active
+    if(!active)continue
+    card.querySelector('img')!.src=faces[i]
+    card.querySelector('span')!.textContent=labels[i]
   }
 }
 async function design(){
@@ -557,20 +554,31 @@ function finish(f:Frame&{ticket?:string}){
   const scores=f.players.map(g=>Math.round(g.score*100)),best=Math.max(...scores)
   const winners=scores.map((t,i)=>t===best?i:-1).filter(i=>i>=0)
   const won=winners.includes(seat)
-  popup('result',winners.length>1?'It’s a tie!':won?'You won!':labels[winners[0]]+' wins!','Time wearing the crown',false)
-  scores.forEach((t,i)=>{
-    title('result'+i,(t/100).toFixed(2)+'s')
-    const card=el('resultCard'+i)
+  popup('result',winners.length>1?'It’s a tie!':won?'You won!':labels[winners[0]]+' wins!','',false)
+  const template=(el('awardCard') as HTMLTemplateElement).content.firstElementChild!
+  const cards=scores.map((t,i)=>{
+    const card=template.cloneNode(true) as HTMLElement
+    card.id='resultCard'+i
+    card.className=['pink','blue','purple','orange'][i]
     card.classList.toggle('won',t===best)
-    card.style.order=String(-t)
+    card.querySelector('img')!.src=faces[i]
+    card.querySelector('span')!.textContent=labels[i]+(i===seat?' · YOU':solo?' · CPU':'')
+    const tags=f.players[i].tags
+    card.querySelector('em')!.textContent=tags===1?'1 tag':tags+' tags'
+    const time=card.querySelector('b')!
+    time.id='result'+i
+    time.textContent=(t/100).toFixed(2)+'s'
+    const award=f.awards?.[i]
+    card.querySelector('.awardTitle')!.textContent=award?.title??''
+    card.querySelector('.awardReason')!.textContent=award?.reason??''
+    return {card,t}
   })
+  el('resultCards').replaceChildren(...cards.sort((a,b)=>b.t-a.t).map(s=>s.card))
   input('playerName').disabled=false;show('suggestName')
   input('playerName').value=''
   try{input('playerName').value=localStorage.getItem('street.nickname')||''}catch{}
   submitScore.textContent='Post score';submitScore.disabled=false
   title('postHint','Optional · This name will be public. Use a nickname.')
-  const me=f.players[seat]
-  title('stats',me.tags===1?'You made one tag.':'You made '+me.tags+' tags.')
   show('leaveRoom',!solo)
   btn('again').disabled=false;title('again','Race again')
   fx(won?'win':'loss')

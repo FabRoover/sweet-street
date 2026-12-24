@@ -159,7 +159,7 @@ async function track(room,seat,look=defaultLook(seat)){
   return {room,all,lobby:()=>all.lobby?.at(-1),ready:()=>room.send('ready',{})}
 }
 
-test('private 3- and 4-player rooms fill vacancies, wait for all runners and preserve reconnects',{timeout:125000},async t=>{
+test('private 3- and 4-player rooms fill vacancies, wait for all runners and preserve reconnects',{timeout:160000},async t=>{
   const {key,client}=await roomServer(t)
   for(const count of [3,4]){
     const human={...defaultLook(0),name:'My private name',hat:'wizard'}
@@ -219,9 +219,11 @@ test('private 3- and 4-player rooms fill vacancies, wait for all runners and pre
     assert.deepEqual(await until(()=>restored.all.frame?.find(f=>f.time===resumed.time)),resumed)
     if(process.env.FULL==='1'&&count===4){
       const active=[...group.slice(0,-1),restored]
-      const {ticket:hostTicket,...end}=await until(()=>host.all.end?.[0],100000)
+      const {ticket:hostTicket,...end}=await until(()=>host.all.end?.[0],(DURATION+15)*1000)
       assert.equal(end.time,DURATION)
       assert.equal(end.players.length,count)
+      assert.equal(end.awards.length,count)
+      assert.equal(new Set(end.awards.map(a=>a.title)).size,count)
       const tickets=new Set()
       for(const p of active){
         const {ticket,...result}=await until(()=>p.all.end?.[0])
@@ -237,6 +239,7 @@ test('private 3- and 4-player rooms fill vacancies, wait for all runners and pre
       restored.ready()
       const next=await until(()=>host.all.start[1])
       assert.equal(next.time,-COUNTDOWN)
+      assert.equal(next.awards,undefined)
       assert.deepEqual(next.players.map(p=>p.score),[0,0,0,0])
       assert.equal(host.lobby().speed,1.5)
       for(const p of active)assert.deepEqual(await until(()=>p.all.start?.[p===restored?0:1]),next)

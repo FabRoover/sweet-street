@@ -40,7 +40,9 @@ Choose **Save map** on a preview. **My maps** lists snapshots in this browser, i
 
 ## Scores and music
 
-After a race enter a short nickname or select **Suggest**. Choose **Post score** to share it publicly. Skipping this step keeps the score off the board. The leaderboard shows the top 25 runs by hundredths of a second in each category, with equal times sharing a rank. Scores use game time at any speed. For a solo submission, the server checks your moves against the same map, simulation and computer runner. Multiplayer scores come from the shared simulation. Supabase stores the name, time, category, submission date and an opaque run ID. No map coordinates, room codes, prompts or contact details are needed in the ranking database.
+Each race ends with a different title for every runner, including the computer in solo play. The results show everyone's title and what earned it. Smash several sweets in one dash or try stealing the crown in the final five seconds. Titles stay in the race and reset for a rematch.
+
+After a race enter a short nickname or select **Suggest**. Choose **Post score** to share it publicly. Skipping this step keeps the score off the board. The leaderboard shows the top 25 runs by hundredths of a second in each category, with equal times sharing a rank. For a solo submission, the server checks your moves and movement settings against the same map, simulation and computer runner. Multiplayer scores come from the shared simulation. Supabase stores the name, time, category, submission date and an opaque run ID. No map coordinates, room codes, prompts or contact details are needed in the ranking database.
 
 **Crown Hop** is an original instrumental race loop created with Sound. **Game speed** also has a **Race music** switch. Turning it off leaves sound effects on. The speaker button mutes both.
 
@@ -52,7 +54,7 @@ Open **Play Sweet Street.cmd** in the Windows game folder. Keep the PC awake. Ch
 
 ## How to race
 
-Select **Game speed** on the home screen or use the speedometer when choosing your runner. The slider goes from 0.5× to 1.5×. You can also adjust it while paused in solo. Your device remembers your choice. In multiplayer the host chooses before sending an invitation. All players see the speed in the lobby and use it for the whole match and any rematch. The three-second countdown stays the same. The race clock, movement and bonuses speed up or slow down together. At 0.5× a two-minute race takes four real minutes. At 1.5× it takes one minute and twenty seconds.
+Select **Game speed** on the home screen or use the speedometer when choosing your runner. The slider changes how fast the runners, sweets, fruit and vegetables move. It goes from 0.5× to 1.5× and defaults to 0.8×. Every race has a three-second countdown and two minutes of play. Crown time, jumps, bonus durations and cooldowns always use real seconds. You can adjust movement while paused in solo. Your device remembers your choice. In multiplayer the host chooses before sending an invitation. All players see the speed in the lobby and use it for the whole match and any rematch.
 
 * Wear the crown for the most time in two minutes. Tag the wearer once her gold ring fades to steal it. Run over a dropped crown to pick it up.
 * The crown jumps to the next runner after 30 seconds of possession. A drop pauses the countdown. Taking it from the other runner resets it. Watch the bar under the match timer for the next recipient and a five-second warning.

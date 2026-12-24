@@ -24,9 +24,11 @@ export type Notice = {
   id:number; who:Seat; what:'grab'|'steal'|'jump'|'drop'|'hit'|'save'|'fruit'|'veg'|'dash'|'smash'|'block'|'freeze'|'magnet'
   at?:Point; sweet?:'candy'|'choco'; snack?:'apple'|'berry'|'carrot'|'broccoli'
 }
+export type Award = {title:string; reason:string}
 export type Frame = {
   time:number; holder:number; grace:number; graceTotal:number; jump:number; crown:Point
   players:Player[]; pieces:Piece[]; bonuses:Bonus[]; freeze:number; events:Notice[]
+  awards?:Award[]
 }
 export type Lobby = {seats:boolean[]; ready:boolean[]; paused:boolean; speed?:number; looks?:(Look|null)[]}
 export type Move = {type:'turn'|'go'; x:number; y:number} | {type:'dash'}

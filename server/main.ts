@@ -10,7 +10,7 @@ import type {Town} from '../shared/types.js'
 import {DURATION,names,playerCount,type Seat,type Move} from '../shared/play.js'
 import {cleanLook,type Look} from '../shared/look.js'
 import {finishTicket,rankingRoutes,restore,stamp} from './rankings.js'
-import {RaceClock} from '../shared/pace.js'
+import {DEFAULT_PACE,pace,RaceClock} from '../shared/pace.js'
 
 const port=Number(process.env.PORT||2589)
 const host=process.env.HOST||'127.0.0.1'
@@ -41,10 +41,11 @@ class Match extends Room{
   private idle=Date.now()
   private tick=0
   private raceClock=new RaceClock()
+  private speed=DEFAULT_PACE
   private lobby(){
     const seats=this.ready.map(()=>false)
     for(const i of this.seats.values())seats[i]=true
-    this.broadcast('lobby',{seats,ready:this.ready,looks:this.looks,paused:this.absent.size>0,speed:this.raceClock.speed})
+    this.broadcast('lobby',{seats,ready:this.ready,looks:this.looks,paused:this.absent.size>0,speed:this.speed})
   }
   onCreate(opts:{key:string;seat:number;speed?:unknown;count?:unknown}){
     const entry=maps.get(opts?.key)
@@ -55,7 +56,7 @@ class Match extends Room{
     this.maxClients=playerCount(opts.count)
     this.ready=Array(this.maxClients).fill(false)
     this.looks=Array(this.maxClients).fill(null)
-    this.raceClock.speed=opts.speed
+    this.speed=pace(opts.speed)
     do{this.roomId=Array.from({length:6},()=>alphabet[randomInt(alphabet.length)]).join('')}while(occupied.has(this.roomId))
     occupied.add(this.roomId)
     void this.setPrivate(true)
@@ -88,6 +89,7 @@ class Match extends Room{
         this.phase='live'
         this.ready=Array(this.maxClients).fill(false)
         this.match=new Chase(this.town,Math.random,this.maxClients)
+        this.match.setSpeed(this.speed)
         this.raceClock.reset();this.tick=0
         this.broadcast('start',this.match.frame())
       }
@@ -102,7 +104,7 @@ class Match extends Room{
         return
       }
       if(this.absent.size)return
-      const steps=this.raceClock.ticks(ms,this.match.time)
+      const steps=this.raceClock.ticks(ms)
       for(let i=0;i<steps;i++){
         this.match.step(.025)
         if(this.match.time>=DURATION){

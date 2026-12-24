@@ -75,12 +75,12 @@ test('two Colyseus clients share a private map, countdown, movement, reconnect a
   assert.match(roomId, /^[A-Z2-9]{6}$/)
   assert.deepEqual(await host.next('welcome'), { seat: 1, town })
   assert.deepEqual((await host.next('lobby')).seats, [false, true])
-  assert.equal((await host.next('lobby')).speed, 1)
+  assert.equal((await host.next('lobby')).speed, .8)
   host.room.send('ready', {})
   await host.next('lobby', m => m.ready[1])
   const guest = track(await client().joinById(roomId))
   assert.deepEqual(await guest.next('welcome'), { seat: 0, town })
-  assert.equal((await guest.next('lobby')).speed, 1)
+  assert.equal((await guest.next('lobby')).speed, .8)
   assert.deepEqual((await host.next('lobby', m => m.seats[0])).seats, [true, true])
   await assert.rejects(client().joinById(roomId), /full|locked|capacity/i)
   assert.equal(host.received.start, undefined)
@@ -128,13 +128,13 @@ test('two Colyseus clients share a private map, countdown, movement, reconnect a
   await host.room.leave()
 })
 
-test('direct joins use the host speed and two live rooms keep independent clocks', { timeout: 20000 }, async t => {
+test('the host sets movement speed and two rooms at opposite speeds share the same time scale', { timeout: 20000 }, async t => {
   const { http, client } = await startServer(t)
   const { key } = await (await fetch(http + '/api/build', {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"example":true}',
   })).json()
   const invalid = track(await client().create('chase', { key, speed: 'fast' }))
-  assert.equal((await invalid.next('lobby')).speed, 1)
+  assert.equal((await invalid.next('lobby')).speed, .8)
   await invalid.room.leave()
 
   async function pair(speed, expected) {
@@ -153,12 +153,15 @@ test('direct joins use the host speed and two live rooms keep independent clocks
   for (const { host, guest } of [slow, fast]) {
     assert.equal((await host.next('start')).time, -COUNTDOWN)
     assert.deepEqual(await guest.next('start'), host.received.start[0])
+    host.room.send('move', { type:'go', ...host.received.start[0].crown })
   }
   // Compare game clocks on the same local server, without timing network
   // round trips. Both rooms start simultaneously and count down at 1x.
   await fast.host.next('frame', f => f.time >= 1.5)
   const a = slow.host.received.frame.at(-1), b = fast.host.received.frame.at(-1)
-  assert.ok(a.time > 0 && Math.abs(a.time - b.time / 3) < .2, [a.time, b.time].join(' vs '))
+  assert.ok(a.time > 0 && Math.abs(a.time - b.time) < .2, [a.time, b.time].join(' vs '))
+  const runUp = ({host}) => distance(host.received.start[0].players[0],host.received.frame.find(f=>f.time===.1).players[0])
+  assert.ok(runUp(slow)>0 && runUp(fast)>2.8*runUp(slow))
   assert.deepEqual(await slow.guest.next('frame', f => f.time === a.time), a)
   assert.deepEqual(await fast.guest.next('frame', f => f.time === b.time), b)
   const token = fast.guest.room.reconnectionToken
