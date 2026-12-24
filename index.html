@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no"/>
   <meta name="theme-color" content="#379cec"/>
   <meta name="referrer" content="no-referrer">
-  <title>Sweet Street · Crown tag for 1–4 players</title>
+  <title>Sweet Street · Crown tag and co-op for 1–4 players</title>
   <link rel="icon" href="./icons/crown.png"/>
-  <script type="module" crossorigin src="./assets/index-IkGClEZT.js"></script>
+  <script type="module" crossorigin src="./assets/index-Cs9jRzhQ.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/phaser-Dk_jDRwk.js">
-  <link rel="modulepreload" crossorigin href="./assets/three-NlyvJYcr.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-CtsjgwYp.css">
+  <link rel="modulepreload" crossorigin href="./assets/three-DCZbraSx.js">
+  <link rel="stylesheet" crossorigin href="./assets/index-CURc39uF.css">
 </head>
 <body data-state="home">
 <svg aria-hidden="true" style="display:none" xmlns="http://www.w3.org/2000/svg">
@@ -109,13 +109,18 @@
   <h2 id="placeName"></h2>
   <p id="scale"></p>
   <div id="placeActions"><button id="saveMap"><svg><use href="#heart"/></svg><span>Save map</span></button><button id="change">Change map</button></div>
+  <div id="games" role="group" aria-label="Game mode">
+    <button data-game="classic" aria-pressed="true"><img src="./icons/crown.png" alt="">Classic</button>
+    <button data-game="chaos" aria-pressed="false"><img alt="">Chaos</button>
+    <button data-game="apocalypse" aria-pressed="false"><img alt=""><span>Sweet<br>Apocalypse</span></button>
+  </div>
+  <div id="objectiveRow"><p id="objective" aria-live="polite"></p><button class="text guide">Rules</button></div>
   <div id="runnerHead"><h3>Pick your runner</h3><button id="design"><svg><use href="#wand"/></svg> AI creator</button></div>
   <div id="choices">
     <button class="portrait pink" aria-pressed="true"><img src="./icons/curl.png" alt=""><span>Clara</span></button>
     <button class="portrait blue" aria-pressed="false"><img src="./icons/bob.png" alt=""><span>Eloise</span></button>
   </div>
   <p id="opponent" aria-live="polite">The computer plays Eloise in solo mode.</p>
-  <div class="brief"><img src="./icons/crown.png" alt=""><span>2 minutes · Most crown time wins</span><button class="text guide">How to play</button></div>
   <button class="action gold" id="solo"><svg><use href="#pad"/></svg>Play solo</button>
   <div id="team"><label for="party">Players</label><select id="party" aria-label="Total players including you"><option value="2">2 players</option><option value="3">3 players</option><option value="4">4 players</option></select>
   <button class="action ice" id="create"><svg><use href="#users"/></svg><span>Invite a friend</span></button></div>
@@ -125,6 +130,7 @@
 <section class="card side" id="waiting" hidden>
   <h2 id="waitingTitle">Invite a friend</h2>
   <p id="iam"></p>
+  <div id="roomGame"></div>
   <div id="invite">
     <p id="connectionHint">Scan on the other device or enter this code.</p>
     <div class="invitegrid">
@@ -136,7 +142,7 @@
   </div>
   <div class="pair" id="statusCards"><div class="portrait pink" id="statusCard0"><img alt=""><span></span><small id="status0"></small></div><div class="portrait blue" id="statusCard1"><img alt=""><span></span><small id="status1"></small></div><div class="portrait purple" id="statusCard2"><img alt=""><span></span><small id="status2"></small></div><div class="portrait orange" id="statusCard3"><img alt=""><span></span><small id="status3"></small></div></div>
   <div id="paired" hidden>
-    <p>Tag the crown holder. After 30 seconds the crown jumps to the next runner.</p>
+    <p id="roomRules"></p>
     <button class="text guide">How to play</button>
   </div>
   <button class="text" id="roomDesign"><svg><use href="#wand"/></svg> Change my runner</button>
@@ -153,10 +159,12 @@
   </div>
   <div id="transfer">
     <img src="./icons/crown.png" alt="">
+    <strong id="lives" hidden></strong>
     <span id="jumpLabel">Grab the crown!</span><b id="jumpTime" hidden></b>
     <div id="jumpTrack" hidden><i></i></div>
   </div>
   <div id="powers">
+    <div id="specials"></div>
     <div class="clock" id="freezeMeter" hidden><img data-bonus="freeze" alt="Sweets frozen"><b></b></div>
     <div class="clock" id="magnetMeter" hidden><img data-bonus="magnet" alt="Snack magnet"><b></b></div>
     <div class="clock" id="shieldMeter" hidden>
@@ -171,11 +179,17 @@
   <div id="street"></div>
   <div id="count"></div>
   <div id="banner" aria-live="polite"></div>
+  <div id="eventFlag" hidden><b></b><span></span></div>
   <div id="hint"></div>
   <button id="dash" class="power gold" aria-label="Dash" title="Smash through sweets for 1.5 seconds (Space). Ready again in five seconds.">
     <svg><use href="#bolt"/></svg><span>Dash</span><small>Space</small>
   </button>
 </section>
+<div id="reel" hidden>
+  <div id="reelTop"><i></i> SLOW MO <span>½×</span></div>
+  <button class="action gold" id="skipReel">Results <svg><use href="#arrow"/></svg></button>
+  <div id="reelCaption"><b></b><span></span><div><i></i></div></div>
+</div>
 <div id="veil" hidden>
 <section class="card popup" role="dialog" aria-modal="true" aria-labelledby="heading">
   <button id="close" class="round" aria-label="Close"><svg><use href="#x"/></svg></button>
@@ -209,12 +223,14 @@
     </div>
     <p id="paceInfo"></p>
     <label id="musicLine" for="music"><span>Race music</span><input id="music" type="checkbox" checked></label>
+    <label id="talkLine" for="talk"><span>Commentator<small>Chaos &amp; Sweet Apocalypse</small></span><input id="talk" type="checkbox" checked></label>
   </section>
   <button id="speedDone" class="action gold dismiss" hidden>Done <svg><use href="#check"/></svg></button>
   <section id="rules" hidden>
-    <p class="winRule"><img src="./icons/crown.png" alt=""><span>Wear the crown for the most time in 2 minutes to win.</span></p>
+    <div id="ruleModes" role="group" aria-label="Read rules for"><button data-rule="classic">Classic</button><button data-rule="chaos">Chaos</button><button data-rule="apocalypse">Sweet Apocalypse</button></div>
+    <p class="winRule"><img src="./icons/crown.png" alt=""><span></span></p>
     <p><svg><use href="#pad"/></svg><span><strong>Run</strong> on golden streets. Tap a road or the mini-map. Steer with swipes, arrows or WASD.</span></p>
-    <p><svg><use href="#targetIcon"/></svg><span><strong>Tag</strong> the crown holder when the gold ring fades. A shield blocks one tag.</span></p>
+    <p class="crownRule"><svg><use href="#targetIcon"/></svg><span><strong>Tag</strong> the crown holder when the gold ring fades. A shield blocks one tag.</span></p>
     <p><svg><use href="#bolt"/></svg><span>Tap <strong>Dash</strong> or press Space just before a sweet hits. Smash through sweets for <strong>1.5 seconds</strong>! They stay away for 4s. Dash recharges in 5s.</span></p>
     <div class="demoLane" id="dashTrial">
       <img src="./icons/curl-run.png" alt="">
@@ -222,12 +238,13 @@
       <b aria-hidden="true">POW!</b>
       <button id="tryDash" class="action gold">Try Dash</button>
     </div>
-    <p><img src="./icons/crown.png" alt=""><span>The <strong>crown jumps</strong> to the next runner after 30 seconds. A drop pauses the jump countdown. Watch for the 5-second warning!</span></p>
-    <p><img src="./icons/candy.png" alt=""><span>A <strong>sweet</strong> can stun you and knock the crown loose. Run over it to get it back.</span></p>
+    <p class="crownRule"><img src="./icons/crown.png" alt=""><span>The <strong>crown jumps</strong> to the next runner after 30 seconds. A drop pauses the jump countdown. Watch for the 5-second warning!</span></p>
+    <p class="crownRule"><img src="./icons/candy.png" alt=""><span>A <strong>sweet</strong> can stun you and knock the crown loose. Run over it to get it back.</span></p>
+    <div id="newRules"></div>
     <div class="snacks">
       <div><img src="./icons/apple.png" alt=""><span><strong>Fruit</strong>Run faster for 4s</span></div>
       <div><img src="./icons/broccoli.png" alt=""><span><strong>Veg shield · 8s</strong>Blocks one sweet or tag</span></div>
-      <div><img data-bonus="freeze" alt=""><span><strong>Freeze · 5s</strong>Stops sweets for both girls</span></div>
+      <div><img data-bonus="freeze" alt=""><span><strong>Freeze · 5s</strong>Stops sweets for everyone</span></div>
       <div><img data-bonus="magnet" alt=""><span><strong>Magnet · 8s</strong>Pulls in nearby fruit &amp; veg</span></div>
     </div>
     <p class="noExit"><i></i>Blue signs mark dead ends.</p>
@@ -242,7 +259,7 @@
     <p>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap contributors</a> · <a href="https://openmaptiles.org/" target="_blank">OpenMapTiles</a> · <a href="https://openfreemap.org/" target="_blank">OpenFreeMap</a></p>
     <p>Optional UK postcode lookup via <a href="https://postcodes.io/docs/licences/" target="_blank">Postcodes.io</a>. Contains Ordnance Survey, National Statistics and NRS data © Crown copyright and database right 2025 and Royal Mail data © Royal Mail copyright and database right 2025.</p>
     <p>Only post a score if you want the nickname, crown time and race category to be public. We send the map and moves to the server to verify solo scores. Only you see your saved map labels, character names and design prompts. Your friends see how your character looks.</p>
-    <p>Music · Crown Hop, made with Sound. Sound effects from <a href="https://elevenlabs.io/sound-effects" target="_blank">ElevenLabs</a> · <a href="./notices.txt" target="_blank">Software &amp; fonts</a></p>
+    <p>Music · Crown Hop. Original music, commentary and comedy effects made with Sound. Classic effects from <a href="https://elevenlabs.io/sound-effects" target="_blank">ElevenLabs</a> · <a href="./notices.txt" target="_blank">Software &amp; fonts</a></p>
     <button class="action ice dismiss">Back</button>
   </section>
   <section id="result" hidden>
@@ -257,6 +274,7 @@
     </template>
     <ol id="resultCards" aria-label="Race titles and crown times"></ol>
     <div id="postRace">
+    <button id="watchReel" class="action ice">Watch replay <svg><use href="#arrow"/></svg></button>
     <form id="sendScore">
       <div class="scoreLabel"><label for="playerName">Your leaderboard name</label><button type="button" id="suggestName">Suggest</button></div>
       <div><input id="playerName" maxlength="14" placeholder="Nickname" autocomplete="off" required><button class="action ice" type="submit">Post score</button></div>
