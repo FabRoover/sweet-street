@@ -99,7 +99,7 @@ export class Atlas {
       if(!preview&&!race)occupied.push({x:w-35,y:h-119,w:38,h:114},{x:68,y:46,w:70,h:40})
       // Leave enough room to see a tall tower from the spire to its feet.
       for(const {p,alt} of this.places)if(alt>65){
-        const peak=project(p,alt*(race?.7:1)),foot=project(p),span=foot.y-peak.y
+        const peak=project(p,alt),foot=project(p),span=foot.y-peak.y
         occupied.push({x:peak.x,y:peak.y+span*.34,w:span*.21,h:span*.33},
           {x:peak.x,y:peak.y+span*.96,w:span*.64,h:span*.33})
       }
@@ -108,7 +108,7 @@ export class Atlas {
       let count=0
       for(const {p:m,alt} of this.places){
         if(race&&m.building==null&&!alt)continue
-        const pt=project(m,alt*(race?.7:1)),width=ctx.measureText(m.name).width+18
+        const pt=project(m,alt),width=ctx.measureText(m.name).width+18
         if(width>Math.min(w*.67,242)||pt.x<0||pt.x>w||pt.y<top||pt.y>h-bottom)continue
         if(preview&&m.building==null&&this.places.some(l=>l.alt>65))continue
         if(alt<65&&occupied.some(o=>Math.abs(o.x-pt.x)<o.w&&Math.abs(o.y-pt.y)<o.h&&o.w>15))continue

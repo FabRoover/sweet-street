@@ -1,6 +1,7 @@
 import type { Landmark, Town } from '../shared/types'
 import type { Architecture } from './architecture'
 import { District, Frame, type XYZ } from './town-geometry'
+import { harbour } from './harbour'
 
 // Washington Square Arch. Use the measured orientation and size of its
 // masonry footprint, but keep the opening clear all the way through.
@@ -62,7 +63,7 @@ function eiffel(world:District,mark:Landmark){
   const p=mark.footprint?.[0],q=mark.footprint?.[1]
   const angle=p&&q?Math.atan2(q.y-p.y,q.x-p.x):.768
   const f=new Frame(world.building(mark.x,mark.y).batch,mark.x,mark.y,Math.cos(angle),Math.sin(angle))
-  const scale=190/330,iron=0x704936,bronze=0xa16a47,rim=0xd29a64
+  const iron=0x704936,bronze=0xa16a47,rim=0xd29a64
   // Real height, outer and inner half-spans of the tapering trusses.
   const tiers=[
     [4,59.4,40],[20,51.4,34],[39,42.8,28],[57,34.8,22.6],
@@ -76,35 +77,34 @@ function eiffel(world:District,mark:Landmark){
       const [y,x,u]=tiers[i-1],[h,r,v]=tiers[i]
       const rod=i<=3?2.45:i<=6?1.91:1.37
       for(const sign of [-1,1]){
-        const a:XYZ=[x*sign,y*scale,x],b:XYZ=[u*sign,y*scale,x]
-        const c:XYZ=[r*sign,h*scale,r],d:XYZ=[v*sign,h*scale,r]
+        const a:XYZ=[x*sign,y,x],b:XYZ=[u*sign,y,x]
+        const c:XYZ=[r*sign,h,r],d:XYZ=[v*sign,h,r]
         if(sign===1)beam(g,a,c,bronze,rod)
         beam(g,b,d,iron,rod*.75)
         beam(g,a,d,bronze,rod*.49)
         beam(g,b,c,bronze,rod*.49)
         beam(g,a,b,iron,rod*.54)
         if(i<=6){
-          const inner:XYZ=[u*sign,y*scale,u],next:XYZ=[v*sign,h*scale,v]
+          const inner:XYZ=[u*sign,y,u],next:XYZ=[v*sign,h,v]
           if(sign===1)beam(g,inner,next,iron,rod*.68)
           beam(g,b,next,bronze,rod*.47)
           beam(g,inner,d,bronze,rod*.47)
         }
       }
       if(i>=7){
-        beam(g,[-u,y*scale,x],[v,h*scale,r],bronze,1.02)
-        beam(g,[u,y*scale,x],[-v,h*scale,r],bronze,1.02)
-        beam(g,[-x,y*scale,x],[x,y*scale,x],iron,.95)
+        beam(g,[-u,y,x],[v,h,r],bronze,1.02)
+        beam(g,[u,y,x],[-v,h,r],bronze,1.02)
+        beam(g,[-x,y,x],[x,y,x],iron,.95)
       }
     }
-    const curve=(t:number):XYZ=>[38*Math.cos(t),(11+39*Math.sin(t))*scale,55-17*Math.sin(t)]
+    const curve=(t:number):XYZ=>[38*Math.cos(t),11+39*Math.sin(t),55-17*Math.sin(t)]
     for(let i=0;i<24;i++){
       const a=curve(Math.PI*i/24),b=curve(Math.PI*(i+1)/24)
       beam(g,a,b,bronze,2.13)
-      if(i>3&&i<21)beam(g,a,[a[0],57*scale,34.8],iron,.76)
+      if(i>3&&i<21)beam(g,a,[a[0],57,34.8],iron,.76)
     }
   }
-  for(const [level,width,depth] of [[116,40.2,6],[276,17.5,8]]){
-    const y=level*scale,h=depth*scale
+  for(const [y,width,h] of [[116,40.2,6],[276,17.5,8]]){
     f.box(iron,0,y,0,width,1.06,width)
     f.box(bronze,0,y+h*.51,0,width-.75,h,width-.75)
     f.box(rim,0,y+h,0,width+.28,.72,width+.28)
@@ -114,18 +114,50 @@ function eiffel(world:District,mark:Landmark){
       for(let j=0;j<n;j++)side.front(0x463b39,(j+.5-n/2)*width/n,y+h*.5,width*.5-.31,1.37,h*.52)
     }
   }
-  f.box(iron,0,291*scale,0,11,16*scale,11)
-  f.box(rim,0,299*scale,0,12,1.62,12)
-  f.box(iron,0,309*scale,0,3.1,20*scale,3.1)
-  f.box(0xc9b193,0,324*scale,0,1.47,12*scale,1.47)
+  f.box(iron,0,291,0,11,16,11)
+  f.box(rim,0,299,0,12,1.62,12)
+  f.box(iron,0,309,0,3.1,20,3.1)
+  f.box(0xc9b193,0,324,0,1.47,12,1.47)
+}
+
+// All Saints, Talbot Road, London (Historic England 1080701). The 14 m
+// nave is kept in the mapped outline. Its western projection carries the
+// five stages of the stone tower and a short cap, not a full spire.
+function westTower(world:District,{axis:{u0,u1,v0,v1,c,s}}:Architecture){
+  if(u1-u0<39||v1-v0<16||c<.8)return
+  const u=u0+4,v=(v0+v1)/2,x=u*c-v*s,z=u*s+v*c
+  const f=new Frame(world.building(x,z).batch,x,z,c,s)
+  const brick=0xb86644,cream=0xf3ddb1,slate=0x47577a
+  f.box(0xdeab78,0,14,0,7.85,28,7.5)
+  for(const y of [5,11,17,22,27.6]){
+    f.box(brick,0,y-.35,0,8,.41,7.77)
+    f.box(cream,0,y,0,8.37,.39,8.08)
+  }
+  for(const a of [-1,1])for(const b of [-1,1]){
+    f.box(cream,3.77*a,14.5,3.62*b,.82,29,.82)
+    f.box(brick,3.77*a,28.5,3.62*b,.9,.41,.9)
+  }
+  for(let side=0;side<4;side++){
+    const g=f.shift(0,0,side*Math.PI/2)
+    const d=side%2?3.97:3.8
+    for(const y of [18,23])for(const x of [-1.45,1.45]){
+      g.front(cream,x,y+1.23,d,2.23,2.8)
+      g.front(0x40394a,x,y+1.22,d+.03,1.72,2.55)
+      g.quad(0x40394a,[x-.85,y+2.47,d+.03],[x,y+3.41,d+.03],[x+.85,y+2.47,d+.03],[x,y+2.41,d+.03])
+      g.front(cream,x,y+1.43,d+.06,.21,2.75)
+    }
+    g.quad(slate,[-3.7,28,3.7],[3.7,28,3.7],[0,30.5,0],[0,30.5,0],g.light(0,.8,.5))
+  }
 }
 
 export function monument(world:District,town:Town,i:number,profile:Architecture){
   if(profile.site==='washington'){arch(world,profile);return true}
-  if(profile.site!=='eiffel')return false
+  if(profile.site==='allSaints')westTower(world,profile)
+  if(profile.site!=='eiffel'&&profile.site!=='sydney')return false
   const info=town.buildingInfo?.[i]
   const mark=info?.landmark==null?null:town.landmarks?.[info.landmark]
   if(!mark)return false
+  if(profile.site==='sydney')return harbour(world,town,i,mark)
   if(i===mark.building)eiffel(world,mark)
   // Render the mapped masonry bases, first deck (with its open centre)
   // and three pavilions through the ordinary polygon and courtyard path.

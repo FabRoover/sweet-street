@@ -1,0 +1,274 @@
+import type { Point, Street, Town } from '../shared/types'
+import { laneBorder, laneWidth } from './streets'
+
+// Both renderers paint these layers in the same order. Nothing in this
+// drawing plan changes a graph node, steering width or travel distance.
+type Stroke = {a:Point;b:Point;width:number}
+type Layer = {level:number;ink:number;round:boolean;lines:Stroke[]}
+type Strip = Stroke & {e:Street;c:number;s:number;len:number;core:number}
+
+function plan(){
+  const layers=new Map<number,Layer>()
+  function line(level:number,ink:number,a:Point,b:Point,width:number,round=false){
+    const id=Math.round(level*1000)*0x1000000+ink
+    let layer=layers.get(id)
+    if(!layer)layers.set(id,layer={level,ink,round,lines:[]})
+    layer.lines.push({a,b,width})
+  }
+  return {line,sorted:()=>[...layers.values()].sort((a,b)=>a.level-b.level)}
+}
+type Draw=ReturnType<typeof plan>['line']
+const at=({a,c,s}:Strip,u:number,v=0)=>({x:a.x+c*u-s*v,y:a.y+s*u+c*v})
+
+function strip(town:Town,e:Street):Strip{
+  const a=town.nodes[e.a],b=town.nodes[e.b]
+  const x=b.x-a.x,y=b.y-a.y,len=Math.hypot(x,y)||.001
+  const width=laneWidth(e.width)
+  // The light gold shoulders fill out the running envelope even where
+  // the estimated physical width is too narrow to read on a phone.
+  const core=Math.min(width-.85,Math.max(3.8,(e.width??4)+(e.kind==='path'?1.35:1.7)))
+  return {a,b,e,c:x/len,s:y/len,len,width,core}
+}
+
+function surface(p:Strip,draw:Draw){
+  const {a,b,width,core,e}=p
+  const off=e.bridge ? .116 : 0
+  // Wide pedestrian squares, narrow footpaths, gravel trails and roads
+  // share a kerb. Separate levels let streets run through path junctions.
+  const trail=e.surface==='unpaved'
+  const foot=e.kind==='path'
+  draw(.096+off,0xb88765,a,b,width+laneBorder,!e.bridge)
+  draw(.111+off,0xffefcb,a,b,width+1.08,!e.bridge)
+  draw(.126+off,0xffdb80,a,b,width,!e.bridge)
+  draw(.141+off,0xe7963b,a,b,core+.51,!e.bridge)
+  if(trail)draw(.156+off,0xedb366,a,b,core,true)
+  else if(foot)draw(.172+off,0xffcf65,a,b,core,true)
+  else draw(.188+off,0xffb646,a,b,core,true)
+}
+
+function markings(p:Strip,draw:Draw,degree:Strip[][]){
+  const {e,len,core}=p
+  const steps=e.surface==='steps'||e.kind==='path'&&e.width===1.9
+  if(!steps&&(e.kind!=='road'||(e.width??0)<7.4||e.surface==='unpaved'))return
+  const level=e.bridge ? .319 : .206
+  const padding=(i:number)=>degree[i].length>2?
+    Math.max(...degree[i].map(q=>q.width))/2+1.4:steps ? .8 : 2.2
+  const start=padding(e.a),span=len-start-padding(e.b)
+  const count=Math.floor(span/(steps?1.5:7.4))
+  for(let i=0;i<count;i++){
+    const u=start+span*(i+.5)/count
+    if(steps)draw(level,0xffefba,at(p,u,-core*.44),at(p,u,core*.44),.55)
+    else draw(level,0xfff2c5,at(p,u-1.65),at(p,u+1.65),.38)
+  }
+}
+
+// Mark a pedestrian link across a through road, never a parallel footway
+// or a street passing underneath a flyover. These are visual cues at the
+// real junctions, not assertions about traffic markings on the ground.
+function crossings(town:Town,degree:Strip[][],draw:Draw){
+  const used:Point[]=[]
+  for(const [i,ways] of degree.entries()){
+    if(ways.length<3)continue
+    const paths=ways.filter(p=>p.e.kind==='path'&&!p.e.bridge)
+    if(!paths.length)continue
+    const roads=ways.filter(p=>p.e.kind==='road'&&!p.e.bridge&&p.core>=6)
+    if(roads.length!==2)continue
+    const [a,b]=roads
+    const dot=(p:Strip,q:Strip)=>(p.c*q.c+p.s*q.s)*((p.e.a===i)===(q.e.a===i)?1:-1)
+    if(dot(a,b)>-.91)continue
+    const p=paths.find(x=>Math.abs(dot(a,x))<.53&&Math.abs(dot(b,x))<.53&&
+      (x.e.surface==='crossing'||paths.some(y=>dot(x,y)<-.75)||x.len>=12))
+    if(!p)continue
+    const o=town.nodes[i]
+    if(used.some(u=>(u.x-o.x)**2+(u.y-o.y)**2<13*13))continue
+    used.push(o)
+    const half=Math.min(a.core,b.core)/2-.35,n=Math.max(4,Math.round(half*1.6))
+    const along=a.e.a===i?0:a.len
+    for(let j=0;j<n;j++){
+      const v=half*(2*(j+.5)/n-1)
+      draw(.207,0xffface,at(a,along-1.58,v),at(a,along+1.58,v),half/n*1.14)
+    }
+  }
+}
+
+function parapets(p:Strip,draw:Draw){
+  for(const sign of [1,-1]){
+    const d=sign*(p.width*.5+.44)
+    const a=at(p,0,d),b=at(p,p.len,d)
+    draw(.315,0x466782,a,b,1.25,true)
+    draw(.332,0x9bd2d4,a,b,.56,true)
+  }
+}
+
+// Saved maps predate the bridge flag. Infer a deck only where the running
+// lane actually spans water, not where one kerb overlaps a riverbank.
+function spans(water:Town['water'],paths:Strip[]){
+  const decks=paths.filter(p=>p.e.bridge)
+  if(!water.length)return decks
+  const shapes=water.map(ring=>{
+    const x=ring.map(p=>p.x),y=ring.map(p=>p.y)
+    return {ring,x0:Math.min(...x),x1:Math.max(...x),y0:Math.min(...y),y1:Math.max(...y)}
+  })
+  function wet({x,y}:Point){
+    for(const area of shapes){
+      if(x<area.x0||x>area.x1||y<area.y0||y>area.y1)continue
+      let inside=false
+      const ring=area.ring
+      for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+        const a=ring[i],b=ring[j]
+        if((a.y>y)!==(b.y>y)&&x<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x)inside=!inside
+      }
+      if(inside)return true
+    }
+    return false
+  }
+  for(const p of paths){
+    if(p.e.bridge||p.len<7)continue
+    const parts=Math.ceil(p.len/3),step=p.len/parts
+    let start=-1
+    for(let j=0;j<=parts;j++){
+      const u=(j+.5)*step
+      if(j<parts&&wet(at(p,u))&&wet(at(p,u,-p.core/2))&&wet(at(p,u,p.core/2))){
+        if(start<0)start=j
+      }else if(start>=0){
+        if((j-start)*step>=7){
+          const lo=Math.max(0,start*step-1.5),hi=Math.min(p.len,j*step+1.5)
+          decks.push({...p,a:at(p,lo),b:at(p,hi),len:hi-lo})
+        }
+        start=-1
+      }
+    }
+  }
+  return decks
+}
+
+// Pont d'Iéna was widened to 35 m. Two mapped parallel routes run over
+// the same stone deck. Join the paving, never the playable centre lines.
+// https://www.paris.fr/pages/lifting-reussi-pour-les-cavaliers-du-pont-d-iena-27479
+function iena(decks:Strip[],degree:Strip[][],draw:Draw){
+  const approaches:{a:Point;c:number;s:number;end:Point}[]=[]
+  const members=new Set<Strip>()
+  for(const first of decks){
+    if(!first.e.bridge||members.has(first))continue
+    for(const i of [first.e.a,first.e.b]){
+      if(!degree[i].some(p=>!p.e.bridge&&/^Pont d['’]I[ée]na$/i.test(p.e.name||'')))continue
+      const a=i===first.e.a?first.a:first.b,sign=i===first.e.a?1:-1
+      const c=sign*first.c,s=sign*first.s
+      let p:Strip|undefined=first,id=i,end=a
+      while(p&&!members.has(p)&&Math.abs(c*p.c+s*p.s)>.98){
+        members.add(p)
+        id=p.e.a===id?p.e.b:p.e.a
+        end=p.e.a===id?p.a:p.b
+        p=degree[id].find(q=>q.e.bridge&&!members.has(q))
+      }
+      approaches.push({a,c,s,end})
+      break
+    }
+  }
+  if(approaches.length!==2)return decks
+  const [left,right]=approaches
+  const {a,c,s}=left,dx=right.a.x-a.x,dy=right.a.y-a.y
+  const gap=Math.abs(dx*s-dy*c)
+  if(c*right.c+s*right.s<.99||gap<9||gap>26||Math.abs(dx*c+dy*s)>5)return decks
+  const start={x:a.x+dx/2,y:a.y+dy/2}
+  const len=Math.max(...approaches.map(p=>(p.end.x-start.x)*c+(p.end.y-start.y)*s))
+  const end={x:start.x+c*len,y:start.y+s*len}
+  draw(.081,0x967664,start,end,35)
+  draw(.089,0xe1c599,start,end,33.8)
+  return [...decks.filter(p=>!members.has(p)),{...decks[0],a:start,b:end,c,s,len,width:33.8}]
+}
+
+export function roadPlan(town:Town){
+  const {line,sorted}=plan()
+  const paths=town.edges.map(e=>strip(town,e))
+  const degree:Strip[][]=town.nodes.map(()=>[])
+  for(const p of paths){
+    degree[p.e.a].push(p);degree[p.e.b].push(p)
+    surface(p,line)
+  }
+  const decks=iena(spans(town.water,paths),degree,line)
+  for(const p of decks)parapets(p,line)
+  for(const p of paths)markings(p,line,degree)
+  crossings(town,degree,line)
+  return {paths,decks,layers:sorted()}
+}
+
+// A polygon clipped to a map or vector-tile boundary has no real bank or
+// kerb there. In particular, do not draw a line across an open river.
+function cut(town:Town,a:Point,b:Point){
+  for(const k of ['x','y'] as const){
+    if(Math.abs(a[k]-b[k])>.06)continue
+    if(Math.abs(Math.abs(a[k])-town.radius)<.06)return true
+    if(town.grid){
+      const t=town.grid[k]+a[k]/town.grid.width
+      if(Math.abs(t-Math.round(t))*town.grid.width<.06)return true
+    }
+  }
+  return false
+}
+
+// A paving grid cut to the mapped polygon, aligned to its longest side.
+// Use scan-line intervals to respect concave courtyards and narrow necks.
+function flagstones(ring:Point[],draw:Draw,limit:number){
+  let longest=0,c=1,s=0,count=0
+  for(const [i,a] of ring.entries()){
+    const b=ring[(i+1)%ring.length],x=b.x-a.x,y=b.y-a.y
+    const len=Math.hypot(x,y)
+    if(len>longest){longest=len;c=x/len;s=y/len}
+  }
+  if(longest<4)return 0
+  for(const [u,v] of [[c,s],[-s,c]]){
+    const local=ring.map(({x,y})=>({x:x*u+y*v,y:y*u-x*v}))
+    const min=Math.min(...local.map(p=>p.y)),max=Math.max(...local.map(p=>p.y))
+    if(max-min<6)continue
+    for(let y=Math.ceil(min/3.4)*3.4;y<max;y+=3.4){
+      const x:number[]=[]
+      for(const [i,a] of local.entries()){
+        const b=local[(i+1)%local.length]
+        if((a.y>y)!==(b.y>y))x.push(a.x+(b.x-a.x)*(y-a.y)/(b.y-a.y))
+      }
+      x.sort((a,b)=>a-b)
+      const point=(t:number)=>({x:u*t-v*y,y:v*t+u*y})
+      for(let i=1;i<x.length;i+=2)if(x[i]-x[i-1]>1){
+        draw(.027,0xc9afa1,point(x[i-1]),point(x[i]),.18)
+        if(++count>=limit)return count
+      }
+    }
+  }
+  return count
+}
+
+// The source also uses pedestrian polygons for isolated pavement strips.
+// Twice area divided by perimeter approximates their width on long runs.
+// Keep only genuine open spaces. The lane art provides continuous kerbs.
+export function squares(town:Town){
+  return (town.plazas??[]).filter(ring=>{
+    let area=0,perimeter=0
+    for(const [i,p] of ring.entries()){
+      const q=ring[(i+1)%ring.length]
+      area+=p.x*q.y-p.y*q.x
+      perimeter+=Math.hypot(p.x-q.x,p.y-q.y)
+    }
+    return Math.abs(area)>6*perimeter
+  })
+}
+
+export function plazaPlan(town:Town){
+  const {line,sorted}=plan()
+  let budget=900
+  for(const ring of squares(town)){
+    if(budget>0)budget-=flagstones(ring,line,budget)
+  }
+  return sorted()
+}
+
+export function bankPlan(town:Town){
+  const {line,sorted}=plan()
+  for(const ring of town.water)for(const [i,a] of ring.entries()){
+    const b=ring[(i+1)%ring.length]
+    if(cut(town,a,b))continue
+    line(.059,0x5aa6ae,a,b,2.28,true)
+    line(.069,0xa8f6e5,a,b,1.37,true)
+  }
+  return sorted()
+}

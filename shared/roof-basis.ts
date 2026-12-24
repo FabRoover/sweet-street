@@ -1,6 +1,6 @@
 import type { BuildingInfo, Point, Town } from './types.js'
 
-export type Site = 'paul'|'covent'|'royal'|'museum'|'eiffel'|'washington'|''
+export type Site = 'paul'|'covent'|'royal'|'museum'|'eiffel'|'washington'|'sydney'|'allSaints'|'drury'|'bobst'|'garnier'|''
 
 // Local coordinates in metres for both the survey sampler and the renderer.
 // Keep the same sign when a contour is reversed. A ridge normally lies along u.
@@ -28,6 +28,18 @@ export function siteOf(town:Town,info:BuildingInfo):Site{
   if(!name)return ''
   if(name==='tour eiffel'||name==='eiffel tower')return 'eiffel'
   if(name==='washington square arch')return 'washington'
+  // Match the actual POI in z14 coordinates, independently of the search pin.
+  // In particular many different churches are called All Saints.
+  const grid=town.grid,mark=town.landmarks?.[info.landmark??-1]
+  if(grid&&mark&&mark.building!=null){
+    const at=(x:number,y:number,r:number)=>
+      Math.hypot((grid.x-x)*grid.width+mark.x,(grid.y-y)*grid.width+mark.y)<r
+    if(name==='sydney opera house'&&at(15073.96825,9831.27561,95))return 'sydney'
+    if(/^(opéra|opera|palais) garnier$/.test(name)&&at(8298.10916,5635.50287,95))return 'garnier'
+    if(/^all saints(?:'| church| notting hill)?$/.test(name)&&at(8182.76662,5447.43069,37))return 'allSaints'
+    if(/^theatre royal,? drury lane$/.test(name)&&at(8186.53101,5447.68484,58))return 'drury'
+    if(/^(elmer holmes )?bobst library$/.test(name)&&at(4824.30443,6159.07081,58))return 'bobst'
+  }
   const close=town.grid ?
     Math.hypot(town.grid.x-8186.41684,town.grid.y-5447.78108)*town.grid.width<850 :
     town.landmarks?.some(m=>m.name==='Covent Garden Market')

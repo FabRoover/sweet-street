@@ -8,6 +8,7 @@ const { sin, cos, PI } = Math
 // The town is static. Bake directional shading in linear colour and batch all
 // the tiny details into a few meshes per visible part of the neighbourhood.
 export class Batch {
+  readonly foundations:{start:number;x:number;z:number}[]=[]
   position: number[] = []
   color: number[] = []
   index: number[] = []
@@ -20,7 +21,9 @@ export class Batch {
     geo.setAttribute('position', new T.Float32BufferAttribute(this.position, 3))
     geo.setAttribute('color', new T.Float32BufferAttribute(this.color, this.shadows ? 4 : 3))
     geo.setIndex(this.index)
-    return new T.Mesh(geo, material)
+    const mesh=new T.Mesh(geo,material)
+    if(this.foundations.length)mesh.userData.foundations=this.foundations
+    return mesh
   }
 }
 
@@ -116,6 +119,13 @@ export class Frame {
 }
 
 export class District {
+  private foundation?:{x:number;z:number}
+  anchor(ring:readonly {x:number;y:number}[]){
+    if(!ring.length){this.foundation=undefined;return}
+    let x=0,z=0
+    for(const p of ring){x+=p.x;z+=p.y}
+    this.foundation={x:x/ring.length,z:z/ring.length}
+  }
   private batches = new Map<string, Batch>()
   private buildings = new Map<string, Batch>()
   readonly shade = new Batch(true)
@@ -132,6 +142,7 @@ export class District {
     const key = Math.floor(x/85)+','+Math.floor(z/85)
     let b = this.buildings.get(key)
     if (!b) { b = new Batch(); this.buildings.set(key,b) }
+    b.foundations.push({start:b.position.length/3,...(this.foundation??{x,z})})
     return new Frame(b,0,0)
   }
 

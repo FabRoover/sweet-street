@@ -4,6 +4,7 @@ import { District, Frame } from './town-geometry'
 import { type Architecture, architecture } from './architecture'
 import { gable, pitchedRoof } from './roof'
 import { monument } from './landmark-models'
+import {frontages,shop,terrace,chimney,rail,dormers,type Accent} from './frontage'
 
 const ivory=0xfff7d5
 
@@ -73,6 +74,25 @@ function pilaster(g:Frame,x:number,z:number,w:number,y:number,h:number){
 function portico(f:Frame,{axis:{c,s,u0,u1,v0,v1},site,base}:Architecture) {
   const u=(u0+u1)/2,v=(v0+v1)/2
   const g=new Frame(f.batch,c*u-s*v,s*u+c*v,c,s)
+  if(site==='drury'){
+    // The Catherine Street entrance has two pairs of broad piers, the
+    // Russell Street colonnade has a long line of slender iron columns.
+    const len=u1-u0,d=v1-v0
+    if(len>38){
+      const n=Math.round(len/3.9)
+      for(let i=0;i<=n;i++)pilaster(g,(len-.85)*(i/n-.5),-d*.28,.56,0,base)
+    }else{
+      for(const side of [-1,1])for(const k of [.34,.46])pilaster(g,side*len*k,d*.31,1.4,0,base)
+      for(let i=-1;i<=1;i++){
+        const x=i*len*.21
+        arc(g,x,0,-d*.46,len*.18,base*.96,ivory,1)
+        arc(g,x,0,-d*.45,len*.15,base*.91,0x803345,1)
+        g.front(0xf3c369,x,1.65,-d*.44,.11,3.3)
+      }
+    }
+    g.box(ivory,0,base+.06,0,len+.24,.48,d+.24)
+    return
+  }
   const church=site==='paul'
   const width=church?u1-u0:v1-v0,depth=church?v1-v0:u1-u0
   const front=church?g:g.shift(0,0,Math.PI/2)
@@ -95,15 +115,53 @@ function arc(g:Frame,x:number,y:number,z:number,w:number,h:number,ink:number,lig
   }
 }
 
-function windows(g:Frame,len:number,profile:Architecture,top:number,light:number,detail:boolean){
+function windows(g:Frame,len:number,profile:Architecture,top:number,light:number,detail:boolean,accent?:Accent){
   const {base,site,style,levels:floors}=profile
   const rise=top-base
   if(len<2.65||rise<2.28||style==='portico'||style==='vault'||site==='eiffel')return
-  if(style==='glass'){
-    const n=Math.max(1,Math.round(len/3.6)),dx=len/n
+  if(accent==='terrace'&&len>11){
+    const n=Math.round(len/6.6),w=len/n
+    for(let i=0;i<n;i++){
+      const panel=g.shift(w*(i+.5-n*.5),0)
+      windows(panel,w,profile,top,light,detail,accent)
+      if(i)panel.front(ivory,-w/2,rise/2,.062,.23,rise,light)
+    }
+    return
+  }
+  if(site==='bobst'&&len>20&&rise>20){
+    // Bobst Library, Washington Square South. Recessed strips of glass
+    // between projecting red piers repeat over twelve storeys.
+    const n=Math.round((len-3)/3.1),bay=(len-3)/n
+    g.front(0x304459,0,base+rise/2,.06,len-3,rise-2,light)
+    for(let j=1;j<12;j++)g.front(0x87b4bd,0,base+j*rise/12,.095,len-3,.29,light)
+    for(let j=0;j<=n;j++){
+      const x=(j-n/2)*bay
+      g.box(0xb5654d,x,base+rise/2,.18,bay*.64,rise-.41,.64)
+      g.front(0xd5835f,x,base+rise/2,.52,bay*.32,rise-.61,light)
+    }
+    return
+  }
+  // Long strips keep tall buildings legible without adding a separate
+  // mesh for every pane in a tower.
+  if(style==='glass'||floors>9){
+    const n=Math.min(48,Math.max(1,Math.round(len/3.6))),dx=len/n
+    const rib=style==='glass'?0xd6eade:profile.wall,ledge=style==='glass'?0xe1f4eb:profile.wall
     g.front(0x5086a0,0,base+rise/2,.041,len-.25,rise-.3,light)
-    for(let i=0;i<n;i++)g.front(0xd6eade,dx*(i+.5-n*.5),base+rise/2,.074,.19,rise,light)
-    for(let i=1;i<floors;i++)g.front(0xe1f4eb,0,base+i*rise/floors,.075,len,.21,light)
+    for(let i=0;i<n;i++)g.front(rib,dx*(i+.5-n*.5),base+rise/2,.074,style==='glass'?.19:dx*.38,rise,light)
+    for(let i=1;i<floors;i++)g.front(ledge,0,base+i*rise/floors,.09,len,style==='glass'?.21:1.22,light)
+    return
+  }
+  if(site==='garnier'&&len>42&&base===0&&rise>20){
+    const bays=Math.max(5,Math.round(len/8)),step=(len-2)/bays
+    for(let k=0;k<bays;k++){
+      const x=(k+.5-bays*.5)*step
+      arc(g,x,.2,.07,step*.72,rise*.37,0xaf7942,light)
+      arc(g,x,.25,.12,step*.63,rise*.35,0x383649,light)
+      g.front(0x81533a,x,rise*.58,.12,step*.85,rise*.34,light)
+      for(const s of [-1,1])pilaster(g,x+s*step*.36,.38,1.09,rise*.4,rise*.37)
+      g.front(0xf6c645,x,rise*.84,.12,step*.8,1.08,light)
+    }
+    for(const level of [.38,.79,.91])g.box(ivory,0,level*rise,.3,len,.61,1.29)
     return
   }
   const market=site==='covent'
@@ -115,12 +173,12 @@ function windows(g:Frame,len:number,profile:Architecture,top:number,light:number
     }
     return
   }
-  if((market||site==='museum'||site==='paul'||style==='opera')&&len>4.2){
-    const church=site==='paul'
+  if((market||site==='museum'||site==='paul'||site==='allSaints'||style==='opera'||site==='drury')&&len>4.2){
+    const church=site==='paul'||site==='allSaints'
     const n=Math.max(1,Math.round(len/(church?6:market?5.35:5)))
     const dx=(len-.45)/n
     const w=dx*(church?.45:market?.8:.62)
-    const levels=church?1:Math.max(1,Math.round(rise/6.3))
+    const levels=church?1:site==='drury'&&base===0?2:Math.max(1,Math.round(rise/6.3))
     const dy=rise/levels
     for(let i=0;i<n;i++){
       const x=dx*(i+.5-n/2)
@@ -139,14 +197,22 @@ function windows(g:Frame,len:number,profile:Architecture,top:number,light:number
     }
     return
   }
-  const columns=Math.max(1,Math.min(26,Math.floor((len-.3)/(detail?3.72:4.61))))
+  const columns=Math.max(1,Math.min(26,Math.floor((len-.3)/(accent==='terrace'?2.23:detail?3.72:4.61))))
   const dx=(len-.65)/columns,dy=(rise-.45)/floors
-  const w=Math.min(2.06,dx*.53),h=Math.min(2.15,dy*.56)
+  const w=Math.min(2.06,dx*.53),h=Math.min(2.45,dy*(accent==='balcony'?.71:.56))
   const door=base<.15&&columns>=3&&len>=9&&len<33?Math.floor((columns-1)/2):-1
   const tint=g.light(0,.42,1)
+  if(accent==='shop')shop(g,len,dy,light)
+  if(accent==='terrace')terrace(g,len,dy,light)
+  if(accent==='balcony'){
+    rail(g,len,dy*(floors>4?2:1),light)
+    if(floors>=5)rail(g,len,dy*(floors-1),light)
+    g.front(ivory,0,dy,.06,len,.44,light*1.24)
+    g.front(0xc5966c,0,dy-.27,.08,len,.18,light)
+  }
   for(let j=0;j<columns;j++){
     const x=dx*(j+.5-columns/2)
-    for(let i=0;i<floors;i++){
+    for(let i=accent==='shop'||accent==='terrace'?1:0;i<floors;i++){
       const y=base+dy*(i+.55)
       if(j===door&&!i){
         const bh=Math.min(dy*.91,2.85)
@@ -154,11 +220,20 @@ function windows(g:Frame,len:number,profile:Architecture,top:number,light:number
         g.front(0x426680,x,bh*.45,.064,w,bh*.91,light)
         g.front(0x92d6d7,x,bh*.7,.085,w*.7,bh*.21,tint)
         g.front(0xffc14f,x+w*.28,bh*.39,.101,.21,.18)
+      }else if(accent==='balcony'&&!i){
+        arc(g,x,.09,.056,dx*.88,dy*.82,ivory,light)
+        arc(g,x,.12,.094,dx*.72,dy*.75,0x2b4153,light)
+        g.front(0x78b4bb,x,dy*.33,.116,dx*.57,dy*.38,tint)
+        g.front(0xffdfac,x,dy*.34,.13,.16,dy*.44,tint)
       }else{
         g.front(ivory,x,y,.036,w+.36,h+.35,light*1.24)
         g.quad(0x5087a3,[x-w/2,y-h/2,.065],[x+w/2,y-h/2,.065],
           [x+w/2,y+h/2,.065],[x-w/2,y+h/2,.065],tint*1.83,tint*.49)
         if(detail)g.front(0xe1f9ed,x,y+h*.18,.096,w,.14,tint)
+        if(accent==='terrace'||accent==='balcony'){
+          g.front(ivory,x,y,.1,.105,h,light)
+          g.front(ivory,x,y-h*.5-.16,.14,w+.58,.22,light)
+        }
       }
     }
   }
@@ -189,6 +264,7 @@ function upperDecks(f:Frame,profile:Architecture,cornice:number) {
 
 export function buildings(world:District,town:Town) {
   const r=town.radius
+  const frontage=frontages(town)
   for(let i=0; i<town.buildings.length; i++) {
     const ring=contour(town.buildings[i])
     if(ring.length<3||area(ring)<.01)continue
@@ -197,15 +273,19 @@ export function buildings(world:District,town:Town) {
     const rings=[ring,...holes]
     const profile=architecture(town,i)
     const {base,top,eave,wall,roof,form}=profile
+    world.anchor(town.buildings[info?.group??i]??ring)
     if(monument(world,town,i,profile))continue
     const f=world.building(ring[0].x,ring[0].y)
     if(profile.style==='portico')portico(f,profile)
     const bevel=form==='flat'?Math.min(.51,(top-base)*.15):0
     const cornice=eave-bevel
-    slab(f,rings,cornice+.024,roof,profile)
+    const folded=profile.perimeter?rings.map(r=>r.map((_,i)=>inset(r,i,1.45))):undefined
+    if(folded)slab(f,folded,top,roof)
+    else slab(f,rings,cornice+.024,roof,profile)
     upperDecks(f,profile,cornice)
+    let stack=false
     if(base>.05)slab(f,rings,base,wall)
-    for(const boundary of rings)for(const [j,a] of boundary.entries()){
+    for(const [k,boundary] of rings.entries())for(const [j,a] of boundary.entries()){
       const b=boundary[(j+1)%boundary.length]
       // An edge introduced by clipping the map is not a real facade.
       if((a.x===b.x&&Math.abs(a.x)===r)||(a.y===b.y&&Math.abs(a.y)===r)) continue
@@ -214,22 +294,32 @@ export function buildings(world:District,town:Town) {
       const g=new Frame(f.batch,(a.x+b.x)/2,(a.y+b.y)/2,-dx/len,-dz/len)
       const x=len*.5, light=g.light(0,.24,1)
       g.quad(wall,[-x,base,0],[x,base,0],[x,cornice,0],[-x,cornice,0],light*.65,light*1.21)
-      if(form==='flat'){
+      if(folded){
+        const p=folded[k][j],q=folded[k][(j+1)%boundary.length]
+        const mid=eave+(top-eave)*.76
+        const u=(a.x+p.x)/2,v=(a.y+p.y)/2,s=(b.x+q.x)/2,t=(b.y+q.y)/2
+        f.quad(roof,[a.x,eave,a.y],[b.x,eave,b.y],[s,mid,t],[u,mid,v],light*.63,light*1.12)
+        f.quad(roof,[u,mid,v],[s,mid,t],[q.x,top,q.y],[p.x,top,p.y],1.55,1.11)
+      }else if(form==='flat'){
         const p=inset(boundary,j,.67),q=inset(boundary,(j+1)%boundary.length,.67)
         f.quad(roof,[a.x,top,a.y],[b.x,top,b.y],[q.x,cornice+.03,q.y],[p.x,cornice+.03,p.y],
           1.31,.62)
         g.front(roof,0,top-.5*bevel,0,len,bevel,light)
       }else gable(f,a,b,profile,light)
       if(.44*dz-.9*dx>.01*len){
+        if(form==='mansard'&&boundary===ring)dormers(g,len,profile)
         const h=Math.min(.36,(cornice-base)*.23)
         g.front(profile.site==='eiffel'?0xd79e73:ivory,0,cornice-h*.5,.034,len,h,light*1.4)
         if(len>=6&&cornice-base>3&&profile.site!=='eiffel'){
           g.front(ivory,0,base+.23,.024,len,.26,light*.84)
           for(const u of [-1,1])g.front(ivory,u*(x-.125),(base+cornice)*.5,.022,.24,cornice-base,light)
         }
-        windows(g,len,profile,cornice,light,town.buildings.length<700)
+        const accent=boundary===ring?frontage(g,len,profile,info?.kind):undefined
+        if(accent==='terrace')stack=true
+        windows(g,len,profile,cornice,light,town.buildings.length<700,accent)
       }
       if(base<.55)shadow(world,g,x,top)
     }
+    if(stack&&!holes.length&&info?.group==null)chimney(f,profile,ring)
   }
 }

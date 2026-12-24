@@ -5,6 +5,7 @@ import type {Town} from '../shared/types.js'
 
 type Grid=NonNullable<Town['grid']>
 type Height=(x:number,y:number)=>number|undefined
+type Survey=Height&{ground:Height}
 const projection=proj4('+proj=longlat +ellps=airy +no_defs',
   '+proj=tmerc +lat_0=49 +lon_0=-2 +k=0.9996012717 +x_0=400000 +y_0=-100000 +ellps=airy +units=m +no_defs')
 
@@ -99,10 +100,10 @@ async function aboveGround(part:Part,signal:AbortSignal,reader:Reader){
     if(a>=-100&&a<2000&&b>=-100&&b<2000){surface[i]=Math.max(0,a-b);valid=true}
     else surface[i]=NaN
   }
-  return valid?{...part,pixels:surface}:undefined
+  return valid?{...part,pixels:surface,ground}:undefined
 }
 
-export async function lidar(town:Town,signal:AbortSignal,reader:Reader=read):Promise<Height|undefined>{
+export async function lidar(town:Town,signal:AbortSignal,reader:Reader=read):Promise<Survey|undefined>{
   const {grid,radius}=town
   if(signal.aborted||!grid||!(grid.width>0)||!(radius>0&&radius<=520)||!inEngland(position(grid,{x:0,y:0})))return
   const controller=new AbortController()
@@ -122,15 +123,16 @@ export async function lidar(town:Town,signal:AbortSignal,reader:Reader=read):Pro
     }
     const rasters=await Promise.all(parts.map(p=>aboveGround(p,active,reader).catch(()=>undefined)))
     if(!rasters.some(Boolean))return
-    return (x,y)=>{
+    const sample=(ground:boolean):Height=>(x,y)=>{
       const east=g.e+x*g.xx+y*g.yx,north=g.n+x*g.xy+y*g.yy
       for(const r of rasters){
         if(!r||east<r.left||east>=r.right||north>r.top||north<=r.bottom)continue
         const index=Math.floor(r.top-north)*(r.right-r.left)+Math.floor(east-r.left)
-        const value=r.pixels[index]
-        if(Number.isFinite(value))return value
+        const value=(ground?r.ground:r.pixels)[index]
+        if(ground?value>=-100&&value<2000:Number.isFinite(value))return value
       }
     }
+    return Object.assign(sample(false),{ground:sample(true)})
   }catch{return undefined}
   finally{controller.abort()}
 }

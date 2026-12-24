@@ -1,6 +1,6 @@
 import type { ContextLine, Point, Street, Town } from '../shared/types.js'
 
-export type Segment = {
+export type Segment = Pick<Street,'bridge'|'surface'> & {
   a:Point; b:Point; rank:number; grade:number; name?:string; width?:number
 }
 export type Bounds = { left:number; top:number; right:number; bottom:number }
@@ -139,7 +139,7 @@ function split(segments:Segment[]) {
   return cuts
 }
 
-type Link = Pick<Street,'kind'|'name'|'width'>
+type Link = Omit<Street,'a'|'b'>
 type Vertex = Point & { grade:number; links:Map<Vertex,Link> }
 function join(a:Vertex,b:Vertex,link:Link) {
   if (a===b) return
@@ -422,6 +422,8 @@ export function network(segments:Segment[], labels:Segment[]):Network {
       const name=nameAt(prev,next)
       if (name) link.name=name
       if (s.width!==undefined) link.width=s.width
+      if (s.bridge) link.bridge=true
+      if (s.surface) link.surface=s.surface
       join(prev,next,link)
       prev=next
     }

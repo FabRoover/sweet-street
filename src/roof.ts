@@ -30,22 +30,30 @@ function hipPlanes(profile:Architecture):Distance[]{
   return [p=>(u(p)-u0)*ratio,p=>(u1-u(p))*ratio,p=>v(p)-v0,p=>v1-v(p)]
 }
 
+const fold=7/22 // intersection of the upper and lower pitches in roofHeight
 function facets(profile:Architecture,triangle:Point[],emit:(p:Point[])=>void){
   const {axis:{c,s,u0,u1,v0,v1},form}=profile
   const u=(p:Point)=>c*p.x+s*p.y, v=(p:Point)=>c*p.y-s*p.x
-  if(form==='pyramidal'||form==='hipped'){
+  if(form==='skillion'){emit(triangle);return}
+  if(form==='pyramidal'||form==='hipped'||form==='mansard'){
     const edges=hipPlanes(profile)
     for(const edge of edges){
       let poly=triangle
       for(const other of edges)if(other!==edge)poly=clip(poly,p=>other(p)-edge(p))
-      if(poly.length>=3)emit(poly)
+      if(poly.length<3)continue
+      if(form!=='mansard'){emit(poly);continue}
+      for(const sign of [-1,1]){
+        const section=clip(poly,p=>sign*(edge(p)-fold*(v1-v0)/2))
+        if(section.length>=3)emit(section)
+      }
     }
     return
   }
-  const count=form==='gabled'?2:12
+  const count=form==='gabled'?2:form==='gambrel'?4:12
   for(let i=0;i<count;i++){
-    const low=v0+(v1-v0)*(.5-.5*Math.cos(Math.PI*i/count))
-    const high=v0+(v1-v0)*(.5-.5*Math.cos(Math.PI*(i+1)/count))
+    const cut=(k:number)=>form==='gambrel'?[0,fold/2,.5,1-fold/2,1][k]:.5-.5*Math.cos(Math.PI*k/count)
+    const low=v0+(v1-v0)*cut(i)
+    const high=v0+(v1-v0)*cut(i+1)
     const section=clip(clip(triangle,p=>v(p)-low),p=>high-v(p))
     if(section.length<3)continue
     if(form!=='dome'){emit(section);continue}
@@ -109,8 +117,18 @@ export function gable(f:Frame,a:Point,b:Point,profile:Architecture,light:number)
   }
   // A stepped or skew wall can intersect more than one slope at a hip.
   // Split it at the same plane crossings as the roof to avoid daylight gaps.
-  if(form==='hipped'||form==='pyramidal'){
+  if(form==='gambrel'){
+    for(const sign of [-1,1]){
+      const t=(sign*(1-fold)-a0)/(b0-a0)
+      if(t>.00001&&t<.99999)cuts.push(t)
+    }
+  }
+  if(form==='hipped'||form==='pyramidal'||form==='mansard'){
     const planes=hipPlanes(profile)
+    if(form==='mansard')for(const edge of planes){
+      const t=(fold*(v1-v0)/2-edge(a))/(edge(b)-edge(a))
+      if(t>.00001&&t<.99999&&!cuts.some(c=>Math.abs(t-c)<.00001))cuts.push(t)
+    }
     for(let i=0;i<4;i++)for(let j=i+1;j<4;j++){
       const l=planes[i](a)-planes[j](a),r=planes[i](b)-planes[j](b)
       const t=l/(l-r)

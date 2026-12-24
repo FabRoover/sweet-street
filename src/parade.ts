@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {level} from './relief'
 import { part, type Sculpt } from './figures'
 import type { Enemy, Frame, Happening, Player } from '../shared/play'
 import type { Point } from '../shared/types'
@@ -190,7 +191,7 @@ export class Parade {
     this.layer.clear()
     this.guards=[];this.copies=[]
   }
-  update(f:Frame,units:{group:T.Group}[],zoom:number,t:number){
+  update(f:Frame,units:{group:T.Group}[],zoom:number,t:number,height=level){
     const count=attendants(f)
     for(let n=0;n<Math.max(count,this.guards.length);n++){
       if(!this.guards[n]){
@@ -213,7 +214,7 @@ export class Parade {
       group.visible=n<count
       if(!group.visible)continue
       const p=f.players[f.holder],q=escort(p,zoom,n)
-      group.position.set(q.x,.4,q.y)
+      group.position.set(q.x,height(q.x,q.y)+.4,q.y)
       group.scale.setScalar(4.06*zoom)
       group.rotation.y=p.facing
       animate(t+n*1.23,true)
@@ -244,7 +245,7 @@ export class Parade {
         b.scale.copy(a.scale);b.visible=a.visible
       }
       group.visible=true
-      group.position.set(q.x,.46,q.y);group.rotation.y=q.facing
+      group.position.set(q.x,height(q.x,q.y)+.46,q.y);group.rotation.y=q.facing
     }
   }
 }

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 100" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#ff9871"/><stop offset=".7" stop-color="#fff1ba"/></linearGradient>
+    <g id="wharf"><path d="M0 0v-24l17-13 17 13V0" fill="currentColor"/><path d="M-1-23l18-15 18 15" fill="none" stroke-width="4"/><path d="M5-18h6v9H5zm18 0h6v9h-6zM14 0v-14h6V0" fill="#ffdf9c"/></g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h160v100H0z"/>
+  <circle cx="129" cy="20" r="13" fill="#fff18c"/>
+  <path fill="#fffaf0" d="M-4 22Q2 13 11 17Q17 5 27 16Q37 13 39 22ZM105 29Q111 22 117 25Q125 14 133 23Q144 20 150 29Z"/>
+  <g stroke="#382659" stroke-width="2">
+    <path d="M-10 62Q80-35 170 62M-10 60Q80-10 170 60M0 55h160" fill="none" stroke-width="4"/>
+    <path d="M35 29v26m16-32v32m16-40v40m13-42v42m14-40v40m15-32v32m16-26v26" fill="none"/>
+    <path d="M11 71V31h14v40m110 0V31h14v40" fill="#9c7792"/>
+    <path d="M0 65h160v40H0" fill="#41c8db"/>
+    <use href="#wharf" x="0" y="84" color="#f28d5c"/><use href="#wharf" x="34" y="84" color="#ffcb94"/>
+    <use href="#wharf" x="68" y="84" color="#dd8169"/>
+    <path d="M114 80h39l-7 8h-26zm19-21v20h-14z" fill="#fff9dc"/>
+    <path d="M12 93h19m8-3h18m14 5h16m40-1h15" stroke="#bafffc"/>
+  </g>
+</svg>

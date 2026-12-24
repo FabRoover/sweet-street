@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {level} from './relief'
 import {ANGLE,TILT,toScreen,type Frame} from '../shared/play'
 import type {Point} from '../shared/types'
 import {art,type Art} from './mayhem-art'
@@ -112,7 +113,7 @@ function texture(kind:Art){
 type StreetArt={floor:T.Group;billboards:T.Group;bird?:ReturnType<typeof rubberDuck>}
 // Recycle nodes between races. Use the town's depth buffer for hazards
 // and shadows, just as for the moving sweets and vegetables.
-export function updateWorld(group:T.Group,f:Frame,scale:number){
+export function updateWorld(group:T.Group,f:Frame,scale:number,height=level){
   group.visible=!!f.mode&&f.mode!=='classic'
   if(!group.visible)return
   let batch:StreetArt=group.userData.street
@@ -123,6 +124,7 @@ export function updateWorld(group:T.Group,f:Frame,scale:number){
   if(f.duck){
     if(!batch.bird){batch.bird=rubberDuck();group.add(batch.bird.root)}
     batch.bird.place(f)
+    batch.bird.root.position.y=height(f.duck.x,f.duck.y)
   }
   if(batch.bird)batch.bird.root.visible=!!f.duck
   const {floor,billboards}=batch
@@ -134,14 +136,14 @@ export function updateWorld(group:T.Group,f:Frame,scale:number){
       let s=billboards.children[b++] as T.Sprite
       if(!s){s=new T.Sprite(m);billboards.add(s)}
       s.visible=true;s.material=m
-      s.position.set(p.x,h,p.y);s.scale.setScalar(width)
+      s.position.set(p.x,height(p.x,p.y)+h,p.y);s.scale.setScalar(width)
     }else{
       if(!ground.has(kind))ground.set(kind,new T.MeshBasicMaterial(texture(kind)))
       const m=ground.get(kind)!
       let s=floor.children[g++] as T.Mesh
       if(!s){s=new T.Mesh(quad,m);floor.add(s)}
       s.visible=true;s.material=m
-      s.position.set(p.x,.4,p.y);s.scale.setScalar(width)
+      s.position.set(p.x,height(p.x,p.y)+.4,p.y);s.scale.setScalar(width)
       s.rotation.set(-Math.PI/2,ANGLE,0,'YXZ')
     }
   })

@@ -1,5 +1,8 @@
 export type Point = { x: number; y: number }
-export type Street = { a: number; b: number; name?: string; kind?: 'road' | 'path'; width?:number }
+export type Street = {
+  a: number; b: number; name?: string; kind?: 'road' | 'path'; width?:number
+  bridge?:boolean; surface?:'paved'|'unpaved'|'steps'|'crossing'
+}
 export type ContextLine = {a:Point;b:Point;width:number;name?:string;kind?:string}
 export type BuildingInfo = {
   height?:number;base?:number;holes?:Point[][];colour?:number
@@ -17,7 +20,9 @@ export type Landmark = Point & {
   footprint?:Point[] // complete mapped outline, when available
 }
 export type Scenery = {
-  sources: ('sentinel'|'canopy'|'ign'|'ea'|'usgs')[]
+  sources: ('sentinel'|'canopy'|'ign'|'ea'|'usgs'|'dem'|'bdtopo')[]
+  // Ground elevations in metres relative to the pin, row-major from NW to SE.
+  terrain?: {size:number;heights:number[]}
   date: string
   // Open land, then denser vegetation. First ring is exterior, rest are holes.
   lawns: Point[][][]

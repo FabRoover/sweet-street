@@ -60,7 +60,7 @@ export function placeKind(p:Tags){
   return [p.subclass,p.class].map(String).find(k=>places.includes(k))
 }
 
-function measure(ring:Point[]){
+export function measure(ring:Point[]){
   let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity,area=0
   let prev=ring[ring.length-1]
   for(const p of ring){
@@ -83,7 +83,7 @@ function inside(p:Point,ring:Point[],tolerance:number,boundary=true){
   }
   return odd
 }
-function contains({ring,holes}:Outline,p:Point,tolerance=.25){
+export function contains({ring,holes}:Outline,p:Point,tolerance=.25){
   return inside(p,ring,tolerance)&&!holes?.some(h=>inside(p,h,tolerance,false))
 }
 

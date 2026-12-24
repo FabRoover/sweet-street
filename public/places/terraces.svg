@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 100" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#5bd1ff"/><stop offset=".7" stop-color="#fff1ba"/></linearGradient>
+    <g id="front">
+      <path d="M-15 43h30v48h-30Z" fill="currentColor"/>
+      <path d="M-17 38h34v6h-34Z" fill="#fff9ed"/>
+      <path d="M-10 50h7v11h-7zm13 0h7v11H3zm-13 19h8v21h-8zm13 0h9v13H3z" fill="#4a7097"/>
+      <path d="M-10 55h7m6 0h7m-7 20h9M-14 65h28" stroke="#fffbee"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h160v100H0z"/>
+  <circle cx="129" cy="20" r="13" fill="#fff18c"/>
+  <path fill="#fffaf0" d="M-4 22Q2 13 11 17Q17 5 27 16Q37 13 39 22ZM105 29Q111 22 117 25Q125 14 133 23Q144 20 150 29Z"/>
+  <g stroke="#382659" stroke-width="2">
+    <path d="M0 82h160v18H0" fill="#95c787"/>
+    <path d="M89 30h7V14l5 7h11l5-7v16h4v46H89z" fill="#be9876"/>
+    <path d="M98 39q0-13 6-13t6 13v8H98z" fill="#514573"/>
+    <use href="#front" x="11" color="#ffabbd"/><use href="#front" x="42" y="-7" color="#84e9c6"/>
+    <use href="#front" x="73" y="-1" color="#ffde88"/><use href="#front" x="104" y="7" color="#f09cac"/>
+    <use href="#front" x="135" color="#97c3fb"/><path d="M-5 89h170v14H-5Z" fill="#e7cfbc"/>
+    <path d="M11 92V66m137 26V65" stroke-width="4"/><path d="M-5 76Q-8 62 1 61Q9 40 20 59Q35 81 10 82ZM135 68Q130 54 142 51Q159 39 161 62Q173 74 152 78Q137 80 135 68Z" fill="#55cc8d"/>
+  </g>
+</svg>

@@ -30,7 +30,7 @@ Choose **Explore 3D** to inspect the neighbourhood before racing. Drag to pan, p
 
 Golden roads show where you can run. Blue no-through-road signs mark turns leading into dead ends, including where the course stops at its outer edge. Zoom in for street names and landmarks. Tap **Back** to pick your runner. The buildings follow mapped footprints. Selected landmarks have distinctive architectural details. The source link along the bottom shows which layers loaded for this map.
 
-The server samples [open satellite, aerial and elevation data](public/imagery.html) to estimate roof colours, garden outlines and tree positions. In England, one-metre surface and ground surveys also help estimate building heights and roof shapes. Coverage and survey dates vary. Windows, tree shapes and lane widths remain stylised. If imagery is missing, you can still race on mapped streets. The offline Covent Garden example includes the same scenery for both players.
+The server samples [open satellite, aerial and elevation data](public/imagery.html) for slopes, roof colours, gardens and trees. English laser surveys and French building records can add heights and roof details. Coverage and dates vary. Windows, balconies and lane widths are stylised. The race still works if a survey is missing. The offline Covent Garden example includes terrain. A saved map keeps its original survey data. Rebuild it from its location to get the latest layers.
 
 ## Play solo
 
@@ -97,7 +97,7 @@ Open **Play Sweet Street.cmd** in the Windows game folder. Keep the PC awake. Ch
 * Dash runs at 2.25× speed. A smashed sweet disappears for four seconds. A press up to 0.2 seconds before the start, recharge or recovery queues a Dash.
 * Your blue shield ring turns orange for the last two seconds. Another carrot or broccoli refreshes it.
 * In Chaos, Royal Vacuum pulls in a loose crown. Dash to steal one that’s being worn.
-* Buildings fade around sweets, food and powers. Tap a power on the street to run to it. Streets appear 15% wider on both new and saved maps, with the same distances and junctions.
+* During a race, tall buildings keep their shape and locally fade above nearby routes, players, sweets, food and powers. Tap a power on the street to run to it. The wide golden routes keep their original distances and junctions. Pavement edges, crossings, plazas, bridge decks and shorelines help you recognise the area.
 
 </details>
 

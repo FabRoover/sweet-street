@@ -395,6 +395,9 @@ btn('quickParis').onclick=btn('paris').onclick=()=>void build({label:'Eiffel Tow
 btn('quickNewYork').onclick=btn('newYork').onclick=()=>void build({label:'Washington Square Arch, New York',lat:40.731234,lon:-73.997104})
 btn('tokyo').onclick=()=>void build({label:'Tokyo Station, Tokyo',lat:35.6813,lon:139.7671})
 btn('sydney').onclick=()=>void build({label:'The Rocks, Sydney',lat:-33.86,lon:151.21})
+btn('operaHouse').onclick=()=>void build({label:'Sydney Opera House, Sydney',lat:-33.8568,lon:151.2153})
+btn('nottingHill').onclick=()=>void build({label:'All Saints, Notting Hill',lat:51.51653,lon:-.20288})
+btn('garnier').onclick=()=>void build({label:'Palais Garnier, Paris',lat:48.8719,lon:2.3315})
 btn('rio').onclick=()=>void build({label:'Copacabana, Rio de Janeiro',lat:-22.9687,lon:-43.1865})
 el('postcodeForm').onsubmit=async e=>{
   e.preventDefault()
@@ -425,7 +428,7 @@ function displayTown(town:Town){
   view??=new View()
   view.setTown(town)
   const sources=town.scenery?.sources??[]
-  const names={sentinel:'Sentinel-2',canopy:'Tree cover',ea:'LiDAR',ign:'IGN aerial',usgs:'USGS aerial'}
+  const names={sentinel:'Sentinel-2',canopy:'Tree cover',ea:'LiDAR',ign:'IGN aerial',usgs:'USGS aerial',dem:'Terrain',bdtopo:'IGN 3D'}
   const credit=el('imageCredit') as HTMLAnchorElement
   credit.textContent=sources.length?sources.map(s=>names[s]).join(' · '):'Street data only'
   credit.href='./imagery.html?layers='+sources.join(',')+'&date='+encodeURIComponent(town.scenery?.date??'')

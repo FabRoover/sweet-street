@@ -46,9 +46,22 @@ footer{padding:1.5rem .6rem 0;font-size:.92rem}
 <small>Meta and World Resources Institute (WRI), 2026. <a href="https://registry.opendata.aws/dataforgood-fb-forestsv2/">Version 2 High Resolution Canopy Height Maps (CHMv2)</a>. Source imagery for CHM © 2016 Vantor. Accessed <span class="date">24 December 2026</span>. <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</small>
 </section>
 <section id="ea">
-<h2>Building heights in England</h2>
-<p>We subtract ground level from the tops of buildings using one-metre laser scans. These differences help estimate heights, pitched roofs and raised roof sections. Very tall buildings shrink to fit the game.</p>
+<h2>Buildings and hills in England</h2>
+<p>One-metre laser surveys give us the slope of the land. Subtracting the ground from the surface helps us estimate building heights, pitched roofs and raised roof sections.</p>
 <small><a href="https://www.data.gov.uk/dataset/f0db0249-f17b-4036-9e65-309148c97ce4/national-lidar-programme">Environment Agency National LiDAR Programme</a>, converted to cloud-optimised tiles by <a href="https://source.coop/rebalance-earth/ea-dem">Robin Wilson at Rebalance Earth</a>. The bundled Covent Garden example uses composite <a href="https://www.data.gov.uk/dataset/cf3f1137-c12b-44a1-a835-e80fe4a60b92/lidar-composite-digital-surface-model-dsm-1m">surface</a> and <a href="https://www.data.gov.uk/dataset/01b3ee39-da3f-47b6-83da-dc98e73a461f/lidar-composite-digital-terrain-model-dtm-1m">terrain</a> models. © Environment Agency copyright and/or database right 2022. All rights reserved. <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3.0</a>. Grid alignment via <a href="https://cdn.proj.org/uk_os_README.txt">OSTN15</a>.</small>
+</section>
+<section id="dem">
+<h2>Terrain around the world</h2>
+<p>We sample a grid of heights across your map to shape the hills and valleys. Fine details such as kerbs and steps may be too small for these surveys. We soften sharp slopes for play.</p>
+<small><a href="https://registry.opendata.aws/terrain-tiles/">Mapzen Terrain Tiles</a>, accessed <span class="date">24 December 2026</span>. See <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">sources and licences by region</a>. The game resamples and filters these data.</small>
+<small>United States 3DEP, GMTED2010 and SRTM courtesy of USGS. ETOPO1 from NOAA. ArcticDEM uses DigitalGlobe imagery with National Science Foundation funding (1043681, 1559691, 1542736). Includes information under the Open Government Licence – Canada. Mexico © INEGI, Continental relief 2016.</small>
+<small>EU-DEM uses Copernicus data and information funded by the European Union. UK © Environment Agency copyright and/or database right 2015. All rights reserved. Austria © offene Daten Österreichs, Digitales Geländemodell (DGM) Österreich. Norway © Kartverket.</small>
+<small>Australia © Commonwealth of Australia (Geoscience Australia) 2017. New Zealand © Crown copyright 2011, Land Information New Zealand and the New Zealand Government. All rights reserved.</small>
+</section>
+<section id="bdtopo">
+<h2>Building details in France</h2>
+<p>Where building outlines match, the French national survey helps fill in heights, storey counts and materials for walls and roofs. Some heights stop at the gutter.</p>
+<small><a href="https://www.data.gouv.fr/datasets/bd-topo-r">BD TOPO® © IGN</a>, via Géoplateforme, accessed <span class="date">24 December 2026</span>. <a href="https://www.data.gouv.fr/pages/legal/licences/etalab-2-0">Licence Ouverte 2.0</a>.</small>
 </section>
 <section id="ign">
 <h2>Aerial photos in France</h2>
@@ -62,7 +75,7 @@ footer{padding:1.5rem .6rem 0;font-size:.92rem}
 </section>
 <footer>
 <strong>About your location</strong>
-<p>The game server requests map, imagery and survey tiles around your chosen point. Providers can tell which area these requests cover. We send them no player names or search text. Both players receive the exact map centre and the same scenery. The invitation contains a room code.</p>
+<p>The game server requests map, imagery and survey tiles around your chosen point. In France it can also request building data for a rectangle rounded outwards to the nearest thousandth of a degree. Providers can tell which area these requests cover. We send them no player names or search text. Everyone in a room receives the exact map centre and the same scenery. The invitation contains a room code.</p>
 </footer>
 </main>
 <script>

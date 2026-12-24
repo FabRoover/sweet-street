@@ -12,6 +12,8 @@ import { drawFlat } from './flat'
 import { actorWindows } from './actor-windows'
 import { position } from '../shared/mercator'
 import { Atlas } from './atlas'
+import { architecture,landmarkHeight } from './architecture'
+import { level,relief,groundPoint,pickGround,type Ground } from './relief'
 import { Roads,distance } from '../shared/roads'
 import { ANGLE,TILT,toScreen,fromScreen,names,type Frame,type Seat,type Piece,type Notice } from '../shared/play'
 import type { Town,Point } from '../shared/types'
@@ -96,7 +98,8 @@ export class View{
   private cast=new T.Scene()
   private pullTokens=new T.Group()
   private worldTokens=new T.Group()
-  private blockHeight=1
+  private ground:Ground=level
+  private skyline=0
   private pulls=new Pulls()
   private camera=new T.OrthographicCamera(-1,1,1,-1,.1,4200)
   private target={x:0,y:0}
@@ -163,6 +166,19 @@ export class View{
     this.explore()
     if(this.town===town)return
     this.town=town;this.roads=new Roads(town)
+    this.ground=relief(town).height
+    // Fit real spires into the overview without globally shrinking a
+    // landmark or changing the camera scale during the race.
+    this.skyline=0
+    const include=(p:Point,h:number)=>{
+      this.skyline=Math.max(this.skyline,h*projectY-groundPoint(p,this.ground).y)
+    }
+    for(const [i,ring] of town.buildings.entries()){
+      if(ring.length<3)continue
+      const h=architecture(town,i).top
+      for(const p of ring)include(p,h)
+    }
+    for(const p of town.landmarks??[])include(p,landmarkHeight(town,p))
     if(this.model){
       this.scene.remove(this.model)
       this.model.traverse(o=>{
@@ -187,9 +203,9 @@ export class View{
   centreOn(x:number,y:number){this.pan(this.cx-x,this.cy-y)}
   pan(dx:number,dy:number){
     if(!this.exploring)return
-    const d=fromScreen(dx,dy),r=this.town!.radius
-    this.target.x=Math.min(r,Math.max(-r,this.target.x-d.x/this.scale))
-    this.target.y=Math.min(r,Math.max(-r,this.target.y-d.y/this.scale))
+    const d=pickGround(-dx/this.scale,-dy/this.scale,this.target,this.ground),r=this.town!.radius
+    this.target.x=Math.min(r,Math.max(-r,d.x))
+    this.target.y=Math.min(r,Math.max(-r,d.y))
     this.dirty=true
   }
   magnify(factor:number,x=this.cx,y=this.cy){
@@ -281,7 +297,9 @@ export class View{
       this.cy=h*.50
       const r=this.town!.radius
       const span=(r+2)*2*(angles[0]+angles[1])
-      this.scale=this.zoom*Math.min(w*.96/span,Math.max(h*.66,h-133)/(span*Math.sin(TILT)+34))
+      const extra=Math.max(0,this.skyline-span*Math.sin(TILT)*.5)
+      this.scale=this.zoom*Math.min(w*.96/span,Math.max(h*.66,h-133)/(span*Math.sin(TILT)+34+extra))
+      if(!this.editingPin)this.cy+=Math.min(h*.29,extra*this.scale*.5/this.zoom)
     }else if(this.preview){
       const side=document.querySelector<HTMLElement>('.side:not([hidden])')?.getBoundingClientRect()
       const left=w>h
@@ -289,7 +307,9 @@ export class View{
       this.cx=availableW/2;this.cy=availableH*.51
       this.target={x:0,y:0}
       const bound=(this.town!.radius+2)*2*(angles[0]+angles[1])
-      this.scale=Math.min(availableW*.95/bound,availableH*.9/(bound*Math.sin(TILT)+25))
+      const extra=Math.max(0,this.skyline-bound*Math.sin(TILT)*.5)
+      this.scale=Math.min(availableW*.95/bound,availableH*.9/(bound*Math.sin(TILT)+25+extra))
+      this.cy+=extra*this.scale*.5
     }else{
       this.scale=(this.replay?1.04:.82)*Math.max(3.45,Math.min(w/92,h/93,Math.sqrt(w*h)/113,9))
       this.raceScale=this.scale
@@ -305,8 +325,6 @@ export class View{
       this.hudState=-1
       this.mapScale=this.mapSize/(this.town!.radius*2.96)
     }
-    this.blockHeight=this.preview?1:.70
-    this.model?.traverse(o=>{if(o.userData.building)o.scale.y=this.blockHeight})
     this.frameCamera()
     this.dirty=false
   }
@@ -319,7 +337,8 @@ export class View{
   invalidate(){this.dirty=true}
   private screen=(p:Point,height=0)=>{
     const q=toScreen(p.x-this.target.x,p.y-this.target.y)
-    return {x:this.cx+q.x*this.scale,y:this.cy+(q.y-height*projectY)*this.scale}
+    const above=height+this.ground(p.x,p.y)-this.ground(this.target.x,this.target.y)
+    return {x:this.cx+q.x*this.scale,y:this.cy+(q.y-above*projectY)*this.scale}
   }
   private tappedHolder(tap:Point,f:Frame){
     const i=f.holder,runner=f.players[i]
@@ -337,8 +356,7 @@ export class View{
     const mini=Math.max(Math.abs(x-this.mx),Math.abs(y-this.my))<=this.mapSize/2
     const dx=mini?(x-this.mx)/this.mapScale:(x-this.cx)/this.scale
     const dy=mini?(y-this.my)/this.mapScale:(y-this.cy)/this.scale
-    let q=fromScreen(dx,mini?dy*Math.sin(TILT):dy)
-    if(!mini){q.x+=this.target.x;q.y+=this.target.y}
+    let q=mini?fromScreen(dx,dy*Math.sin(TILT)):pickGround(dx,dy,this.target,this.ground)
     // A marked street can be chosen on the ground, on its floating
     // countdown or arrow, or directly on the overview.
     const tap={x,y}
@@ -385,7 +403,8 @@ export class View{
     const dx=p.x-a.x,dz=p.y-a.y,running=Math.hypot(dx,dz)>.12
     const mix=distance(p,a)>20?1:ease(ms,46)
     a.x+=dx*mix;a.y+=dz*mix
-    g.set(a.x,.45,a.y)
+    const street=this.ground(a.x,a.y)
+    g.set(a.x,street+.45,a.y)
     group.visible=obj.shadow.visible=!p.hidden
     if(obj.ring)obj.ring.visible=!p.hidden
     if(p.hidden)return
@@ -421,10 +440,10 @@ export class View{
       }
     }
     obj.shadow.scale.setScalar(size)
-    obj.shadow.position.set(g.x,.36,g.z)
+    obj.shadow.position.set(g.x,street+.36,g.z)
     if(obj.ring){
       const ring=obj.ring as T.Mesh<T.BufferGeometry,T.MeshBasicMaterial>
-      ring.position.set(g.x,.41,g.z)
+      ring.position.set(g.x,street+.41,g.z)
       ring.material.color.set(colours[i])
       ring.scale.setScalar(this.actorScale()*size*(1+.045*Math.sin(time*7)))
     }
@@ -548,6 +567,7 @@ export class View{
       const focus=this.follow(f)
       const dx=focus.x-g.x,dy=focus.y-g.y
       const v=toScreen(dx,dy)
+      v.y-=(this.ground(focus.x,focus.y)-this.ground(g.x,g.y))*projectY
       const fit=Math.min(this.raceScale,.61*this.w/(Math.abs(v.x)||1),.46*this.h/(Math.abs(v.y)||1))
       const desired=Math.max(fit,this.raceScale*.71)
       this.scale+=(desired-this.scale)*ease(ms,desired<this.scale?265:560)
@@ -557,41 +577,39 @@ export class View{
       // over a runner. Keep their face and route in the visible strip.
       const room=this.hudBottom+17*this.actorScale()*this.scale*projectY+19
       const shift=this.replay?0:Math.max(0,Math.min(this.h*.615,room)-(this.cy-v.y*lead*this.scale))
-      const correction=fromScreen(0,shift/this.scale)
-      this.target.x+=(g.x+dx*lead-correction.x-this.target.x)*k
-      this.target.y+=(g.y+dy*lead-correction.y-this.target.y)*k
+      const follow=pickGround(v.x*lead,v.y*lead-shift/this.scale,g,this.ground)
+      this.target.x+=(follow.x-this.target.x)*k
+      this.target.y+=(follow.y-this.target.y)*k
       if(this.renderer){
-        updatePulls(this.pullTokens,f,this.scale)
-        updateWorld(this.worldTokens,f,this.scale)
-        const height=active(f,'tiny')?.23:active(f,'jelly')&&!reducedMotion.matches?.70+.13*Math.sin(f.time*10):.70
-        if(this.model&&this.blockHeight!==height){
-          this.blockHeight=height
-          for(const o of this.model.children)if(o.userData.building)o.scale.y=height
-        }
+        updatePulls(this.pullTokens,f,this.scale,this.ground)
+        updateWorld(this.worldTokens,f,this.scale,this.ground)
         const list=[...f.players,...f.pieces]
         for(const [i,p] of list.entries())this.place(p,i,t,ms,f)
-        this.parade.update(f,this.units,this.actorScale(),t)
+        this.parade.update(f,this.units,this.actorScale(),t,this.ground)
         const c=this.units[list.length],carried=f.holder>=0
         const v=carried?this.units[f.holder].group.position:undefined
         const x=v?.x??f.crown.x,z=v?.z??f.crown.y
         const zoom=this.actorScale()*(carried?scaleOf(f.players[f.holder],f):1)
-        c.group.position.set(x,(carried?13.2*zoom+(v!.y-.45):2.6)+Math.sin(t*4)*.6,z)
+        const ground=this.ground(x,z)
+        c.group.position.set(x,(carried?13.2*zoom+(v!.y-.45):ground+2.6)+Math.sin(t*4)*.6,z)
         c.group.scale.setScalar((carried?6.7:9.3)*zoom);c.animate(t,false)
         c.group.visible=!flight&&!f.team
-        c.shadow.visible=!carried&&!f.team;c.shadow.position.set(x,.39,z)
+        c.shadow.visible=!carried&&!f.team;c.shadow.position.set(x,ground+.39,z)
       }
     }
     const cam=this.camera
     const z=this.target.y
-    cam.position.set(this.target.x+angles[0]*1400,1400*Math.tan(TILT),z+angles[1]*1400)
-    cam.lookAt(this.target.x,0,z)
+    const ground=this.ground(this.target.x,z)
+    cam.position.set(this.target.x+angles[0]*1400,ground+1400*Math.tan(TILT),z+angles[1]*1400)
+    cam.lookAt(this.target.x,ground,z)
     ctx.clearRect(0,0,this.w,this.h)
     if(this.renderer){
       if(this.model){
         const frame=this.preview?undefined:f
         const actors=frame?actorWindows(frame.pieces,this.screen,this.scale*this.actorScale(),this.w,this.h,
           i=>this.units[frame.players.length+i].at):[]
-        updateOcclusion(this.model,frame?.players??[],this.scale,frame&&streetTarget(frame),frame?.powers,actors)
+        const height=frame&&active(frame,'tiny')?.23:frame&&active(frame,'jelly')&&!reducedMotion.matches?1+.13*Math.sin(frame.time*10):1
+        updateOcclusion(this.model,frame?.players??[],this.scale,frame&&streetTarget(frame),frame?.powers,actors,this.seat,height)
       }
       this.renderer.render(this.scene,cam)
       if(!this.preview){
@@ -602,9 +620,9 @@ export class View{
         this.renderer.render(this.cast,cam)
         this.renderer.autoClear=true
       }
-    }else drawFlat(ctx,this.town,this.preview?undefined:f,this.screen,this.scale,flight,this.looks,this.actorScale())
+    }else drawFlat(ctx,this.town,this.preview?undefined:f,this.screen,this.scale,flight,this.looks,this.actorScale(),this.seat)
     if(this.preview){
-      this.atlas!.annotate(ctx,this.screen,this.scale,this.cx*2,this.cy*2,this.exploring?'model':'preview',[],
+      this.atlas!.annotate(ctx,this.screen,this.scale,this.cx*2,this.exploring?this.h:this.cy*2,this.exploring?'model':'preview',[],
         this.editingPin?{x:this.cx,y:this.cy}:undefined)
       return
     }

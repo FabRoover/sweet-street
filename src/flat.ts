@@ -1,7 +1,10 @@
 import type { Point, Town } from '../shared/types'
 import { planting } from './planting'
-import { laneBorder, laneWidth, streetLayout } from './streets'
-import type { Frame } from '../shared/play'
+import { revealLanes } from './lane-window'
+import { streetLayout } from './streets'
+import { bankPlan, plazaPlan, roadPlan, squares } from './paving'
+import { fromScreen, toScreen, TILT, type Frame } from '../shared/play'
+import { level, relief, type Ground } from './relief'
 import type { Kind } from './figures'
 import { defaultLook, seatColors, type Look } from '../shared/look'
 import { guestImage, runnerImage } from './portrait'
@@ -54,7 +57,7 @@ function blocks(town: Town) {
       const place = town.landmarks?.[info?.landmark ?? -1]
       const tower = profile.site === 'eiffel'
       result.push({ x: place?.x ?? (x0 + x1) / 2, y: place?.y ?? (y0 + y1) / 2, rings, profile,
-        radius: tower ? 89 : 11, base: 0, top: tower ? 190 : 21 })
+        radius: tower ? 89 : 11, base: 0, top: tower ? 330 : 21 })
       return
     }
     const group = info?.group == null ? undefined : town.landmarks?.[info.landmark ?? -1] ?? town.buildings[info.group]?.[0]
@@ -79,63 +82,89 @@ function oval(ctx: Brush, fill: string, x: number, y: number, w: number, h: numb
   ctx.fill()
 }
 
-type Lanes = Map<number, Path2D>
-function lanes(town: Town): Lanes {
-  const paths: Lanes = new Map()
-  for (const e of town.edges) {
-    const u = town.nodes[e.a], v = town.nodes[e.b]
-    const width = laneWidth(e.width)
-    let path = paths.get(width)
-    if (!path) { path = new Path2D(); paths.set(width, path) }
-    path.moveTo(u.x, u.y); path.lineTo(v.x, v.y)
+// Keep stroke widths in plan metres, but move each centre line by the
+// projected height of the surface. Cache the result with the street plan.
+const rise=fromScreen(0,Math.cos(TILT))
+function trace(path:Path2D,points:Point[],height:Ground,closed:boolean){
+  if(!points.length)return
+  const first=points[0],h=height(first.x,first.y)
+  path.moveTo(first.x-h*rise.x,first.y-h*rise.y)
+  for(let i=1;i<points.length+Number(closed);i++){
+    const a=points[i-1],b=points[i%points.length]
+    const n=height===level?1:Math.max(1,Math.ceil(Math.hypot(a.x-b.x,a.y-b.y)/6))
+    for(let j=1;j<=n;j++){
+      const x=a.x+(b.x-a.x)*j/n,y=a.y+(b.y-a.y)*j/n,h=height(x,y)
+      path.lineTo(x-h*rise.x,y-h*rise.y)
+    }
   }
-  return paths
+  if(closed)path.closePath()
 }
+function traces(layers:ReturnType<typeof bankPlan>,height:Ground){
+  return layers.map(({lines,ink,round})=>{
+    const paths=new Map<number, Path2D>()
+    for(const {a,b,width} of lines){
+      let path=paths.get(width)
+      if(!path){path=new Path2D();paths.set(width,path)}
+      trace(path,[a,b],height,false)
+    }
+    return {colour:paint(ink),round,paths}
+  })
+}
+function lanes(town: Town){
+  const {height}=relief(town),r=town.radius
+  function shape(rings:Point[][]){
+    const path=new Path2D()
+    for(const ring of rings)trace(path,ring,height,true)
+    return path
+  }
+  const single=(ring:Point[])=>shape([ring])
+  return {
+    edge:single([{x:-r,y:-r},{x:r,y:-r},{x:r,y:r},{x:-r,y:r}]),
+    squares:squares(town).map(single),parks:town.parks.map(single),water:town.water.map(single),
+    lawns:town.scenery?.lawns?.map(shape)??[],groves:town.scenery?.groves?.map(shape)??[],
+    plazas:traces(plazaPlan(town),height),banks:traces(bankPlan(town),height),roads:traces(roadPlan(town).layers,height)
+  }
+}
+type Lanes=ReturnType<typeof lanes>
 
-function groundPlane(ctx: Brush, town: Town, project: Project) {
-  const a = project(zero), x = project({ x: 1, y: 0 }), y = project({ x: 0, y: 1 })
-  const r = town.radius
-  ctx.transform(x.x - a.x, x.y - a.y, y.x - a.x, y.y - a.y, a.x, a.y)
-  ctx.beginPath()
-  ctx.rect(-r, -r, 2 * r, 2 * r)
-  ctx.clip()
+function groundPlane(ctx: Brush, paths:Lanes, project: Project, scale:number) {
+  const a = project(zero), x = toScreen(1, 0), y = toScreen(0, 1)
+  ctx.transform(x.x*scale,x.y*scale,y.x*scale,y.y*scale,a.x,a.y)
+  ctx.clip(paths.edge)
   ctx.lineCap = 'round'
 }
 
 // Use the same widths through arcades and on streets, keeping intersections
 // continuous by painting every outer edge before filling in the centres.
-function paintLanes(ctx: Brush, paths: Lanes) {
-  for (const [padding, colour] of [[laneBorder, '#fff4c8'], [.85, '#df773c'], [0, '#ffc14f']] as const) {
+function paintLanes(ctx: Brush, layers:ReturnType<typeof traces>) {
+  for (const {colour,round,paths} of layers) {
     ctx.strokeStyle = colour
+    ctx.lineCap=round?'round':'butt'
     for (const [width, path] of paths) {
-      ctx.lineWidth = width + padding
+      ctx.lineWidth = width
       ctx.stroke(path)
     }
   }
 }
 
-function ground(ctx: Brush, town: Town, paths: Lanes, project: Project) {
+function ground(ctx: Brush, town: Town, paths: Lanes, project: Project, scale:number) {
   ctx.save()
-  groundPlane(ctx, town, project)
-  ctx.fillStyle = town.scenery?.sources.some(s=>s!=='ea') ? '#ead9bf' : '#bad9ad'
-  ctx.fill()
-  function area(rings:Point[][],colour:string){
-    ctx.beginPath()
-    for(const ring of rings){
-      ctx.moveTo(ring[0].x,ring[0].y)
-      for(const p of ring)ctx.lineTo(p.x,p.y)
-      ctx.closePath()
-    }
+  groundPlane(ctx, paths, project, scale)
+  ctx.fillStyle = town.scenery?.sources.some(s=>s==='sentinel'||s==='ign'||s==='usgs') ? '#ead9bf' : '#bad9ad'
+  ctx.fill(paths.edge)
+  function area(shapes:Path2D[],colour:string){
     ctx.fillStyle=colour
-    ctx.fill('evenodd')
+    for(const path of shapes)ctx.fill(path,'evenodd')
   }
-  for (const ring of town.plazas || []) polygon(ctx, '#edd6ae', ring)
+  area(paths.squares, '#efdace')
+  paintLanes(ctx,paths.plazas)
   const photo=town.scenery?.sources.some(s=>s==='ign'||s==='usgs')
-  for (const ring of town.parks) polygon(ctx, photo?'#e5daae':'#94dc89', ring)
-  for(const rings of town.scenery?.lawns??[])area(rings,'#76da87')
-  for(const rings of town.scenery?.groves??[])area(rings,'#61c486')
-  for (const ring of town.water) polygon(ctx, '#5ccbdf', ring)
-  paintLanes(ctx, paths)
+  area(paths.parks,photo?'#e5daae':'#94dc89')
+  area(paths.lawns,'#76da87')
+  area(paths.groves,'#61c486')
+  area(paths.water,'#5ccbdf')
+  paintLanes(ctx, paths.banks)
+  paintLanes(ctx, paths.roads)
   ctx.restore()
 }
 
@@ -363,7 +392,7 @@ function washingtonArch(ctx: Brush, block: Block, project: Project, scale: numbe
 function eiffel(ctx: Brush, block: Block, project: Project, scale: number, vertical: number) {
   const p = (u: number, v: number, z: number) => project({
     x: block.x + .71934 * u - .69466 * v, y: block.y + .69466 * u + .71934 * v,
-  }, z * 190 / 330 * vertical)
+  }, z * vertical)
   const girder = (a: Point, b: Point, thickness: number, colour: string) => {
     const r = Math.max(.28, thickness * scale * .5)
     const length = Math.hypot(a.x-b.x,a.y-b.y) || 1
@@ -652,12 +681,12 @@ function fadeScenery(ctx: Brush, points: Point[], scale: number, goal: Point|und
   ctx.restore()
 }
 
-function landscape(ctx: Brush, town: Town, frame: Frame | undefined, project: Project, scale: number, actorZoom: number) {
+function landscape(ctx: Brush, town: Town, frame: Frame | undefined, project: Project, scale: number, actorZoom: number,seat:number) {
   const ratio = ctx.getTransform().a || 1
   const w = ctx.canvas.width / ratio, h = ctx.canvas.height / ratio
   const anchor = project(zero)
   const racing = !!frame
-  const vertical = active(frame,'tiny') ? .23 : racing ? .70 : 1
+  const vertical = active(frame,'tiny') ? .23 : 1
   let layer = layers.get(town)
   let rect = layer && placement(layer, anchor, scale)
   // The chase camera eases its zoom each frame. Reuse the cached pixels
@@ -679,7 +708,7 @@ function landscape(ctx: Brush, town: Town, frame: Frame | undefined, project: Pr
     }
     const ink = surface(canvas)
     const paths = layer?.paths || lanes(town)
-    ground(floor ? surface(floor) : ink, town, paths, project)
+    ground(floor ? surface(floor) : ink, town, paths, project, scale)
     const props = layer?.props || [...blocks(town), ...parkTrees(town)]
     // Draw connected sections together, from foundation to attic. A centred
     // roof can otherwise fall behind an offset nave or portico.
@@ -727,6 +756,7 @@ function landscape(ctx: Brush, town: Town, frame: Frame | undefined, project: Pr
     const prizes=frame.powers?.filter(p=>!p.hidden).map(p=>project(p))??[]
     const actors=actorWindows(frame.pieces,project,scale*actorZoom,w,h)
     fadeScenery(ctx, frame.players.map(p => project(p)), scale, goal&&project(goal),prizes,actors)
+    revealLanes(ctx,town,project(frame.players[seat]),anchor,scale)
     // Work from the camera towards the ground. Opaque walls hide street
     // actors, while arches, lattice gaps and player windows let them show.
     ctx.globalCompositeOperation = 'destination-over'
@@ -761,9 +791,9 @@ function icon(ctx: Brush, kind: Kind, x: number, y: number, size: number) {
 
 /** Isometric street view for devices without WebGL. */
 export function drawFlat(ctx: Brush, town: Town, frame: Frame | undefined, project: Project, scale: number,
-  hideCrown = false, looks?: Look[], actorZoom = 1): void {
+  hideCrown = false, looks?: Look[], actorZoom = 1, seat=0): void {
   ctx.save()
-  landscape(ctx, streetLayout(town), frame, project, scale, actorZoom)
+  landscape(ctx, streetLayout(town), frame, project, scale, actorZoom,seat)
   ctx.restore()
   if (!frame) return
   for(const q of frame.doubles??[]){

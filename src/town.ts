@@ -6,7 +6,9 @@ export { updateOcclusion } from './occlusion'
 import { buildings } from './buildings'
 import { tree, shrub } from './town-details'
 import { planting } from './planting'
-import { laneBorder, laneWidth, streetLayout } from './streets'
+import { streetLayout } from './streets'
+import { bankPlan, plazaPlan, roadPlan, squares } from './paving'
+import { drapeTown } from './terrain-mesh'
 
 function polygon(f:Frame, ring:Point[], ink:number, y:number,holes:Point[][]=[]) {
   if (ring.length<3) return
@@ -18,31 +20,45 @@ function polygon(f:Frame, ring:Point[], ink:number, y:number,holes:Point[][]=[])
   for(const [i,j,k] of triangles) f.batch.index.push(start+i,start+j,start+k)
 }
 
-function lanes(ground:Frame,town:Town) {
-  const joints=new Float32Array(town.nodes.length)
-  const paths=town.edges.map(e=>{
-    const a=town.nodes[e.a],b=town.nodes[e.b],dx=b.x-a.x,dz=b.y-a.y
-    const len=Math.hypot(dx,dz)||.001
-    const width=laneWidth(e.width)
-    joints[e.a]=Math.max(joints[e.a],width)
-    joints[e.b]=Math.max(joints[e.b],width)
-    return {a,b,len,width,c:dx/len,s:dz/len}
-  })
-  // One rounded join per junction. All carriageways share the same top
-  // surface so there are no seams or crossbars on short connecting edges.
-  function layer(color:number,y:number,pad:number){
-    for(const {a,b,len,width,c,s} of paths){
-      const g=new Frame(ground.batch,(a.x+b.x)/2,(a.y+b.y)/2,c,s)
-      g.floor(color,0,y,0,len,width+pad)
+function ribbons(ground:Frame,layers:ReturnType<typeof bankPlan>,radius:number){
+  for(const {level,ink,lines,round} of layers){
+    const joints=new Map<Point,{width:number;directions:number[]}>()
+    function join(p:Point,width:number,angle:number){
+      const prior=joints.get(p)
+      if(!prior||prior.width<width)joints.set(p,{width,directions:[angle]})
+      else if(prior.width===width)prior.directions.push(angle)
     }
-    for(const [i,p] of town.nodes.entries()){
-      if(joints[i])ground.disk(color,p.x,y,p.y,(joints[i]+pad)*.5)
+    for(const {a,b,width} of lines){
+      const dx=b.x-a.x,dz=b.y-a.y,len=Math.hypot(dx,dz)
+      if(!len)continue
+      const g=new Frame(ground.batch,(a.x+b.x)/2,(a.y+b.y)/2,dx/len,dz/len)
+      // Keep broad diagonal decks aligned with the rails even when they
+      // leave the map halfway over a river. Clamp only the cropped end.
+      const clipped=Math.max(Math.abs(a.x),Math.abs(a.y),Math.abs(b.x),Math.abs(b.y))>radius
+      const count=width>20||clipped?Math.ceil(len/2):1
+      for(let i=0;i<count;i++)g.floor(ink,len*((i+.5)/count-.5),level,0,len/count,width)
+      if(!round)continue
+      const angle=Math.atan2(dz,dx)
+      join(a,width,angle);join(b,width,angle>0?angle-Math.PI:angle+Math.PI)
+    }
+    // Only paint the exposed arc between two strips. Through junctions
+    // need no extra disk, and a gentle bend needs just one triangle.
+    for(const [p,{width,directions}] of joints){
+      directions.sort((a,b)=>a-b)
+      directions.push(directions[0]+2*Math.PI)
+      for(let i=1;i<directions.length;i++){
+        const span=directions[i]-directions[i-1]-Math.PI
+        if(span<.001)continue
+        const start=directions[i-1]+Math.PI*.5,n=Math.ceil(8*span/Math.PI)
+        const id=ground.vertex(p.x,level,p.y,ink)
+        for(let j=0;j<=n;j++){
+          const angle=start+span*j/n
+          ground.vertex(p.x+width*.5*Math.cos(angle),level,p.y+width*.5*Math.sin(angle),ink)
+          if(j)ground.batch.index.push(id,id+j,id+j+1)
+        }
+      }
     }
   }
-  layer(0xfff4c8,.105,laneBorder)
-  layer(0xdf773c,.135,.85)
-  layer(0xffc14f,.16,0)
-  return paths
 }
 
 function contains(x:number,y:number,ring:Point[]) {
@@ -54,7 +70,27 @@ function contains(x:number,y:number,ring:Point[]) {
   return inside
 }
 
-function parks(world:District,town:Town,paths:ReturnType<typeof lanes>){
+function balustrades(ground:Frame,decks:ReturnType<typeof roadPlan>['decks'],radius:number){
+  // The handrail is deliberately low. The running surface and the
+  // players on it use the same terrain as the two bridge approaches.
+  for(const {a,b,c,s,len,width} of decks){
+    const f=new Frame(ground.batch,(a.x+b.x)/2,(a.y+b.y)/2,c,s)
+    const n=Math.max(1,Math.round(len/5))
+    for(const side of [1,-1]){
+      const v=side*(width*.5+.44)
+      for(let j=0;j<n;j++){
+        const u=len*((j+.5)/n-.5)
+        const x=f.x+c*u-s*v,z=f.z+s*u+c*v
+        if(Math.max(Math.abs(x),Math.abs(z))>radius)continue
+        f.box(0x477697,u,.83,v,len/n,.32,.53)
+        f.box(0x466482,u,.74,v,.78,1.02,.87)
+        f.box(0xf6d99e,u,1.32,v,.88,.22,.96)
+      }
+    }
+  }
+}
+
+function parks(world:District,town:Town,paths:ReturnType<typeof roadPlan>['paths']){
   const measured=planting(town)
   if(measured)for(const {x,y,size,ink,rnd} of measured)tree(world,world.at(x,y),size,rnd,ink)
   if(!town.water.length&&(measured||!town.parks.length))return
@@ -112,15 +148,19 @@ export function makeTownView(town:Town):T.Group {
   town=streetLayout(town)
   const world=new District(), ground=world.ground, r=town.radius
   const aerial=town.scenery
-  ground.floor(aerial?.sources.some(s=>s!=='ea')?0xead9bf:0xbad9ad,0,0,0,2*r,2*r)
-  for (const shape of town.plazas??[]) polygon(ground,shape,0xedd6ae,.02)
+  ground.floor(aerial?.sources.some(s=>s==='sentinel'||s==='ign'||s==='usgs')?0xead9bf:0xbad9ad,0,0,0,2*r,2*r)
+  for (const shape of squares(town)) polygon(ground,shape,0xefdace,.02)
+  ribbons(ground,plazaPlan(town),r)
   // A broad pedestrian area can encompass whole gardens and lawns.
   const photo=aerial?.sources.some(s=>s==='ign'||s==='usgs')
   for(const shape of town.parks)polygon(ground,shape,photo?0xe5daae:0x94dc89,.032)
   for(const [shape,...holes] of aerial?.lawns??[])polygon(ground,shape,0x76da87,.037,holes)
   for(const [shape,...holes] of aerial?.groves??[])polygon(ground,shape,0x61c486,.042,holes)
   for (const shape of town.water) polygon(ground,shape,0x5ccbdf,.05)
-  const paths=lanes(ground,town)
+  ribbons(ground,bankPlan(town),r)
+  const {paths,layers,decks}=roadPlan(town)
+  ribbons(ground,layers,r)
+  balustrades(ground,decks,r)
   parks(world,town,paths)
   buildings(world,town)
   for(const batch of [ground.batch,world.shade])trim(batch.position,r)
@@ -128,6 +168,7 @@ export function makeTownView(town:Town):T.Group {
   for(const mesh of model.children)if(mesh instanceof T.Mesh&&mesh.userData.building){
     trim(mesh.geometry.attributes.position.array,r)
   }
-  prepareOcclusion(model)
+  drapeTown(model,town)
+  prepareOcclusion(model,town)
   return model
 }

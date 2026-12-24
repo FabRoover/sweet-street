@@ -1,6 +1,6 @@
 import {classifyRings,type VectorTile} from '@mapbox/vector-tile'
 import {clip,contextLines,distance,network,polygon,roundPoint,type Segment} from './maps-graph.js'
-import type {Point,Town,BuildingInfo} from '../shared/types.js'
+import type {Point,Town,BuildingInfo,Street} from '../shared/types.js'
 import {architecture,identifyBuildings,placeKind,type Outline,type SourcePlace} from './building-data.js'
 
 export type Tile = {tile:VectorTile; left:number; top:number; width:number}
@@ -23,6 +23,12 @@ function street(p:Tags){
       if(p.subclass==='pedestrian')return {rank:1,width:5.3}
       if(p.subclass!=='platform'&&p.subclass!=='corridor')return {rank:3,width:p.subclass==='steps'?1.9:2.4}
   }
+}
+// Visual attributes only. A bridge can have an explicit layer of zero, and
+// a non-zero layer need not mean a bridge (e.g. a road on an embankment).
+function surface(p:Tags):Street['surface']{
+  if(p.subclass==='steps'||p.subclass==='crossing')return p.subclass
+  if(p.surface==='paved'||p.surface==='unpaved')return p.surface
 }
 export function extract(tiles:Tile[],radius:number):Town{
   const buildings:Point[][]=[],buildingInfo:BuildingInfo[]=[],parks:Point[][]=[],water:Point[][]=[],plazas:Point[][]=[]
@@ -61,6 +67,7 @@ export function extract(tiles:Tile[],radius:number):Town{
           const style=street(p)
           if(!style)continue
           const grade=Number(p.layer)||(p.brunnel==='bridge'?1:0)
+          const finish=surface(p)
           const excluded=style.rank===4||p.access==='no'||p.access==='private'||p.foot==='no'||p.foot==='private'||
             p.foot==='customers'||p.foot==='permit'||p.foot==='destination'||
             p.service==='parking_aisle'||p.service==='driveway'||p.expressway||p.ramp||p.subclass==='cycleway'&&p.foot!=='yes'
@@ -70,6 +77,8 @@ export function extract(tiles:Tile[],radius:number):Town{
               const ends=clip(path[j-1],path[j],box)
               if(!ends||distance(...ends)<.15)continue
               const seg:Segment={a:ends[0],b:ends[1],grade,...style}
+              if(p.brunnel==='bridge')seg.bridge=true
+              if(finish)seg.surface=finish
               if(isLabel)labels.push({...seg,name:String(p.name).slice(0,64)})
               else if(excluded){
                 if(style.rank===0||style.rank===4)context.push(seg)

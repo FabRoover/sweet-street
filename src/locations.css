@@ -266,7 +266,7 @@
 /* More places and address matches use the existing game dialog. */
 .popup:has(#alternatives:not([hidden])) { width: min(528px, 95vw); padding: 1.3em 1em; max-height: 94dvh }
 #alternatives .cityPicks { row-gap: .85em }
-#alternatives .cityPicks img { height: auto; aspect-ratio: 8/5 }
+#alternatives .cityPicks img { height: auto; aspect-ratio: 8/5; max-height:10.5vh }
 #alternatives .cityPicks small { font: 800 .71em/1.1 Nunito, sans-serif; color: #66557e; padding: 0 .3em .16em }
 #places button {
   display: grid;
@@ -304,7 +304,7 @@
     --gutter: .48em;
     row-gap: .66em;
   }
-  #alternatives .cityPicks img { max-height: 17vh }
+  #alternatives .cityPicks img { max-height: 11.5vh }
   #alternatives .cityPicks small { font-size: .76em }
   #alternatives .action { font-size: 1em }
   #postcodeForm { padding-top: .64em }

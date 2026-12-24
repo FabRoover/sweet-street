@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {level} from './relief'
 import type {Frame, Notice} from '../shared/play'
 import type {Point} from '../shared/types'
 
@@ -49,7 +50,7 @@ export function drawPulls(ctx:Brush,f:Frame,project:(p:Point,h?:number)=>Point,s
     if(image.width)ctx.drawImage(image,at.x-px/2,at.y-px/2,px,px)
   })
 }
-export function updatePulls(group:T.Group,f:Frame,scale:number){
+export function updatePulls(group:T.Group,f:Frame,scale:number,height=level){
   let n=0
   paint(f,scale,(kind,p,h,px)=>{
     let material=sprites.get(kind)
@@ -65,7 +66,7 @@ export function updatePulls(group:T.Group,f:Frame,scale:number){
     if(!sprite){sprite=new T.Sprite(material);group.add(sprite)}
     sprite.material=material
     sprite.visible=true
-    sprite.position.set(p.x,h,p.y)
+    sprite.position.set(p.x,height(p.x,p.y)+h,p.y)
     sprite.scale.setScalar(px/scale)
   })
   for(;n<group.children.length;n++)group.children[n].visible=false

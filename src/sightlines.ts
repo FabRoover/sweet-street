@@ -1,4 +1,5 @@
-import {TILT,toScreen} from '../shared/play'
+import {TILT} from '../shared/play'
+import {relief,groundPoint} from './relief'
 import type {Town,Point} from '../shared/types'
 import {architecture} from './architecture'
 import {streetLayout} from './streets'
@@ -8,7 +9,7 @@ import {streetLayout} from './streets'
 // lookup runs identically on the WebGL and software renderers.
 export function sightlines(town:Town,racing:boolean){
   town=streetLayout(town)
-  const vertical=Math.cos(TILT)*(racing?.7:1)
+  const vertical=Math.cos(TILT),{height}=relief(town)
   const dx=Math.ceil(town.radius*1.45)+2,dy=Math.ceil(dx*Math.sin(TILT))+2
   const canvas=document.createElement('canvas')
   canvas.width=2*dx;canvas.height=2*dy
@@ -20,7 +21,7 @@ export function sightlines(town:Town,racing:boolean){
     const bottom=vertical*profile.base,top=vertical*profile.top
     // Open arches and latticework have genuine views through their centres.
     if(profile.site==='eiffel'||profile.site==='washington')continue
-    const rings=[ring,...town.buildingInfo?.[i]?.holes||[]].map(r=>r.map(p=>toScreen(p.x,p.y)))
+    const rings=[ring,...town.buildingInfo?.[i]?.holes||[]].map(r=>r.map(p=>groundPoint(p,height)))
     ctx.beginPath()
     for(const r of rings){
       if(r.length<3)continue
@@ -44,7 +45,7 @@ export function sightlines(town:Town,racing:boolean){
   for(let i=0;i<covered.length;i++)covered[i]=pixels[i*4+3]>144?1:0
   canvas.width=canvas.height=0
   return (p:Point)=>{
-    const q=toScreen(p.x,p.y)
+    const q=groundPoint(p,height)
     return !!covered[(Math.floor(q.y)+dy)*2*dx+Math.floor(q.x)+dx]
   }
 }

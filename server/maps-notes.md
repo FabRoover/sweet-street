@@ -10,7 +10,7 @@ The game follows mapped street and path centre lines in either direction. It spl
 
 Blue no-through-road signs mark the turn into a dead end on the playable network. A street can end at the edge of the course even if it continues in real life. The crown starts near the pin with equal approach distances for both players where possible. Without WebGL, the game draws the same isometric neighbourhood using Canvas.
 
-The 3D model extrudes individual building footprints, courtyards and elevated parts. It uses height estimates and facade colours from the [OpenMapTiles building layer](https://openmaptiles.org/docs/schema/#building) where present. Mapped outlines and points of interest link building parts to landmarks. Certain landmarks have custom models, including the Eiffel Tower and Covent Garden Market. Heights above 25 metres are compressed. Buildings retain 70% of their display height during races. Streets pass behind buildings. Scenery near each runner fades so players can see the next turn. Roof shapes, windows, colours, trees and lane widths are stylised. The map can omit features, particularly where the source is incomplete, underground or split across a tile boundary. Use this map only for play.
+The 3D model extrudes individual building footprints, courtyards and elevated parts. It uses height estimates and facade colours from the [OpenMapTiles building layer](https://openmaptiles.org/docs/schema/#building) where present. Mapped outlines and points of interest link building parts to landmarks. Custom models include the Eiffel Tower, Sydney Opera House and Palais Garnier. Normal races preserve tall silhouettes. Small areas of scenery fade over the runners, nearby lanes, pickups and moving pieces. Roof shapes, windows, colours, trees and lane widths are stylised. The map can omit features, particularly where the source is incomplete, underground or split across a tile boundary. Use this map only for play.
 
 ## How the scenery is estimated
 
@@ -19,6 +19,9 @@ Once the course is fixed, the server reads small windows of public imagery for t
 - The 2021 Sentinel-2 annual composite gives red, green, blue and near-infrared reflectance. Vegetation indices become smoothed contour polygons. At 10 m resolution several small roofs can share a colour. Where available, finer IGN or USGS aerial photos refine roof samples and vegetation edges. We omit deep shadows, tree crowns and courtyard holes and keep mapped roof colours and materials.
 - The Meta/WRI tree canopy model supplies local height peaks. The game thins crowded trees, caps the count at 470 and avoids planting on running lanes, buildings and water. It falls back to decorative park trees without this layer.
 - In England the server aligns Environment Agency LiDAR data with the street map using the bundled OSTN15 grid. Subtracting the terrain model from the surface model gives a height above ground for each valid pixel. Samples inside each building help estimate its height and roof structure. Landmark models and mapped building parts keep their own shapes. Survey dates, shadows, foliage and alignment errors can affect the results. The game cannot infer an exact façade.
+
+- In France, matching IGN BD TOPO building records can supply heights, materials and storey counts. Ambiguous matches are left out.
+- Ground elevations come from the English terrain survey when available and otherwise from Mapzen Terrain Tiles. The game filters the height grid, limits steep slopes and projects scenery, roads, runners and touch targets onto a common surface. The street graph and the distances used for gameplay stay in plan metres. Existing saved maps without this layer remain level.
 
 ## Services and privacy
 
