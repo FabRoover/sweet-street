@@ -3,6 +3,7 @@ import {deadEnds, type DeadEnd} from '../shared/dead-ends'
 import {architecture,landmarkHeight} from './architecture'
 import {distance} from '../shared/roads'
 import {sightlines} from './sightlines'
+import {pantheonPlan} from './pantheon'
 import {laneWidth} from './streets'
 
 type Pen=CanvasRenderingContext2D
@@ -26,8 +27,14 @@ export class Atlas {
   }
   constructor(private town:Town){
     this.signs=deadEnds(town)
-    this.places=(town.landmarks||[]).map((p,i)=>({p,alt:landmarkHeight(town,p),
-      rank:i+Math.hypot(p.x,p.y)/town.radius*9+(p.building==null?12:architecture(town,p.building).site?-19:0)})).sort((a,b)=>a.rank-b.rank)
+    const temple=pantheonPlan(town)
+    this.places=(town.landmarks||[]).map((p,i)=>{
+      // Point to the far side of the dome, leaving the opening visible.
+      if(temple&&p.building===temple.index)return {p:{...p,x:temple.x-5,y:temple.y-11},alt:44,rank:-19}
+      if(p===temple?.fountain)return {p,alt:13,rank:6}
+      return {p,alt:landmarkHeight(town,p),
+        rank:i+Math.hypot(p.x,p.y)/town.radius*9+(p.building==null?12:architecture(town,p.building).site?-19:0)}
+    }).sort((a,b)=>a.rank-b.rank)
     const totals=new Map<string,number>()
     const add=(name:string|undefined,a:Point,b:Point,width:number)=>{
       if(!name||name.length>54)return

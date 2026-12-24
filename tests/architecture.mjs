@@ -9,11 +9,12 @@ const {outputFiles}=await build({
     export {architecture,landmarkHeight,roofHeight} from './src/architecture'
     export {District,Frame} from './src/town-geometry'
     export {frontages} from './src/frontage'
+    export {pantheonPlan} from './src/pantheon'
     export {buildings} from './src/buildings'`,
     resolveDir:fileURLToPath(new URL('..',import.meta.url))},
   bundle:true,write:false,format:'esm',platform:'node',
 })
-const {architecture,landmarkHeight,roofHeight,District,Frame,frontages,buildings}=
+const {architecture,landmarkHeight,roofHeight,District,Frame,frontages,buildings,pantheonPlan}=
   await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'))
 const ring=[{x:-14,y:-8},{x:14,y:-8},{x:14,y:8},{x:-14,y:8}]
 const block=info=>({radius:220,buildings:[ring],buildingInfo:[info],nodes:[],edges:[]})
@@ -85,6 +86,44 @@ test('the Eiffel Tower and Sydney shells reach full height only on their mapped 
   assert.ok(geometry(cropped)<7)
   assert.equal(landmarkHeight(cropped,cropped.landmarks[0]),5)
   assert.equal(architecture({...sydney,grid:paris.grid},0).site,'')
+})
+function rome(offset=0){
+  const grid={x:8759.83446-offset/1820,y:6088.22752,width:1820}
+  const name='Pantheon',landmarks=[{name,x:offset,y:-6.6,building:1}]
+  return {...block({}),grid,landmarks,buildings:[ring,ring,ring],
+    buildingInfo:[{group:1,height:15},{name,landmark:0,height:29},{landmark:0,height:44}]}
+}
+test('Rome replaces the multipart drum once even when the pin is a street away',()=>{
+  for(const offset of [0,140]){
+    const town=rome(offset),plan=pantheonPlan(town)
+    assert.deepEqual([...plan.parts].sort(),[0,1,2])
+    assert.ok(Math.abs(plan.x-offset)<.01)
+    const world=new District()
+    buildings(world,town)
+    const meshes=world.finish().children.filter(m=>m.userData.building)
+    assert.equal(meshes.length,1)
+    assert.equal(meshes[0].userData.foundations.length,1)
+    const p=meshes[0].geometry.attributes.position
+    let lip=0
+    for(let i=0;i<p.count;i++){
+      if(p.getY(i)<40)continue
+      const r=Math.hypot(p.getX(i)-offset,p.getZ(i))
+      assert.ok(r>4.4,'oculus must remain open')
+      if(r<4.5&&p.getY(i)>44)lip++
+    }
+    assert.ok(lip>=40)
+    assert.ok(Math.abs(geometry(town)-44.45)<.01)
+  }
+})
+test('a cropped Pantheon or another building of the same name keeps its own geometry',()=>{
+  const elsewhere=rome()
+  elsewhere.grid.x=8296.4
+  const hotel=rome()
+  hotel.landmarks[0].name='Best Suites Pantheon'
+  for(const town of [rome(201),elsewhere,hotel,{...rome(),grid:undefined}]){
+    assert.equal(pantheonPlan(town),undefined)
+    assert.equal(geometry(town),44)
+  }
 })
 test('the London portico and galleries follow the actual theatre parts',()=>{
   const town=JSON.parse(readFileSync(new URL('../server/maps-example.json',import.meta.url),'utf8'))

@@ -11,6 +11,8 @@ import { guestImage, runnerImage } from './portrait'
 import { active, attendants, escort, floatOf, reducedMotion, royal, scaleOf } from './parade'
 import { drawWorld } from './mayhem-world'
 import { architecture, roofHeight } from './architecture'
+import { pantheonPlan, type Pantheon } from './pantheon'
+import { drawPantheon } from './flat-pantheon'
 import { drawPulls } from './bonuses'
 import { streetTarget } from './landing'
 import { pickupWindow } from './pickups'
@@ -19,7 +21,7 @@ import { actorWindows,pieceSize,type ActorWindow } from './actor-windows'
 type Brush = CanvasRenderingContext2D
 type Project = (p: Point, h?: number) => Point
 type Building = ReturnType<typeof architecture>
-type Block = Point & { rings: Point[][], radius: number, profile: Building, base: number, top: number, group?: Point }
+type Block = Point & { rings: Point[][], radius: number, profile: Building, base: number, top: number, group?: Point, pantheon?: Pantheon }
 type Tree = Point & { radius: number, colour: string }
 const paint = (n: number) => '#' + (n & 0xffffff).toString(16).padStart(6, '0')
 const zero = { x: 0, y: 0 }
@@ -45,11 +47,19 @@ function area(ring: Point[]) {
 function blocks(town: Town) {
   const result: Block[] = []
   const seen = new Set<string>()
+  const pantheon = pantheonPlan(town)
   town.buildings.forEach((ring, i) => {
     if (ring.length < 3) return
+    if (pantheon?.parts.has(i) && i !== pantheon.index) return
     const profile = architecture(town, i)
     const info = town.buildingInfo?.[i]
     const rings = [ring, ...(info?.holes || []).filter(h => h.length >= 3)]
+    if (pantheon && i === pantheon.index) {
+      const outline = town.landmarks?.[info?.landmark ?? -1]?.footprint
+      result.push({ x: pantheon.x, y: pantheon.y, pantheon, profile,
+        rings: outline?.length ? [outline] : rings, radius: 54, base: 0, top: 44 })
+      return
+    }
     const { x0, x1, y0, y1 } = bounds(ring)
     if (profile.site === 'eiffel' || profile.site === 'washington') {
       if (seen.has(profile.site)) return
@@ -492,6 +502,7 @@ function upperDecks(ctx: Brush, profile: Building, project: Project, scale: numb
 
 function building(ctx: Brush, block: Block, project: Project, scale: number, vertical: number, radius: number) {
   const { rings, profile } = block
+  if (block.pantheon) return drawPantheon(ctx, project(block), block.pantheon.angle, scale, vertical)
   if (profile.site === 'eiffel') return eiffel(ctx, block, project, scale, vertical)
   if (profile.site === 'washington') return washingtonArch(ctx, block, project, scale, vertical)
   if (profile.style === 'portico') colonnade(ctx, profile, project, scale, vertical)

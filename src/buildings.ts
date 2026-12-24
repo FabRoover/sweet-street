@@ -4,6 +4,8 @@ import { District, Frame } from './town-geometry'
 import { type Architecture, architecture } from './architecture'
 import { gable, pitchedRoof } from './roof'
 import { monument } from './landmark-models'
+import { pantheonPlan } from './pantheon'
+import { buildPantheon, macuteo } from './rotunda'
 import {frontages,shop,terrace,chimney,rail,dormers,type Accent} from './frontage'
 
 const ivory=0xfff7d5
@@ -265,7 +267,11 @@ function upperDecks(f:Frame,profile:Architecture,cornice:number) {
 export function buildings(world:District,town:Town) {
   const r=town.radius
   const frontage=frontages(town)
+  const pantheon=pantheonPlan(town)
+  if(pantheon)buildPantheon(world,pantheon)
+  if(pantheon?.fountain)macuteo(world,pantheon.fountain)
   for(let i=0; i<town.buildings.length; i++) {
+    if(pantheon?.parts.has(i))continue
     const ring=contour(town.buildings[i])
     if(ring.length<3||area(ring)<.01)continue
     const info=town.buildingInfo?.[i]
