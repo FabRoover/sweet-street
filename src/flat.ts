@@ -3,7 +3,9 @@ import { planting } from './planting'
 import type { Frame } from '../shared/play'
 import type { Kind } from './figures'
 import { defaultLook, seatColors, type Look } from '../shared/look'
-import { runnerImage } from './portrait'
+import { guestImage, runnerImage } from './portrait'
+import { active, attendants, escort, floatOf, reducedMotion, royal, scaleOf } from './parade'
+import { drawWorld } from './mayhem-world'
 import { architecture, roofHeight } from './architecture'
 import { drawBonuses } from './bonuses'
 
@@ -569,7 +571,7 @@ function tree(ctx: Brush, p: Tree, at: Point, scale: number) {
 // map or a high-DPI tablet must not allocate a canvas for the entire world.
 type Cache = {
   canvas: HTMLCanvasElement, floor?: HTMLCanvasElement, anchor: Point, margin: number,
-  zoom: number, w: number, h: number, ratio: number, props: (Block | Tree)[], paths: Lanes
+  zoom: number, w: number, h: number, ratio: number, vertical: number, props: (Block | Tree)[], paths: Lanes
 }
 const layers = new WeakMap<Town, Cache>()
 function placement(layer: Cache, anchor: Point, scale: number) {
@@ -628,11 +630,12 @@ function landscape(ctx: Brush, town: Town, frame: Frame | undefined, project: Pr
   const w = ctx.canvas.width / ratio, h = ctx.canvas.height / ratio
   const anchor = project(zero)
   const racing = !!frame
+  const vertical = active(frame,'tiny') ? .23 : racing ? .70 : 1
   let layer = layers.get(town)
   let rect = layer && placement(layer, anchor, scale)
   // The chase camera eases its zoom each frame. Reuse the cached pixels
   // until the camera leaves the margin or the resolution needs refreshing.
-  if (!layer || !rect || !!layer.floor !== racing || layer.ratio !== ratio || layer.w !== w || layer.h !== h ||
+  if (!layer || !rect || !!layer.floor !== racing || layer.vertical !== vertical || layer.ratio !== ratio || layer.w !== w || layer.h !== h ||
       rect.k < .85 || rect.k > 1.15 || rect.x > 0 || rect.y > 0 || rect.x + rect.width < w || rect.y + rect.height < h) {
     const margin = Math.min(320, Math.round(Math.max(w, h) / 3))
     const width = w + 2 * margin, height = h + 2 * margin
@@ -650,7 +653,6 @@ function landscape(ctx: Brush, town: Town, frame: Frame | undefined, project: Pr
     const ink = surface(canvas)
     const paths = layer?.paths || lanes(town)
     ground(floor ? surface(floor) : ink, town, paths, project)
-    const vertical = racing ? .70 : 1
     const props = layer?.props || [...blocks(town), ...parkTrees(town)]
     // Draw connected sections together, from foundation to attic. A centred
     // roof can otherwise fall behind an offset nave or portico.
@@ -680,20 +682,37 @@ function landscape(ctx: Brush, town: Town, frame: Frame | undefined, project: Pr
       if ('top' in p) building(ink, p, project, scale, vertical, town.radius)
       else tree(ink, p, at, scale)
     }
-    layer = { canvas, floor, anchor, margin, zoom: scale, w, h, ratio, props, paths }
+    layer = { canvas, floor, anchor, margin, zoom: scale, w, h, ratio, props, paths, vertical }
     rect = placement(layer, anchor, scale)
     layers.set(town, layer)
   }
   // Compose directly on the cleared overlay to avoid a third backing store.
   const { x, y, width, height } = rect
+  ctx.save()
+  if (frame && active(frame,'jelly')&&!reducedMotion.matches) {
+    const squash=.025*Math.sin(frame.time*10)
+    ctx.translate(w*.5,h*.5);ctx.scale(1-squash,1+squash);ctx.translate(-w*.5,-h*.5)
+  }
   ctx.drawImage(layer.canvas, x, y, width, height)
+  ctx.restore()
   if (frame && layer.floor) {
     fadeScenery(ctx, frame.players.map(p => project(p)), scale)
     // Work from the camera towards the ground. Opaque walls hide street
     // actors, while arches, lattice gaps and player windows let them show.
     ctx.globalCompositeOperation = 'destination-over'
+    drawWorld(ctx, frame, project, scale)
     drawBonuses(ctx, frame, project, scale)
     drawActors(ctx, frame, project, scale * actorZoom, false)
+    const count=attendants(frame)
+    for(let n=0;n<count;n++){
+      const q=project(escort(frame.players[frame.holder],actorZoom,n))
+      const s=scale*actorZoom*7
+      ctx.drawImage(guestImage('guard'),q.x-s/2,q.y-s*(.85+.07*Math.sin(15*frame.time+n)),s,s)
+      if(n>=2){
+        ctx.fillStyle='#ffc923';ctx.fillRect(q.x+.28*s,q.y-s*1.24,.065*s,1.15*s)
+        ctx.fillStyle='#c441fd';ctx.fillRect(q.x+.32*s,q.y-1.23*s,.46*s,.31*s)
+      }
+    }
     ctx.drawImage(layer.floor, x, y, width, height)
   }
 }
@@ -717,12 +736,19 @@ export function drawFlat(ctx: Brush, town: Town, frame: Frame | undefined, proje
   landscape(ctx, town, frame, project, scale, actorZoom)
   ctx.restore()
   if (!frame) return
+  for(const q of frame.doubles??[]){
+    const p=frame.players[q.seat],{x,y}=project(q)
+    const size=Math.max(32,scale*actorZoom*12)*scaleOf(p,frame)
+    const img=p.effects?.chicken?guestImage('chicken'):runnerImage(looks?.[q.seat]??defaultLook(q.seat))
+    ctx.drawImage(img,x-size/2,y-size*(.86+.04*Math.sin(17*frame.time+q.facing)),size,size)
+  }
   drawActors(ctx, frame, project, scale * actorZoom, true, looks)
-  if (!hideCrown) {
+  if (!hideCrown&&!frame.team) {
     ctx.save()
     const carried = frame.holder >= 0
-    const at = project(frame.crown, (carried ? 15.6 : 5.2) * actorZoom)
-    icon(ctx, 'crown', at.x, at.y, Math.max(19, scale * actorZoom * (carried ? 6.7 : 8.8)))
+    const p=frame.players[frame.holder],zoom=actorZoom*(carried?scaleOf(p,frame):1)
+    const at = project(frame.crown, carried ? 15.6*zoom+floatOf(p,frame) : 5.2*zoom)
+    icon(ctx, 'crown', at.x, at.y, Math.max(19, scale * zoom * (carried ? 6.7 : 8.8)))
     ctx.restore()
   }
 }
@@ -732,8 +758,10 @@ function drawActors(ctx: Brush, frame: Frame, project: Project, scale: number, p
   const actors = (player ? frame.players : frame.pieces).map((actor, seat) => ({ actor, seat, ...project(actor) }))
     .filter(({actor}) => !actor.hidden)
   actors.sort((a, b) => player ? a.y - b.y : b.y - a.y)
-  const size = player ? Math.max(32, scale * 12) : Math.max(18, scale * 7)
   for (const {actor, seat, x, y} of actors) {
+    const runner=player?frame.players[seat]:undefined
+    const size=runner?Math.max(32,scale*12)*scaleOf(runner,frame):
+      Math.max(18,scale*7)*(actor.enemy==='mini'?.78:actor.enemy?1.55:1)
     if (player) {
       oval(ctx, '#5b345366', x, y, size * .35, size * .14)
       ctx.lineWidth = Math.max(2, size * .064)
@@ -752,13 +780,28 @@ function drawActors(ctx: Brush, frame: Frame, project: Project, scale: number, p
       ctx.stroke()
     }
     const frozen = frame.freeze > 0 && (actor.kind === 'candy' || actor.kind === 'choco')
-    const bob = frozen ? 0 : Math.sin(frame.time * 8 + actor.facing) * size * .036
+    const bob = frozen ? 0 : Math.sin(frame.time * (actor.panic?22:8) + actor.facing) * size * (actor.enemy==='gary'?.091:.036)
     ctx.save()
-    ctx.translate(x, y - size * (player ? .359 : .41) - bob)
+    const lift=runner?project(actor,floatOf(runner,frame)).y-y:0
+    ctx.translate(x, y - size * (player ? .359 : .41) - bob+lift)
     const ahead = project({ x: actor.x + Math.sin(actor.facing), y: actor.y + Math.cos(actor.facing) })
     if (ahead.x < x) ctx.scale(-1, 1)
-    if (player) ctx.drawImage(runnerImage(looks?.[seat] ?? defaultLook(seat)), -size / 2, -size / 2, size, size)
-    else icon(ctx, actor.kind, 0, 0, size)
+    if(runner){
+      const stage=royal(frame,seat)
+      if(runner.effects?.spin&&!reducedMotion.matches)ctx.rotate(frame.time*16)
+      else if(active(frame,'disco'))ctx.rotate(.27*Math.sin(frame.time*9+seat))
+      if(stage>=2){
+        ctx.beginPath();ctx.moveTo(0,.01*size)
+        ctx.quadraticCurveTo(-.44*size,.06*size,-.55*size,(.21+.069*Math.sin(frame.time*12))*size)
+        ctx.lineTo(-.14*size,.31*size);ctx.lineTo(.19*size,.29*size);ctx.closePath()
+        ctx.fillStyle='#cf1438';ctx.fill();ctx.strokeStyle='#ffdb5b';ctx.lineWidth=size*.027;ctx.stroke()
+      }
+      ctx.drawImage(runner.effects?.chicken?guestImage('chicken'):runnerImage(looks?.[seat]??defaultLook(seat)),-size/2,-size/2,size,size)
+      if(stage>=3)for(const side of [-1,1])oval(ctx,'#271539',size*(.055+side*.083),-.037*size,.117*size,.041*size)
+    }else if(actor.enemy){
+      if(!frozen)ctx.rotate(actor.enemy==='donut'?frame.time*7:Math.sin(frame.time*14)*(actor.panic?.31:.11))
+      ctx.drawImage(guestImage(actor.enemy,actor.panic),-size/2,-size/2,size,size)
+    }else icon(ctx, actor.kind, 0, 0, size)
     ctx.restore()
     if (!player) oval(ctx, '#5b345366', x, y, size * .35, size * .14)
   }

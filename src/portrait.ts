@@ -1,14 +1,13 @@
 import * as T from 'three'
 import { makeFigure,disposeAvatar } from './figures'
+import { guest, type Guest } from './parade'
 import type { Look } from '../shared/look'
 
 // Render a still from the actual animated mesh. A small software depth buffer
 // works in Canvas mode too and never consumes a second WebGL context on phones.
 const size=384
 const cache=new Map<string,{image:HTMLCanvasElement,url?:string}>()
-function render(look:Look,full:boolean) {
-  const {group,animate}=makeFigure('curl',look)
-  animate(full?.11:0,full)
+function render(group:T.Group,full:boolean) {
   group.rotation.y=full?.34:-.146
   group.rotation.x=full?.39:.298
   group.updateMatrixWorld()
@@ -24,7 +23,7 @@ function render(look:Look,full:boolean) {
   const v=new T.Vector3(),n=new T.Vector3()
   const sun=new T.Vector3(-.55,.74,.53).normalize()
   const srgb=(linear:number)=>255*Math.min(1,linear<=.0031308?linear*12.92:1.055*linear**(1/2.4)-.055)
-  group.traverse(mesh=>{
+  group.traverseVisible(mesh=>{
     if(!(mesh instanceof T.Mesh))return
     const geometry=mesh.geometry as T.BufferGeometry
     const {position,normal,color}=geometry.attributes,index=geometry.index!.array
@@ -73,7 +72,9 @@ function snapshot(look:Look,full:boolean) {
   let item=cache.get(key)
   if(!item){
     if(cache.size>=20)cache.delete(cache.keys().next().value!)
-    cache.set(key,item={image:render(look,full)})
+    const fig=makeFigure('curl',look)
+    fig.animate(full?.11:0,full)
+    cache.set(key,item={image:render(fig.group,full)})
   }
   return item
 }
@@ -85,4 +86,17 @@ export function portrait(look:Look,full=false):string {
 
 export function runnerImage(look:Look):HTMLCanvasElement {
   return snapshot(look,true).image
+}
+
+// Canvas fallback and the rules cards use the same sculpted faces as WebGL.
+const guests=new Map<string,HTMLCanvasElement>()
+export function guestImage(kind:Guest,panic=false) {
+  const key=kind+Number(panic)
+  let canvas=guests.get(key)
+  if(!canvas){
+    const fig=guest(kind)
+    fig.animate(.065,true,panic)
+    guests.set(key,canvas=render(fig.group,true))
+  }
+  return canvas
 }

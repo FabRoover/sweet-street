@@ -1,4 +1,5 @@
 import {crownCue} from '../shared/cues'
+import {powerHint} from './modes'
 import {dashBuffer,dashDelay,dashDuration,shieldDuration,names,type Frame,type Seat} from '../shared/play'
 
 const element=(id:string)=>document.getElementById(id)!
@@ -23,17 +24,25 @@ function power(button:HTMLButtonElement,disabled:boolean,fraction:number){
 }
 export function guide(f:Frame,seat:Seat,landing:boolean,labels:readonly string[]=names){
   const me=f.players[seat],own=f.holder===seat
-  const cue=landing&&f.holder>=0?
+  const team=f.team
+  const lives=element('lives')
+  lives.hidden=!team
+  chip.querySelector('img')!.hidden=!!team
+  if(team)write(lives,'♥ '+team.lives+'/'+team.max)
+  const cue=team?
+    {label:'Wave '+team.wave+'/4',seconds:0,progress:0,warning:team.lives<=2}:landing&&f.holder>=0?
     {label:'Crown jumping to '+(own?'YOU':labels[f.holder]??names[f.holder])+'!',seconds:0,progress:0,warning:true}:
     crownCue(f,seat,labels)
   write(jumper,cue.label)
-  if(clock.hidden!==!cue.seconds)clock.hidden=bar.hidden=!cue.seconds
+  clock.hidden=!cue.seconds
+  bar.hidden=!team&&!cue.seconds
+  if(team)fill.style.transform='scaleX('+(team.lives===team.max?1:team.snacks/team.goal)+')'
   if(cue.seconds){
     write(clock,cue.seconds+'s')
     fill.style.transform='scaleX('+cue.progress.toFixed(3)+')'
   }
   chip.classList.toggle('warning',cue.warning)
-  chip.classList.toggle('ticking',!!cue.seconds)
+  chip.classList.toggle('ticking',!!cue.seconds||!!team)
 
   const wait=Math.max(-f.time,me.cooldown,me.stun)
   const running=me.burst>0
@@ -59,6 +68,10 @@ export function guide(f:Frame,seat:Seat,landing:boolean,labels:readonly string[]
 export function hint(f:Frame,seat:Seat,dashed:boolean,labels:readonly string[]=names){
   const me=f.players[seat],own=f.holder===seat
   const holder=labels[f.holder]??names[f.holder]
+  if(f.mode&&f.mode!=='classic'){
+    const extra=powerHint(f,seat)
+    if(extra)return extra
+  }
   if(me.stun>0)return 'A sweet got you! Wait for the stun to wear off.'
   if(me.burst>0)return 'Smash through sweets!'
   if(me.shield>0&&me.shield<=2)return 'Shield fading! Grab more veg'
@@ -68,11 +81,19 @@ export function hint(f:Frame,seat:Seat,dashed:boolean,labels:readonly string[]=n
   if(!own&&f.holder>=0&&f.grace>0)return 'Tag '+holder+' when the gold ring fades'
   if(f.freeze>0)return 'Frozen sweets are safe to pass'
   if(me.magnet>0)return 'Magnet pulls in fruit and veg'
-  if(me.shield>shieldDuration-3)return 'Your shield blocks one sweet or tag'
+  if(me.shield>shieldDuration-3)return f.team?'Shield blocks one sweet':'Your shield blocks one sweet or tag'
   const close=f.bonuses?.find(b=>!b.hidden&&Math.hypot(b.x-me.x,b.y-me.y)<18)
   if(close)return close.kind==='freeze'?'Snowflake freezes sweets for 5s':'Magnet pulls in fruit and veg for 8s'
   if(!dashed&&f.time<12)return touch?'Tap Dash to smash sweets!':'Press Space to smash sweets!'
+  if(f.team){
+    if(f.team.lives<f.team.max)return 'Heal together · '+f.team.snacks+'/'+f.team.goal+' points · Snacks +1, smashes +2'
+    return f.time%15<6?'Dash to smash sweets · Veg shields you':'Shared hearts · Survive all 4 waves!'
+  }
   if(f.holder<0)return 'Run over the crown to grab it'
+  if(own&&f.mode==='chaos'&&f.royal){
+    const stage=Math.floor(f.royal/5)
+    if(stage>0&&stage<6&&f.royal%5<2)return ['','Crown sparkle!','Royal cape unlocked!','Glorious royal moustache!','Your royal guards have arrived!','Make way for the parade!'][stage]
+  }
   if(f.time>=12&&f.time<16)return 'Freeze stops sweets for everyone'
   if(f.time>=16&&f.time<20)return 'Magnet pulls in fruit and veg'
   if(f.time>=20&&f.time<24)return 'Fruit speeds you up · Veg blocks a hit or tag'

@@ -1,4 +1,4 @@
-import {DURATION, dashDuration, type Award, type Notice} from './play.js'
+import {DURATION, dashDuration, type Award, type Notice, type GameMode} from './play.js'
 
 // Keep the whole race's highlights beside the simulation. A frame's short
 // list of recent effects can miss an early feat, especially on reconnect.
@@ -8,7 +8,7 @@ export class Highlights {
   junctions=new Set<number>()
   food={apple:0,berry:0,broccoli:0,carrot:0}
   pulls=0
-  count={grab:0,steal:0,jump:0,drop:0,hit:0,save:0,fruit:0,veg:0,dash:0,smash:0,block:0,freeze:0,magnet:0}
+  count={grab:0,steal:0,jump:0,drop:0,hit:0,save:0,fruit:0,veg:0,dash:0,smash:0,block:0,freeze:0,magnet:0,power:0,heal:0,wave:0,splat:0,slip:0}
   chocolates=0
   private streak=0
   combo=0
@@ -28,6 +28,7 @@ export class Highlights {
       case 'dash': this.streak=0;this.lastDash=time;break
       case 'smash':
         if(sweet==='choco')this.chocolates++
+        if(time-this.lastDash>dashDuration)break
         this.combo=Math.max(++this.streak,this.combo)
         if(this.streak===2)this.doubles++
         break
@@ -48,7 +49,7 @@ type Candidate=Award & {priority:number;seat:number}
 
 // Rare feats take precedence over routine pickups. Allocate each title
 // once, giving the strongest performance first dibs when styles overlap.
-export function raceAwards(highlights:Highlights[],players:{score:number}[]):Award[]{
+export function raceAwards(highlights:Highlights[],players:{score:number}[],mode:GameMode='classic'):Award[]{
   const choices:Candidate[]=[]
   highlights.forEach((h,seat)=>{
     const {count:c,food:f}=h, score=players[seat].score
@@ -56,7 +57,7 @@ export function raceAwards(highlights:Highlights[],players:{score:number}[]):Awa
       choices.push({seat,priority,title,reason})
     }
     if(h.metres===0){
-      const reason=score?'Wore the crown without taking a step!':'Guarded the start for two whole minutes.'
+      const reason=mode==='apocalypse'?'Kept watch at the starting line!':score?'Wore the crown without taking a step!':'Guarded the start for two whole minutes.'
       if(score)add(125,'The Royal Couch Potato',reason)
       if(c.jump)add(124,'The Mail-Order Monarch','Had the crown delivered to the start!')
       for(const title of ['The Undercover Bench','Captain Statue','The Lamppost Whisperer','The Secret Traffic Cone'])
@@ -65,6 +66,10 @@ export function raceAwards(highlights:Highlights[],players:{score:number}[]):Awa
     }
     if(h.lastSteal>=DURATION-5)
       add(128,'The Buzzer Burglar','Stole the crown in the final 5 seconds!')
+    if(c.heal)add(89+5*c.heal,'The Heart Baker',c.heal===1?'Brought back a team heart!':`Brought back ${c.heal} team hearts!`)
+    if(c.slip)add(94+4*c.slip,'The Banana Ballerina',c.slip===1?'Took a spin on a banana skin!':`Slipped on ${c.slip} banana skins!`)
+    if(c.power>=3)add(65+3*c.power,'Professor Pick-Me-Up',`Unleashed ${c.power} ridiculous powers!`)
+    if(c.splat>=2)add(90,'The Pancake Stunt Double',`Got splatted ${c.splat} times!`)
     if(h.combo===2&&h.doubles>=2)
       add(117,'The Bonbon Bowling Ball',`Bowled over two sweets per dash ${h.doubles} times!`)
     if(h.combo>=2)

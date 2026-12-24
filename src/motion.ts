@@ -1,28 +1,37 @@
 import type {Point} from '../shared/types'
 import type {Frame} from '../shared/play'
+import {floatOf,royal,scaleOf} from './parade'
 
 type Project=(p:Point,height?:number)=>Point
 type TrailPoint=Point & {time:number}
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 const flightSeconds=1.05
 
+function trim(points:TrailPoint[],now:number,life:number){
+  // A replay can rewind the clock between the final race frame and the highlight.
+  if(points.length&&points[points.length-1].time>now)points.length=0
+  while(points.length&&now-points[0].time>life)points.shift()
+}
+
 export class Motion {
   private flight?:{to:number;start:number}
   private tracks:TrailPoint[][]=[]
+  private clouds:TrailPoint[][]=[]
+  private shower?:{to:number;start:number}
 
   jump(to:number,time:number){
-    if(!reduced.matches)this.flight={to,start:time}
+    if(!reduced.matches)this.shower=this.flight={to,start:time}
   }
   flying(f:Frame){
     const a=this.flight
-    if(a&&(f.holder!==a.to||f.time-a.start>=flightSeconds))this.flight=undefined
+    if(a&&(f.holder!==a.to||f.time<a.start||f.time-a.start>=flightSeconds))this.flight=undefined
     return !!this.flight
   }
   trails(ctx:CanvasRenderingContext2D,project:Project,f:Frame,scale:number,inks:string[]){
     if(reduced.matches)return
     for(const [i,g] of f.players.entries()){
       const trail=this.tracks[i]??=[]
-      while(trail.length&&f.time-trail[0].time>.32)trail.shift()
+      trim(trail,f.time,.32)
       if(g.burst>0&&trail.at(-1)?.time!==f.time)trail.push({x:g.x,y:g.y,time:f.time})
       if(trail.length<2)continue
       // Store positions in the town so the trail follows turns as the camera pans.
@@ -40,12 +49,94 @@ export class Motion {
       ctx.restore()
     }
   }
+  party(ctx:CanvasRenderingContext2D,project:Project,f:Frame,scale:number,zoom:number){
+    if(!f.mode||f.mode==='classic')return
+    const t=reduced.matches?0:f.time,tau=2*Math.PI
+    for(const [i,g] of f.players.entries()){
+      const e=g.effects,z=zoom*scaleOf(g,f),s=scale*z
+      const lift=floatOf(g,f)
+      const cloud=this.clouds[i]??=[]
+      trim(cloud,f.time,.67)
+      if(e?.toot&&(!cloud.length||f.time-cloud[cloud.length-1].time>=.055))
+        cloud.push({time:f.time,x:g.x-5*Math.sin(g.facing),y:g.y-5*Math.cos(g.facing)})
+      if(cloud.length){
+        const face=project(g,6.2*z+lift)
+        ctx.save()
+        for(const [j,q] of cloud.entries()){
+          const a=(f.time-q.time)/.67,at=project(q,2+7*a)
+          const clearance=Math.hypot(at.x-face.x,at.y-face.y)
+          ctx.globalAlpha=.75*(1-a*a)*Math.min(1,clearance/(11*s))
+          const r=s*(1.15+2.85*a)
+          ctx.fillStyle=j%2?'#a5e633':'#cfff51';ctx.lineWidth=1.5;ctx.strokeStyle='#51972d'
+          ctx.beginPath();ctx.arc(at.x+r*Math.sin(37*q.time),at.y,r,0,tau);ctx.fill();ctx.stroke()
+        }
+        ctx.restore()
+      }
+      if(e?.bubble||e?.vacuum){
+        const q=project(g,5.9*z+lift),r=7.25*s
+        ctx.save();ctx.translate(q.x,q.y)
+        ctx.lineCap='round'
+        if(e.bubble){
+          const tint=ctx.createRadialGradient(0,0,0,0,0,r)
+          tint.addColorStop(0,'#a9faff11');tint.addColorStop(.75,'#5fafff49');tint.addColorStop(1,'#d4fdffdc')
+          ctx.lineWidth=2.2;ctx.strokeStyle='#448fee';ctx.fillStyle=tint
+          ctx.beginPath();ctx.arc(0,0,r,0,tau);ctx.fill();ctx.stroke()
+          for(const a of [3.58,.56]){
+            ctx.beginPath();ctx.arc(0,0,.83*r,a,a+.43)
+            ctx.strokeStyle='white';ctx.lineWidth=r*.111;ctx.stroke()
+          }
+        }
+        if(e.vacuum)for(let j=0;j<7;j++){
+          const a=t*5+j*tau/7,k=1.52-((t+j/7)%1)*.96
+          ctx.beginPath();ctx.arc(0,0,r*k,a,a+.29)
+          ctx.strokeStyle=j%2?'#ffbd41':'#fffcd4';ctx.lineWidth=2.9;ctx.stroke()
+        }
+        ctx.restore()
+      }
+      const stage=royal(f,i)
+      if(stage>=1){
+        const hat=project(g,15.6*z+lift)
+        ctx.save()
+        ctx.translate(hat.x,hat.y)
+        ctx.fillStyle='#fff7a7';ctx.strokeStyle='#f9930c';ctx.lineWidth=1
+        for(let j=0;j<(stage>=5?13:5);j++){
+          const a=j*2.51+t,reach=s*(4.8+.8*Math.sin(5*t+j)),r=s*(1.06+.68*Math.sin(9*t+j))
+          ctx.save();ctx.translate(Math.cos(a)*reach,Math.sin(a)*reach*.8)
+          ctx.beginPath()
+          for(let k=0;k<8;k++){
+            const l=k%2===0?r:r*.29
+            ctx.lineTo(l*Math.cos(k*tau/8),l*Math.sin(k*tau/8))
+          }
+          ctx.closePath();ctx.stroke();ctx.fill();ctx.restore()
+        }
+        ctx.restore()
+      }
+    }
+    if(this.shower&&f.mode==='chaos'){
+      const {start,to}=this.shower
+      const age=f.time-start
+      if(age<0||age>2.1){this.shower=undefined;return}
+      for(const [j,i] of [(to+f.players.length-1)%f.players.length,to].entries()){
+        const k=(age-j*.97)/1.12
+        if(k<0||k>1)continue
+        const q=project(f.players[i],15*zoom)
+        for(let n=0;n<28;n++){
+          const dx=Math.sin(n*2.39)*k,dy=k*(k*2.85-2.4+Math.cos(18*n)*1.05)
+          ctx.save()
+          ctx.translate(q.x+dx*76,q.y+dy*61);ctx.rotate(k*n)
+          ctx.globalAlpha=Math.min(1,3*(1-k))
+          ctx.fillStyle=['#fff393','#ff318a','#a9ff8a','#5be2ff'][n%4]
+          ctx.fillRect(-2,-4,4,8);ctx.restore()
+        }
+      }
+    }
+  }
   crown(ctx:CanvasRenderingContext2D,project:Project,f:Frame,img:HTMLImageElement,actorScale:number,w:number,h:number){
     if(!this.flight||!img.naturalWidth)return
     const {to,start}=this.flight
     const u=Math.max(0,Math.min(1,(f.time-start)/flightSeconds))
     const anchor=(i:number)=>{
-      const head=project(f.players[i],13*actorScale)
+      const p=f.players[i],head=project(p,13*actorScale*scaleOf(p,f)+floatOf(p,f))
       return {x:Math.max(25,Math.min(w-25,head.x)),y:Math.max(h*.25,Math.min(h-48,head.y))}
     }
     const a=anchor((to+f.players.length-1)%f.players.length),b=anchor(to)

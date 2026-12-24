@@ -12,7 +12,7 @@ const { PI, sin, cos } = Math
 // Characters that share a costume also share its immutable buffers.
 const modelParts = new Map<string, T.BufferGeometry>()
 const finish = new T.MeshStandardMaterial({ vertexColors: true, roughness: .56 })
-class Sculpt {
+export class Sculpt {
   private pos: number[] = []
   private norm: number[] = []
   private colors: number[] = []
@@ -69,7 +69,7 @@ class Sculpt {
   }
 }
 
-function part(parent: T.Object3D, key: string, pos: XYZ, draw: (s: Sculpt) => void) {
+export function part(parent: T.Object3D, key: string, pos: XYZ, draw: (s: Sculpt) => void) {
   // Never accumulate user-selected colour combinations in the global cache.
   const custom = key.startsWith('runner:')
   let geometry = modelParts.get(key)

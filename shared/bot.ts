@@ -1,5 +1,5 @@
 import type { Chase } from '../server/simulation.js'
-import { DURATION, type Seat } from './play.js'
+import type { Seat } from './play.js'
 import { distance, sameRoad, type Track } from './roads.js'
 
 /** One local player. The only way it affects the match is through Chase.input. */
@@ -14,16 +14,29 @@ export class Bot {
 
   update(dt: number) {
     const game = this.chase
-    if (game.time < 0 || game.time >= DURATION) return
+    if (game.time < 0 || game.done) return
     const me = game.girls[this.seat], rival = game.girls[1 - this.seat]
     this.delay -= dt
     if (me.stun > 0 || this.delay > 0) return
+    const coop=!!game.team
     const leading = me.score > rival.score + 3
     this.delay = .58 + this.rand() * .41 + (leading ? .67 : 0)
     const { roads, pieces, speed } = game
     const { nodes, exits } = roads
     const running = game.holder === this.seat
-    const target = game.holder < 0 ? game.crown : rival
+    let target:Track = game.holder < 0 ? game.crown : rival
+    if(coop){
+      const targets=[...game.bonuses,...pieces.filter(p=>!p.enemy)]
+        .filter(p=>!p.rest).sort((a,b)=>distance(me,a)-distance(me,b))
+      target=targets[0]??rival
+      // Turn into a nearby sweet to rescue a teammate or help fill the shared heart.
+      const threat=pieces.find(p=>p.enemy&&!p.rest&&roads.within(p,me,18))
+      if(threat&&!me.cooldown&&this.rand()<.64){
+        game.input(this.seat,{type:'go',x:threat.x,y:threat.y})
+        game.input(this.seat,{type:'dash'})
+        return
+      }
+    }
     const field = roads.distances(target)
     // Measure progress along streets, even when the target is just across
     // a narrow block. Direct distance alone makes a chaser circle the block.
@@ -77,7 +90,7 @@ export class Bot {
       const escape = gain - Math.max(0, progress) - (deadEnd && length < horizon * 1.4 ? 12 : 0)
       const pursue = .68 * progress - .32 * gain
       const merit = (running ? escape : pursue) + treat * speed * (playful ? 3.2 : 1.1)
-        - (watchful ? risk * speed * (running ? 2.15 : 1.25) : 0)
+        - (watchful ? risk * speed * (running||coop ? 2.15 : 1.25) : 0)
         - (reverse ? turnCost : 0) + jitter() * speed * (playful ? 3.8 : .36)
       if (merit > best) {
         best = merit
@@ -101,7 +114,7 @@ export class Bot {
 
     const escapeDash = running && (start < 2.3 * speed || danger > .3)
     const chaseDash = !running && start > 9 && start < 3 * speed && game.grace < 1.1
-    if (game.time > 2 && me.cooldown <= 0 && (escapeDash || chaseDash) &&
+    if (!coop && game.time > 2 && me.cooldown <= 0 && (escapeDash || chaseDash) &&
         this.rand() < (leading ? .06 : .17)) game.input(this.seat, { type: 'dash' })
   }
 }

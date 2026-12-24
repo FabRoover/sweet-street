@@ -7,9 +7,14 @@ try{toggle.checked=localStorage.getItem('street.music')!=='off'}catch{}
 let permitted=false
 let muted=false
 let unlocked=false
+let ducked=false
+export function duckMusic(value:boolean){
+  ducked=value
+  if(permitted)track.volume=value?.09:.38
+}
 function sync(){
   if(!permitted||muted||!toggle.checked||document.hidden){track.pause();return}
-  track.volume=.38
+  track.volume=ducked?.09:.38
   void track.play().then(()=>{unlocked=true}).catch(()=>{})
 }
 // Some browsers require a user gesture even if the race starts seconds later.

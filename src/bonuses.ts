@@ -126,8 +126,9 @@ function paint(f:VisualFrame,scale:number,draw:Paint){
     if(!b.hidden)draw(b.kind,b,(px*.57+1.8*Math.sin(t*3+i))/(scale*Math.cos(TILT)),px)
   }
   if(f.freeze>0){
-    for(const piece of f.pieces.slice(0,4)){
-      if(!piece.hidden)draw('ice',piece,5.2,Math.max(34,Math.min(68,scale*10.5)))
+    for(const piece of f.pieces){
+      if(!piece.hidden&&(piece.kind==='choco'||piece.kind==='candy'))
+        draw('ice',piece,5.2,Math.max(34,Math.min(68,scale*10.5)))
     }
   }
   for(const a of f.pulls??[]){

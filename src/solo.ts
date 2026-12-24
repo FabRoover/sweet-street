@@ -1,6 +1,7 @@
 import { recordedRace,maxMoves,type Recording } from '../shared/record'
 import { DEFAULT_PACE, RaceClock } from '../shared/pace'
-import { DURATION, type Move, type Seat } from '../shared/play'
+import { type Move, type Seat, type GameMode } from '../shared/play'
+import {Director,type Finish} from '../shared/reel'
 import type { Town } from '../shared/types'
 
 // Local races use the same simulation and 25 ms steps as online rooms.
@@ -10,14 +11,15 @@ export class SoloRace {
   readonly recording:Required<Recording>
   private get match(){return this.run.match}
   private clock = new RaceClock()
-  constructor(town:Town, private seat:Seat, speed:number=DEFAULT_PACE) {
+  private director=new Director()
+  constructor(town:Town, private seat:Seat, speed:number=DEFAULT_PACE,mode:GameMode='classic') {
     const seed=crypto.getRandomValues(new Uint32Array(1))[0]
-    this.run=recordedRace(town,seat,seed)
+    this.run=recordedRace(town,seat,seed,mode)
     this.recording={seat,seed,moves:[],paces:[]}
     this.setSpeed(speed)
   }
   setSpeed(n:number) {
-    if(this.match.time>=DURATION)return
+    if(this.match.done)return
     const rate=this.match.setSpeed(n)
     const {paces}=this.recording
     const last=paces.at(-1)
@@ -29,13 +31,18 @@ export class SoloRace {
     if(this.recording.moves.length<=maxMoves)this.recording.moves.push([this.tick,move])
     this.match.input(this.seat,move)
   }
-  frame() { return this.match.frame() }
+  frame():Finish {
+    const f:Finish=this.match.frame()
+    if(f.done)f.reel=this.director.clip
+    return f
+  }
   advance(ms:number) {
     const steps=this.clock.ticks(ms)
     if(!steps)return
-    for(let i=0;i<steps&&this.match.time<DURATION;i++){
+    for(let i=0;i<steps&&!this.match.done;i++){
       this.run.step()
       this.tick++
+      if(this.match.mode!=='classic'&&(this.tick%4===0||this.match.done))this.director.capture(this.match.frame())
     }
     return this.frame()
   }

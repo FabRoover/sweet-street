@@ -7,7 +7,8 @@ import { resolve } from 'node:path'
 import { example,search,makeTown } from './maps.js'
 import { Chase } from './simulation.js'
 import type {Town} from '../shared/types.js'
-import {DURATION,names,playerCount,type Seat,type Move} from '../shared/play.js'
+import {gameMode,names,playerCount,type Seat,type Move,type GameMode} from '../shared/play.js'
+import {Director} from '../shared/reel.js'
 import {cleanLook,type Look} from '../shared/look.js'
 import {finishTicket,rankingRoutes,restore,stamp} from './rankings.js'
 import {DEFAULT_PACE,pace,RaceClock} from '../shared/pace.js'
@@ -26,6 +27,8 @@ class Match extends Room{
   maxMessagesPerSecond=36
   private town!:Town
   private match!:Chase
+  private mode:GameMode='classic'
+  private director=new Director()
   private hostSeat:Seat=0
   private seats=new Map<string,Seat>()
   private welcomed=new WeakSet<Client>()
@@ -35,7 +38,8 @@ class Match extends Room{
   private tickets:string[]=[]
   private result(client:Client){
     const seat=this.seats.get(client.sessionId)
-    if(seat!==undefined)client.send('end',{...this.match.frame(),ticket:this.tickets[seat]})
+    if(seat!==undefined)client.send('end',{...this.match.frame(),...(this.mode==='classic'?
+      {ticket:this.tickets[seat]}:{reel:this.director.clip})})
   }
   private phase:'waiting'|'live'|'finished'|'closed'='waiting'
   private idle=Date.now()
@@ -45,9 +49,9 @@ class Match extends Room{
   private lobby(){
     const seats=this.ready.map(()=>false)
     for(const i of this.seats.values())seats[i]=true
-    this.broadcast('lobby',{seats,ready:this.ready,looks:this.looks,paused:this.absent.size>0,speed:this.speed})
+    this.broadcast('lobby',{seats,ready:this.ready,looks:this.looks,paused:this.absent.size>0,speed:this.speed,mode:this.mode})
   }
-  onCreate(opts:{key:string;seat:number;speed?:unknown;count?:unknown}){
+  onCreate(opts:{key:string;seat:number;speed?:unknown;count?:unknown;mode?:unknown}){
     const entry=maps.get(opts?.key)
     if(!entry||entry.expires<Date.now())throw new ServerError(4100,'Please build the map again.')
     if(occupied.size>=24)throw new ServerError(4102,'The game is busy. Try again shortly.')
@@ -57,6 +61,7 @@ class Match extends Room{
     this.ready=Array(this.maxClients).fill(false)
     this.looks=Array(this.maxClients).fill(null)
     this.speed=pace(opts.speed)
+    this.mode=gameMode(opts.mode)
     do{this.roomId=Array.from({length:6},()=>alphabet[randomInt(alphabet.length)]).join('')}while(occupied.has(this.roomId))
     occupied.add(this.roomId)
     void this.setPrivate(true)
@@ -88,7 +93,8 @@ class Match extends Room{
       if(this.ready.every(Boolean)&&this.seats.size===this.maxClients){
         this.phase='live'
         this.ready=Array(this.maxClients).fill(false)
-        this.match=new Chase(this.town,Math.random,this.maxClients)
+        this.match=new Chase(this.town,Math.random,this.maxClients,this.mode)
+        this.director=new Director()
         this.match.setSpeed(this.speed)
         this.raceClock.reset();this.tick=0
         this.broadcast('start',this.match.frame())
@@ -107,14 +113,20 @@ class Match extends Room{
       const steps=this.raceClock.ticks(ms)
       for(let i=0;i<steps;i++){
         this.match.step(.025)
-        if(this.match.time>=DURATION){
+        if(this.match.done){
           this.phase='finished';this.idle=Date.now()
-          this.tickets=this.match.frame().players.map(p=>finishTicket(Math.round(p.score*100),this.maxClients))
+          const end=this.match.frame()
+          this.director.capture(end)
+          this.tickets=this.mode==='classic'?end.players.map(p=>finishTicket(Math.round(p.score*100),this.maxClients)):[]
           this.clients.forEach(c=>this.result(c))
           this.lobby()
           break
         }
-        if(++this.tick%2===0)this.broadcast('frame',this.match.frame())
+        if(++this.tick%2===0){
+          const f=this.match.frame()
+          if(this.tick%4===0)this.director.capture(f)
+          this.broadcast('frame',f)
+        }
       }
     },25)
   }

@@ -12,6 +12,11 @@ import {guide,hint} from './guide'
 import {SoloRace} from './solo'
 import {myMaps,rankings,saveMap,type Board} from './extras'
 import {music} from './music'
+import {gameMode,type GameMode} from '../shared/play'
+import type {Finish} from '../shared/reel'
+import {Replay} from './replay'
+import {antics,comment,loadVoice,quiet,resetVoice,silence} from './commentary'
+import {games,explain,roomRules,specials,chooseMode,extraMessage} from './modes'
 import {cleanLook,defaultLook,seatColors,type Look} from '../shared/look'
 import {portrait} from './portrait'
 import {displayName,type Entry} from '../shared/scores'
@@ -41,6 +46,17 @@ let swipeTimer=0
 let keys=new Set<string>()
 let dashed=false,landing=-1
 let raceSpeed=DEFAULT_PACE
+let game:GameMode='classic'
+let replay:Replay|undefined
+let lastFinish:Finish|undefined
+for(const b of document.querySelectorAll<HTMLButtonElement>('[data-game]')){
+  b.onclick=()=>{
+    game=gameMode(b.dataset.game)
+    select(seat,true)
+    if(game!=='classic')loadVoice(engine)
+    fx('pickup')
+  }
+}
 let custom:Look|null=null
 try{custom=cleanLook(JSON.parse(localStorage.getItem('street.selected')||'null'))}catch{}
 let localLook=custom
@@ -61,7 +77,7 @@ function setSpeed(value:number,store=false){
   slider.style.setProperty('--progress',Math.round((raceSpeed-.5)*100)+'%')
   title('paceValue',raceSpeed+'×')
   title('paceBadge',raceSpeed+'×')
-  title('paceInfo','Only runners, sweets and snacks change speed. Races always last 2 minutes. All timers stay the same.'+(solo?'':' The host sets the speed for everyone.'))
+  title('paceInfo','Only movement changes. Crown races always last 2 minutes. Co-op ends early if you lose all hearts.'+(solo?'':' The host sets the speed for everyone.'))
   solo?.setSpeed(raceSpeed)
   if(store)try{localStorage.setItem('street.movement',String(raceSpeed))}catch{}
 }
@@ -81,6 +97,7 @@ function fx(name:string,rate=1){
   if(!silent&&engine?.cache.audio.exists(name))engine.sound.play(name,{volume:.38,rate})
 }
 function audio(){
+  silence(silent)
   playing()
   set('audio',icons(silent?'muted':'sound'))
   btn('audio').ariaLabel=silent?'Turn sound on':'Mute sound'
@@ -94,6 +111,7 @@ function close(){
   modal='';show('veil',false);el('pinBoard').inert=false;playing()
 }
 function popup(what:string,heading:string,message='',canClose=true){
+  if(solo||what==='result')quiet()
   el('pinBoard').inert=true
   modal=what;playing();title('heading',heading);title('message',message)
   show('options',false)
@@ -126,6 +144,7 @@ function mode(next:Mode){
   close()
 }
 function leave(){
+  replay?.stop();replay=undefined;lastFinish=undefined;quiet()
   session++;abort?.abort()
   const old=room;room=undefined
   if(old){old.reconnection.enabled=false;void old.leave()}
@@ -330,7 +349,8 @@ btn('myMaps').onclick=()=>void myMaps(preview)
 function select(i:Seat,keep=false){
   seat=i
   if(!keep)localLook=null
-  title('opponent','The computer plays '+names[1-i]+' in solo mode.')
+  if(state==='preview')chooseMode(game)
+  title('opponent',game==='apocalypse'?names[1-i]+' is your teammate in solo mode.':'The computer plays '+names[1-i]+' in solo mode.')
   document.querySelectorAll<HTMLButtonElement>('#choices button').forEach((b,j)=>{
     const change=i===j?localLook:null
     b.setAttribute('aria-pressed',String(i===j))
@@ -401,6 +421,12 @@ function lobby(m:Lobby){
     btn('again').disabled=waiting;return
   }
   if(state!=='waiting')return
+  if(m.mode){
+    game=gameMode(m.mode)
+    if(game!=='classic')loadVoice(engine)
+  }
+  title('roomGame',games[game]+(game==='apocalypse'?' · Co-op':''))
+  title('roomRules',roomRules[game])
   roster(m.looks??[],count)
   const full=m.seats.every(Boolean)
   title('waitingTitle',full?'Ready to race?':m.seats.filter(Boolean).length+' of '+count+' players')
@@ -447,7 +473,7 @@ async function connect(code?:string){
       try{await online(controller.signal)}finally{clearTimeout(timeout)}
     }
     if(id!==session)return
-    const r=code?await client.joinById(code):await client.create('chase',{key:board!.key,seat,speed:raceSpeed,count:Number(party.value)})
+    const r=code?await client.joinById(code):await client.create('chase',{key:board!.key,seat,speed:raceSpeed,count:Number(party.value),mode:game})
     if(id!==session){void r.leave();return}
     room=r;r.reconnection.minUptime=0
     r.onMessage('welcome',({seat:i,town}:{seat:Seat;town:Town})=>{
@@ -474,6 +500,11 @@ async function connect(code?:string){
   }
 }
 function begin(f:Frame){
+  replay?.stop();replay=undefined;lastFinish=undefined
+  game=gameMode(f.mode);resetVoice()
+  if(game!=='classic')loadVoice(engine)
+  document.body.dataset.game=game
+  document.body.dataset.replay='false'
   dashed=false;landing=-1;posted=undefined;ticket=''
   playerTotal=f.players.length
   if(solo||labels.length!==playerTotal)roster([],playerTotal)
@@ -496,7 +527,7 @@ function begin(f:Frame){
 }
 function playSolo(){
   if(!board||room)return
-  solo=new SoloRace(board.town,seat,raceSpeed)
+  solo=new SoloRace(board.town,seat,raceSpeed,game)
   begin(solo.frame())
 }
 function pickAgain(){
@@ -504,6 +535,7 @@ function pickAgain(){
   solo=undefined;current=undefined;keys.clear();start=undefined
   displayTown(board.town)
   mode('preview')
+  select(seat,true)
 }
 function pauseSolo(){
   keys.clear();start=undefined;view?.steering(0,0)
@@ -526,7 +558,7 @@ btn('suggestName').onclick=()=>{
 }
 el('sendScore').onsubmit=async e=>{
   e.preventDefault()
-  if(!current||state!=='result'||posted||submitScore.disabled)return
+  if(!current||state!=='result'||game!=='classic'||posted||submitScore.disabled)return
   const name=displayName(input('playerName').value)
   if(!name){title('postHint','Try one friendly nickname, up to 14 letters or numbers.');return}
   const points=Math.round(current.players[seat].score*100),result=current
@@ -547,31 +579,53 @@ el('sendScore').onsubmit=async e=>{
     title('postHint',readable(e));submitScore.disabled=false
   }
 }
-function finish(f:Frame&{ticket?:string}){
+function watch(){
+  if(replay||state!=='result'||!view||!lastFinish?.reel?.frames.length)return
+  close()
+  replay=new Replay(lastFinish.reel,view,labels)
+}
+function endReplay(){
+  if(!replay)return
+  replay.stop();replay=undefined
+  show('veil');el('pinBoard').inert=true;modal='result'
+  document.querySelector<HTMLElement>('.popup')!.scrollTop=0
+  ;(document.activeElement as HTMLElement)?.blur()
+}
+btn('skipReel').onclick=endReplay
+btn('watchReel').onclick=watch
+function finish(f:Finish){
   if(state==='result'&&current)return
+  lastFinish=f
   ticket=f.ticket||''
   current=f;keys.clear();mode('result')
   const scores=f.players.map(g=>Math.round(g.score*100)),best=Math.max(...scores)
   const winners=scores.map((t,i)=>t===best?i:-1).filter(i=>i>=0)
-  const won=winners.includes(seat)
-  popup('result',winners.length>1?'It’s a tie!':won?'You won!':labels[winners[0]]+' wins!','',false)
+  const coop=f.team
+  const won=coop?coop.lives>0:winners.includes(seat)
+  const heading=coop?(won?'Town saved!':'Out of hearts!'):winners.length>1?'It’s a tie!':won?'You won!':labels[winners[0]]+' wins!'
+  const smashes=f.players.reduce((s,p)=>s+(p.smashes??0),0)
+  const summary=coop?(won?'All 4 waves survived!':'Wave '+coop.wave+' · Lasted '+Math.floor(f.time)+'s')+' · '+smashes+' sweets smashed together':game==='chaos'?'Chaos · Time wearing the crown':''
+  popup('result',heading,summary,false)
+  show('sendScore',game==='classic');show('seeRanks',game==='classic')
+  show('watchReel',!!f.reel?.frames.length)
+  el('result').classList.toggle('coop',!!coop)
   const template=(el('awardCard') as HTMLTemplateElement).content.firstElementChild!
   const cards=scores.map((t,i)=>{
     const card=template.cloneNode(true) as HTMLElement
     card.id='resultCard'+i
     card.className=['pink','blue','purple','orange'][i]
-    card.classList.toggle('won',t===best)
+    card.classList.toggle('won',coop?won:t===best)
     card.querySelector('img')!.src=faces[i]
     card.querySelector('span')!.textContent=labels[i]+(i===seat?' · YOU':solo?' · CPU':'')
     const tags=f.players[i].tags
-    card.querySelector('em')!.textContent=tags===1?'1 tag':tags+' tags'
+    card.querySelector('em')!.textContent=coop?'':tags===1?'1 tag':tags+' tags'
     const time=card.querySelector('b')!
     time.id='result'+i
-    time.textContent=(t/100).toFixed(2)+'s'
+    time.textContent=coop?(f.players[i].smashes??0)+' smashed':(t/100).toFixed(2)+'s'
     const award=f.awards?.[i]
     card.querySelector('.awardTitle')!.textContent=award?.title??''
     card.querySelector('.awardReason')!.textContent=award?.reason??''
-    return {card,t}
+    return {card,t:coop?0:t}
   })
   el('resultCards').replaceChildren(...cards.sort((a,b)=>b.t-a.t).map(s=>s.card))
   input('playerName').disabled=false;show('suggestName')
@@ -582,13 +636,18 @@ function finish(f:Frame&{ticket?:string}){
   show('leaveRoom',!solo)
   btn('again').disabled=false;title('again','Race again')
   fx(won?'win':'loss')
+  if(f.reel&&!matchMedia('(prefers-reduced-motion: reduce)').matches)watch()
 }
 function event(e:Notice,f:Frame){
   if(e.id<=notice)return
   notice=e.id
+  comment(f,e)
+  antics(f,seat,e)
   const self=e.who===seat
   const who=self?'You':labels[e.who]
   const text={
+    power:extraMessage(e,f,seat,labels),slip:'Banana spin!',splat:extraMessage(e,f,seat,labels),
+    heal:'Team heart restored!',wave:'Wave '+f.team?.wave+' of 4!',
     grab:self?'You have it! Run!':who+' has the crown!',
     steal:self?'You stole the crown!':who+' stole the crown!',
     jump:self?'Crown jumped to you!':'Crown jumped to '+who+'!',
@@ -605,8 +664,8 @@ function event(e:Notice,f:Frame){
   // the bonus explanation or a tag warning with a burst of pickup messages.
   if(e.snack)return
   const hit=e.what==='hit'||e.what==='drop'
-  const big=['steal','grab','drop','jump','block','freeze'].includes(e.what)
-  if((self||big)&&text){
+  const big=['steal','grab','drop','jump','block','freeze','heal','wave'].includes(e.what)
+  if((self||big||e.target===seat||e.power==='chicken')&&text){
     title('banner',text);hideBanner=f.time+(e.what==='jump'?2.25:e.what==='smash'?.95:1.45)
     fx(hit?'hit':'pickup',big?1:1.25)
   }
@@ -614,10 +673,13 @@ function event(e:Notice,f:Frame){
   if(e.what!=='smash'&&e.what!=='veg')view?.burst(f.players[e.who],tint)
 }
 function hud(f:Frame){
+  specials(f,seat)
+  comment(f)
+  antics(f,seat)
   for(let i=0;i<f.players.length;i++){
     const a=el('p'+i)
     a.classList.toggle('holder',f.holder===i)
-    const score=f.players[i].score.toFixed(1)+'s'
+    const score=f.team?'×'+(f.players[i].smashes??0):f.players[i].score.toFixed(1)+'s'
     if(a.querySelector('b')!.textContent!==score)a.querySelector('b')!.textContent=score
     const name=i===seat&&labels[i].length>6?'YOU · '+labels[i]:labels[i]+(i===seat?' · YOU':solo?' · CPU':'')
     if(a.querySelector('small')!.textContent!==name)a.querySelector('small')!.textContent=name
@@ -760,6 +822,7 @@ window.addEventListener('keydown',e=>{
     e.preventDefault();return
   }
   if(e.code==='Escape'&&!e.repeat){
+    if(replay){endReplay();return}
     if(modal&&!el('close').hidden)dismiss()
     else if(state==='pin'&&!modal)btn('closeMap').click()
     else if(state==='play'&&!modal)btn('exit').click()
@@ -792,6 +855,7 @@ btn('exit').onclick=()=>{
   title('confirm','Leave game');btn('confirm').onclick=leave;show('cancel')
 }
 function rules(){
+  explain(game)
   const demo=document.querySelector<HTMLImageElement>('.demoLane img')!
   demo.src=seat?'./icons/bob-run.png':'./icons/curl-run.png'
   el('dashTrial').classList.remove('sprint')
@@ -836,14 +900,17 @@ btn('ready').onclick=btn('again').onclick=()=>{
 audio()
 class Street extends Phaser.Scene{
   preload(){for(const name of ['hit','loss','win','pickup'])this.load.audio(name,'./'+name+'.mp3')}
-  create(){engine=this}
+  create(){engine=this;if(game!=='classic')loadVoice(this)}
   update(t:number,ms:number){
+    if(replay){if(replay.draw(ms))endReplay();return}
     if(state==='play'&&keys.size&&performance.now()>=turnAt)steer()
     if(solo&&state==='play'&&!modal&&!document.hidden){
       const f=solo.advance(ms)
       if(f){
         current=f;hud(f)
-        if(f.time>=DURATION)finish(f)
+        // finish() can switch to a highlight from much earlier in the race.
+        // Don't feed the last race frame into its newly reset camera.
+        if(f.done||f.time>=DURATION){finish(f);return}
       }
     }
     if(state!=='home'&&state!=='pin'&&view)view.render(t/1000,Math.min(80,ms),current)

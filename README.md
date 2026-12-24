@@ -2,7 +2,17 @@
 
 [**Play Sweet Street**](https://fabroover.github.io/sweet-street/)
 
-A crown chase through real neighbourhoods for one to four players. Choose a public landmark, postcode, address or coordinates, or try the built-in Covent Garden map. Preview the streets and pick Clara or Eloise.
+Race for the crown or team up against the sweets in real neighbourhoods. Choose a public landmark, postcode, address or coordinates, or try the built-in Covent Garden map.
+
+## Choose a game
+
+Pick a mode on the map preview, then choose **Play solo** or invite friends for a game with two to four players.
+
+- **Classic** is the original two-minute race. Hold the crown the longest to win. Only Classic races count towards the global leaderboard.
+- **Chaos** adds seven powers, five sweet villains, a royal procession and two surprise events to each crown race. Watch for the warning before chocolate starts falling or a giant rubber duck crosses the road.
+- **Sweet Apocalypse** puts everyone on one team. Survive four 30-second waves with six shared hearts plus one per runner. An unshielded hit costs one heart. Collect fruit and veg for one point each or dash through a sweet for two. Eight points restore a heart. Lose your last heart and the round ends early. In solo play the computer joins your team.
+
+Tap **Rules** to see what each power and villain does. Chaos and Sweet Apocalypse feature a slow-motion highlight from your round. Choose **Results** to skip it or **Watch replay** to see it again. With reduced motion enabled, the replay waits for you to start it. Use **Game speed** to switch the commentator on or off independently of race music. The speaker button mutes all game audio.
 
 **Drop a pin** opens the world map with no address lookup. Tap a region, pinch or use **Zoom here** to get closer, then tap or slide a street under the pin and choose **Play here**. You can also start from a city shortcut. If there are too few roads, move the pin and try again. The picker uses [Leaflet](https://leafletjs.com/) with [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) tiles. Your browser requests the areas you view. Only the selected point goes to the game server when you confirm it.
 
@@ -18,7 +28,7 @@ The server samples [open satellite, aerial and elevation data](public/imagery.ht
 
 ## Play solo
 
-Tap **Play solo** and the computer takes the other runner. It chases the crown, dodges sweets, grabs snacks and dashes using the same rules as you. You can steer during the countdown to get a head start. Pause with the pause button or Escape. Choose **Change runner** to use the same map with a different runner. **Race again** starts a fresh round with your current runner.
+Tap **Play solo** and the computer takes the other runner. It plays for the crown in competitive games and helps you recover hearts in Sweet Apocalypse. You can steer during the countdown to get a head start. Pause with the pause button or Escape. Choose **Change runner** to use the same map with a different runner. **Race again** starts a fresh round with your current runner.
 
 Solo races run entirely in the browser once the map is ready. Covent Garden is included with the game. Custom maps and multiplayer use the free server, which can take a minute to wake up.
 
@@ -42,7 +52,7 @@ Choose **Save map** on a preview. **My maps** lists snapshots in this browser, i
 
 Each race ends with a different title for every runner, including the computer in solo play. The results show everyone's title and what earned it. Smash several sweets in one dash or try stealing the crown in the final five seconds. Titles stay in the race and reset for a rematch.
 
-After a race enter a short nickname or select **Suggest**. Choose **Post score** to share it publicly. Skipping this step keeps the score off the board. The leaderboard shows the top 25 runs by hundredths of a second in each category, with equal times sharing a rank. For a solo submission, the server checks your moves and movement settings against the same map, simulation and computer runner. Multiplayer scores come from the shared simulation. Supabase stores the name, time, category, submission date and an opaque run ID. No map coordinates, room codes, prompts or contact details are needed in the ranking database.
+After a Classic race enter a short nickname or select **Suggest**. Choose **Post score** to share it publicly. Skipping this step keeps the score off the board. The leaderboard shows the top 25 runs by hundredths of a second in each category, with equal times sharing a rank. For a solo submission, the server checks your moves and movement settings against the same map, simulation and computer runner. Multiplayer scores come from the shared simulation. Supabase stores the name, time, category, submission date and an opaque run ID. No map coordinates, room codes, prompts or contact details are needed in the ranking database.
 
 **Crown Hop** is an original instrumental race loop created with Sound. **Game speed** also has a **Race music** switch. Turning it off leaves sound effects on. The speaker button mutes both.
 

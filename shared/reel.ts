@@ -1,0 +1,55 @@
+import type {Frame,Notice,Seat} from './play.js'
+
+export type Reel={frames:Frame[]; focus:Seat; at:number; moment:string}
+export type Finish=Frame & {ticket?:string; reel?:Reel}
+
+// The server chooses one shot for the whole room. Only retain a short rolling
+// lead-in and the best moment so far. Never record names, taps, video or audio.
+export class Director{
+  private recent:Frame[]=[]
+  private last=0
+  private best=-1
+  private lastSmash:number[]=[]
+  clip?:Reel
+  private feature(f:Frame,focus:Seat,moment:string,weight:number){
+    if(weight<=this.best)return
+    this.best=weight
+    this.clip={focus,at:f.time,moment,frames:this.recent.slice()}
+  }
+  private notice(f:Frame,e:Notice){
+    const shot=(moment:string,weight:number,focus=e.who)=>this.feature(f,focus,moment,weight)
+    const giant=f.players[e.who].effects?.giant
+    switch(e.what){
+      case 'smash':
+        if(f.time-(this.lastSmash[e.who]??-10)<1.4)shot('double',92)
+        else if(giant)shot('stomp',85)
+        else shot('smash',54)
+        this.lastSmash[e.who]=f.time
+        break
+      case 'power':
+        if(e.power)shot(e.power,({chicken:88,clones:79,giant:71,toot:82,banana:43,vacuum:55,bubble:89})[e.power],
+          e.power==='bubble'?e.target??e.who:e.power==='chicken'?((e.who+1)%f.players.length) as Seat:e.who)
+        break
+      case 'slip': shot('slip',96);break
+      case 'splat':shot(f.event?.kind==='duck'?'duck':'splat',97);break
+      case 'heal':shot('heal',63);break
+      case 'jump':shot('jump',65);break
+      case 'steal':shot('steal',f.time>115?98:62);break
+      case 'block':shot('block',66);break
+      case 'hit':shot('hit',20);break
+      case 'drop':shot('drop',48);break
+      case 'save':shot('save',49);break
+    }
+  }
+  capture(f:Frame){
+    if(!f.mode||f.mode==='classic'||f.time<0)return
+    const events=f.events.filter(e=>e.id>this.last)
+    const frame={...f,events}
+    this.recent.push(frame)
+    while(this.recent.length>1&&f.time-this.recent[0].time>1.55)this.recent.shift()
+    if(this.clip&&f.time-this.clip.at<=1.65)this.clip.frames.push(frame)
+    if(!this.clip)this.feature(f,0,'start',0)
+    if(f.holder>=0&&(f.royal??0)>=25)this.feature(f,f.holder as Seat,'royal',87)
+    for(const e of events){this.last=e.id;this.notice(f,e)}
+  }
+}

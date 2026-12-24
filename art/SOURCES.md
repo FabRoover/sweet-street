@@ -4,6 +4,8 @@ Three new backgrounds for portrait, unfolded and wide displays were made with Ch
 
 ## Audio
 
+The 24 spoken lines in `commentator.mp3` and eight comedy effects in `mischief.mp3` were created for Chaos and Sweet Apocalypse with Sound.
+
 Source downloads from the free ElevenLabs Sound Effects library. Each collection's FAQ requests attribution to elevenlabs.io. In this project they are included only as in-game sound effects. Editing included a high-pass filter, volume reduction, trailing silence removal and fade-out, followed by mono MP3 conversion using FFmpeg.
 
 - [Chiptune collection](https://elevenlabs.io/sound-effects/chiptune). [Pickup](https://eleven-public-cdn.elevenlabs.io/payloadcms/5h50eiyw5jo.mp3) and [victory](https://eleven-public-cdn.elevenlabs.io/payloadcms/fn26a9lo2bu.mp3).

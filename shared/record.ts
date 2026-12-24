@@ -1,7 +1,7 @@
 import { Chase } from '../server/simulation.js'
 import { Bot } from './bot.js'
 import { pace } from './pace.js'
-import { COUNTDOWN, DURATION, type Move, type Seat } from './play.js'
+import { COUNTDOWN, DURATION, type Move, type Seat, type GameMode } from './play.js'
 import type { Town } from './types.js'
 
 export type Action=[number,Move]
@@ -11,10 +11,10 @@ export type Recording={seat:Seat;seed:number;moves:Action[];paces?:[number,numbe
 export const maxMoves=12000
 const raceTicks=(DURATION+COUNTDOWN)*40
 // Give the bot and the simulation a reproducible stream for score checks.
-export function recordedRace(town:Town,seat:Seat,seed:number){
+export function recordedRace(town:Town,seat:Seat,seed:number,mode:GameMode='classic'){
   let state=seed>>>0
   const random=()=>((state=(Math.imul(1664525,state)+1013904223)>>>0)/4294967296)
-  const match=new Chase(town,random)
+  const match=new Chase(town,random,2,mode)
   const bot=new Bot(match,seat===0?1:0,random)
   return {match,step:()=>{bot.update(.025);match.step(.025)}}
 }
