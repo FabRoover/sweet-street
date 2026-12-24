@@ -19,7 +19,9 @@ test('all players see the same marker countdown with or without a wearer',()=>{
 test('the game never promises a jump at or after the final whistle',()=>{
   const f={holder:1,time:90,jump:30}
   assert.equal(crownCue(f,0).seconds,0)
-  assert.equal(crownCue({...f,jump:0},0).label,'Watch for a dropped crown!')
+  assert.equal(crownCue({...f,jump:0},0).label,'Dash to steal!')
+  assert.equal(crownCue({...f,jump:0,crownLock:1.5},0).label,'Catch up!')
+  assert.equal(crownCue({...f,jump:0,holder:-1},0).label,'Grab the crown!')
   assert.equal(crownCue({...f,jump:0},1).label,'Keep it to the finish!')
   assert.equal(crownCue({...f,time:89.975},1).seconds,30)
   assert.equal(crownCue({...f,time:119,jump:2},1).warning,false)
