@@ -32,13 +32,17 @@ Open **Play Sweet Street.cmd** in the Windows game folder. Keep the PC awake. Ch
 
 ## How to race
 
+Select **Game speed** on the home screen or use the speedometer when choosing your runner. The slider goes from 0.5× to 1.5×. You can also adjust it while paused in solo. Your device remembers your choice. In multiplayer the host chooses before sending an invitation. Both players see the speed in the lobby and use it for the whole match and any rematch. The three-second countdown stays the same. The race clock, movement and bonuses speed up or slow down together. At 0.5× a two-minute race takes four real minutes. At 1.5× it takes one minute and twenty seconds.
+
 * Wear the crown for the most time in two minutes. Tag the wearer once her gold ring fades to steal it. Run over a dropped crown to pick it up.
 * The crown jumps to the other girl after 30 seconds of possession. A drop pauses the countdown. Taking it from the other runner resets it. Watch the bar under the match timer for the next recipient and a five-second warning.
 * Tap a road or the mini-map to run to that spot. Change direction with a swipe, the arrow keys or WASD. You choose where to go even when the crown moves.
 * Chocolates follow you and wrapped sweets try to cut you off. An unprotected hit stuns you and knocks the crown loose.
-* Keep steering and tap **Dash** on the right or press Space just before contact. For 1.5 seconds you smash through sweets at 2.25 times your usual speed. Each sweet you hit disappears for four seconds. You keep your shield and any crown you are wearing, but the other runner can still tag you.
+* Keep steering and tap **Dash** on the right or press Space just before contact. For 1.5 seconds you smash through sweets at 2.25 times your usual speed. Each sweet you hit disappears for four seconds. You keep your shield and any crown you are wearing, but the other runner can still tag you if you have no protection.
 * Dash is ready five seconds after you start it. A press in the last fifth of a second before the start, recharge or recovery from a stun queues one sprint.
-* Fruit speeds you up for four seconds. A carrot or broccoli gives you a shield for 12 seconds or one hit, whichever comes first. Each segment of the bubble lasts a second. It cracks and flashes orange for the last three seconds. Collect another vegetable to refill it.
+* Fruit speeds you up for four seconds. Each carrot or broccoli gives a fresh eight-second shield. The thin blue ring drains and turns orange in its final two seconds. A shield absorbs one sweet or one tag and then disappears. When it blocks a tag you keep the crown, with a two-second gold ring to get away. A shield cannot stop the scheduled crown jump.
+* Run over the snowflake marked **Freeze**. All sweets freeze for five seconds, so both runners can pass safely or smash them with Dash.
+* Run over the pink **Magnet**. For eight seconds it collects fruit and vegetables up to 32 metres away along connected streets. Collected bonuses reappear after 12 seconds wherever there is room on the roads.
 * Open **How to play** before the race or during a solo pause to practise Dash. The practice run does not affect your score.
 
 ## Run from source
@@ -57,7 +61,7 @@ The project adapts Star Scoop’s TypeScript, Vite, Phaser 4 loop and audio, Thr
 
 Three.js uses WebGL 2. The Canvas fallback uses sprite renders of the same models. Append `?flat` to the URL to try it. The art script for the logo runs with `node art/title.mjs`. See [assets](art/SOURCES.md), [software notices](public/notices.txt) and [map services and data licence](server/maps-notes.md).
 
-With Chrome and the server running, `node touch-playtest.mjs` checks both orders of simultaneous steering and Dash in solo and multiplayer.
+With Chrome and the server running, `node pace-playtest.mjs` checks the speed slider, pause menu and a two-device lobby with different local speed preferences. The script `node touch-playtest.mjs` checks both orders of simultaneous steering and Dash in solo and multiplayer.
 
 After building, `npm test` checks map generation, the computer opponent, crown timing, food effects, enemy behaviour, connectivity and actual two-client matches including reconnection. With the server running, `node solo-playtest.mjs` exercises both runner choices, pause, scoring and controls. Set `INVITE=1` to switch to multiplayer afterwards. Run `node playtest.mjs` to check a two-player game, optionally setting `LINK=1` to join via an invitation link. Both scripts support `GAME_URL` and `FULL=1` for a complete match and rematch. They use installed Chromium or Chrome.
 

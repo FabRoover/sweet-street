@@ -2,6 +2,7 @@ import * as T from 'three'
 import { makeTownView, updateOcclusion } from './town'
 import { Motion } from './motion'
 import { drawPower,Impacts } from './effects'
+import { Pulls,updateBonuses } from './bonuses'
 import { makeFigure,type Kind } from './figures'
 import { drawFlat } from './flat'
 import { position } from '../shared/mercator'
@@ -42,7 +43,10 @@ function disk(r:number,colour:number,opacity:number,inner=0){
 export class View{
   private renderer?:T.WebGLRenderer
   private scene=new T.Scene()
+  private streetActors=new T.Group()
   private cast=new T.Scene()
+  private bonusTokens=new T.Group()
+  private pulls=new Pulls()
   private camera=new T.OrthographicCamera(-1,1,1,-1,.1,4200)
   private target={x:0,y:0}
   private town?:Town
@@ -87,13 +91,16 @@ export class View{
     }catch{surface.hidden=true}
     const sun=new T.DirectionalLight(0xffecd3,2.12)
     sun.position.set(-60,100,65)
-    this.cast.add(new T.HemisphereLight(0xfff8ff,0xffd6ec,1.94),sun,this.tokens)
+    const sky=new T.HemisphereLight(0xfff8ff,0xffd6ec,1.94)
+    this.cast.add(sky,sun,this.tokens)
+    this.streetActors.add(this.bonusTokens)
+    this.scene.add(sky.clone(),sun.clone(),this.streetActors)
     window.addEventListener('resize',()=>this.dirty=true)
     surface.addEventListener('webglcontextrestored',()=>this.dirty=true)
     document.fonts.ready.then(()=>this.dirty=true)
   }
   setTown(town:Town){
-    this.preview=true;this.dirty=true;this.tokens.visible=false
+    this.preview=true;this.dirty=true;this.streetActors.visible=this.tokens.visible=false
     this.explore()
     if(this.town===town)return
     this.town=town;this.roads=new Roads(town)
@@ -137,11 +144,12 @@ export class View{
   start(frame:Frame,seat:Seat){
     this.motion=new Motion()
     this.impacts=new Impacts()
+    this.pulls=new Pulls()
     this.exploring=false
     this.preview=false;this.dirty=true;this.seat=seat
     this.route=[];this.destination=undefined;this.particles=[];this.touched=false;this.pointer={x:0,y:0}
     const focus=frame.players[seat];this.target={x:focus.x*.67+frame.crown.x*.33,y:focus.y*.67+frame.crown.y*.33}
-    this.tokens.visible=true
+    this.streetActors.visible=this.tokens.visible=true
     if(!this.renderer)return
     const list=[...frame.players,...frame.pieces,{...frame.crown,kind:'crown'}]
     for(const [i,p] of list.entries()){
@@ -149,7 +157,9 @@ export class View{
         const fig=makeFigure(p.kind as Kind)
         const shadow=disk(i<2?4.6:3.15,0x612528,.24)
         const ring=i<2?disk(5.6,0xffffff,.98,4.35):undefined
-        this.tokens.add(fig.group,shadow)
+        // Street actors and their shadows share the town's depth buffer.
+        const layer=i<2||p.kind==='crown'?this.tokens:this.streetActors
+        layer.add(fig.group,shadow)
         const outline=i<2?disk(5.94,0x4a2147,.97,4.01):undefined
         if(ring&&outline){
           this.tokens.add(outline,ring)
@@ -228,7 +238,12 @@ export class View{
     if(!mini){
       const hits=[frame.crown,frame.players[1-this.seat],...frame.pieces.slice(4).filter(f=>!f.hidden)]
       const close=hits.find(h=>distance({x,y},this.screen(h,5))<Math.max(18,this.scale*5))
-      if(close)q=close
+      const bonus=(frame.bonuses??[]).find(b=>{
+        if(b.hidden)return false
+        const p=this.screen(b),size=Math.max(43,Math.min(66,this.scale*11.8))
+        return Math.abs(p.x-x)<size*.46&&y>=p.y-size&&y<=p.y+4
+      })
+      if(bonus||close)q=bonus||close!
     }
     // A tap sets one fixed destination, even if a runner moves away.
     const r=this.roads!,p=frame.players[this.seat]
@@ -241,7 +256,10 @@ export class View{
     this.route=[];this.destination=undefined
     this.pointer={x:dx,y:dy};this.touched=false
   }
-  impact(e:Notice,f:Frame){this.impacts.add(e,f)}
+  impact(e:Notice,f:Frame){
+    this.impacts.add(e,f)
+    this.pulls.collect(e,f)
+  }
   burst(p:Point,colour:string){
     const at=this.screen(p,5),offset=Math.max(18,6.4*this.scale*(this.renderer?this.actorScale():1))
     for(let i=0;i<17;i++){
@@ -283,7 +301,7 @@ export class View{
         outline.geometry.setDrawRange(0,ring.geometry.drawRange.count)
       }
     }
-    obj.animate(time+i*1.92,running&&!stunned)
+    if(i<2||i>=6||!f.freeze)obj.animate(time+i*1.92,running&&!stunned)
   }
   private actorScale(){return Math.max(1,Math.min(1.49,5.4/this.scale))}
   private minimap(f:Frame){
@@ -300,8 +318,14 @@ export class View{
       ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y)
     }
     ctx.lineCap='round';ctx.lineWidth=Math.max(1.55,s/34);ctx.strokeStyle='#d3c8f39e';ctx.stroke()
+    for(const b of f.bonuses??[])if(!b.hidden){
+      const m=local(b)
+      ctx.save();ctx.translate(m.x,m.y);ctx.rotate(Math.PI*.25)
+      ctx.fillStyle=b.kind==='freeze'?'#63bbff':'#fa57ff';ctx.strokeStyle='white';ctx.lineWidth=1
+      ctx.fillRect(-2.65,-2.65,5.3,5.3);ctx.strokeRect(-2.65,-2.65,5.3,5.3);ctx.restore()
+    }
     for(const p of f.pieces.slice(0,4))if(!p.hidden){
-      const m=local(p);circle(m.x,m.y,2.4,'#ff722e',edge,1)
+      const m=local(p);circle(m.x,m.y,2.4,f.freeze>0?'#b6faff':'#ff722e',edge,1)
     }
     for(const [i,p] of f.players.entries()){
       const m=local(p)
@@ -309,17 +333,6 @@ export class View{
     }
     const c=local(f.crown)
     if(img.naturalWidth)ctx.drawImage(img,c.x-9,c.y-17,18,18)
-  }
-  // A distant snack on an obscured street should not look like a rooftop
-  // pickup. The mini-map still tracks sweets, even when behind buildings.
-  private visibleFrame(f:Frame){
-    const near=f.players.map(g=>this.screen(g))
-    const pieces=f.pieces.map(piece=>{
-      if(piece.hidden||!this.atlas!.covered(piece))return piece
-      const at=this.screen(piece)
-      return near.some(p=>distance(p,at)<22*this.scale)?piece:{...piece,hidden:true}
-    })
-    return {...f,pieces}
   }
   private waypoints(f:Frame,dt:number){
     const p=f.players[this.seat]
@@ -357,7 +370,7 @@ export class View{
         const rim=drawPower(ctx,centre,Math.max(21,7.25*size),g,f.time)
         top=Math.min(top,rim-12)
       }
-      const txt=g.stun>0?'Ouch!':g.burst>0?'Smash!':g.shield>0?'Shield '+Math.ceil(g.shield)+'s':g.boost>0?'Speed '+Math.ceil(g.boost)+'s':i===this.seat?'YOU':names[i]
+      const txt=g.stun>0?'Ouch!':g.burst>0?'Smash!':g.magnet>0?'Magnet':g.boost>0?'Speed '+Math.ceil(g.boost)+'s':i===this.seat?'YOU':names[i]
       if(i===this.seat||distance(...f.players)>15)
         label(a.x,top,txt,Math.min(16,Math.max(12,this.scale*2.2)),i===1?edge:'white',i===1?ice:'#d9155d')
     }
@@ -373,7 +386,8 @@ export class View{
         if(limitX-tx<limitY-ty)tx=limitX
         else ty=limitY
       }
-      const powerTop=this.powers.top-(f.players[this.seat].shield>0?75:0)
+      const me=f.players[this.seat]
+      const powerTop=this.powers.top-[me.shield,me.magnet,f.freeze].filter(x=>x>0).length*37
       if(tx>this.powers.left&&ty>powerTop){
         if(tx-this.powers.left<ty-powerTop)tx=this.powers.left
         else ty=powerTop
@@ -390,9 +404,8 @@ export class View{
     if(!this.town||(!this.dirty&&this.preview))return
     if(this.dirty||this.w!==innerWidth||this.h!==innerHeight)this.resize()
     const dt=ms/1000,flight=!!f&&!this.preview&&this.motion.flying(f)
-    const actual=f
     if(f&&!this.preview){
-      f=this.visibleFrame(f)
+      f=this.pulls.frame(f)
       const g=f.players[this.seat],k=ease(ms,110)
       // Leave space between the runners for reading the next turn. Limit
       // the lead so the local player always has room to reverse direction.
@@ -407,6 +420,7 @@ export class View{
       const lead=Math.min(.36,.215*this.w/this.scale/(Math.abs(v.x)||1),.15*this.h/this.scale/(Math.abs(v.y)||1))
       this.target.x+=(g.x+dx*lead-this.target.x)*k;this.target.y+=(g.y+dy*lead-this.target.y)*k
       if(this.renderer){
+        updateBonuses(this.bonusTokens,f,this.scale)
         const list=[...f.players,...f.pieces]
         for(const [i,p] of list.entries())this.place(p,i,t,ms,f)
         const c=this.units[list.length],carried=f.holder>=0
@@ -427,8 +441,7 @@ export class View{
       if(this.model)updateOcclusion(this.model,this.preview||!f?[]:f.players,this.scale)
       this.renderer.render(this.scene,cam)
       if(!this.preview){
-        // Give moving figures a separate depth pass. A facade can border a
-        // narrow alley without hiding the runner, crown or pursuing sweets.
+        // Only the two runners and crown stay legible through a building.
         this.renderer.autoClear=false
         this.renderer.clearDepth()
         this.renderer.render(this.cast,cam)
@@ -445,13 +458,17 @@ export class View{
       const a=this.screen(p,5)
       return {x:a.x,y:a.y,w:5*this.scale,h:8*this.scale}
     })
+    for(const b of f.bonuses??[])if(!b.hidden){
+      const a=this.screen(b,6)
+      occupied.push({x:a.x,y:a.y,w:31,h:32})
+    }
     this.motion.trails(ctx,this.screen,f,this.scale,colours)
     this.waypoints(f,dt)
     occupied.push({x:this.mx,y:this.my,w:this.mapSize/2,h:this.mapSize/2})
     occupied.push({x:this.w*.5,y:80,w:Math.min(this.w*.34,196),h:this.h<480?18:66})
     this.atlas!.annotate(ctx,this.screen,this.scale,this.w,this.h,'race',occupied)
     this.impacts.draw(ctx,this.screen,f,this.scale*this.actorScale())
-    this.minimap(actual!)
+    this.minimap(f)
     this.heads(f,t)
     if(flight)this.motion.crown(ctx,this.screen,f,img,this.actorScale(),this.w,this.h)
     for(const p of this.particles){

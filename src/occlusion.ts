@@ -22,7 +22,9 @@ const masks = new WeakMap<T.Group,Mask>()
 function maskMaterial(feet:T.Vector4,second:boolean) {
   const mat = new T.ShaderMaterial({
     uniforms: { feet: {value:feet} },
-    vertexColors:true, side:T.DoubleSide, transparent:second,
+    // Queue both passes after opaque street actors and their translucent
+    // details. The first pass still writes depth, even inside a window.
+    vertexColors:true, side:T.DoubleSide, transparent:true,
     depthWrite:!second, depthFunc:second?T.EqualDepth:T.LessEqualDepth,
     blending:second?T.NormalBlending:T.NoBlending,
     blendSrc:T.SrcAlphaFactor, blendDst:T.OneMinusSrcAlphaFactor,
@@ -51,8 +53,8 @@ function maskMaterial(feet:T.Vector4,second:boolean) {
           float weight = smoothstep(${inner.toFixed(1)}, ${outer.toFixed(1)}, sqrt(d2));
           gl_FragColor = vec4(tint, mix(${minimum}, 1., weight));
         #else
-          // Store depth everywhere. Inside the aperture, preserve the
-          // ground colour until we know which surface is nearest.
+          // Preserve the street and any visible pickups in the aperture
+          // until we know which layer of scenery is nearest.
           gl_FragColor = vec4(tint, step(radius2,d2));
         #endif
         #include <tonemapping_fragment>
@@ -71,10 +73,11 @@ export function prepareOcclusion(model:T.Group) {
   for(const solid of model.children) {
     if(!(solid instanceof T.Mesh) || !solid.userData.occluder)continue
     solid.material = surface
+    solid.renderOrder = 1
     // Reuse the same vertex/index buffers and inherit the parent's race
     // height. Both passes therefore cover exactly the same surfaces.
     const reveal = new T.Mesh(solid.geometry,material)
-    reveal.renderOrder = 1
+    reveal.renderOrder = 2
     reveal.visible = false
     solid.add(reveal)
     solid.geometry.computeBoundingBox()

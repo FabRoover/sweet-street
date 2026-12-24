@@ -4,8 +4,10 @@ import {Client,type Room} from '@colyseus/sdk'
 import type {Place,Town} from '../shared/types'
 import {lookup} from '../shared/places'
 import {extractPostcode,lookupPostcode} from '../shared/postcode'
-import {DURATION,names,shieldDuration,type Seat,type Frame,type Lobby,type Move,type Notice} from '../shared/play'
+import {DURATION,names,shieldDuration,freezeDuration,magnetDuration,type Seat,type Frame,type Lobby,type Move,type Notice} from '../shared/play'
 import {View} from './view'
+import {pace} from '../shared/pace'
+import {prepareBadges} from './bonuses'
 import {guide,hint} from './guide'
 import {SoloRace} from './solo'
 import coventGarden from '../server/maps-example.json'
@@ -34,6 +36,32 @@ let releaseMap:(()=>void)|undefined
 let swipeTimer=0
 let keys=new Set<string>()
 let dashed=false,landing=-1
+let raceSpeed=1
+const slider=input('speed')
+function setSpeed(value:number,store=false){
+  raceSpeed=pace(value)
+  slider.value=String(raceSpeed)
+  slider.setAttribute('aria-valuetext',raceSpeed+' times normal speed')
+  slider.style.setProperty('--progress',Math.round((raceSpeed-.5)*100)+'%')
+  title('paceValue',raceSpeed+'×')
+  title('paceBadge',raceSpeed+'×')
+  const seconds=Math.round(DURATION/raceSpeed)
+  const total=Math.floor(seconds/60)+' min'+(seconds%60?' '+seconds%60+' sec':'')
+  title('paceInfo','A round takes '+total+' at this speed.'+(solo?'':' The host sets the speed for both players.'))
+  solo?.setSpeed(raceSpeed)
+  if(store)try{localStorage.setItem('street.pace',String(raceSpeed))}catch{}
+}
+slider.oninput=()=>setSpeed(slider.valueAsNumber,true)
+for(const stop of document.querySelectorAll<HTMLButtonElement>('[data-pace]')){
+  stop.onclick=()=>setSpeed(Number(stop.dataset.pace),true)
+}
+btn('paceButton').onclick=()=>{
+  popup('speed','Race settings')
+  slider.focus({preventScroll:true})
+}
+try{raceSpeed=pace(Number(localStorage.getItem('street.pace')??1))}catch{}
+setSpeed(raceSpeed)
+prepareBadges()
 function fx(name:string,rate=1){
   if(!silent&&engine?.cache.audio.exists(name))engine.sound.play(name,{volume:.38,rate})
 }
@@ -57,6 +85,9 @@ function popup(what:string,heading:string,message='',canClose=true){
   const soloMenu=!!solo&&(what==='result'||what==='resume')
   show('pick',soloMenu);show('quitSolo',soloMenu)
   show('resume',what==='resume');show('pauseGuide',what==='resume')
+  show('pacePanel',what==='speed'||what==='resume')
+  show('speedDone',what==='speed')
+  if(what==='speed'||what==='resume')setSpeed(raceSpeed)
   show('close',canClose)
   show('veil')
   document.querySelector<HTMLElement>('.popup')!.scrollTop=0
@@ -292,7 +323,7 @@ function lobby(m:Lobby){
   if(state!=='waiting')return
   const pair=m.seats.every(Boolean)
   title('waitingTitle',pair?'Ready to race?':'Invite a friend')
-  title('iam','You’re '+names[seat]+'.')
+  title('iam','You’re '+names[seat]+(m.speed===undefined?'.':' · Game speed '+pace(m.speed)+'×'))
   show('paired',pair);show('invite',!pair)
   for(const i of [0,1])title('status'+i,m.ready[i]?'Ready!':i===seat?'You':'Getting ready')
   btn('ready').disabled=m.ready[seat]
@@ -328,7 +359,7 @@ async function connect(code?:string){
       try{await online(controller.signal)}finally{clearTimeout(timeout)}
     }
     if(id!==session)return
-    const r=code?await client.joinById(code):await client.create('chase',{key:board!.key,seat})
+    const r=code?await client.joinById(code):await client.create('chase',{key:board!.key,seat,speed:raceSpeed})
     if(id!==session){void r.leave();return}
     room=r;r.reconnection.minUptime=0
     r.onMessage('welcome',({seat:i,town}:{seat:Seat;town:Town})=>{
@@ -364,7 +395,7 @@ function begin(f:Frame){
 }
 function playSolo(){
   if(!board||room)return
-  solo=new SoloRace(board.town,seat)
+  solo=new SoloRace(board.town,seat,raceSpeed)
   begin(solo.frame())
 }
 function pickAgain(){
@@ -399,18 +430,25 @@ function event(e:Notice,f:Frame){
     steal:self?'You stole the crown!':who+' stole the crown!',
     jump:self?'Crown jumped to you!':'Crown jumped to '+who+'!',
     drop:who+' dropped the crown!',hit:'Stunned by a sweet!',save:'Shield blocked a hit!',
+    block:self?'Shield saved your crown!':who+' blocked your tag!',
+    freeze:'Sweets frozen for '+freezeDuration+'s!',
+    magnet:'Snack magnet! '+magnetDuration+'s',
     fruit:'Fruit! Faster for 4s',veg:'Shield up! '+shieldDuration+'s',dash:'',smash:e.sweet==='choco'?'Chocolate smashed!':'Candy smashed!'
   }[e.what]
   if(e.what==='jump'){landing=f.time+1.1;view?.crownJump(e.who,f.time)}
   if(e.what==='dash'&&self)dashed=true
-  if(e.what==='smash')view?.impact(e,f)
+  if(e.what==='smash'||e.snack)view?.impact(e,f)
+  // The flying snacks and timers confirm magnet catches without interrupting
+  // the bonus explanation or a tag warning with a burst of pickup messages.
+  if(e.snack)return
   const hit=e.what==='hit'||e.what==='drop'
-  const big=['steal','grab','drop','jump'].includes(e.what)
+  const big=['steal','grab','drop','jump','block','freeze'].includes(e.what)
   if((self||big)&&text){
     title('banner',text);hideBanner=f.time+(e.what==='jump'?2.25:e.what==='smash'?.95:1.45)
     fx(hit?'hit':'pickup',big?1:1.25)
   }
-  if(e.what!=='smash')view?.burst(f.players[e.who],hit?'#ff684b':big?'#ffdf35':e.who?'#0cedef':'#ff63ae')
+  const tint=e.what==='freeze'?'#79eeff':e.what==='magnet'?'#ff76ec':e.what==='block'?'#a4f8ff':hit?'#ff684b':big?'#ffdf35':e.who?'#0cedef':'#ff63ae'
+  if(e.what!=='smash'&&e.what!=='veg')view?.burst(f.players[e.who],tint)
 }
 function hud(f:Frame){
   for(let i=0;i<2;i++){

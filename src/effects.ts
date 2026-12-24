@@ -14,57 +14,32 @@ function arc(ctx:Brush,r:number,from:number,to:number,colour:string,width:number
   ctx.strokeStyle=colour;ctx.lineWidth=width;ctx.stroke()
 }
 
-// Leave the middle clear so both runners, the crown and the next junction
-// are readable through the bubble. Each outer segment is one second.
-function bubble(ctx:Brush,r:number,left:number,t:number){
-  const low=left<=3
-  const beat=reduced.matches?0:(1+Math.cos(left*tau))/2
-  const ink=low?'#971834':'#173578', rim=low?'#ff793f':'#29ecff'
-  const light=low?'#fff69a':'#e3ffff'
-  const haze=ctx.createRadialGradient(0,0,0,0,0,r)
-  haze.addColorStop(0,'#ffffff00')
-  haze.addColorStop(.51,'#ffffff05')
-  haze.addColorStop(.86,low?'#ff964035':'#4aeaff44')
-  haze.addColorStop(1,low?'#ff5d4699':'#26c3ffb5')
-  ctx.beginPath();ctx.arc(0,0,r,0,tau);ctx.fillStyle=haze;ctx.fill()
-  ctx.lineCap='round'
-  arc(ctx,r,0,tau,ink,3.4)
-  arc(ctx,r,0,tau,rim,1.75)
-  arc(ctx,r*.87,3.76,4.26,'#ffffffe8',Math.max(2.5,r*.079))
-  arc(ctx,r*.87,4.42,4.48,'white',r*.075)
-  arc(ctx,r*.90,.48,.95,light,1.6)
-
-  // A narrowing band and visible cracks also communicate the warning
-  // without relying on colour or motion.
+// The small shield emblem sits at the edge of the runner. The rim drains
+// continuously, so it does not need a second countdown above her head.
+function shield(ctx:Brush,r:number,left:number){
+  const low=left<=2
+  const pulse=low&&!reduced.matches?(1+Math.cos(left*tau))/2:0
+  const ink=low?'#8b193c':'#11538d',rim=low?'#ffb14f':'#4cf6ff'
+  const start=-Math.PI/2, end=start+tau*left/shieldDuration
+  ctx.lineCap=ctx.lineJoin='round'
+  arc(ctx,r,0,tau,ink+'50',1)
+  arc(ctx,r,start,end,ink+'ca',3.2+pulse)
+  arc(ctx,r,start,end,rim,1.65+pulse)
+  ctx.save()
+  ctx.translate(r*.83,r*.5)
+  const scale=Math.max(.64,Math.min(.95,r/38))*(1+pulse*.08)
+  ctx.scale(scale,scale)
+  ctx.beginPath();ctx.moveTo(0,-10);ctx.lineTo(9,-7)
+  ctx.quadraticCurveTo(11,5,0,11);ctx.quadraticCurveTo(-11,5,-9,-7);ctx.closePath()
+  ctx.lineWidth=2;ctx.strokeStyle=ink;ctx.fillStyle=rim;ctx.fill();ctx.stroke()
+  ctx.beginPath()
   if(low){
-    ctx.lineJoin='round'
-    for(const theta of [0.15,2.75,...(left<2?[-1.17,1.96]:[])]){
-      ctx.save();ctx.rotate(theta);ctx.scale(r,r)
-      ctx.beginPath();ctx.moveTo(1,0);ctx.lineTo(.8,.05);ctx.lineTo(.82,-.06);ctx.lineTo(.61,.015)
-      ctx.moveTo(.8,.05);ctx.lineTo(.71,.16)
-      ctx.strokeStyle=ink;ctx.lineWidth=2.8/r;ctx.stroke()
-      ctx.strokeStyle=light;ctx.lineWidth=1.25/r;ctx.stroke();ctx.restore()
-    }
+    ctx.moveTo(2,-9);ctx.lineTo(-2,-2);ctx.lineTo(2,-1);ctx.lineTo(-1,7)
+  }else{
+    ctx.moveTo(-4,0);ctx.lineTo(-1,3);ctx.lineTo(4,-3)
   }
-  const gap=.046,section=tau/shieldDuration
-  const energy=r+5+(low?beat*2:0)
-  ctx.lineCap='butt'
-  for(let i=0;i<shieldDuration;i++){
-    const from=-Math.PI/2+i*section+gap
-    const part=Math.min(1,Math.max(0,left-i))
-    const to=from+section-2*gap
-    if(part){
-      arc(ctx,energy,from,to,ink,5.5)
-      arc(ctx,energy,from,from+(to-from)*part,low?light:rim,3)
-    }else arc(ctx,energy,from,to,ink+'61',1.5)
-  }
-  if(!low){
-    for(let i=0;i<3;i++){
-      const theta=(reduced.matches?0:t*1.6)+i*tau/3
-      ctx.beginPath();ctx.arc(Math.cos(theta)*r*.85,Math.sin(theta)*r*.85,1.8,0,tau)
-      ctx.fillStyle='white';ctx.fill()
-    }
-  }
+  ctx.stroke()
+  ctx.restore()
 }
 
 // Draw after either 3D or Canvas characters. Return the top of the effect
@@ -73,9 +48,9 @@ export function drawPower(ctx:Brush,p:Point,r:number,g:Player,t:number){
   ctx.save();ctx.translate(p.x,p.y)
   const tick=reduced.matches?0:t
   const guarded=g.shield>0
-  if(guarded)bubble(ctx,r,g.shield,t)
+  if(guarded)shield(ctx,r*.78,g.shield)
   if(g.burst>0){
-    const radius=r+(guarded?12:1)
+    const radius=r+1
     ctx.lineCap='round'
     for(let i=0;i<3;i++){
       const start=tick*7+tau*i/3
@@ -89,7 +64,7 @@ export function drawPower(ctx:Brush,p:Point,r:number,g:Player,t:number){
     arc(ctx,r,-Math.PI/2,-Math.PI/2+tau*Math.min(1,g.immune/2.2),'#ffffffed',2.4)
   }
   ctx.restore()
-  return p.y-r-(guarded?(g.burst>0?14:9):4)
+  return p.y-(guarded&&!g.burst?r*.78:r+4)
 }
 
 type Impact={at:Point;kind:'candy'|'choco';start:number;dir:number}

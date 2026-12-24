@@ -2,6 +2,7 @@ import type { Point, Town } from '../shared/types'
 import type { Frame } from '../shared/play'
 import type { Kind } from './figures'
 import { architecture, roofHeight } from './architecture'
+import { drawBonuses } from './bonuses'
 
 type Brush = CanvasRenderingContext2D
 type Project = (p: Point, h?: number) => Point
@@ -641,7 +642,11 @@ function landscape(ctx: Brush, town: Town, frame: Frame | undefined, project: Pr
   ctx.drawImage(layer.canvas, x, y, width, height)
   if (frame && layer.floor) {
     fadeScenery(ctx, project(frame.players[0]), project(frame.players[1]), scale)
+    // Work from the camera towards the ground. Opaque walls hide street
+    // actors, while arches, lattice gaps and player windows let them show.
     ctx.globalCompositeOperation = 'destination-over'
+    drawBonuses(ctx, frame, project, scale)
+    drawActors(ctx, frame, project, scale, false)
     ctx.drawImage(layer.floor, x, y, width, height)
   }
 }
@@ -663,18 +668,25 @@ export function drawFlat(ctx: Brush, town: Town, frame: Frame | undefined, proje
   ctx.save()
   landscape(ctx, town, frame, project, scale)
   ctx.restore()
-  if (frame) drawRunners(ctx, frame, project, scale, hideCrown)
+  if (!frame) return
+  drawActors(ctx, frame, project, scale, true)
+  if (!hideCrown) {
+    ctx.save()
+    const at = project(frame.crown, frame.holder >= 0 ? 13 : 3)
+    icon(ctx, 'crown', at.x, at.y, Math.max(19, scale * 6.6))
+    ctx.restore()
+  }
 }
 
-function drawRunners(ctx: Brush, frame: Frame, project: Project, scale: number, hideCrown: boolean): void {
+function drawActors(ctx: Brush, frame: Frame, project: Project, scale: number, player: boolean): void {
   ctx.save()
-  for (const actor of [...frame.pieces, ...frame.players]) {
-    if (actor.hidden) continue
-    const player = actor.kind === 'curl' || actor.kind === 'bob'
-    const size = player ? Math.max(24, scale * 10) : Math.max(18, scale * 7)
-    const { x, y } = project(actor)
-    oval(ctx, '#5b345366', x, y, size * .35, size * .14)
+  const actors = (player ? frame.players : frame.pieces).filter(actor => !actor.hidden)
+    .map(actor => ({ actor, ...project(actor) }))
+  if (!player) actors.sort((a, b) => b.y - a.y)
+  const size = player ? Math.max(24, scale * 10) : Math.max(18, scale * 7)
+  for (const {actor, x, y} of actors) {
     if (player) {
+      oval(ctx, '#5b345366', x, y, size * .35, size * .14)
       ctx.lineWidth = Math.max(2, size * .064)
       const safe = actor === frame.players[frame.holder] && frame.grace > 0
       const fraction = safe ? Math.min(1, frame.grace / (frame.graceTotal || 2.7)) : 1
@@ -690,17 +702,15 @@ function drawRunners(ctx: Brush, frame: Frame, project: Project, scale: number, 
       ctx.strokeStyle = safe ? '#ffe530' : actor.kind === 'curl' ? '#f42c63' : '#00cadb'
       ctx.stroke()
     }
-    const bob = Math.sin(frame.time * 8 + actor.facing) * size * .036
+    const frozen = frame.freeze > 0 && (actor.kind === 'candy' || actor.kind === 'choco')
+    const bob = frozen ? 0 : Math.sin(frame.time * 8 + actor.facing) * size * .036
     ctx.save()
     ctx.translate(x, y - size * (player ? .359 : .41) - bob)
     const ahead = project({ x: actor.x + Math.sin(actor.facing), y: actor.y + Math.cos(actor.facing) })
     if (ahead.x < x) ctx.scale(-1, 1)
     icon(ctx, actor.kind, 0, 0, size)
     ctx.restore()
-  }
-  if (!hideCrown) {
-    const at = project(frame.crown, frame.holder >= 0 ? 13 : 3)
-    icon(ctx, 'crown', at.x, at.y, Math.max(19, scale * 6.6))
+    if (!player) oval(ctx, '#5b345366', x, y, size * .35, size * .14)
   }
   ctx.restore()
 }

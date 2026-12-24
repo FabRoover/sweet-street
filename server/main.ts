@@ -8,6 +8,7 @@ import { example,search,makeTown } from './maps.js'
 import { Chase } from './simulation.js'
 import type {Town} from '../shared/types.js'
 import {DURATION,type Seat,type Move} from '../shared/play.js'
+import {RaceClock} from '../shared/pace.js'
 
 const port=Number(process.env.PORT||2589)
 const host=process.env.HOST||'127.0.0.1'
@@ -31,17 +32,18 @@ class Match extends Room{
   private phase:'waiting'|'live'|'finished'|'closed'='waiting'
   private idle=Date.now()
   private tick=0
-  private acc=0
+  private raceClock=new RaceClock()
   private lobby(){
     const occupied=[...this.seats.values()]
-    this.broadcast('lobby',{seats:[occupied.includes(0),occupied.includes(1)],ready:this.ready,paused:this.absent.size>0})
+    this.broadcast('lobby',{seats:[occupied.includes(0),occupied.includes(1)],ready:this.ready,paused:this.absent.size>0,speed:this.raceClock.speed})
   }
-  onCreate(opts:{key:string;seat:number}){
+  onCreate(opts:{key:string;seat:number;speed?:unknown}){
     const entry=maps.get(opts?.key)
     if(!entry||entry.expires<Date.now())throw new ServerError(4100,'Please build the map again.')
     if(occupied.size>=24)throw new ServerError(4102,'The game is busy. Try again shortly.')
     this.town=entry.town
     this.hostSeat=opts.seat===1?1:0
+    this.raceClock.speed=opts.speed
     do{this.roomId=Array.from({length:6},()=>alphabet[randomInt(alphabet.length)]).join('')}while(occupied.has(this.roomId))
     occupied.add(this.roomId)
     void this.setPrivate(true)
@@ -62,7 +64,7 @@ class Match extends Room{
         this.phase='live'
         this.ready=[false,false]
         this.match=new Chase(this.town)
-        this.acc=0;this.tick=0
+        this.raceClock.reset();this.tick=0
         this.broadcast('start',this.match.frame())
       }
     })
@@ -76,9 +78,8 @@ class Match extends Room{
         return
       }
       if(this.absent.size)return
-      this.acc+=Math.min(300,ms)
-      while(this.acc>=25){
-        this.acc-=25
+      const steps=this.raceClock.ticks(ms,this.match.time)
+      for(let i=0;i<steps;i++){
         this.match.step(.025)
         if(this.match.time>=DURATION){
           this.phase='finished';this.idle=Date.now()

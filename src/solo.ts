@@ -1,5 +1,6 @@
 import { Chase } from '../server/simulation'
 import { Bot } from '../shared/bot'
+import { RaceClock } from '../shared/pace'
 import { DURATION, type Move, type Seat } from '../shared/play'
 import type { Town } from '../shared/types'
 
@@ -7,18 +8,19 @@ import type { Town } from '../shared/types'
 export class SoloRace {
   private match: Chase
   private rival: Bot
-  private elapsed = 0
-  constructor(town:Town, private seat:Seat) {
+  private clock = new RaceClock()
+  constructor(town:Town, private seat:Seat, speed:number=1) {
     this.match = new Chase(town)
     this.rival = new Bot(this.match, seat===0 ? 1 : 0)
+    this.setSpeed(speed)
   }
+  setSpeed(n:number) { this.clock.speed=n }
   input(move:Move) { this.match.input(this.seat, move) }
   frame() { return this.match.frame() }
   advance(ms:number) {
-    this.elapsed += Math.min(300, ms)
-    if(this.elapsed < 25)return
-    while(this.elapsed >= 25 && this.match.time < DURATION){
-      this.elapsed -= 25
+    const steps=this.clock.ticks(ms,this.match.time)
+    if(!steps)return
+    for(let i=0;i<steps&&this.match.time<DURATION;i++){
       this.rival.update(.025)
       this.match.step(.025)
     }
