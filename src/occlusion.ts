@@ -2,6 +2,7 @@ import * as T from 'three'
 import { TILT, toScreen } from '../shared/play'
 import type { Point } from '../shared/types'
 import { pickupWindow } from './pickups'
+import { maxActorWindows,type ActorWindow } from './actor-windows'
 
 const inner = 10, outer = 24, minimum = .22
 const vertical = Math.cos(TILT)
@@ -17,7 +18,8 @@ type Block = {
 }
 // Four-player rooms have at most six uncollected specials.
 const slots=6
-type Windows={centres:T.Vector2[]; count:{value:number}; ratio:{value:number}}
+type Windows={centres:T.Vector2[]; count:{value:number}; ratio:{value:number};
+  actors:T.Vector4[]; actorCount:{value:number}}
 type Mask = { feet:T.Vector2[]; blocks:Block[]; surface:T.ShaderMaterial; windows:Windows }
 const masks = new WeakMap<T.Group,Mask>()
 
@@ -25,7 +27,8 @@ const masks = new WeakMap<T.Group,Mask>()
 // camera. All runners and the fragments use the actual camera transform.
 function maskMaterial(feet:T.Vector2[],windows:Windows,second:boolean) {
   const mat = new T.ShaderMaterial({
-    uniforms: { feet: {value:feet}, prizes:{value:windows.centres}, prizeCount:windows.count, prizeRatio:windows.ratio },
+    uniforms: { feet: {value:feet}, prizes:{value:windows.centres}, prizeCount:windows.count, prizeRatio:windows.ratio,
+      actors:{value:windows.actors}, actorCount:windows.actorCount },
     // Queue both passes after opaque street actors and their translucent
     // details. The first pass still writes depth, even inside a window.
     vertexColors:true, side:T.DoubleSide, transparent:true,
@@ -40,6 +43,7 @@ function maskMaterial(feet:T.Vector2[],windows:Windows,second:boolean) {
       varying vec4 delta0;
       varying vec4 delta1;
       varying vec2 deltaGoal;
+      varying float deltaDepth;
       vec2 cameraXY(vec2 p) {
         return (viewMatrix * vec4(p.x,0.,p.y,1.)).xy;
       }
@@ -48,6 +52,7 @@ function maskMaterial(feet:T.Vector2[],windows:Windows,second:boolean) {
         gl_Position = projectionMatrix * mvPosition;
         tint = color;
         delta0 = mvPosition.xyxy - vec4(cameraXY(feet[0]),cameraXY(feet[1]));
+        deltaDepth = mvPosition.z - (viewMatrix * vec4(feet[0].x,0.,feet[0].y,1.)).z;
         delta1 = mvPosition.xyxy - vec4(cameraXY(feet[2]),cameraXY(feet[3]));
         // A smaller opening shows the road beneath the landing marker.
         deltaGoal = (mvPosition.xy - cameraXY(feet[4])) * 1.5;
@@ -57,6 +62,9 @@ function maskMaterial(feet:T.Vector2[],windows:Windows,second:boolean) {
       uniform vec2 prizes[${slots}];
       uniform int prizeCount;
       uniform float prizeRatio;
+      uniform vec4 actors[${maxActorWindows}];
+      uniform int actorCount;
+      varying float deltaDepth;
       varying vec3 tint;
       varying vec4 delta0;
       varying vec4 delta1;
@@ -72,6 +80,14 @@ function maskMaterial(feet:T.Vector2[],windows:Windows,second:boolean) {
           if(i>=prizeCount) break;
           vec2 d=(delta0.xy-prizes[i])*prizeRatio;
           d2=min(d2,dot(d,d));
+        }
+        // Fragments farther away than the walking figure stay solid.
+        // Use the nearest normalised distance for overlapping windows.
+        for(int i=0;i<${maxActorWindows};i++){
+          if(i>=actorCount) break;
+          vec4 a=actors[i];
+          vec2 d=delta0.xy-a.xy;
+          if(deltaDepth>a.w)d2=min(d2,dot(d,d)*a.z);
         }
         const float radius2 = ${(outer*outer).toFixed(1)};
         #ifdef REVEAL
@@ -94,7 +110,8 @@ function maskMaterial(feet:T.Vector2[],windows:Windows,second:boolean) {
 
 export function prepareOcclusion(model:T.Group) {
   const feet = Array.from({length:5},()=>new T.Vector2().setScalar(10000))
-  const windows={centres:Array.from({length:slots},()=>new T.Vector2()),count:{value:0},ratio:{value:1}}
+  const windows={centres:Array.from({length:slots},()=>new T.Vector2()),count:{value:0},ratio:{value:1},
+    actors:Array.from({length:maxActorWindows},()=>new T.Vector4()),actorCount:{value:0}}
   const surface = maskMaterial(feet,windows,false), material = maskMaterial(feet,windows,true)
   const blocks:Block[] = []
   for(const solid of model.children) {
@@ -122,7 +139,7 @@ export function prepareOcclusion(model:T.Group) {
 }
 
 export function updateOcclusion(model:T.Group,players:readonly Point[],scale:number,goal?:Point,
-    powers:readonly (Point & {hidden:boolean})[]=[]){
+    powers:readonly (Point & {hidden:boolean})[]=[],actors:readonly ActorWindow[]=[]){
   const mask = masks.get(model)
   if(!mask)return
   // The radii are defined in projected metres, so CSS scale cancels out
@@ -131,6 +148,18 @@ export function updateOcclusion(model:T.Group,players:readonly Point[],scale:num
   const projected=active?players.map(p=>toScreen(p.x,p.y)):[]
   if(active&&goal)projected.push(toScreen(goal.x,goal.y))
   const {windows}=mask
+  windows.actorCount.value=active?Math.min(actors.length,maxActorWindows):0
+  for(let i=0;i<windows.actorCount.value;i++){
+    const {at,lift,radius}=actors[i]
+    const p=toScreen(at.x,at.y)
+    const origin=projected[0]
+    // At ground level, depth and projected Y are proportional for this
+    // fixed camera. Compare against the feet even when the face bobs.
+    const depth=(p.y-origin.y)/Math.tan(TILT)
+    p.y-=lift/scale
+    projected.push(p)
+    windows.actors[i].set(p.x-origin.x,origin.y-p.y,(outer*scale/radius)**2,depth)
+  }
   windows.count.value=0
   if(active&&powers.length){
     const {lift,radius}=pickupWindow(scale)

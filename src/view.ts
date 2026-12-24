@@ -9,6 +9,7 @@ import { active, dress, floatOf, guest, Parade, reducedMotion, royal, scaleOf } 
 import { drawWeather, powerColour, updateWorld } from './mayhem-world'
 import { drawPickups,pickupLayout,tappedPickup,type Pickup } from './pickups'
 import { drawFlat } from './flat'
+import { actorWindows } from './actor-windows'
 import { position } from '../shared/mercator'
 import { Atlas } from './atlas'
 import { Roads,distance } from '../shared/roads'
@@ -542,10 +543,16 @@ export class View{
     cam.lookAt(this.target.x,0,z)
     ctx.clearRect(0,0,this.w,this.h)
     if(this.renderer){
-      if(this.model)updateOcclusion(this.model,this.preview||!f?[]:f.players,this.scale,f&&streetTarget(f),f?.powers)
+      if(this.model){
+        const frame=this.preview?undefined:f
+        const actors=frame?actorWindows(frame.pieces,this.screen,this.scale*this.actorScale(),this.w,this.h,
+          i=>this.units[frame.players.length+i].at):[]
+        updateOcclusion(this.model,frame?.players??[],this.scale,frame&&streetTarget(frame),frame?.powers,actors)
+      }
       this.renderer.render(this.scene,cam)
       if(!this.preview){
-        // Only the runners and crown stay legible through a building.
+        // Runners and crown draw in a separate pass. Sweets and snacks
+        // keep their street depth behind the local scenery windows.
         this.renderer.autoClear=false
         this.renderer.clearDepth()
         this.renderer.render(this.cast,cam)

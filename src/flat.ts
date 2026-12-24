@@ -11,6 +11,7 @@ import { architecture, roofHeight } from './architecture'
 import { drawPulls } from './bonuses'
 import { streetTarget } from './landing'
 import { pickupWindow } from './pickups'
+import { actorWindows,pieceSize,type ActorWindow } from './actor-windows'
 
 type Brush = CanvasRenderingContext2D
 type Project = (p: Point, h?: number) => Point
@@ -601,7 +602,7 @@ function makeMask() {
 }
 
 let mask: ReturnType<typeof makeMask> | undefined
-function fadeScenery(ctx: Brush, points: Point[], scale: number, goal: Point|undefined, prizes: Point[]) {
+function fadeScenery(ctx: Brush, points: Point[], scale: number, goal: Point|undefined, prizes: Point[],actors:ActorWindow[]) {
   const runners=points.length
   if(goal)points.push(goal)
   const {lift,radius:opening}=pickupWindow(scale)
@@ -610,20 +611,26 @@ function fadeScenery(ctx: Brush, points: Point[], scale: number, goal: Point|und
     points.push({x:pin.x,y:pin.y-lift})
     radii.push(opening)
   }
+  for(const actor of actors){
+    points.push(actor)
+    radii.push(actor.radius)
+  }
   mask ??= makeMask()
   ctx.save()
   ctx.globalCompositeOperation = 'destination-out'
   // Only the closest opening affects a pixel. Bisect overlapping openings
   // before erasing so a crowd never wipes out the scenery completely.
   for (const [i, p] of points.entries()) {
-    if (points.some((q, j) => j < i && p.x === q.x && p.y === q.y)) continue
     const r=radii[i]
+    if (points.some((q,j)=>p.x===q.x&&p.y===q.y&&(radii[j]>r||radii[j]===r&&j<i)))continue
     ctx.save()
     ctx.translate(p.x, p.y)
     for (const [j,q] of points.entries()) {
-      const dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy)
+      const dx = q.x - p.x, dy = q.y - p.y
       const other=radii[j]
-      if (!d || d >= r + other) continue
+      const d2=dx*dx+dy*dy
+      if (!d2 || d2 >= (r+other)**2) continue
+      const d=Math.sqrt(d2)
       const a = Math.atan2(dy, dx)
       ctx.rotate(a)
       ctx.beginPath()
@@ -718,7 +725,8 @@ function landscape(ctx: Brush, town: Town, frame: Frame | undefined, project: Pr
   if (frame && layer.floor) {
     const goal=streetTarget(frame)
     const prizes=frame.powers?.filter(p=>!p.hidden).map(p=>project(p))??[]
-    fadeScenery(ctx, frame.players.map(p => project(p)), scale, goal&&project(goal),prizes)
+    const actors=actorWindows(frame.pieces,project,scale*actorZoom,w,h)
+    fadeScenery(ctx, frame.players.map(p => project(p)), scale, goal&&project(goal),prizes,actors)
     // Work from the camera towards the ground. Opaque walls hide street
     // actors, while arches, lattice gaps and player windows let them show.
     ctx.globalCompositeOperation = 'destination-over'
@@ -782,8 +790,7 @@ function drawActors(ctx: Brush, frame: Frame, project: Project, scale: number, p
   actors.sort((a, b) => player ? a.y - b.y : b.y - a.y)
   for (const {actor, seat, x, y} of actors) {
     const runner=player?frame.players[seat]:undefined
-    const size=runner?Math.max(32,scale*12)*scaleOf(runner,frame):
-      Math.max(18,scale*7)*(actor.enemy==='mini'?.78:actor.enemy?1.55:1)
+    const size=runner?Math.max(32,scale*12)*scaleOf(runner,frame):pieceSize(actor,scale)
     if (player) {
       oval(ctx, '#5b345366', x, y, size * .35, size * .14)
       ctx.lineWidth = Math.max(2, size * .064)

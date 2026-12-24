@@ -9,9 +9,10 @@ const {outputFiles}=await build({
     export {Group, Mesh, BoxGeometry} from 'three'
     export * from './occlusion'
     export * from './pickups'
+    export * from './actor-windows'
   `},bundle:true,write:false,format:'esm',platform:'node',
 })
-const {Group,Mesh,BoxGeometry,prepareOcclusion,updateOcclusion,pickupWindow,pickupLayout,tappedPickup}=
+const {Group,Mesh,BoxGeometry,prepareOcclusion,updateOcclusion,pickupWindow,pickupLayout,tappedPickup,actorWindows}=
   await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'))
 const prize={x:0,y:0,kind:'vacuum',hidden:false}
 const frame={time:8,powers:[prize]}
@@ -63,4 +64,38 @@ test('near a screen edge the badge clears the scoreboard without moving its pin'
   assert.deepEqual(icon.pin,at)
   assert.ok(icon.x>=icon.w&&icon.y-icon.h>=70)
   assert.equal(tappedPickup([icon],frame,icon),prize)
+})
+
+test('moving openings follow interpolated faces, skip hidden pieces and cull outside the viewport',()=>{
+  const apple={x:0,y:0,kind:'apple',hidden:false}
+  const candy={...apple,kind:'candy'}
+  const pieces=[apple,{...apple,hidden:true},{...candy,enemy:'mini'},{...candy,enemy:'mallow'},candy]
+  const smoothed=[{x:31,y:20},{x:55,y:20},{x:92,y:20},{x:161,y:20},{x:-120,y:20}]
+  const project=p=>({x:p.x,y:p.y+76})
+  const frames=actorWindows(pieces,project,4,390,844,i=>smoothed[i])
+  assert.deepEqual(frames.map(p=>p.x),[31,92,161])
+  assert.ok(frames.every(p=>p.y<project(p.at).y&&p.y+p.radius>project(p.at).y))
+  assert.ok(frames[1].radius<frames[0].radius&&frames[2].radius>frames[0].radius)
+  const fallback=actorWindows([{...apple,x:42}],project,4,390,844)
+  assert.equal(fallback[0].x,42)
+  assert.equal(fallback[0].radius,frames[0].radius)
+})
+
+test('Fruit Frenzy can reveal all six sweets and 32 snacks alongside six powers, then close them',()=>{
+  const group=new Group(),wall=new Mesh(new BoxGeometry(16,330,15))
+  wall.userData.occluder=true
+  group.add(wall)
+  prepareOcclusion(group)
+  const crowd=Array.from({length:38},(_,i)=>({kind:i<6?'choco':'berry',hidden:false,x:i,y:0}))
+  const actors=actorWindows(crowd,p=>({x:130+p.x,y:230}),4,390,844)
+  const camera={x:190,y:165}
+  updateOcclusion(group,[camera],4,undefined,Array(6).fill(prize),actors)
+  const uniforms=wall.material.uniforms
+  assert.equal(uniforms.actorCount.value,38)
+  assert.equal(uniforms.prizeCount.value,6)
+  assert.equal(wall.children[0].visible,true)
+  assert.equal(wall.children[0].material.uniforms.actors.value,uniforms.actors.value)
+  updateOcclusion(group,[camera],4)
+  assert.equal(uniforms.actorCount.value,0)
+  assert.equal(wall.children[0].visible,false)
 })

@@ -14,7 +14,7 @@ If you join by link, QR code or room code, enter your name in the lobby before t
 - **Chaos** adds seven powers, four special sweets, a royal procession and two surprise events to each crown race. Watch for the warning before chocolate starts falling or a giant rubber duck crosses the road.
 - **Sweet Apocalypse** puts everyone on one team. Survive four 30-second waves with six shared hearts plus one per runner. An unshielded hit costs one heart. Collect fruit and veg for one point each or dash through a sweet for two. Eight points restore a heart. Lose your last heart and the round ends early. In solo play the computer joins your team.
 
-Tap **How to play** to see what each power and sweet does. Buildings fade in a small circle around each power-up. Tap the icon or its location on the street to run there. Streets look 15% wider on new and saved maps. Distances and junctions stay the same.
+Tap **How to play** to see what each power and sweet does. Buildings fade in a small circle around power-ups, sweets, fruit and vegetables. The opening follows each moving character and closes when it leaves. Tap a power-up icon or its location on the street to run there. Streets look 15% wider on new and saved maps. Distances and junctions stay the same.
 
 Every round closes with a short celebration, a comment about the finish and a half-speed replay. Choose **Results** at either stage to skip straight to the scores or **Watch replay** to see the highlight again. With reduced motion enabled the celebration stays still and the replay waits for you to start it. Use **Settings** to switch the commentator on or off independently of the music and fanfare. The speaker button mutes all game audio.
 
@@ -76,7 +76,7 @@ Open **Play Sweet Street.cmd** in the Windows game folder. Keep the PC awake. Ch
 
 Select **Settings** on the home screen or tap the gear when choosing your runner. The slider changes how fast the runners, sweets, fruit and vegetables move. It goes from 0.5× to 1.5× and defaults to 0.8×. Every race has a three-second countdown and two minutes of play. Crown time, jumps, bonus durations and cooldowns always use real seconds. You can adjust movement while paused in solo. Your device remembers your choice. In multiplayer the host chooses before sending an invitation. All players see the speed in the lobby and use it for the whole match and any rematch.
 
-* Wear the crown for the most time in two minutes to win. Running into another player is safe. Run over a loose crown to pick it up.
+* Wear the crown for the most time in two minutes to win. Running or dashing into another player never takes their crown. Race to the loose crown after a jump or an unprotected sweet hit. In Chaos, Royal Vacuum can also pull in a loose crown.
 * The crown jumps to a nearby street after 30, 60 and 90 seconds. The gold target appears five seconds before it lands. Tap the target to run there.
 * Tap a road or the mini-map to run to that spot. Change direction with a swipe, the arrow keys or WASD. You choose where to go even when the crown moves.
 * Chocolates follow you and wrapped sweets try to cut you off. An unprotected hit stuns you and knocks the crown loose.
