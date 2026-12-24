@@ -7,10 +7,10 @@
   <meta name="referrer" content="no-referrer">
   <title>Sweet Street · Solo or two-player crown tag</title>
   <link rel="icon" href="./icons/crown.png"/>
-  <script type="module" crossorigin src="./assets/index-ddmP8SL_.js"></script>
+  <script type="module" crossorigin src="./assets/index-CcouIxJN.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/phaser-Dk_jDRwk.js">
   <link rel="modulepreload" crossorigin href="./assets/three-DNPHVKIG.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-Dp0p9flS.css">
+  <link rel="stylesheet" crossorigin href="./assets/index-04toHqUp.css">
 </head>
 <body data-state="home">
 <svg aria-hidden="true" style="display:none" xmlns="http://www.w3.org/2000/svg">
@@ -42,21 +42,16 @@
   </section>
   <button id="join" class="action ice"><svg><use href="#pad"/></svg> Join with a code</button>
 </main>
-<div id="world" hidden><div id="baseMap" aria-hidden="true"></div><canvas id="town"></canvas><canvas id="overlay"></canvas></div>
-<button class="mapButton" id="explore" hidden><svg><use href="#mapIcon"/></svg>Explore map</button>
+<div id="world" hidden><canvas id="town"></canvas><canvas id="overlay"></canvas></div>
+<button class="mapButton" id="explore" hidden><svg><use href="#boxIcon"/></svg>Explore 3D</button>
 <section id="atlas" hidden aria-label="Explore the neighbourhood">
   <button class="mapButton gold" id="backToBoard"><svg><use href="#arrow"/></svg>Back</button>
-  <div id="mapSwitch">
-    <button id="plan" aria-pressed="true"><svg><use href="#mapIcon"/></svg>Map</button>
-    <button id="model" aria-pressed="false"><svg><use href="#boxIcon"/></svg>3D</button>
-  </div>
   <div id="zoom">
     <button class="round" id="inward" aria-label="Zoom in">+</button>
     <button class="round" id="outward" aria-label="Zoom out">−</button>
     <button class="round" id="recenter" aria-label="Recenter map"><svg><use href="#targetIcon"/></svg></button>
   </div>
   <div id="mapActions">
-    <button id="key" aria-pressed="true"><span class="swatch"></span><span id="routeLabel">Hide race routes</span></button>
     <button id="movePin"><svg><use href="#pin"/></svg>Move pin</button>
     <button id="cancelPin" hidden>Cancel</button>
     <button id="setPin" hidden>Use this pin <svg><use href="#check"/></svg></button>
@@ -115,12 +110,11 @@
     <div id="p1" class="score blue"><img src="./icons/bob.png" alt=""><div><small>Pip</small><b>0.0s</b></div></div>
   </div>
   <button id="objective" title="Follow the crown for four seconds"></button>
-  <button id="angle" aria-label="Switch to Map">Map</button>
   <div id="street"></div>
   <div id="count"></div>
   <div id="banner" aria-live="polite"></div>
   <div id="hint"></div>
-  <button id="dash" class="gold" aria-label="Dash"><svg><use href="#bolt"/></svg><span>Dash</span><div id="charge" aria-hidden="true"><i>★</i><i>★</i><i>★</i><i>★</i><i>★</i></div></button>
+  <button id="dash" class="gold" aria-label="Dash"><svg><use href="#bolt"/></svg><span>Dash</span></button>
 </section>
 <div id="veil" hidden>
 <section class="card popup" role="dialog" aria-modal="true" aria-labelledby="heading">
@@ -135,8 +129,8 @@
   <div id="places" hidden></div>
   <section id="rules" hidden>
     <p><svg><use href="#pad"/></svg>Pick Poppy or Pip. Play solo against the computer or invite a friend on a second device.</p>
-    <p><img src="./icons/crown.png" alt="">Most crown time in one minute wins. Tag the wearer when the gold ring fades. After 12 seconds the crown jumps to the other girl. Gold stars can claim a loose crown.</p>
-    <p><svg><use href="#bolt"/></svg>Collect five blue stars. Then tap Super Dash or hit Space to smash through sweets!</p>
+    <p><img src="./icons/crown.png" alt="">Most crown time in one minute wins. Tag the wearer when the gold ring fades. After 12 seconds the crown jumps to the other girl.</p>
+    <p><svg><use href="#bolt"/></svg>Tap Dash or press Space for a burst of speed every five seconds. A blue sign with a red bar marks the way into a dead end.</p>
     <p><img src="./icons/choco.png" alt="">Angry sweets stun you and knock the crown loose.</p>
     <p><img src="./icons/apple.png" alt="">Catch fruit for four seconds of speed.</p>
     <p><img src="./icons/broccoli.png" alt="">Eat a vegetable to block one sweet.</p>
@@ -144,7 +138,7 @@
     <button class="action gold dismiss">Got it!</button>
   </section>
   <section id="about" hidden>
-    <p>Searches go to <a href="https://photon.komoot.io/" target="_blank">Photon</a>. The game server and your browser load map tiles from OpenFreeMap. The invitation contains a room code. Both players receive the exact map centre.</p>
+    <p>Searches go to <a href="https://photon.komoot.io/" target="_blank">Photon</a>. The game server loads map tiles from OpenFreeMap. The invitation contains a room code. Both players receive the exact map centre.</p>
     <p>Street shapes and names can reveal the area to your friend. Use a public landmark if you prefer.</p>
     <p>Streets, building outlines and landmarks use OpenStreetMap data. Road widths, heights and architectural details are approximate. Buildings lower during a race so you can see the runners.</p>
     <p>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap contributors</a> · <a href="https://openmaptiles.org/" target="_blank">OpenMapTiles</a> · <a href="https://openfreemap.org/" target="_blank">OpenFreeMap</a></p>
