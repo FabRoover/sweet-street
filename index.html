@@ -7,10 +7,10 @@
   <meta name="referrer" content="no-referrer">
   <title>Sweet Street · Solo or two-player crown tag</title>
   <link rel="icon" href="./icons/crown.png"/>
-  <script type="module" crossorigin src="./assets/index-Bz9OTJBX.js"></script>
+  <script type="module" crossorigin src="./assets/index-CXzI3wiv.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/phaser-Dk_jDRwk.js">
   <link rel="modulepreload" crossorigin href="./assets/three-ywBMvr9b.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-uQMDgWo7.css">
+  <link rel="stylesheet" crossorigin href="./assets/index-wRySjQo5.css">
 </head>
 <body data-state="home">
 <svg aria-hidden="true" style="display:none" xmlns="http://www.w3.org/2000/svg">
@@ -65,8 +65,8 @@
   <button id="exit" class="round" aria-label="Leave game" hidden><svg><use href="#x"/></svg></button>
 </div>
 <div id="badge"><svg><use href="#users"/></svg>Solo or with a friend</div>
-<button id="credits" class="mini">Search via Photon · Credits</button>
-<div id="attribution" hidden><a href="https://openfreemap.org/" target="_blank">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap contributors</a></div>
+<button id="credits" class="mini">Search &amp; credits</button>
+<div id="attribution" hidden><span id="sourceCredit" hidden></span><a href="https://openfreemap.org/" target="_blank">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap contributors</a></div>
 <section class="card side" id="preview" hidden>
   <h2 id="placeName"></h2>
   <p id="scale"></p>
@@ -164,7 +164,8 @@
     <button class="action gold dismiss">Got it!</button>
   </section>
   <section id="about" hidden>
-    <p>Searches go to <a href="https://photon.komoot.io/" target="_blank">Photon</a>. The game server loads map tiles from OpenFreeMap. The invitation contains a room code. Both players receive the exact map centre.</p>
+    <p>When you submit an address, we try <a href="https://photon.komoot.io/" target="_blank" rel="noreferrer">Photon</a> first. If it’s unavailable or finds no match, we try <a href="https://opengeocoder.net/privacy/" target="_blank" rel="noreferrer">OpenGeocoder</a>. It may log your search and cache the result for up to seven days. Powered by <a href="https://www.geoapify.com/" target="_blank" rel="noreferrer">Geoapify</a>.</p>
+    <p>The game server loads map tiles from OpenFreeMap. The invitation contains a room code. Both players receive the exact map centre.</p>
     <p>Street shapes and names can reveal the area to your friend. Use a public landmark if you prefer.</p>
     <p>Streets, building outlines and landmarks use OpenStreetMap data. Road widths, heights and architectural details are approximate. Scenery fades near the runners so you can see their next turn.</p>
     <p>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap contributors</a> · <a href="https://openmaptiles.org/" target="_blank">OpenMapTiles</a> · <a href="https://openfreemap.org/" target="_blank">OpenFreeMap</a></p>
