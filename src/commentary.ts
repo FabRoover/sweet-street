@@ -26,7 +26,7 @@ export function loadVoice(scene?:Phaser.Scene){
     calls.forEach((name,i)=>voice!.addMarker({name,start:4*i,duration:3.8}))
     voice.on('complete',()=>duckMusic(false))
   })
-  scene.load.audio('announcer','./commentator.mp3')
+  scene.load.audio('announcer','./commentator.mp3?v=2')
   scene.load.once('filecomplete-audio-mischief',()=>{
     effects=scene.sound.add('mischief')
     noises.forEach((name,i)=>effects!.addMarker({name,start:3*i,duration:1.4}))
@@ -45,9 +45,12 @@ export function resetVoice(){
 }
 function speak(name:string){
   if(!voice||off||!toggle.checked||document.hidden)return false
-  if(!voice.play(name,{volume:.89}))return false
+  if(!voice.play(name,{volume:1}))return false
   duckMusic(true)
   return true
+}
+export function effectVolume(normal:number){
+  return voice?.isPlaying?normal*.25:normal
 }
 export function describeReplay(which:number){
   quiet()
@@ -65,7 +68,7 @@ export function antics(f:Frame,seat:number,e?:Notice){
     else if(p.burst>1.1&&f.time-soundAt>3&&f.pieces.some(o=>o.panic&&!o.hidden&&Math.hypot(o.x-p.x,o.y-p.y)<36))sound='panic'
   }
   if(noises.includes(sound)&&f.time-soundAt>1.25){
-    effects.play(sound,{volume:sound==='panic'?.24:.48})
+    effects.play(sound,{volume:effectVolume(sound==='panic'?.24:.48)})
     soundAt=f.time
   }
 }

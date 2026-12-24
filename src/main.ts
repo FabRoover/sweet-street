@@ -11,11 +11,11 @@ import {prepareBadges} from './bonuses'
 import {guide,hint} from './guide'
 import {SoloRace} from './solo'
 import {myMaps,rankings,saveMap,type Board} from './extras'
-import {music} from './music'
+import {music,routeMusic} from './music'
 import {gameMode,type GameMode} from '../shared/play'
 import type {Finish} from '../shared/reel'
 import {Replay} from './replay'
-import {antics,comment,loadVoice,quiet,resetVoice,silence} from './commentary'
+import {antics,comment,effectVolume,loadVoice,quiet,resetVoice,silence} from './commentary'
 import {games,explain,roomRules,specials,chooseMode,extraMessage} from './modes'
 import {cleanLook,defaultLook,seatColors,type Look} from '../shared/look'
 import {portrait} from './portrait'
@@ -157,7 +157,7 @@ try{raceSpeed=pace(Number(localStorage.getItem('street.movement')??DEFAULT_PACE)
 setSpeed(raceSpeed)
 prepareBadges()
 function fx(name:string,rate=1){
-  if(!silent&&engine?.cache.audio.exists(name))engine.sound.play(name,{volume:.38,rate})
+  if(!silent&&engine?.cache.audio.exists(name))engine.sound.play(name,{volume:effectVolume(.38),rate})
 }
 function audio(){
   silence(silent)
@@ -718,8 +718,8 @@ function finish(f:Finish){
     'Optional · Share '+(coop?'the team score':'your score')+' publicly as '+labels[seat]+(coop?' with '+names[1-seat]+' (CPU)':'')+'.')
   show('leaveRoom',!solo)
   btn('again').disabled=false;title('again','Race again')
-  fx(won?'win':'loss')
   if(f.reel&&!matchMedia('(prefers-reduced-motion: reduce)').matches)watch()
+  fx(won?'win':'loss')
 }
 function event(e:Notice,f:Frame){
   if(e.id<=notice)return
@@ -984,7 +984,11 @@ btn('ready').onclick=btn('again').onclick=()=>{
 audio()
 class Street extends Phaser.Scene{
   preload(){for(const name of ['hit','loss','win','pickup'])this.load.audio(name,'./'+name+'.mp3')}
-  create(){engine=this;if(game!=='classic')loadVoice(this)}
+  create(){
+    engine=this
+    if('context' in this.sound)routeMusic(this.sound.context)
+    if(game!=='classic')loadVoice(this)
+  }
   update(t:number,ms:number){
     if(replay){if(replay.draw(ms))endReplay();return}
     if(state==='play'&&keys.size&&performance.now()>=turnAt)steer()
