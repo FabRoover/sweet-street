@@ -7,10 +7,10 @@
   <meta name="referrer" content="no-referrer">
   <title>Sweet Street · Crown races and co-op for 1–4 players</title>
   <link rel="icon" href="./icons/crown.png"/>
-  <script type="module" crossorigin src="./assets/index-8izLndL2.js"></script>
+  <script type="module" crossorigin src="./assets/index-Ba-9Iysa.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/phaser-Dk_jDRwk.js">
   <link rel="modulepreload" crossorigin href="./assets/three-DCZbraSx.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-lvhIlf3D.css">
+  <link rel="stylesheet" crossorigin href="./assets/index-C_538y0y.css">
 </head>
 <body data-state="home">
 <svg aria-hidden="true" style="display:none" xmlns="http://www.w3.org/2000/svg">
@@ -265,8 +265,26 @@
     <svg><use href="#bolt"/></svg><span>Dash</span><small>Space</small>
   </button>
 </section>
-<div id="reel" hidden>
-  <div id="reelTop"><i></i> SLOW MO <span>½×</span></div>
+<section id="finale" hidden aria-labelledby="finalTitle">
+  <div class="rays"></div>
+  <div id="streamers" aria-hidden="true"></div>
+  <div id="podium" role="status">
+    <div class="finishTape"><span id="finalMode"></span></div>
+    <div id="medallion">
+      <div id="honours"></div>
+      <img id="finalCrown" src="./icons/crown.png" alt="">
+    </div>
+    <h2 id="finalTitle"></h2>
+    <div id="finalStat"></div>
+    <p id="finalLine"></p>
+  </div>
+  <div class="finishFooter">
+    <div id="comingUp"><span></span><i></i></div>
+    <button class="action gold" id="finishSkip">Results <svg><use href="#arrow"/></svg></button>
+  </div>
+</section>
+<div id="reel" hidden role="region" aria-label="Action replay">
+  <div id="reelTop" role="status"><svg viewBox="0 0 44 28" aria-hidden="true"><path d="M21 2 3 14l18 12z M41 2 23 14l18 12z"/></svg>REPLAY <span>½×</span></div>
   <button class="action gold" id="skipReel">Results <svg><use href="#arrow"/></svg></button>
   <div id="reelCaption"><b></b><span></span><div><i></i></div></div>
 </div>
@@ -309,7 +327,7 @@
     <p id="paceInfo"></p>
     <label id="soundLine" for="masterSound"><span>Sound</span><input id="masterSound" type="checkbox" checked></label>
     <label id="musicLine" for="music"><span>Race music</span><input id="music" type="checkbox" checked></label>
-    <label id="talkLine" for="talk"><span>Commentator<small>Chaos &amp; Sweet Apocalypse</small></span><input id="talk" type="checkbox" checked></label>
+    <label id="talkLine" for="talk"><span>Commentator<small>Race calls, finishes &amp; replays</small></span><input id="talk" type="checkbox" checked></label>
   </section>
   <button id="speedDone" class="action gold dismiss" hidden>Done <svg><use href="#check"/></svg></button>
   <section id="rules" hidden>
@@ -343,7 +361,7 @@
     <p>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap contributors</a> · <a href="https://openmaptiles.org/" target="_blank">OpenMapTiles</a> · <a href="https://openfreemap.org/" target="_blank">OpenFreeMap</a></p>
     <p>Optional UK postcode lookup via <a href="https://postcodes.io/docs/licences/" target="_blank">Postcodes.io</a>. Contains Ordnance Survey, National Statistics and NRS data © Crown copyright and database right 2025 and Royal Mail data © Royal Mail copyright and database right 2025.</p>
     <p>Your nickname is remembered on this device. Friends in your room see it when you play together. Leave it blank to use the default runner name. Posting a score makes your nickname, score, game and player count public. Sweet Apocalypse posts one team score when everyone opts in. In solo co-op the computer is labelled CPU. We send the map and moves to the server to verify solo scores. Only you see saved map labels, custom character names and design prompts. Your friends see how your character looks.</p>
-    <p>Music · Crown Hop. Original music, commentary and comedy effects made with Sound. Classic effects from <a href="https://elevenlabs.io/sound-effects" target="_blank">ElevenLabs</a> · <a href="./notices.txt" target="_blank">Software &amp; fonts</a></p>
+    <p>Music · Crown Hop and the victory fanfare. Original music, commentary and comedy effects made with Sound. Classic effects from <a href="https://elevenlabs.io/sound-effects" target="_blank">ElevenLabs</a> · <a href="./notices.txt" target="_blank">Software &amp; fonts</a></p>
     <button class="action ice dismiss">Back</button>
   </section>
   <section id="result" hidden>
