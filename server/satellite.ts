@@ -1,6 +1,20 @@
-import {fromUrl} from 'geotiff'
+import {addDecoder,BaseDecoder,fromUrl} from 'geotiff'
+import {inflate} from 'node:zlib'
+import {promisify} from 'node:util'
 import {position} from '../shared/mercator.js'
 import type {Town} from '../shared/types.js'
+
+// The public rasters use DEFLATE. Let Node's worker pool decompress
+// blocks so that large tiles do not hold up other players' clocks.
+const unzip=promisify(inflate)
+class NativeDeflate extends BaseDecoder{
+  async decodeBlock(buffer:ArrayBufferLike){
+    const bytes=await unzip(new Uint8Array(buffer),{maxOutputLength:16*1024*1024})
+    return bytes.byteOffset===0&&bytes.byteLength===bytes.buffer.byteLength?
+      bytes.buffer:bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)
+  }
+}
+addDecoder(8,async()=>NativeDeflate,undefined,false)
 
 export type Sample<T>=(x:number,y:number)=>T|undefined
 export type Spectrum=[number,number,number,number] // red, green, blue, near infrared

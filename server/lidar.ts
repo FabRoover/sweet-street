@@ -67,10 +67,11 @@ async function coverage([layer,id]:string[],west:number,north:number,side:number
     '?service=WCS&version=2.0.1&request=GetCoverage&coverageId='+id+'&format=image/tiff'+
     '&subset=E('+west+','+(west+side)+')&subset=N('+(north-side)+','+north+')'+
     (side>pixels?'&scaleSize=i(1024),j(1024)':'')
-  const response=await fetch(url,{signal,redirect:'error',credentials:'omit',referrerPolicy:'no-referrer'})
+  const response=await fetch(url,{signal,redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',
+    headers:{'User-Agent':'SweetStreet/1.1 (https://fabroover.github.io/sweet-street/)','Accept':'image/tiff'}})
   const limit=4*pixels*pixels+65536
   if(!response.ok||!response.body||!response.headers.get('content-type')?.startsWith('image/tiff')||
-    Number(response.headers.get('content-length'))>limit)throw Error('Invalid elevation response')
+    Number(response.headers.get('content-length'))>limit)throw Error('Invalid elevation response '+response.status)
   // Cap the decoded stream even when Content-Length is absent.
   const data=new Uint8Array(limit),reader=response.body.getReader()
   let used=0
@@ -95,6 +96,8 @@ export async function lidar(town:Town,signal:AbortSignal):Promise<Height|undefin
   if(signal.aborted||!grid||!(grid.width>0)||!(radius>0&&radius<=520)||!inEngland(position(grid,{x:0,y:0})))return
   const controller=new AbortController()
   const active=AbortSignal.any([signal,controller.signal,AbortSignal.timeout(6500)])
+  const start=Date.now()
+  let step='alignment'
   try{
     const g=await localGrid(grid,active)
     active.throwIfAborted()
@@ -102,6 +105,7 @@ export async function lidar(town:Town,signal:AbortSignal):Promise<Height|undefin
     // At most four 512x512 Float32 tiles per layer, even on wide boards.
     const side=radius<=220?512:radius<=400?1024:1216
     const west=Math.round(g.e/50)*50-side/2,north=Math.round(g.n/50)*50+side/2
+    step='coverage'
     const [surface,ground]=await Promise.all(sources.map(s=>coverage(s,west,north,side,active)))
     active.throwIfAborted()
     let valid=false
@@ -120,6 +124,17 @@ export async function lidar(town:Town,signal:AbortSignal):Promise<Height|undefin
       const value=surface[row*width+col]
       return Number.isFinite(value)?value:undefined
     }
-  }catch{return undefined}
+  }catch(error){
+    // Keep requests, coordinates and raw exception messages out of logs.
+    if(process.env.RENDER){
+      const reason=error as {message?:string;cause?:{code?:string};code?:string}
+      const code=reason.cause?.code??reason.code??''
+      const known=/^(?:Invalid elevation response \d{3}|Unexpected elevation grid|Oversized elevation response)$/
+      const detail=active.aborted?'timeout':known.test(reason.message??'')?reason.message:
+        /^[A-Z_0-9]{2,48}$/.test(code)?code:'unavailable'
+      console.warn('Elevation layer',step,detail,Date.now()-start,'ms')
+    }
+    return undefined
+  }
   finally{controller.abort()}
 }
