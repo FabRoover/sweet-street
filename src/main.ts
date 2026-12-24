@@ -10,11 +10,15 @@ import {pace} from '../shared/pace'
 import {prepareBadges} from './bonuses'
 import {guide,hint} from './guide'
 import {SoloRace} from './solo'
+import {myMaps,rankings,saveMap,type Board} from './extras'
+import {music} from './music'
+import {cleanLook,defaultLook,seatColors,type Look} from '../shared/look'
+import {portrait} from './portrait'
+import {displayName,type Entry} from '../shared/scores'
 import coventGarden from '../server/maps-example.json'
 
 type Mode='home'|'pin'|'preview'|'atlas'|'waiting'|'play'|'result'
-type MapReply={town:Town;key:string;invite:string}
-type Board={town:Town;key?:string;invite?:string;place?:Pick<Place,'lat'|'lon'|'via'>;refreshAt?:number}
+type MapReply={town:Town;key:string;invite:string;stamp:string}
 const el=(id:string)=>document.getElementById(id)!
 const input=(id:string)=>el(id) as HTMLInputElement
 const btn=(id:string)=>el(id) as HTMLButtonElement
@@ -37,6 +41,18 @@ let swipeTimer=0
 let keys=new Set<string>()
 let dashed=false,landing=-1
 let raceSpeed=1
+let custom:Look|null=null
+try{custom=cleanLook(JSON.parse(localStorage.getItem('street.selected')||'null'))}catch{}
+let localLook=custom
+let labels=names.slice(),faces:string[]=[]
+let playerTotal=2
+let lastLobby:Lobby|undefined
+let posted:Entry[]|undefined
+let ticket=''
+const publicLook=()=>localLook?{...localLook,name:'Runner'}:null
+const party=el('party') as HTMLSelectElement
+const playing=()=>music(state==='play'&&!paused&&!(solo&&modal),silent)
+
 const slider=input('speed')
 function setSpeed(value:number,store=false){
   raceSpeed=pace(value)
@@ -47,7 +63,7 @@ function setSpeed(value:number,store=false){
   title('paceBadge',raceSpeed+'×')
   const seconds=Math.round(DURATION/raceSpeed)
   const total=Math.floor(seconds/60)+' min'+(seconds%60?' '+seconds%60+' sec':'')
-  title('paceInfo','A round takes '+total+' at this speed.'+(solo?'':' The host sets the speed for both players.'))
+  title('paceInfo','A round takes '+total+' at this speed.'+(solo?'':' The host sets the speed for everyone.'))
   solo?.setSpeed(raceSpeed)
   if(store)try{localStorage.setItem('street.pace',String(raceSpeed))}catch{}
 }
@@ -66,6 +82,7 @@ function fx(name:string,rate=1){
   if(!silent&&engine?.cache.audio.exists(name))engine.sound.play(name,{volume:.38,rate})
 }
 function audio(){
+  playing()
   set('audio',icons(silent?'muted':'sound'))
   btn('audio').ariaLabel=silent?'Turn sound on':'Mute sound'
 }
@@ -75,11 +92,11 @@ function toast(s:string,hold=false){
   if(!hold)toastTimer=window.setTimeout(()=>show('toast',false),2800)
 }
 function close(){
-  modal='';show('veil',false);el('pinBoard').inert=false
+  modal='';show('veil',false);el('pinBoard').inert=false;playing()
 }
 function popup(what:string,heading:string,message='',canClose=true){
   el('pinBoard').inert=true
-  modal=what;title('heading',heading);title('message',message)
+  modal=what;playing();title('heading',heading);title('message',message)
   show('options',false)
   for(const id of ['loader','alternatives','places','enter','rules','about','result','cancel','confirm'])show(id,id===what)
   const soloMenu=!!solo&&(what==='result'||what==='resume')
@@ -114,7 +131,8 @@ function leave(){
   const old=room;room=undefined
   if(old){old.reconnection.enabled=false;void old.leave()}
   current=undefined;board=undefined;solo=undefined;paused=false;keys.clear();start=undefined;toast('')
-  select(0);mode('home')
+  lastLobby=undefined;localLook=custom;playerTotal=2
+  select(0,true);mode('home')
 }
 function dismiss(){
   if(modal==='rules'&&solo&&state==='play'){pauseSolo();return}
@@ -122,7 +140,7 @@ function dismiss(){
   close()
 }
 function setPaused(value:boolean){
-  paused=value
+  paused=value;playing()
   if(value){keys.clear();toast('Reconnecting… The game is paused.',true)}
   else toast('')
 }
@@ -286,23 +304,77 @@ async function build(place?:Place){
   try{
     const data=place?await fetchBoard({lat:place.lat,lon:place.lon,via:place.via}):{town:coventGarden as Town}
     if(session!==id)return
-    board=data
-    searchCredit(el('sourceCredit'),place?.via)
-    displayTown(board.town)
-    const label=place?.label.split(',').slice(0,2).map(s=>s.trim()).join(', ')||'Covent Garden, London'
-    title('placeName',label.length>54?label.slice(0,52)+'…':label)
-    const namesHere=new Set(data.town.edges.map(e=>e.name).filter(Boolean))
-    title('scale',data.town.radius*2+' m across'+(namesHere.size?' · '+namesHere.size+' named route'+(namesHere.size===1?'':'s'):''))
-    mode('preview')
-    input('query').value=''
-    fx('pickup')
+    preview(data,place?.label.split(',').slice(0,2).map(s=>s.trim()).join(', ')||'Covent Garden, London')
   }catch(e){if(session===id)error(readable(e))}
 }
-function select(i:Seat){
-  seat=i
-  title('opponent','The computer plays '+names[1-i]+' in solo mode.')
-  document.querySelectorAll('#choices button').forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)))
+function preview(data:Board,label:string){
+  board=data
+  searchCredit(el('sourceCredit'),data.place?.via??data.town.via)
+  displayTown(board.town)
+  title('placeName',label.length>54?label.slice(0,52)+'…':label)
+  titleMapButton()
+  const routes=new Set(data.town.edges.map(e=>e.name).filter(Boolean)).size
+  title('scale',data.town.radius*2+' m across'+(routes?' · '+routes+' named route'+(routes===1?'':'s'):''))
+  mode('preview')
+  input('query').value=''
+  select(seat,true)
+  fx('pickup')
 }
+function titleMapButton(){
+  el('saveMap').classList.toggle('saved',!!board?.saved)
+  el('saveMap').querySelector('span')!.textContent=board?.saved?'Saved · Rename':'Save map'
+}
+btn('saveMap').onclick=()=>{
+  if(board)saveMap(board,el('placeName').textContent!,name=>{title('placeName',name);titleMapButton();toast('Map saved!')})
+}
+btn('myMaps').onclick=()=>void myMaps(preview)
+function select(i:Seat,keep=false){
+  seat=i
+  if(!keep)localLook=null
+  title('opponent','The computer plays '+names[1-i]+' in solo mode.')
+  document.querySelectorAll<HTMLButtonElement>('#choices button').forEach((b,j)=>{
+    const change=i===j?localLook:null
+    b.setAttribute('aria-pressed',String(i===j))
+    b.querySelector('img')!.src=change?portrait(change):'./icons/'+(j?'bob':'curl')+'.png'
+    b.querySelector('span')!.textContent=change?.name??names[j]
+    b.title=change?'Return to '+names[j]:names[j]
+  })
+}
+function roster(looks:(Look|null)[],count:number){
+  playerTotal=count
+  const list=Array.from({length:count},(_,i)=>i===seat?localLook:looks[i]??null)
+  labels=list.map((look,i)=>look?.name||names[i])
+  faces=list.map((look,i)=>look||i>=2?portrait(look??defaultLook(i)):'./icons/'+(i?'bob':'curl')+'.png')
+  view?.setLooks(list)
+  for(let i=0;i<4;i++){
+    const active=i<count
+    for(const kind of ['status','result']){
+      const card=el(kind+'Card'+i)
+      card.hidden=!active
+      if(!active)continue
+      card.querySelector('img')!.src=faces[i]
+      card.querySelector('span')!.textContent=labels[i]
+    }
+  }
+}
+async function design(){
+  const sessionId=session
+  try{
+    const {createRunner}=await import('./creator')
+    const changed=await createRunner(localLook,seat)
+    if(changed===undefined||sessionId!==session)return
+    custom=localLook=changed
+    try{localStorage.setItem('street.selected',JSON.stringify(custom))}catch{}
+    if(state==='waiting'&&lastLobby){
+      room?.send('look',{look:publicLook()})
+      roster(lastLobby.looks??[],lastLobby.seats.length)
+      lobby(lastLobby)
+    }else select(seat,true)
+    if(state==='home')toast(changed?changed.name+' is ready to race!':'Original runners restored')
+  }catch{toast('Couldn’t open the creator. Reload and try again.')}
+}
+btn('myRunner').onclick=btn('design').onclick=btn('roomDesign').onclick=()=>void design()
+party.onchange=()=>{btn('create').querySelector('span')!.textContent=party.value==='2'?'Invite a friend':'Invite friends'}
 function invitation(r:Room){
   const origin=board?.invite||location.origin
   invite=origin+location.pathname+'#join='+r.roomId
@@ -324,19 +396,27 @@ async function share(){
 }
 function lobby(m:Lobby){
   if(paused!==m.paused)setPaused(m.paused)
+  lastLobby=m
+  const count=m.seats.length
   if(state==='result'){
     const waiting=m.ready[seat]
-    title('again',waiting?'Waiting for '+names[1-seat]+'…':m.ready[1-seat]?'Accept rematch':'Race again')
+    title('again',waiting?'Waiting for the others…':m.ready.some(Boolean)?'Accept rematch':'Race again')
     btn('again').disabled=waiting;return
   }
   if(state!=='waiting')return
-  const pair=m.seats.every(Boolean)
-  title('waitingTitle',pair?'Ready to race?':'Invite a friend')
-  title('iam','You’re '+names[seat]+(m.speed===undefined?'.':' · Game speed '+pace(m.speed)+'×'))
-  show('paired',pair);show('invite',!pair)
-  for(const i of [0,1])title('status'+i,m.ready[i]?'Ready!':i===seat?'You':'Getting ready')
-  btn('ready').disabled=m.ready[seat]
-  set('ready',m.ready[seat]?'Waiting for '+names[1-seat]+'…':'I’m ready '+icons('check'))
+  roster(m.looks??[],count)
+  const full=m.seats.every(Boolean)
+  title('waitingTitle',full?'Ready to race?':m.seats.filter(Boolean).length+' of '+count+' players')
+  title('iam','You’re '+labels[seat]+(m.speed===undefined?'.':' · Game speed '+pace(m.speed)+'×'))
+  show('paired',full);show('invite',!full)
+  el('statusCards').classList.toggle('waiting',!full)
+  for(let i=0;i<count;i++){
+    title('status'+i,!m.seats[i]?'Open':m.ready[i]?'Ready!':i===seat?'You':'Joined')
+    el('statusCard'+i).classList.toggle('empty',!m.seats[i])
+  }
+  btn('ready').disabled=m.ready[seat]||m.paused
+  show('roomDesign',!m.ready[seat])
+  set('ready',m.ready[seat]?'Waiting for friends…':'I’m ready '+icons('check'))
   view?.invalidate()
 }
 async function connect(code?:string){
@@ -357,7 +437,9 @@ async function connect(code?:string){
   }
   try{
     if(!code&&board&&(!board.key||Date.now()>=(board.refreshAt||0))){
-      const fresh=await fetchBoard(board.place)
+      const fresh=board.stamp?
+        {...board,...await post<MapReply>('restore',{town:board.town,stamp:board.stamp}),refreshAt:Date.now()+540000}:
+        {...board,...await fetchBoard(board.place)}
       if(id!==session)return
       board=fresh
       displayTown(board.town)
@@ -368,7 +450,7 @@ async function connect(code?:string){
       try{await online(controller.signal)}finally{clearTimeout(timeout)}
     }
     if(id!==session)return
-    const r=code?await client.joinById(code):await client.create('chase',{key:board!.key,seat,speed:raceSpeed})
+    const r=code?await client.joinById(code):await client.create('chase',{key:board!.key,seat,speed:raceSpeed,count:Number(party.value)})
     if(id!==session){void r.leave();return}
     room=r;r.reconnection.minUptime=0
     r.onMessage('welcome',({seat:i,town}:{seat:Seat;town:Town})=>{
@@ -376,7 +458,9 @@ async function connect(code?:string){
       seat=i
       if(code){displayTown(town);searchCredit(el('sourceCredit'),town.via)}
       mode('waiting');invitation(r)
-      lobby({seats:[!code&&i===0||!!code,!code&&i===1||!!code],ready:[false,false],paused:false})
+      const slots=Array(code?Math.max(i+1,2):Number(party.value)).fill(false)
+      slots[i]=true
+      lobby({seats:slots,ready:slots.map(()=>false),paused:false})
     })
     r.onMessage('lobby',(m:Lobby)=>{if(session===id)lobby(m)})
     r.onMessage('start',(f:Frame)=>{if(session===id)begin(f)})
@@ -386,14 +470,25 @@ async function connect(code?:string){
     r.onDrop(()=>{if(session===id)setPaused(true)})
     r.onReconnect(()=>{if(session===id)setPaused(false)})
     r.onLeave(()=>lost())
-    r.send('hello',{})
+    r.send('hello',{look:publicLook()})
   }catch{
     if(session!==id)return
     error(code?'That room is full, closed or unknown. Check the six-character code and the host’s game link.':'Couldn’t open a room. Please rebuild the map and try again.')
   }
 }
 function begin(f:Frame){
-  dashed=false;landing=-1
+  dashed=false;landing=-1;posted=undefined;ticket=''
+  playerTotal=f.players.length
+  if(solo||labels.length!==playerTotal)roster([],playerTotal)
+  el('scores').dataset.total=String(playerTotal)
+  document.body.classList.toggle('partyRace',playerTotal>2)
+  for(let i=0;i<4;i++){
+    const p=el('p'+i)
+    p.hidden=i>=playerTotal
+    p.classList.toggle('score',!p.hidden)
+    if(!p.hidden)p.querySelector('img')!.src=faces[i]
+  }
+  music(true,silent,true)
   current=f;notice=0;keys.clear();start=undefined;lastCount='';hideBanner=0;turnAt=0
   set('exit',icons(solo?'pause':'x'))
   btn('exit').ariaLabel=solo?'Pause game':'Leave game'
@@ -415,25 +510,76 @@ function pickAgain(){
 }
 function pauseSolo(){
   keys.clear();start=undefined;view?.steering(0,0)
-  popup('resume','Race paused','You’re '+names[seat]+'. The computer is '+names[1-seat]+'.')
+  popup('resume','Race paused','You’re '+labels[seat]+'. The computer is '+names[1-seat]+'.')
 }
-function finish(f:Frame){
+async function loadBoard(mode:number){
+  const signal=AbortSignal.timeout(116000)
+  await online(signal)
+  const r=await fetch(serverOrigin+'/api/ranks?mode='+mode,{signal,cache:'no-store'})
+  if(!r.ok)throw Error()
+  return (await r.json() as {entries:Entry[]}).entries
+}
+btn('rankings').onclick=()=>rankings(loadBoard)
+btn('seeRanks').onclick=()=>rankings(loadBoard,solo?1:playerTotal,posted)
+const submitScore=el('sendScore').querySelector('button[type=submit]')! as HTMLButtonElement
+btn('suggestName').onclick=()=>{
+  const pick=(words:string[])=>words[Math.floor(Math.random()*words.length)]
+  input('playerName').value=pick(['Mint','Jolly','Sunny','Brave','Cosmic','Zippy','Fizzy','Lucky','Mango'])+
+    pick(['Fox','Panda','Owl','Tiger','Dash','Kitten','Kiwi','Bee','Bunny','Berry'])
+}
+el('sendScore').onsubmit=async e=>{
+  e.preventDefault()
+  if(!current||state!=='result'||posted||submitScore.disabled)return
+  const name=displayName(input('playerName').value)
+  if(!name){title('postHint','Try one friendly nickname, up to 14 letters or numbers.');return}
+  const points=Math.round(current.players[seat].score*100),result=current
+  submitScore.disabled=true
+  title('postHint','Checking your race…')
+  try{
+    const proof=solo&&board?{recording:solo.recording,...(board.stamp?{town:board.town,stamp:board.stamp}:{example:true})}:{ticket}
+    const {entries}=await post<{entries:Entry[]}>('score',{name,points,...proof})
+    if(result!==current)return
+    posted=entries
+    try{localStorage.setItem('street.nickname',name)}catch{}
+    title('postHint','Score posted as '+name+'!')
+    submitScore.textContent='Posted!'
+    input('playerName').disabled=true;show('suggestName',false)
+    rankings(loadBoard,solo?1:playerTotal,entries)
+  }catch(e){
+    if(result!==current)return
+    title('postHint',readable(e));submitScore.disabled=false
+  }
+}
+function finish(f:Frame&{ticket?:string}){
+  if(state==='result'&&current)return
+  ticket=f.ticket||''
   current=f;keys.clear();mode('result')
-  const scores=f.players.map(g=>Math.round(g.score*100))
-  const winner=scores[0]===scores[1]?-1:scores[0]>scores[1]?0:1
-  popup('result',winner<0?'It’s a tie!':winner===seat?'You won!':names[winner]+' wins!','Time wearing the crown',false)
-  for(let i=0;i<2;i++)title('result'+i,(scores[i]/100).toFixed(2)+'s')
+  const scores=f.players.map(g=>Math.round(g.score*100)),best=Math.max(...scores)
+  const winners=scores.map((t,i)=>t===best?i:-1).filter(i=>i>=0)
+  const won=winners.includes(seat)
+  popup('result',winners.length>1?'It’s a tie!':won?'You won!':labels[winners[0]]+' wins!','Time wearing the crown',false)
+  scores.forEach((t,i)=>{
+    title('result'+i,(t/100).toFixed(2)+'s')
+    const card=el('resultCard'+i)
+    card.classList.toggle('won',t===best)
+    card.style.order=String(-t)
+  })
+  input('playerName').disabled=false;show('suggestName')
+  input('playerName').value=''
+  try{input('playerName').value=localStorage.getItem('street.nickname')||''}catch{}
+  submitScore.textContent='Post score';submitScore.disabled=false
+  title('postHint','Optional · This name will be public. Use a nickname.')
   const me=f.players[seat]
   title('stats',me.tags===1?'You made one tag.':'You made '+me.tags+' tags.')
   show('leaveRoom',!solo)
   btn('again').disabled=false;title('again','Race again')
-  fx(winner===seat||winner<0?'win':'loss')
+  fx(won?'win':'loss')
 }
 function event(e:Notice,f:Frame){
   if(e.id<=notice)return
   notice=e.id
   const self=e.who===seat
-  const who=self?'You':names[e.who]
+  const who=self?'You':labels[e.who]
   const text={
     grab:self?'You have it! Run!':who+' has the crown!',
     steal:self?'You stole the crown!':who+' stole the crown!',
@@ -456,16 +602,16 @@ function event(e:Notice,f:Frame){
     title('banner',text);hideBanner=f.time+(e.what==='jump'?2.25:e.what==='smash'?.95:1.45)
     fx(hit?'hit':'pickup',big?1:1.25)
   }
-  const tint=e.what==='freeze'?'#79eeff':e.what==='magnet'?'#ff76ec':e.what==='block'?'#a4f8ff':hit?'#ff684b':big?'#ffdf35':e.who?'#0cedef':'#ff63ae'
+  const tint=e.what==='freeze'?'#79eeff':e.what==='magnet'?'#ff76ec':e.what==='block'?'#a4f8ff':hit?'#ff684b':big?'#ffdf35':seatColors[e.who]
   if(e.what!=='smash'&&e.what!=='veg')view?.burst(f.players[e.who],tint)
 }
 function hud(f:Frame){
-  for(let i=0;i<2;i++){
+  for(let i=0;i<f.players.length;i++){
     const a=el('p'+i)
     a.classList.toggle('holder',f.holder===i)
     const score=f.players[i].score.toFixed(1)+'s'
     if(a.querySelector('b')!.textContent!==score)a.querySelector('b')!.textContent=score
-    const name=names[i]+(i===seat?' · YOU':solo?' · CPU':'')
+    const name=i===seat&&labels[i].length>6?'YOU · '+labels[i]:labels[i]+(i===seat?' · YOU':solo?' · CPU':'')
     if(a.querySelector('small')!.textContent!==name)a.querySelector('small')!.textContent=name
   }
   const me=f.players[seat]
@@ -479,8 +625,8 @@ function hud(f:Frame){
   if(f.time>hideBanner)title('banner','')
   title('street',me.street)
   for(const e of f.events)event(e,f)
-  guide(f,seat,f.time<landing)
-  title('hint',el('banner').textContent?'':hint(f,seat,dashed))
+  guide(f,seat,f.time<landing,labels)
+  title('hint',el('banner').textContent?'':hint(f,seat,dashed,labels))
 }
 function turn(m:Move){
   if(state!=='play'||paused||modal)return
@@ -595,6 +741,7 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden&&solo&&state==='play'&&!modal)pauseSolo()
 })
 window.addEventListener('keydown',e=>{
+  if(document.querySelector('dialog[open]'))return
   if(state==='atlas'&&!modal){
     if(e.code==='Escape')explore()
     else if(e.key==='+'||e.key==='=')view?.magnify(1.3)
@@ -633,7 +780,7 @@ function bindPower(id:string,action:()=>void){
 bindPower('dash',()=>turn({type:'dash'}))
 btn('exit').onclick=()=>{
   if(solo){pauseSolo();return}
-  keys.clear();popup('confirm','Leave the race?','This ends the round for both players.')
+  keys.clear();popup('confirm','Leave the race?','This ends the round for everyone.')
   title('confirm','Leave game');btn('confirm').onclick=leave;show('cancel')
 }
 function rules(){
@@ -660,7 +807,7 @@ btn('close').onclick=dismiss
 document.querySelectorAll<HTMLButtonElement>('.dismiss').forEach(b=>b.onclick=dismiss)
 document.querySelectorAll<HTMLButtonElement>('.leave').forEach(b=>b.onclick=leave)
 document.querySelectorAll<HTMLButtonElement>('#choices button').forEach((b,i)=>b.onclick=()=>{select(i as Seat);fx('pickup',.93+.19*i)})
-btn('change').onclick=()=>{leave();select(0)}
+btn('change').onclick=leave
 btn('demo').onclick=()=>void build()
 btn('solo').onclick=playSolo
 btn('pick').onclick=pickAgain

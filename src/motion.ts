@@ -8,7 +8,7 @@ const flightSeconds=1.05
 
 export class Motion {
   private flight?:{to:number;start:number}
-  private tracks:TrailPoint[][]=[[],[]]
+  private tracks:TrailPoint[][]=[]
 
   jump(to:number,time:number){
     if(!reduced.matches)this.flight={to,start:time}
@@ -21,7 +21,7 @@ export class Motion {
   trails(ctx:CanvasRenderingContext2D,project:Project,f:Frame,scale:number,inks:string[]){
     if(reduced.matches)return
     for(const [i,g] of f.players.entries()){
-      const trail=this.tracks[i]
+      const trail=this.tracks[i]??=[]
       while(trail.length&&f.time-trail[0].time>.32)trail.shift()
       if(g.burst>0&&trail.at(-1)?.time!==f.time)trail.push({x:g.x,y:g.y,time:f.time})
       if(trail.length<2)continue
@@ -48,7 +48,7 @@ export class Motion {
       const head=project(f.players[i],13*actorScale)
       return {x:Math.max(25,Math.min(w-25,head.x)),y:Math.max(h*.25,Math.min(h-48,head.y))}
     }
-    const a=anchor(1-to),b=anchor(to)
+    const a=anchor((to+f.players.length-1)%f.players.length),b=anchor(to)
     const lift=Math.min(h*.19,Math.max(42,Math.min(a.y,b.y)-Math.min(h*.21,145)),155)
     const point=(t:number)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t-4*t*(1-t)*lift})
     ctx.save()

@@ -1,0 +1,42 @@
+-- For a new installation, set the SHA-256 digest of STREET_KEY in the
+-- single settings row after setup. Do not put the key in the client.
+create schema street_private;
+revoke all on schema street_private from public,anon,authenticated;
+create table street_private.settings(singleton boolean primary key default true check(singleton),key_hash bytea not null);
+create table street_private.runs(
+ id text primary key check(length(id) between 32 and 64),
+ name text not null check(char_length(name) between 1 and 14),
+ points integer not null check(points between 0 and 12000),
+ mode integer not null check(mode between 1 and 4),
+ created_at timestamptz not null default now()
+);
+alter table street_private.runs enable row level security;
+alter table street_private.settings enable row level security;
+revoke all on street_private.runs,street_private.settings from public,anon,authenticated;
+create index street_by_score on street_private.runs(mode,points desc,created_at,id);
+create function street_private.record(passcode text,category integer,run_id text,nickname text,centis integer)
+returns table(name text, points integer, mode integer)
+language plpgsql security definer set search_path='' as $$
+begin
+  if not exists(select from street_private.settings where key_hash=pg_catalog.sha256(pg_catalog.convert_to(passcode,'UTF8'))) then
+    raise insufficient_privilege using message='Game server only';
+  end if;
+  if run_id is not null then
+    insert into street_private.runs(id,name,points,mode)
+    values(run_id,nickname,centis,category) on conflict(id) do nothing;
+    delete from street_private.runs where id in
+      (select r.id from street_private.runs r where r.mode=category order by r.points desc,r.created_at,r.id offset 500 limit 50);
+  end if;
+  return query select r.name,r.points,r.mode from street_private.runs r where r.mode=category order by r.points desc,r.created_at,r.id limit 25;
+end;
+$$;
+create function public.street_ranks(passcode text,category integer,run_id text,nickname text,centis integer)
+returns table(name text,points integer,mode integer)
+language sql security invoker set search_path='' as $$
+  select * from street_private.record(passcode,category,run_id,nickname,centis);
+$$;
+revoke all on function street_private.record(text,integer,text,text,integer) from public,authenticated,anon;
+revoke all on function public.street_ranks(text,integer,text,text,integer) from public,authenticated,anon;
+grant usage on schema street_private to anon;
+grant execute on function street_private.record(text,integer,text,text,integer) to anon;
+grant execute on function public.street_ranks(text,integer,text,text,integer) to anon;

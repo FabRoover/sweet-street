@@ -1,0 +1,43 @@
+import { Chase } from '../server/simulation.js'
+import { Bot } from './bot.js'
+import { COUNTDOWN, DURATION, type Move, type Seat } from './play.js'
+import type { Town } from './types.js'
+
+export type Action=[number,Move]
+export type Recording={seat:Seat;seed:number;moves:Action[]}
+export const maxMoves=12000
+// Give the bot and the simulation a reproducible stream for score checks.
+export function recordedRace(town:Town,seat:Seat,seed:number){
+  let state=seed>>>0
+  const random=()=>((state=(Math.imul(1664525,state)+1013904223)>>>0)/4294967296)
+  const match=new Chase(town,random)
+  const bot=new Bot(match,seat===0?1:0,random)
+  return {match,step:()=>{bot.update(.025);match.step(.025)}}
+}
+export function validRun(r:Recording){
+  if(!r||![0,1].includes(r.seat)||!Number.isInteger(r.seed)||r.seed<0||r.seed>4294967295||
+    !Array.isArray(r.moves)||r.moves.length>maxMoves)return false
+  let last=0,targets=0
+  for(const a of r.moves){
+    if(!Array.isArray(a)||a.length!==2)return false
+    const [at,m]=a
+    if(!Number.isInteger(at)||at<last||at>=(DURATION+COUNTDOWN)*40||!m)return false
+    last=at
+    if(m.type==='dash')continue
+    if(m.type==='go'&&++targets>1200)return false
+    if(!['go','turn'].includes(m.type)||!Number.isFinite(m.x)||!Number.isFinite(m.y)||Math.hypot(m.x,m.y)>5000)return false
+  }
+  return true
+}
+export async function replay(town:Town,r:Recording){
+  if(!validRun(r))throw Error('Invalid recording')
+  const {match,step}=recordedRace(town,r.seat,r.seed)
+  let pos=0
+  for(let i=0;i<(DURATION+COUNTDOWN)*40;i++){
+    while(r.moves[pos]?.[0]===i)match.input(r.seat,r.moves[pos++][1])
+    step()
+    // Share time with any live rooms on the free server.
+    if(i%100===99)await new Promise<void>(resolve=>setTimeout(resolve,0))
+  }
+  return Math.round(match.frame().players[r.seat].score*100)
+}

@@ -479,3 +479,177 @@ body[data-state=preview] #paceButton span{display:none}
   #explore{font-size:13px;padding-inline:.72em}
   body[data-state=preview] #paceButton{gap:.18em}
 }
+
+/* Home shortcuts, map collection and race results */
+#club{position:absolute;left:50%;transform:translateX(-50%);bottom:max(19px,env(safe-area-inset-bottom));display:flex;align-items:stretch;gap:.55em;font-size:clamp(15px,2.2vmin,22px)}
+body:not([data-state=home]) #club{display:none}
+#club button{display:flex;align-items:center;justify-content:center;gap:.42em;font:400 1em/1.12 var(--head);padding:.68em .92em .79em;border:3px solid var(--ink);border-radius:2em;white-space:nowrap;background:linear-gradient(#7357dd,#462b9d);text-shadow:0 2px #352078;box-shadow:inset 0 3px #ad9bfb,inset 0 -4px #39237f,0 4px var(--ink),0 8px 12px #30125940}
+#club svg{color:#76fff4;width:1.34em;height:1.34em;stroke-width:2.3}
+#myRunner svg{color:#ffaed5}
+#rankings svg{color:#ffeb51}
+#placeActions,#team,#runnerHead,#sendScore>div,#musicLine{display:flex;align-items:center;justify-content:center;gap:.48em}
+#placeActions{gap:1.4em;margin-top:-.2em}
+#placeActions button,#design,#roomDesign,#seeRanks{display:inline-flex;align-items:center;gap:.32em;color:#acfaff;font:900 .89em/1.2 'Nunito';padding:.24em .15em;min-height:1.95em}
+#placeActions button.saved{color:#ffee80}
+.saved svg{fill:currentColor}
+#placeActions #change{margin:0;text-decoration:underline;text-underline-offset:.18em}
+#runnerHead{justify-content:space-between}
+#runnerHead h3{font-size:1.26em}
+#runnerHead #design{padding:.32em .63em;background:#342178;border-radius:1.5em;color:#ffea72}
+#choices span,.pair span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:100%;min-width:0}
+#choices button{min-width:0}
+#team{align-items:stretch;gap:.43em}
+#team label{display:none}
+#party{appearance:none;border:2px solid #a995fa;color:#fff;border-radius:2em;text-align:center;font:400 1em var(--head);padding:.4em 1.5em .4em .76em;background:#2b1a66 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='7'%3E%3Cpath d='M1 1l5 5 5-5' stroke='white' stroke-width='2' fill='none'/%3E%3C/svg%3E") no-repeat right .63em center;cursor:pointer}
+#team #create{flex:1;padding-inline:.36em;font-size:1.16em}
+#preview{gap:.55em}
+#preview #choices img{max-width:10vh}
+#preview .brief{font-size:.83em}
+#preview #placeName{font-size:1.66em;line-height:1.05}
+#preview #scale{font-size:.78em;margin-top:-.15em}
+#preview #opponent{font-size:.8em}
+#preview .privacy{font-size:.73em}
+#musicLine{justify-content:space-between;margin-top:.65em;padding-top:.54em;border-top:1px solid #ffffff42;cursor:pointer}
+#music{height:26px;width:49px;padding:0;margin:0;border:2px solid #1a103d;appearance:none;background:#715c9c;border-radius:100px;cursor:pointer}
+#music:checked{background:#00d4ae}
+#music:before{content:'';display:block;width:18px;height:18px;background:white;border-radius:100%;margin:2px;box-shadow:0 1px 2px #0006}
+#music:checked:before{transform:translateX(23px)}
+.purple{--top:#d7bdff;--base:#9253ef;--deep:#5b26ac}
+.orange{--top:#ffda7e;--base:#ff982b;--deep:#bc4d1c}
+.pair{gap:.45em}
+.pair .portrait{width:100%;flex:1;min-width:0;padding:.36em .15em .49em;font-size:1.12em}
+.pair .portrait img{width:min(90%,8vh)}
+.pair .portrait.empty{opacity:.63}
+.pair .portrait.won{outline:3px solid var(--yellow)}
+.pair.waiting .portrait img{max-width:4.5vh}
+.pair:has([id$="Card2"]:not([hidden])) .portrait{font-size:.9em}
+#waiting{gap:.64em;padding:1em}
+#roomDesign,#seeRanks{align-self:center}
+#waiting #paired{font-size:.9em;gap:.45em}
+#waiting #iam{font-size:1em;overflow-wrap:anywhere}
+#result{gap:.64em}
+#result #stats{font-size:.85em}
+.popup:has(#result:not([hidden])){gap:.72em;padding:1.2em}
+#sendScore{text-align:left;background:#2e1c6d;border-radius:1em;padding:.72em .85em;display:grid;gap:.47em}
+#sendScore label{font-size:1.12em}
+#sendScore input,.extraBox input{padding:.52em .72em}
+#sendScore button{white-space:nowrap;font-size:1.03em;padding-inline:.86em}
+#postHint{font-size:.76em;color:#ebdcff}
+.extraBox{width:min(465px,94vw);max-height:90dvh;padding:1.1em;overflow:auto;color:white;font-size:clamp(14px,2.15vmin,17px);scrollbar-width:thin}
+.extraBox[open],.extraBox form{display:flex;flex-direction:column;gap:.85em}
+.extraBox::backdrop{background:#23114399;backdrop-filter:blur(5px)}
+.extraBox header{display:flex;align-items:center;justify-content:space-between;gap:1em}
+.extraBox header button{--round:36px;font:400 28px/1 var(--head)}
+.extraBox h2{font-size:1.9em}
+.extraBox .note{text-align:left;font-size:.9em;color:#e7e1ff;text-wrap:pretty}
+.extraBox>p{overflow-wrap:anywhere}
+.mapList,.ranks{display:grid;gap:.6em;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:.3em;margin:0}
+.mapList article{background:#281351ac;border-radius:1.18em;padding:.7em}
+.mapItem{display:flex;gap:.8em;align-items:center;width:100%;text-align:left;padding:.15em .2em .45em;font-size:1em}
+.mapItem strong{font:400 1.25em/1.13 var(--head);display:block;overflow-wrap:anywhere}
+.mapItem small{color:var(--lilac)}
+.mapItem b{color:var(--yellow);margin-left:auto;white-space:nowrap}
+.mapItem canvas{width:3.6em;height:3.6em;border-radius:.9em;flex:none;outline:2px solid #fff4}
+.mapTools{display:flex;justify-content:space-between;border-top:1px solid #ffffff40;padding-top:.35em}
+.mapTools button{font-size:.86em;padding:.35em;color:#b2fdff}
+.mapTools button[aria-pressed=true]{color:#ffe86a}
+.mapTools button:last-child{color:#ffb9d7}
+.rankTabs{display:grid;grid-template-columns:repeat(4,1fr);gap:.24em;background:#2d1769;border-radius:2em;padding:.26em}
+.rankTabs button{padding:.74em .13em;font-size:.86em;border-radius:2em}
+.rankTabs button[aria-pressed=true]{background:#ffdf53;color:#291450}
+.ranks{list-style:none;gap:.32em}
+.ranks li[data-rank]{display:flex;align-items:center;text-align:left;gap:.72em;padding:.52em .8em;background:#28135199;border-radius:.95em;font-size:1em}
+.ranks li span{margin-left:auto;color:#9ffbff;font:400 1.17em var(--head)}
+.ranks li b{background:#775bc7;width:1.78em;text-align:center;line-height:1.78;border-radius:100%}
+.ranks li[data-rank="1"] b{background:#ffe25d;color:#4b2489}
+.ranks li[data-rank="2"] b{background:#cfddf6;color:#4b2489}
+.ranks li[data-rank="3"] b{background:#f4a974;color:#4b2489}
+.emptyNote{border-radius:1em;background:#29175185;color:#ffeb9b;padding:1.5em 1em;text-wrap:balance}
+@media(max-aspect-ratio:13999/10000),(max-width:930px){
+ #club{bottom:calc(67px + env(safe-area-inset-bottom));font-size:clamp(13px,2.05vmin,19px)}
+}
+@media(max-width:600px) and (orientation:portrait){
+ #club{font-size:clamp(12px,3.75vw,17px);gap:.38em;width:94%;justify-content:center;bottom:calc(63px + env(safe-area-inset-bottom))}
+ #club button{padding:.62em .45em .7em;gap:.27em;border-width:2px;flex:1}
+ #club svg{width:1.16em;height:1.16em}
+}
+@media(orientation:portrait){
+ #preview{max-height:66%;padding:1em;gap:.49em}
+ #preview #choices img{max-width:min(40%,7vh)}
+ #preview #choices .portrait{flex-direction:row;justify-content:center;padding:.2em .26em .36em}
+}
+@media(max-height:800px),(max-width:700px){
+ #preview{font-size:clamp(12px,1.86vh,16px);gap:.45em}
+ #preview #choices .portrait{flex-direction:row;justify-content:center;padding:.22em .24em .4em}
+ #preview #choices img{max-width:min(39%,7vh)}
+ #preview .action{min-height:2.13em;padding-block:.42em}
+ #team #create{font-size:1.14em}
+}
+@media(max-height:715px) and (orientation:landscape){
+ #club{bottom:max(12px,env(safe-area-inset-bottom));font-size:clamp(12px,2.55vh,16px)}
+ #club button{padding:.6em .8em .68em}
+ #home{top:calc(50% - 24px);transform:translate(-50%,-50%);gap:min(1.8vh,10px)}
+ #home h1{width:min(80%,37vh)}
+ #badge{display:none}
+ #preview{gap:.33em;font-size:clamp(11.7px,2.35vh,15px);padding:.7em}
+ #preview #choices img{max-width:min(34%,7.1vh)}
+ #preview #choices{margin:.15em 0 .3em}
+ #preview .brief{display:none}
+ #preview #placeName{font-size:1.43em}
+}
+@media(max-height:600px) and (orientation:portrait),(max-height:390px) and (orientation:landscape){
+ #preview{font-size:12px;padding:.57em .72em;gap:.28em}
+ #preview .brief,#preview #opponent{display:none}
+ #preview #placeName{font-size:1.31em}
+ #preview .privacy{font-size:.75em}
+ #club{font-size:12px}
+}
+@media(max-height:450px) and (orientation:landscape){
+ #club{bottom:max(9px,env(safe-area-inset-bottom));gap:.36em}
+ #club button{padding:.55em .57em .68em}
+ #home h1{width:min(50%,30vh)}
+ #home{top:calc(50% - 21px);gap:1.6vh}
+ #home #address{padding-block:.46em .2em}
+ #home #join{min-height:2em}
+ body[data-state=home] #paceButton span{display:none}
+ #waiting{gap:.39em}
+}
+body[data-state=play].partyRace #scores{font-size:min(2.4vmin,2.75vw,22px);gap:.37em}
+.partyRace .score{min-width:0;padding-right:.61em}
+.partyRace .score small{font-size:.7em;max-width:6.5em;text-overflow:ellipsis;overflow:hidden}
+#scores .score small{max-width:8.5em;text-overflow:ellipsis;overflow:hidden}
+@media(max-width:940px){
+ body[data-state=play].partyRace #scores{font-size:clamp(12px,2.45vw,16px)}
+ body[data-state=play].partyRace #tools{top:calc(var(--safe) + 60px);flex-direction:column-reverse;--round:36px}
+}
+@media(max-width:540px){
+ body[data-state=play].partyRace #scores{font-size:clamp(11px,3.3vw,15px);width:97%;justify-content:center;gap:3px}
+ .partyRace .score{width:19.5%;flex-direction:column;gap:0;align-items:center;text-align:center;padding:.08em .15em .42em;border-width:2px;border-radius:1.5em}
+ .partyRace .score img{width:1.65em;height:1.65em}
+ .partyRace .score>div{max-width:100%}
+ .partyRace .score b{font-size:1em}
+ .partyRace #scores .score small{font-size:.7em;max-width:100%}
+ .partyRace #timer{min-width:3.1em;font-size:1.24em}
+ .partyRace #transfer{top:calc(var(--safe) + 5.15em)}
+ body[data-state=play].partyRace #tools{top:calc(var(--safe) + 76px)}
+}
+
+#sendScore .scoreLabel{justify-content:space-between}
+#suggestName{color:#9df7ff;text-decoration:underline;font-size:.84em}
+#scores[data-total="4"] #p2{order:3}
+#scores[data-total="4"] #p1{order:1}
+#scores[data-total="4"] #timer{order:2}
+#scores[data-total="4"] #p3{order:4}
+#scores[data-total="3"] #p2{order:3}
+@media(max-width:510px) and (orientation:landscape){
+ #club svg{display:none}
+ #club{font-size:11px}
+ #credits{font-size:9px}
+}
+@media(max-height:345px) and (orientation:landscape){
+ #home{top:calc(50% - 25px);gap:6px}
+ #home h1{width:26vh}
+ #home #query{padding-block:.3em}
+ #home #address{padding-block:.32em .12em}
+ #club button{padding-block:.46em .54em}
+}

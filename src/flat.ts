@@ -2,6 +2,8 @@ import type { Point, Town } from '../shared/types'
 import { planting } from './planting'
 import type { Frame } from '../shared/play'
 import type { Kind } from './figures'
+import { defaultLook, seatColors, type Look } from '../shared/look'
+import { runnerImage } from './portrait'
 import { architecture, roofHeight } from './architecture'
 import { drawBonuses } from './bonuses'
 
@@ -577,56 +579,51 @@ function placement(layer: Cache, anchor: Point, scale: number) {
     width: (layer.w + 2 * layer.margin) * k, height: (layer.h + 2 * layer.margin) * k, k }
 }
 
-// Pre-render a smoothstep in metres. For nearby runners, join the two
-// halves on a pixel boundary before rotating the mask. The closest runner
-// determines the fade, even when both openings coincide.
+// A pre-rendered smoothstep in projected metres, matching the WebGL shader.
 function makeMask() {
   const canvas = document.createElement('canvas')
-  canvas.width = 384
-  canvas.height = 192
+  canvas.width = canvas.height = 192
   const brush = canvas.getContext('2d')!
-  brush.setTransform(4, 0, 0, 4, 192, 96)
+  brush.setTransform(4, 0, 0, 4, 96, 96)
   const fade = brush.createRadialGradient(0, 0, 10, 0, 0, 24)
   for (let i = 0; i <= 16; i++) {
     const t = i / 16
     fade.addColorStop(t, 'rgba(0,0,0,' + .78 * (1 - t * t * (3 - 2 * t)) + ')')
   }
   brush.fillStyle = fade
-  let gap = -1
-  return (d: number) => {
-    if (d !== gap) {
-      gap = d
-      brush.clearRect(-48, -24, 96, 48)
-      for (const side of [-1, 1]) {
-        brush.save()
-        brush.scale(side, 1)
-        brush.translate(d, 0)
-        brush.fillRect(-d, -24, d + 24, 48)
-        brush.restore()
-      }
-    }
-    return canvas
-  }
+  brush.fillRect(-24, -24, 48, 48)
+  return canvas
 }
 
 let mask: ReturnType<typeof makeMask> | undefined
-function fadeScenery(ctx: Brush, a: Point, b: Point, scale: number) {
-  const r = 24 * scale, distance = Math.hypot(a.x - b.x, a.y - b.y)
+function fadeScenery(ctx: Brush, points: Point[], scale: number) {
+  const r = 24 * scale
   mask ??= makeMask()
   ctx.save()
   ctx.globalCompositeOperation = 'destination-out'
-  if (distance >= 2 * r) {
-    const circle = mask(0)
-    for (const p of [a, b]) ctx.drawImage(circle, p.x - 2 * r, p.y - r, 4 * r, 2 * r)
-  } else {
-    ctx.translate((a.x + b.x) / 2, (a.y + b.y) / 2)
-    ctx.rotate(Math.atan2(b.y - a.y, b.x - a.x))
-    ctx.drawImage(mask(distance / (2 * scale)), -2 * r, -r, 4 * r, 2 * r)
+  // Only the closest runner affects a pixel. Bisect overlapping openings
+  // before erasing so a crowd never wipes out the scenery completely.
+  for (const [i, p] of points.entries()) {
+    if (points.some((q, j) => j < i && p.x === q.x && p.y === q.y)) continue
+    ctx.save()
+    ctx.translate(p.x, p.y)
+    for (const q of points) {
+      const dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy)
+      if (!d || d >= r * 2) continue
+      const a = Math.atan2(dy, dx)
+      ctx.rotate(a)
+      ctx.beginPath()
+      ctx.rect(-r, -r, r + d / 2, 2 * r)
+      ctx.clip()
+      ctx.rotate(-a)
+    }
+    ctx.drawImage(mask, -r, -r, 2 * r, 2 * r)
+    ctx.restore()
   }
   ctx.restore()
 }
 
-function landscape(ctx: Brush, town: Town, frame: Frame | undefined, project: Project, scale: number) {
+function landscape(ctx: Brush, town: Town, frame: Frame | undefined, project: Project, scale: number, actorZoom: number) {
   const ratio = ctx.getTransform().a || 1
   const w = ctx.canvas.width / ratio, h = ctx.canvas.height / ratio
   const anchor = project(zero)
@@ -691,12 +688,12 @@ function landscape(ctx: Brush, town: Town, frame: Frame | undefined, project: Pr
   const { x, y, width, height } = rect
   ctx.drawImage(layer.canvas, x, y, width, height)
   if (frame && layer.floor) {
-    fadeScenery(ctx, project(frame.players[0]), project(frame.players[1]), scale)
+    fadeScenery(ctx, frame.players.map(p => project(p)), scale)
     // Work from the camera towards the ground. Opaque walls hide street
     // actors, while arches, lattice gaps and player windows let them show.
     ctx.globalCompositeOperation = 'destination-over'
     drawBonuses(ctx, frame, project, scale)
-    drawActors(ctx, frame, project, scale, false)
+    drawActors(ctx, frame, project, scale * actorZoom, false)
     ctx.drawImage(layer.floor, x, y, width, height)
   }
 }
@@ -714,27 +711,29 @@ function icon(ctx: Brush, kind: Kind, x: number, y: number, size: number) {
 }
 
 /** Isometric street view for devices without WebGL. */
-export function drawFlat(ctx: Brush, town: Town, frame: Frame | undefined, project: Project, scale: number, hideCrown = false): void {
+export function drawFlat(ctx: Brush, town: Town, frame: Frame | undefined, project: Project, scale: number,
+  hideCrown = false, looks?: Look[], actorZoom = 1): void {
   ctx.save()
-  landscape(ctx, town, frame, project, scale)
+  landscape(ctx, town, frame, project, scale, actorZoom)
   ctx.restore()
   if (!frame) return
-  drawActors(ctx, frame, project, scale, true)
+  drawActors(ctx, frame, project, scale * actorZoom, true, looks)
   if (!hideCrown) {
     ctx.save()
-    const at = project(frame.crown, frame.holder >= 0 ? 13 : 3)
-    icon(ctx, 'crown', at.x, at.y, Math.max(19, scale * 6.6))
+    const carried = frame.holder >= 0
+    const at = project(frame.crown, (carried ? 15.6 : 5.2) * actorZoom)
+    icon(ctx, 'crown', at.x, at.y, Math.max(19, scale * actorZoom * (carried ? 6.7 : 8.8)))
     ctx.restore()
   }
 }
 
-function drawActors(ctx: Brush, frame: Frame, project: Project, scale: number, player: boolean): void {
+function drawActors(ctx: Brush, frame: Frame, project: Project, scale: number, player: boolean, looks?: Look[]): void {
   ctx.save()
-  const actors = (player ? frame.players : frame.pieces).filter(actor => !actor.hidden)
-    .map(actor => ({ actor, ...project(actor) }))
-  if (!player) actors.sort((a, b) => b.y - a.y)
-  const size = player ? Math.max(24, scale * 10) : Math.max(18, scale * 7)
-  for (const {actor, x, y} of actors) {
+  const actors = (player ? frame.players : frame.pieces).map((actor, seat) => ({ actor, seat, ...project(actor) }))
+    .filter(({actor}) => !actor.hidden)
+  actors.sort((a, b) => player ? a.y - b.y : b.y - a.y)
+  const size = player ? Math.max(32, scale * 12) : Math.max(18, scale * 7)
+  for (const {actor, seat, x, y} of actors) {
     if (player) {
       oval(ctx, '#5b345366', x, y, size * .35, size * .14)
       ctx.lineWidth = Math.max(2, size * .064)
@@ -749,7 +748,7 @@ function drawActors(ctx: Brush, frame: Frame, project: Project, scale: number, p
         ctx.stroke()
         ctx.restore()
       }
-      ctx.strokeStyle = safe ? '#ffe530' : actor.kind === 'curl' ? '#f42c63' : '#00cadb'
+      ctx.strokeStyle = safe ? '#ffe530' : seatColors[seat]
       ctx.stroke()
     }
     const frozen = frame.freeze > 0 && (actor.kind === 'candy' || actor.kind === 'choco')
@@ -758,7 +757,8 @@ function drawActors(ctx: Brush, frame: Frame, project: Project, scale: number, p
     ctx.translate(x, y - size * (player ? .359 : .41) - bob)
     const ahead = project({ x: actor.x + Math.sin(actor.facing), y: actor.y + Math.cos(actor.facing) })
     if (ahead.x < x) ctx.scale(-1, 1)
-    icon(ctx, actor.kind, 0, 0, size)
+    if (player) ctx.drawImage(runnerImage(looks?.[seat] ?? defaultLook(seat)), -size / 2, -size / 2, size, size)
+    else icon(ctx, actor.kind, 0, 0, size)
     ctx.restore()
     if (!player) oval(ctx, '#5b345366', x, y, size * .35, size * .14)
   }

@@ -3,16 +3,16 @@ import { makeTownView, updateOcclusion } from './town'
 import { Motion } from './motion'
 import { drawPower,Impacts } from './effects'
 import { Pulls,updateBonuses } from './bonuses'
-import { makeFigure,type Kind } from './figures'
+import { makeFigure,disposeAvatar,type Kind } from './figures'
 import { drawFlat } from './flat'
 import { position } from '../shared/mercator'
 import { Atlas } from './atlas'
 import { Roads,distance } from '../shared/roads'
 import { ANGLE,TILT,toScreen,fromScreen,names,type Frame,type Seat,type Piece,type Notice } from '../shared/play'
 import type { Town,Point } from '../shared/types'
+import { defaultLook,cleanLook,seatColors as colours,type Look } from '../shared/look'
 
-const ice='#00e7eb', pink='#ff407c', gold='#ffe530', edge='#2b194a'
-const colours=[pink,ice]
+const gold='#ffe530', edge='#2b194a'
 const angles=[Math.sin(ANGLE),Math.cos(ANGLE)]
 const tau=2*Math.PI
 const ease=(ms:number,delay:number)=>1-Math.exp(-ms/delay)
@@ -26,9 +26,23 @@ function circle(x:number,y:number,r:number,fill:string,outline?:string,weight=2)
   ctx.beginPath();ctx.arc(x,y,r,0,tau);ctx.fillStyle=fill;ctx.fill()
   if(outline){ctx.lineWidth=weight;ctx.strokeStyle=outline;ctx.stroke()}
 }
-function label(x:number,y:number,text:string,size:number,ink:string,bg:string){
+function label(x:number,y:number,text:string,size:number,ink:string,bg:string,used:{x:number;y:number;r:number}[]){
   ctx.font=size+'px "Lilita One", sans-serif';ctx.textAlign='center';ctx.textBaseline='middle'
+  if(ctx.measureText(text).width>size*7){
+    const chars=Array.from(text)
+    while(chars.length>2&&ctx.measureText(chars.join('')+'…').width>size*7)chars.pop()
+    text=chars.join('')+'…'
+  }
   const width=ctx.measureText(text).width+size*1.2,h=1.55*size
+  const r=width/2
+  if(x<0||y<0||x>innerWidth||y>innerHeight+h)return
+  x=Math.max(r+3,Math.min(innerWidth-r-3,x))
+  // Keep the local tag legible when several runners meet at a junction.
+  for(let tries=0;used.some(p=>Math.abs(x-p.x)<r+p.r+3&&Math.abs(y-p.y)<h+3);tries++){
+    if(tries>=2)return
+    y-=h+4
+  }
+  used.push({x,y,r})
   ctx.fillStyle=bg;ctx.strokeStyle=edge;ctx.lineWidth=2
   ctx.beginPath();ctx.roundRect(x-width/2,y-h/2,width,h,h/2);ctx.fill();ctx.stroke()
   ctx.fillStyle=ink;ctx.fillText(text,x,y+1)
@@ -55,6 +69,8 @@ export class View{
   private motion=new Motion()
   private impacts=new Impacts()
   private units:Token[]=[]
+  private looks=names.map((_,i)=>defaultLook(i))
+  private rival=-1
   private tokens:T.Group=new T.Group()
   private preview=true
   private dirty=true
@@ -141,26 +157,60 @@ export class View{
     this.zoom=z
   }
   crownJump(to:number,time:number){this.motion.jump(to,time)}
+  setLooks(looks:(Look|null)[]){
+    for(let i=0;i<names.length;i++){
+      const next=cleanLook(looks[i])??defaultLook(i)
+      const before=this.looks[i]
+      this.looks[i]=next
+      const obj=this.units[i]
+      if(!obj?.ring||JSON.stringify(before)===JSON.stringify(next))continue
+      const fig=makeFigure(i%2?'bob':'curl',next)
+      fig.group.position.copy(obj.group.position)
+      fig.group.rotation.copy(obj.group.rotation)
+      fig.group.scale.copy(obj.group.scale)
+      fig.group.visible=obj.group.visible
+      this.tokens.remove(obj.group)
+      disposeAvatar(obj.group)
+      this.tokens.add(fig.group)
+      Object.assign(obj,fig)
+    }
+    this.dirty=true
+  }
+  private clearUnits(){
+    for(const obj of this.units){
+      obj.group.removeFromParent()
+      if(obj.ring)disposeAvatar(obj.group)
+      for(const disk of [obj.shadow,obj.ring,obj.outline]){
+        if(!disk)continue
+        disk.removeFromParent()
+        disk.geometry.dispose()
+        if(disk.material instanceof T.Material)disk.material.dispose()
+      }
+    }
+    this.units=[]
+  }
   start(frame:Frame,seat:Seat){
     this.motion=new Motion()
     this.impacts=new Impacts()
     this.pulls=new Pulls()
     this.exploring=false
-    this.preview=false;this.dirty=true;this.seat=seat
+    this.preview=false;this.dirty=true;this.seat=seat;this.rival=-1
     this.route=[];this.destination=undefined;this.particles=[];this.touched=false;this.pointer={x:0,y:0}
     const focus=frame.players[seat];this.target={x:focus.x*.67+frame.crown.x*.33,y:focus.y*.67+frame.crown.y*.33}
     this.streetActors.visible=this.tokens.visible=true
     if(!this.renderer)return
     const list=[...frame.players,...frame.pieces,{...frame.crown,kind:'crown'}]
+    const count=frame.players.length
+    if(this.units.length!==list.length||list.some((p,i)=>this.units[i]?.group.name!==p.kind))this.clearUnits()
     for(const [i,p] of list.entries()){
       if(!this.units[i]){
-        const fig=makeFigure(p.kind as Kind)
-        const shadow=disk(i<2?4.6:3.15,0x612528,.24)
-        const ring=i<2?disk(5.6,0xffffff,.98,4.35):undefined
+        const fig=makeFigure(p.kind as Kind,i<count?this.looks[i]:undefined)
+        const shadow=disk(i<count?4.6:3.15,0x612528,.24)
+        const ring=i<count?disk(5.6,0xffffff,.98,4.35):undefined
         // Street actors and their shadows share the town's depth buffer.
-        const layer=i<2||p.kind==='crown'?this.tokens:this.streetActors
+        const layer=i<count||p.kind==='crown'?this.tokens:this.streetActors
         layer.add(fig.group,shadow)
-        const outline=i<2?disk(5.94,0x4a2147,.97,4.01):undefined
+        const outline=i<count?disk(5.94,0x4a2147,.97,4.01):undefined
         if(ring&&outline){
           this.tokens.add(outline,ring)
           ring.renderOrder=1
@@ -236,7 +286,8 @@ export class View{
     if(!mini){q.x+=this.target.x;q.y+=this.target.y}
     // Players often aim for the crown or the rival's head, above the road.
     if(!mini){
-      const hits=[frame.crown,frame.players[1-this.seat],...frame.pieces.slice(4).filter(f=>!f.hidden)]
+      const hits=[frame.crown,...frame.players.filter((_,i)=>i!==this.seat),
+        ...frame.pieces.filter(f=>!f.hidden&&f.kind!=='choco'&&f.kind!=='candy')]
       const close=hits.find(h=>distance({x,y},this.screen(h,5))<Math.max(18,this.scale*5))
       const bonus=(frame.bonuses??[]).find(b=>{
         if(b.hidden)return false
@@ -272,16 +323,19 @@ export class View{
     const dx=p.x-a.x,dz=p.y-a.y,running=Math.hypot(dx,dz)>.12
     const mix=distance(p,a)>20?1:ease(ms,46)
     a.x+=dx*mix;a.y+=dz*mix
-    // A little leap on a successful tag keeps the two runners visible.
+    // A little leap on a successful tag keeps the runners visible.
     const hop=i===f.holder&&f.grace>1.95?Math.sin((2.7-f.grace)*Math.PI/.75)*4:0
     g.set(a.x,.45+hop,a.y)
     group.visible=obj.shadow.visible=!p.hidden
+    if(obj.ring)obj.ring.visible=!p.hidden
+    if(obj.outline)obj.outline.visible=false
     if(p.hidden)return
-    const stunned=i<2&&f.players[i].stun>0
+    const player=i<f.players.length,sweet=p.kind==='candy'||p.kind==='choco'
+    const stunned=player&&f.players[i].stun>0
     const desired=running?p.facing:group.rotation.y
     group.rotation.y+=Math.atan2(Math.sin(desired-group.rotation.y),Math.cos(desired-group.rotation.y))*ease(ms,84)
     group.rotation.z=stunned?.24*Math.sin(time*21):0
-    group.scale.setScalar((i<2?5.8:(i<6?7:5.9))*this.actorScale())
+    group.scale.setScalar((player?5.8:(sweet?7:5.9))*this.actorScale())
     obj.shadow.position.set(g.x,.36,g.z)
     if(obj.ring&&obj.outline){
       const ring=obj.ring as T.Mesh<T.BufferGeometry,T.MeshBasicMaterial>
@@ -301,7 +355,7 @@ export class View{
         outline.geometry.setDrawRange(0,ring.geometry.drawRange.count)
       }
     }
-    if(i<2||i>=6||!f.freeze)obj.animate(time+i*1.92,running&&!stunned)
+    if(!sweet||!f.freeze)obj.animate(time+i*1.92,running&&!stunned)
   }
   private actorScale(){return Math.max(1,Math.min(1.49,5.4/this.scale))}
   private minimap(f:Frame){
@@ -324,10 +378,10 @@ export class View{
       ctx.fillStyle=b.kind==='freeze'?'#63bbff':'#fa57ff';ctx.strokeStyle='white';ctx.lineWidth=1
       ctx.fillRect(-2.65,-2.65,5.3,5.3);ctx.strokeRect(-2.65,-2.65,5.3,5.3);ctx.restore()
     }
-    for(const p of f.pieces.slice(0,4))if(!p.hidden){
+    for(const p of f.pieces)if(!p.hidden&&(p.kind==='choco'||p.kind==='candy')){
       const m=local(p);circle(m.x,m.y,2.4,f.freeze>0?'#b6faff':'#ff722e',edge,1)
     }
-    for(const [i,p] of f.players.entries()){
+    for(const [i,p] of [...f.players.entries()].sort(([a],[b])=>Number(a===this.seat)-Number(b===this.seat))){
       const m=local(p)
       circle(m.x,m.y,i===this.seat?5.3:4.3,colours[i],i===this.seat?'white':edge,1.8)
     }
@@ -358,24 +412,39 @@ export class View{
       ctx.beginPath();ctx.moveTo(10,0);ctx.lineTo(-6,-8);ctx.lineTo(-3,0);ctx.lineTo(-6,8);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore()
     }
   }
+  private follow(f:Frame){
+    if(f.holder!==this.seat)return f.crown
+    // Track the nearest threat while carrying the crown. Retain the same
+    // rival on close calls so the camera never flicks between chasers.
+    const local=f.players[this.seat]
+    let best=this.rival>=0&&f.players[this.rival]?distance(local,f.players[this.rival])*.81:Infinity
+    for(const [i,p] of f.players.entries()){
+      if(i===this.seat)continue
+      const d=distance(local,p)
+      if(d<best){this.rival=i;best=d}
+    }
+    return f.players[this.rival]??f.crown
+  }
   private heads(f:Frame,t:number){
-    for(const [i,g] of f.players.entries()){
+    const used:{x:number;y:number;r:number}[]=[]
+    const priority=(i:number)=>i===this.seat?0:i===f.holder?1:2
+    for(const [i,g] of [...f.players.entries()].sort(([a],[b])=>priority(a)-priority(b))){
+      if(g.hidden)continue
       const h=(f.holder===i?20:14)*this.actorScale()+(f.holder===i&&f.grace>1.95?4:0)
       const at=this.renderer?this.units[i].at:g
       const a=this.screen(at,h)
-      const size=this.scale*(this.renderer?this.actorScale():1)
+      const size=this.scale*this.actorScale()
       let top=a.y-9+Math.sin(t*3)*1.5
       if(g.shield>0||g.immune>0||g.burst>0){
-        const centre=this.screen(at,this.renderer?5.7*this.actorScale():5)
+        const centre=this.screen(at,5.7*this.actorScale())
         const rim=drawPower(ctx,centre,Math.max(21,7.25*size),g,f.time)
         top=Math.min(top,rim-12)
       }
-      const txt=g.stun>0?'Ouch!':g.burst>0?'Smash!':g.magnet>0?'Magnet':g.boost>0?'Speed '+Math.ceil(g.boost)+'s':i===this.seat?'YOU':names[i]
-      if(i===this.seat||distance(...f.players)>15)
-        label(a.x,top,txt,Math.min(16,Math.max(12,this.scale*2.2)),i===1?edge:'white',i===1?ice:'#d9155d')
+      const txt=g.stun>0?'Ouch!':g.burst>0?'Smash!':g.magnet>0?'Magnet':g.boost>0?'Speed '+Math.ceil(g.boost)+'s':i===this.seat?'YOU':this.looks[i].name||names[i]
+      label(a.x,top,txt,Math.min(16,Math.max(12,this.scale*2.2)),edge,colours[i],used)
     }
     const other=f.holder===this.seat
-    const goal=other?f.players[1-this.seat]:f.crown
+    const goal=other?f.players[this.rival]??f.crown:f.crown
     const q=this.screen(goal,5)
     const x=q.x-this.cx,y=q.y-this.cy
     const k=Math.max(Math.abs(x)/(this.w*.46-18),Math.abs(y)/(this.h*.38-24))
@@ -394,9 +463,9 @@ export class View{
       }
       ctx.save();ctx.translate(tx,ty);ctx.rotate(Math.atan2(y,x))
       ctx.beginPath();ctx.moveTo(25,0);ctx.lineTo(11,-10);ctx.lineTo(11,10);ctx.closePath();ctx.lineWidth=3;ctx.strokeStyle=edge
-      ctx.fillStyle=other?colours[1-this.seat]:gold;ctx.fill();ctx.stroke();ctx.restore()
+      ctx.fillStyle=other?colours[this.rival]:gold;ctx.fill();ctx.stroke();ctx.restore()
       circle(tx,ty,16,edge,'white')
-      if(other)circle(tx,ty,9,colours[1-this.seat])
+      if(other)circle(tx,ty,9,colours[this.rival])
       else if(img.naturalWidth)ctx.drawImage(img,tx-13,ty-13,26,26)
     }
   }
@@ -409,7 +478,7 @@ export class View{
       const g=f.players[this.seat],k=ease(ms,110)
       // Leave space between the runners for reading the next turn. Limit
       // the lead so the local player always has room to reverse direction.
-      const focus=f.holder<0?f.crown:f.players[1-this.seat]
+      const focus=this.follow(f)
       const dx=focus.x-g.x,dy=focus.y-g.y
       const v=toScreen(dx,dy)
       // Pull back gently during a long chase without changing orientation.
@@ -441,13 +510,13 @@ export class View{
       if(this.model)updateOcclusion(this.model,this.preview||!f?[]:f.players,this.scale)
       this.renderer.render(this.scene,cam)
       if(!this.preview){
-        // Only the two runners and crown stay legible through a building.
+        // Only the runners and crown stay legible through a building.
         this.renderer.autoClear=false
         this.renderer.clearDepth()
         this.renderer.render(this.cast,cam)
         this.renderer.autoClear=true
       }
-    }else drawFlat(ctx,this.town,this.preview?undefined:f,this.screen,this.scale,flight)
+    }else drawFlat(ctx,this.town,this.preview?undefined:f,this.screen,this.scale,flight,this.looks,this.actorScale())
     if(this.preview){
       this.atlas!.annotate(ctx,this.screen,this.scale,this.cx*2,this.cy*2,this.exploring?'model':'preview',[],
         this.editingPin?{x:this.cx,y:this.cy}:undefined)

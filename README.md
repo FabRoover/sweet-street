@@ -2,7 +2,7 @@
 
 [**Play Sweet Street**](https://fabroover.github.io/sweet-street/)
 
-A crown chase through real neighbourhoods for one or two players. Choose a public landmark, postcode, address or coordinates, or try the built-in Covent Garden map. Preview the streets and pick Clara or Eloise.
+A crown chase through real neighbourhoods for one to four players. Choose a public landmark, postcode, address or coordinates, or try the built-in Covent Garden map. Preview the streets and pick Clara or Eloise.
 
 **Drop a pin** opens the world map with no address lookup. Tap a region, pinch or use **Zoom here** to get closer, then tap or slide a street under the pin and choose **Play here**. You can also start from a city shortcut. If there are too few roads, move the pin and try again. The picker uses [Leaflet](https://leafletjs.com/) with [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) tiles. Your browser requests the areas you view. Only the selected point goes to the game server when you confirm it.
 
@@ -18,32 +18,50 @@ The server samples [open satellite, aerial and elevation data](public/imagery.ht
 
 ## Play solo
 
-Tap **Play solo** and the computer takes the other runner. It chases the crown, dodges sweets, grabs snacks and dashes using the same rules as you. You can steer during the countdown to get a head start. Pause with the pause button or Escape. Choose **Change runner** to use the same map with a different girl. **Race again** starts a fresh round with your current runner.
+Tap **Play solo** and the computer takes the other runner. It chases the crown, dodges sweets, grabs snacks and dashes using the same rules as you. You can steer during the countdown to get a head start. Pause with the pause button or Escape. Choose **Change runner** to use the same map with a different runner. **Race again** starts a fresh round with your current runner.
 
 Solo races run entirely in the browser once the map is ready. Covent Garden is included with the game. Custom maps and multiplayer use the free server, which can take a minute to wake up.
 
-## Play with a friend online
+## Play with friends online
 
-The first player chooses a map and taps **Invite a friend**. Share the link privately, or have the other player open the game and tap **Join with a code**. Both players press **I’m ready**. The room has two seats and no public listing. Anyone who has the code can take the second seat while it's open. Your friend sees the map and the centre marker, so choose a public place you are happy to share.
+Choose **2 players**, **3 players** or **4 players** on the map preview, including yourself. Tap **Invite a friend** or **Invite friends**. Share the same invitation link, QR code or six-character code privately with everyone. Each guest uses a separate device and can tap **Join with a code**. Anyone with the code can take an open seat. Everyone sees the map and its exact centre. When all seats are filled and everyone has pressed **I’m ready**, the countdown begins. Play again when everyone accepts the rematch.
 
-GitHub Pages serves the browser game. A separate Render Free web service in Frankfurt runs the map lookup and the shared match simulation. No sign-in, trial, payment, permanent database or AI service is required. If the free allowance runs out, online play can be suspended. Use the local setup below to play on one network.
+Clara and Eloise are joined by Pip the cat and Sunny the fox. Use **Change my runner** before marking yourself ready. Where the street layout allows, starting positions are equally far from the crown. Narrow networks can use staggered starts with random assignment.
+
+## Make a runner
+
+Use **AI creator** at home or on a map. Describe your character, then ask for edits such as “keep the eyes, make the hoodie green and add headphones”. Use **Style** for individual parts and colours. Undo and redo let you compare changes. **Save** keeps a copy on this device. **Saved** reopens or deletes a copy. **Use runner** selects it for racing.
+
+A small on-device text classifier learns from examples for 26 styles. It combines a suggested style with the specific features and colours in the prompt. It works best in English and fits designs to eight cartoon character types and the available model parts. Design text stays in the browser. Other players receive the chosen visual settings and see the seat name.
+
+## Save a map
+
+Choose **Save map** on a preview. **My maps** lists snapshots in this browser, including the precise centre. You can play, rename, favourite and delete them. A loaded snapshot supports solo races without rebuilding the map. To invite friends, the server checks the saved copy and shares the course. Clearing browser storage removes saved maps and runners.
+
+## Scores and music
+
+After a race enter a short nickname or select **Suggest**. Choose **Post score** to share it publicly. Skipping this step keeps the score off the board. The leaderboard shows the top 25 runs by hundredths of a second in each category, with equal times sharing a rank. Scores use game time at any speed. For a solo submission, the server checks your moves against the same map, simulation and computer runner. Multiplayer scores come from the shared simulation. Supabase stores the name, time, category, submission date and an opaque run ID. No map coordinates, room codes, prompts or contact details are needed in the ranking database.
+
+**Crown Hop** is an original instrumental race loop created with Sound. **Game speed** also has a **Race music** switch. Turning it off leaves sound effects on. The speaker button mutes both.
+
+GitHub Pages serves the browser game. A separate Render Free web service in Frankfurt runs map lookup, multiplayer and score verification. The online leaderboard uses a separate free Supabase project. No player sign-in is required. Free services can sleep or become unavailable if their allowance runs out.
 
 ## Play on this PC
 
-Open **Play Sweet Street.cmd** in the Windows game folder. Keep the PC awake. Choose **Play solo** or use two browsers on the same home network to play together. In two-player games, a disconnected player has 18 seconds to reconnect automatically. Refreshing or leaving ends the session. Both players can request a rematch.
+Open **Play Sweet Street.cmd** in the Windows game folder. Keep the PC awake. Choose **Play solo** or use up to four browsers on the same home network to play together. In multiplayer, a disconnected player has 18 seconds to reconnect automatically. Refreshing or leaving ends the session. Everyone can request a rematch. The standalone PC server has its own leaderboard for connected devices. It resets when the server exits.
 
 ## How to race
 
-Select **Game speed** on the home screen or use the speedometer when choosing your runner. The slider goes from 0.5× to 1.5×. You can also adjust it while paused in solo. Your device remembers your choice. In multiplayer the host chooses before sending an invitation. Both players see the speed in the lobby and use it for the whole match and any rematch. The three-second countdown stays the same. The race clock, movement and bonuses speed up or slow down together. At 0.5× a two-minute race takes four real minutes. At 1.5× it takes one minute and twenty seconds.
+Select **Game speed** on the home screen or use the speedometer when choosing your runner. The slider goes from 0.5× to 1.5×. You can also adjust it while paused in solo. Your device remembers your choice. In multiplayer the host chooses before sending an invitation. All players see the speed in the lobby and use it for the whole match and any rematch. The three-second countdown stays the same. The race clock, movement and bonuses speed up or slow down together. At 0.5× a two-minute race takes four real minutes. At 1.5× it takes one minute and twenty seconds.
 
 * Wear the crown for the most time in two minutes. Tag the wearer once her gold ring fades to steal it. Run over a dropped crown to pick it up.
-* The crown jumps to the other girl after 30 seconds of possession. A drop pauses the countdown. Taking it from the other runner resets it. Watch the bar under the match timer for the next recipient and a five-second warning.
+* The crown jumps to the next runner after 30 seconds of possession. A drop pauses the countdown. Taking it from the other runner resets it. Watch the bar under the match timer for the next recipient and a five-second warning.
 * Tap a road or the mini-map to run to that spot. Change direction with a swipe, the arrow keys or WASD. You choose where to go even when the crown moves.
 * Chocolates follow you and wrapped sweets try to cut you off. An unprotected hit stuns you and knocks the crown loose.
 * Keep steering and tap **Dash** on the right or press Space just before contact. For 1.5 seconds you smash through sweets at 2.25 times your usual speed. Each sweet you hit disappears for four seconds. You keep your shield and any crown you are wearing, but the other runner can still tag you if you have no protection.
 * Dash is ready five seconds after you start it. A press in the last fifth of a second before the start, recharge or recovery from a stun queues one sprint.
 * Fruit speeds you up for four seconds. Each carrot or broccoli gives a fresh eight-second shield. The thin blue ring drains and turns orange in its final two seconds. A shield absorbs one sweet or one tag and then disappears. When it blocks a tag you keep the crown, with a two-second gold ring to get away. A shield cannot stop the scheduled crown jump.
-* Run over the snowflake marked **Freeze**. All sweets freeze for five seconds, so both runners can pass safely or smash them with Dash.
+* Run over the snowflake marked **Freeze**. All sweets freeze for five seconds, so all runners can pass safely or smash them with Dash.
 * Run over the pink **Magnet**. For eight seconds it collects fruit and vegetables up to 32 metres away along connected streets. Collected bonuses reappear after 12 seconds wherever there is room on the roads.
 * Open **How to play** before the race or during a solo pause to practise Dash. The practice run does not affect your score.
 
@@ -57,6 +75,8 @@ In local mode the client and server share a single origin. The packaged build us
 
 Use the Node 22 runtime and a single Render Free instance with `HOST=0.0.0.0`, `ALLOWED_ORIGIN=https://fabroover.github.io`, health path `/health`, build command `npm ci --include=dev && npm run build`, and start command `node build/server/main.js`. Keep automatic deploys off and leave the workspace without a payment method. To publish the separate client, set `VITE_RACE_URL` to the HTTPS origin of the game server when building and publish `dist/` with an empty `.nojekyll` file to the root of the `gh-pages` branch. Never put credentials in the client or build settings prefixed with VITE_.
 
+For durable online scores, provision a dedicated Supabase database with [the leaderboard schema](server/leaderboard.sql). Set a long random `STREET_KEY` once as a server-only environment variable. Put its SHA-256 digest in the private settings table as a bytea value. Keep this key stable to let the server recognise saved maps. Set server-only `STREET_DB` to the project URL and `STREET_PUBLISHABLE` to its publishable key. Only the game server should submit verified results. The private score and key tables deny direct access. Offline LAN rooms use a session leaderboard instead.
+
 ## Design and tests
 
 The project adapts Star Scoop’s TypeScript, Vite, Phaser 4 loop and audio, Three.js renderer, Colyseus networking, fonts, title generator and sound assets. Both modes run the same street simulation at 40 steps per second. Solo runs it in the browser with a computer opponent that sends movement and dash inputs. Multiplayer runs it on a dedicated room server that sends shared positions, scores and events at 20 updates per second. It keeps room state in memory. There is no persistent leaderboard. No data goes to the Star Scoop service.
@@ -65,7 +85,7 @@ Three.js uses WebGL 2. The Canvas fallback uses sprite renders of the same model
 
 With Chrome and the server running, `node pace-playtest.mjs` checks the speed slider, pause menu and a two-device lobby with different local speed preferences. The script `node touch-playtest.mjs` checks both orders of simultaneous steering and Dash in solo and multiplayer.
 
-After building, `npm test` checks map generation, the computer opponent, crown timing, food effects, enemy behaviour, connectivity and actual two-client matches including reconnection. With the server running, `node solo-playtest.mjs` exercises both runner choices, pause, scoring and controls. Set `INVITE=1` to switch to multiplayer afterwards. Run `node playtest.mjs` to check a two-player game, optionally setting `LINK=1` to join via an invitation link. Both scripts support `GAME_URL` and `FULL=1` for a complete match and rematch. They use installed Chromium or Chrome.
+After building, `npm test` checks map generation, the computer opponent, crown timing, food effects, enemy behaviour, connectivity and actual two-, three- and four-client matches including reconnection. With the server running, `node solo-playtest.mjs` exercises both runner choices, pause, scoring and controls. Set `INVITE=1` to switch to multiplayer afterwards. Run `node playtest.mjs` to check a two-player game, optionally setting `LINK=1` to join via an invitation link. Both scripts support `GAME_URL` and `FULL=1` for a complete match and rematch. They use installed Chromium or Chrome.
 
 ## Map privacy
 

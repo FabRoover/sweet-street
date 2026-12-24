@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { defaultLook, type Look } from '../shared/look'
 
 export type Kind = 'curl' | 'bob' | 'candy' | 'choco' | 'carrot' | 'apple' | 'broccoli' | 'berry' | 'crown'
 type XYZ = [number, number, number]
@@ -16,6 +17,8 @@ class Sculpt {
   private norm: number[] = []
   private colors: number[] = []
   private indices: number[] = []
+  // Tuck the upper locks under a cap, leaving the sides framing the face.
+  hairUnderHat = false
 
   add(g: T.BufferGeometry, color: number, x = 0, y = 0, z = 0, rz = 0, rx = 0, ry = 0) {
     if (rz) g.rotateZ(rz)
@@ -25,7 +28,8 @@ class Sculpt {
     const p = g.getAttribute('position'), n = g.getAttribute('normal')
     const c = new T.Color(color)
     for (let i = 0; i < p.count; i++) {
-      this.pos.push(x + p.getX(i), y + p.getY(i), z + p.getZ(i))
+      const h=y+p.getY(i)
+      this.pos.push(x + p.getX(i), this.hairUnderHat&&h>.359?.359+(h-.359)*.093:h, z + p.getZ(i))
       this.norm.push(n.getX(i), n.getY(i), n.getZ(i))
       const ao = .94 + .06 * n.getY(i)
       this.colors.push(c.r * ao, c.g * ao, c.b * ao)
@@ -66,12 +70,14 @@ class Sculpt {
 }
 
 function part(parent: T.Object3D, key: string, pos: XYZ, draw: (s: Sculpt) => void) {
+  // Never accumulate user-selected colour combinations in the global cache.
+  const custom = key.startsWith('runner:')
   let geometry = modelParts.get(key)
   if (!geometry) {
     const sculpt = new Sculpt()
     draw(sculpt)
     geometry = sculpt.build()
-    modelParts.set(key, geometry)
+    if (!custom) modelParts.set(key, geometry)
   }
   const mesh = new T.Mesh(geometry, finish)
   mesh.name = key
@@ -81,31 +87,63 @@ function part(parent: T.Object3D, key: string, pos: XYZ, draw: (s: Sculpt) => vo
   return mesh
 }
 
-const skinTone = { curl: 0xd99565, bob: 0xffcba8 }
+export function disposeAvatar(group:T.Group) {
+  group.traverse(o => { if (o instanceof T.Mesh && o.name.startsWith('runner:')) o.geometry.dispose() })
+}
 
-function face(s: Sculpt, curl: boolean) {
-  const skin = curl ? skinTone.curl : skinTone.bob
-  s.oval(skin, 0, 0, 0, .49, .45, .46, 0, 0, 0, 28)
+const rgb = (colour: string) => parseInt(colour.slice(1), 16)
+const tint = (colour:number,target:number,amount:number) =>
+  new T.Color(colour).lerp(new T.Color(target),amount).getHex()
+
+function face(s: Sculpt, look: Look) {
+  const {species,hair}=look
+  const human=species==='human', robot=species==='robot'
+  const muzzle=!human&&!robot&&species!=='alien'
+  const skin=rgb(look.skin),eyes=rgb(look.eyes),fur=rgb(look.hairColor)
+  if(robot){
+    s.box(skin,0,0,0,1.04,.91,.862,.23)
+    s.box(0x212044,0,-.018,.388,.91,.62,.116,.135)
+    for(const side of signs)s.oval(fur,side*.505,.006,0,.096,.177,.168)
+  }else s.oval(skin, 0, 0, 0, .49, .45, .46, 0, 0, 0, 28)
   for (const side of signs) {
-    if (curl) {
+    if (human && hair!=='bob'&&hair!=='long') {
       s.oval(skin, .47 * side, -.08, 0, .09, .105, .065)
-      s.oval(0xff976f, .484 * side, -.08, .049, .052, .06, .02)
+      s.oval(tint(skin,0xff6565,.25), .484 * side, -.08, .049, .052, .06, .02)
       s.oval(sunshine, .499 * side, -.149, .05, .033)
+    }
+    if(robot){
+      s.oval(white,.188*side,-.01,.45,.086,.103,.019)
+      s.oval(eyes,.188*side,-.01,.462,.061,.086,.019)
+      s.oval(white,.188*side-.023,.029,.482,.022)
+      for(let i=0;i<3;i++)s.oval(pink,side*(.244+i*.034),-.136,.45,.011,.029,.009,-.32)
+      continue
     }
     const x = side * .183
     s.oval(white, x, -.034, .422, .091, .112, .032, 0, 0, side * .36, 16)
-    s.oval(0x351d19, x * .96, -.034, .446, .073, .099, .029, 0, 0, side * .36, 16)
-    s.oval(0x87472c, x * .96, -.092, .464, .042, .023, .009, 0, 0, side * .36)
+    s.oval(eyes, x * .96, -.034, .446, .073, .099, .029, 0, 0, side * .36, 16)
+    s.oval(tint(eyes,ink,.8), x * .96, -.032, .463, .044, .059, .015, 0, 0, side * .36)
+    s.oval(tint(eyes,white,.14), x * .96, -.092, .464, .042, .023, .009, 0, 0, side * .36)
     s.oval(0xffffff, x * .96 - .021, .007, .474 + side * .007, .025)
     s.oval(white, x * .96 + .021, -.065, .472 - side * .006, .011)
     s.oval(ink, side * .253, .023, .392, .051, .018, .019, side * .53, 0, side * .32)
-    s.line(curl ? 0x45241b : 0x64301f, .016, [[side * .111, .122, .435], [x, .149, .409], [side * .249, .132, .383]])
-    s.oval(curl ? 0xf16a56 : 0xff8679, .293 * side, -.15, .334, .078, .044, .018, 0, .33, side * .65)
-    if (!curl) for (let i = 0; i < 3; i++) {
+    s.line(tint(fur,ink,human?.5:.84), .016, [[side * .111, .122, .435], [x, .149, .409], [side * .249, .132, .383]])
+    s.oval(tint(skin,0xff4156,.52), .293 * side, -.15, .334, .078, .044, .018, 0, .33, side * .65)
+    if (human && hair==='bob') for (let i = 0; i < 3; i++) {
       s.oval(0xd96750, (.263 + i * .023) * side, i === 1 ? -.128 : -.145, .377 - i * .016, .01)
     }
+    if(muzzle){
+      s.oval(fur,.064*side,-.197,.4,.13,.108,.075,0,.29,.12*side)
+      if(species==='cat'||species==='fox')for(const k of [-1,1])
+        s.line(ink,.009,[[.323*side,-.168+.023*k,.343],[.417*side,-.17+.043*k,.325],[.517*side,-.16+.063*k,.305]])
+    }
   }
-  s.oval(curl ? 0xc56a46 : 0xf29976, 0, -.106, .451, .035, .024, .022)
+  if(robot||muzzle){
+    if(muzzle)s.oval(species==='bunny'?pink:ink,0,-.138,.479,.061,.04,.036)
+    const z=robot?.454:.479
+    s.line(robot?0x51ffdd:ink,.015,[[-.078,-.203,z],[0,-.241,z+.003],[.078,-.203,z]])
+    return
+  }
+  s.oval(tint(skin,0xa8381d,.53), 0, -.106, .451, .035, .024, .022)
   const smile = new T.Shape()
   smile.moveTo(-.104, .049)
   smile.quadraticCurveTo(0, .017, .104, .049)
@@ -126,8 +164,8 @@ function daisy(s: Sculpt, center: XYZ, r: number, petals: number) {
 }
 
 // Clara's curls sweep up into one loose bun with wisps left at her temples.
-function curls(s: Sculpt) {
-  const dark = 0x2e1917, cocoa = 0x47261c, warm = 0x623428
+function curls(s: Sculpt, look: Look) {
+  const cocoa = rgb(look.hairColor), dark = tint(cocoa,0x160e11,.61), warm = tint(cocoa,0xffe2ab,.058)
   s.oval(dark, 0, .085, -.102, .541, .515, .506, 0, 0, 0, 22)
   for (let i = 0; i < 11; i++) {
     const a = (i - 5) * .31
@@ -139,7 +177,7 @@ function curls(s: Sculpt) {
   for (const side of signs) {
     for (let i = 0; i < 3; i++) {
       const a = i * .45
-      s.oval(i % 2 ? cocoa : 0x3b2017, side * .409 * cos(a), .229 + .01 * i, -.126 - .378 * sin(a),
+      s.oval(i % 2 ? cocoa : dark, side * .409 * cos(a), .229 + .01 * i, -.126 - .378 * sin(a),
         .135, .228, .134, .35 * side, .14 + .13 * i, side * a)
     }
     s.line(cocoa, .033, [[side * .4, .212, .24], [side * .44, .114, .234],
@@ -147,7 +185,8 @@ function curls(s: Sculpt) {
     s.oval(cocoa, side * .437, -.089, .171, .033)
     s.oval(warm, side * .421, .246, .211, .033, .078, .029, side * .59)
   }
-  s.oval(0xff4278, -.044, .495, -.162, .329, .125, .326, .12)
+  if(['wizard','cap','beanie'].includes(look.hat))return
+  s.oval(rgb(look.color), -.044, .495, -.162, .329, .125, .326, .12)
   s.oval(cocoa, -.064, .647, -.193, .338, .235, .301, .1, 0, 0, 16)
   for (let i = 0; i < 13; i++) {
     const a = i * 2 * PI / 13
@@ -162,8 +201,6 @@ function curls(s: Sculpt) {
   s.line(warm, .023, [[-.22, .746, .006], [-.32, .826, -.021], [-.24, .914, -.05],
     [-.18, .87, -.068], [-.199, .832, -.069]])
   s.line(cocoa, .021, [[.153, .723, -.159], [.25, .85, -.09], [.306, .8, -.097], [.25, .782, -.129]])
-  daisy(s, [-.289, .52, .213], .135, 0xff477c)
-  daisy(s, [-.133, .562, .241], .071, white)
 }
 
 // Sweep elliptical cross-sections along a lock, tapering towards its tip.
@@ -195,11 +232,13 @@ function lock(s: Sculpt, colour: number, sections: [number, number, number, numb
   s.add(g, colour)
 }
 
-function glasses(s: Sculpt) {
+function glasses(s: Sculpt, kind: Look['glasses']) {
+  if(kind==='none')return
   const navy = 0x122657
   for (const side of signs) {
     // The wrap of each rim follows the cheeks, leaving the eyes unobstructed.
-    const rim = [[.046, .022], [.072, .08], [.199, .092], [.337, .081], [.358, .033],
+    const rim = kind==='round'?Array.from({length:16},(_,i)=>[.194+.148*cos(i*PI/8),-.034+.142*sin(i*PI/8)]):
+      [[.046, .022], [.072, .08], [.199, .092], [.337, .081], [.358, .033],
       [.328, -.115], [.215, -.161], [.1, -.146], [.056, -.083]]
     const shape = new T.CatmullRomCurve3(rim.map(([x, y]) =>
       new T.Vector3(side * x, y, .512 - .793 * x * x)), true)
@@ -207,14 +246,19 @@ function glasses(s: Sculpt) {
     s.line(navy, .028, [[side * .341, .048, .422], [side * .415, .044, .357],
       [side * .492, .025, .284], [side * .56, .013, .205], [side * .537, -.019, .045]])
     s.oval(0x84ceff, side * .354, .058, .442, .015)
+    if(kind==='shades'){
+      s.oval(0x111434,.195*side,-.035,.494,.159,.138,.023,0,0,side*.29)
+      s.line(0x83c4e7,.012,[[.17*side,.045,.53],[.22*side,.006,.518],[.258*side,-.022,.504]])
+    }
     s.line(0x295394, .007, [[side * .131, .107, .518], [side * .221, .107, .493], [side * .301, .098, .463]])
   }
   s.line(navy, .023, [[-.049, .014, .506], [0, .034, .52], [.049, .014, .506]])
 }
 
 // Eloise's side part flows into two smooth locks reaching her shoulders.
-function bob(s: Sculpt) {
-  const hair = 0x573022, chestnut = 0x783e27
+function bob(s: Sculpt, look: Look) {
+  const chestnut = rgb(look.hairColor),hair=tint(chestnut,0x210f16,.53)
+  const gleam=tint(chestnut,0xffbf8a,.15)
   const profile = [[-.57, 0], [-.57, .385], [-.547, .455], [-.47, .521], [-.306, .553],
     [-.044, .55], [.132, .523], [.299, .461], [.428, .373], [.526, .22], [.554, .115], [.56, 0]]
   const cap = new T.LatheGeometry(profile.map(([y, r]) => new T.Vector2(r, y)), 26)
@@ -232,40 +276,203 @@ function bob(s: Sculpt) {
     [.461, .066, .129, .112, .15], [.476, -.213, .106, .105, .155],
     [.43, -.473, .083, .08, .119], [.352, -.548, .065, 0, 0],
   ])
-  lock(s, 0x693622, [
+  lock(s, tint(chestnut,hair,.42), [
     [-.13, .403, .207, 0, 0], [-.26, .369, .208, .133, .169],
     [-.41, .207, .168, .131, .156], [-.473, -.014, .106, .102, .149],
     [-.473, -.301, .097, .1, .153], [-.409, -.51, .066, .072, .109],
     [-.356, -.557, .036, 0, 0],
   ])
-  s.line(0x9d5833, .015, [[-.087, .462, .369], [.045, .452, .411],
+  s.line(gleam, .015, [[-.087, .462, .369], [.045, .452, .411],
     [.222, .387, .395], [.353, .294, .337]])
   for (const side of signs) {
-    s.oval(0x934f30, side * .465, -.221, .243, .018, .129, .014, -side * .121)
-    s.oval(0x693624, side * .386, -.109, -.399, .063, .287, .084, side * .042, .019, -side * .839)
+    s.oval(gleam, side * .465, -.221, .243, .018, .129, .014, -side * .121)
+    s.oval(chestnut, side * .386, -.109, -.399, .063, .287, .084, side * .042, .019, -side * .839)
+    if(look.hair==='long'){
+      s.oval(hair,side*.208,-.45,-.352,.307,.543,.227,-side*.12)
+      s.oval(chestnut,side*.403,-.451,-.098,.123,.421,.188,-side*.087)
+    }
   }
-  daisy(s, [.395, .298, .338], .102, 0x16e4da)
-  glasses(s)
 }
 
-function girl(group: T.Group, kind: 'curl' | 'bob') {
-  const curl = kind === 'curl'
-  const main = curl ? 0xff3164 : 0x00ced0, trim = curl ? 0xb41358 : 0x0072a5
-  const light = curl ? 0xff8c9b : 0x70ffe6, skin = skinTone[kind]
+function humanHair(s:Sculpt,look:Look){
+  if(look.hair==='none')return
+  if(look.hair==='bun')return curls(s,look)
+  if(look.hair==='bob'||look.hair==='long')return bob(s,look)
+  const color=rgb(look.hairColor),dark=tint(color,ink,.52),light=tint(color,white,.095)
+  s.oval(dark,0,.075,-.118,.526,.475,.473,0,0,0,22)
+  const spiky=look.hair==='spikes'&&!s.hairUnderHat
+  for(let i=-3;i<=3;i++){
+    const a=i*.43,x=.407*sin(a),y=.079+.281*cos(a)
+    if(spiky)s.add(new T.ConeGeometry(.176,.528,10),i%2?dark:color,x,y+.135,.035,-a*.83+.17,-.24)
+    s.oval(i%2?color:dark,x,y,.31*cos(a),.124,.162,.138,-a*.7+.43,-.28)
+  }
+  s.oval(color,.07,.396,.245,.257,.124,.153,-.36)
+  s.oval(light,.12,.442,.358,.117,.018,.021,-.31)
+  s.hairUnderHat=false
+  if(look.hair==='puffs')for(const side of signs){
+    s.oval(rgb(look.accent),side*.411,.316,-.121,.156)
+    s.oval(dark,side*.553,.445,-.158,.244)
+    for(let i=0;i<8;i++){
+      const a=i*PI/4
+      s.oval(i%2?color:dark,side*(.563+.167*cos(a)),.46+.166*sin(a),-.087,.131,.138,.154)
+    }
+  }
+}
+
+function creature(s:Sculpt,look: Look){
+  const base=rgb(look.skin),fur=rgb(look.hairColor),accent=rgb(look.accent)
+  for(const side of signs){
+    switch(look.species){
+      case 'bunny':
+        s.oval(base,side*.229,.522,-.066,.153,.407,.125,-side*.29)
+        s.oval(fur,side*.247,.577,.017,.087,.283,.062,-side*.29)
+        break
+      case 'cat':
+      case 'fox': {
+        const fox=look.species==='fox',h=fox?.565:.445
+        const offset=look.hat==='cap'?.092:0
+        s.add(new T.ConeGeometry(.234,h,14).scale(1,1,.71),base,side*(.339+offset*.39),.39+offset,-.013,-side*.376)
+        s.add(new T.ConeGeometry(.142,h*.64,14).scale(1,1,.59),fur,side*(.347+offset*.39),.413+offset,.075,-side*.376)
+        if(fox){
+          s.oval(fur,side*.247,-.181,.203,.213,.115,.131,side*.342)
+          s.oval(fur,side*.396,-.146,.152,.118,.053,.08,side*.478)
+        }else for(let k=0;k<2;k++)s.oval(tint(base,ink,.44),side*(.397+k*.021),-.007+k*.069,.23,.061,.019,.065,side*.23)
+        break
+      }
+      case 'bear':
+        s.oval(base,.387*side,.331,-.037,.202,.201,.123)
+        s.oval(fur,.404*side,.347,.05,.121,.129,.069)
+        break
+      case 'dragon':
+        s.add(new T.ConeGeometry(.121,.416,11),fur,side*.329,.419,-.061,-side*.399,-.48)
+        for(let i=0;i<3;i++)s.oval(i===1?accent:base,side*.448,.18-i*.124,-.102,
+          .213,.082,.107,side*(.81-i*.443))
+        s.oval(fur,side*.284,.184,.289,.055,.045,.033)
+        break
+      case 'alien':
+        s.line(base,.041,[[.27*side,.243,-.089],[.39*side,.44,-.119],[side*.537,.523,-.092]])
+        s.oval(fur,.538*side,.524,-.087,.123)
+        s.oval(white,.538*side-.023,.552,.021,.032)
+        s.oval(fur,.162*side,.256,.32,.049,.068,.048,-side*.43)
+        break
+      case 'robot':
+        s.box(accent,.395*side,.376,.347,.093,.065,.044,.018)
+        break
+    }
+  }
+  if(look.species==='robot'&&!['wizard','cap','beanie'].includes(look.hat)){
+    s.box(rgb(look.hairColor),0,.49,0,.213,.106,.16,.037)
+    s.line(ink,.024,[[0,.503,0],[.025,.601,0],[.073,.69,0]])
+    s.oval(accent,.073,.695,0,.089)
+  }
+}
+
+function headwear(s:Sculpt,look:Look){
+  const main=rgb(look.color),accent=rgb(look.accent),human=look.species==='human'
+  const hair=human&&look.hair!=='none',lift=hair?.081:0
+  const x=human?.369:.326,y=.269+lift
+  const z=hair?.341:look.species==='robot'?.432:.259
+  switch(look.hat){
+    case 'flower':
+      if(hair&&look.hair==='bun'){
+        daisy(s,[-.289,.52,.213],.135,main)
+        daisy(s,[-.133,.562,.241],.071,white)
+      }else daisy(s,[x,y,z],.122,accent)
+      break
+    case 'bow':
+      for(const side of signs){
+        s.oval(accent,x+.107*side,y+.042*side,z,.126,.103,.071,side*.65)
+        s.oval(tint(accent,white,.38),x+.119*side,y+.042*side+.039,z+.053,.061,.021,.024,side*.65)
+      }
+      s.oval(main,x,y,z+.037,.076)
+      break
+    case 'cap':
+      s.oval(accent,0,.328+lift,-.022,.489,.253,.445,0,0,0,22)
+      s.oval(accent,0,.581+lift,-.028,.058,.035,.058)
+      s.oval(tint(accent,ink,.36),-.114,.264+lift,.353,.392,.04,.282,.032,.05,-.24,22)
+      s.oval(white,0,.396+lift,.406,.085,.085,.035)
+      s.oval(main,0,.398+lift,.437,.049,.05,.018)
+      break
+    case 'beanie':
+      s.oval(main,0,.349+lift,-.058,.495,.309,.47,0,0,0,20)
+      s.oval(accent,0,.279+lift,-.009,.534,.106,.479,0,0,0,24)
+      s.oval(accent,.018,.687+lift,-.12,.133)
+      for(let i=-4;i<=4;i++)s.oval(tint(accent,white,.13),.495*sin(i*.275),.282+lift,.457*cos(i*.275),
+        .031,.077,.029,-.06)
+      break
+    case 'wizard':
+      s.oval(main,0,.294+lift,-.034,.583,.071,.552,.067,0,0,24)
+      s.add(new T.ConeGeometry(.355,.678,21),main,.083,.585+lift,-.067,-.245,-.221)
+      s.oval(accent,.029,.402+lift,-.036,.357,.087,.339,.032)
+      s.oval(sunshine,.166,.918+lift,-.134,.071)
+      s.add(new T.OctahedronGeometry(.089),sunshine,.076,.589+lift,.111)
+      break
+    case 'tiara':
+      s.line(sunshine,.032,[[-.324,y-.036,z-.017],[0,y,.448],[.324,y-.036,z-.017]])
+      for(let i=-1;i<=1;i++){
+        const h=i?.129:.192
+        s.add(new T.ConeGeometry(.115,h,9),sunshine,.168*i,y+h*.47,.414-.033*Math.abs(i),-i*.146)
+        s.oval(accent,.18*i,y+h,.415-.03*Math.abs(i),.046)
+      }
+      s.add(new T.OctahedronGeometry(.085),main,0,y+.061,.484)
+      break
+    case 'headphones':
+      s.line(accent,.059,[[-.54,0,.033],[-.498,.352,.022],[0,.51+lift,0],[.498,.352,.022],[.54,0,.033]])
+      for(const side of signs){
+        s.oval(ink,side*.521,-.039,.02,.114,.202,.185)
+        s.oval(accent,side*.59,-.039,.02,.103,.172,.174)
+        s.oval(main,side*.653,-.039,.02,.057,.116,.116)
+      }
+  }
+}
+
+function runner(group: T.Group, look:Look) {
+  const main=rgb(look.color),trim=tint(main,ink,.69),light=rgb(look.accent),skin=rgb(look.skin)
+  const kind='runner:'
   const body = part(group, kind + ' jacket', [0, .73, 0], s => {
     s.oval(trim, 0, -.197, 0, .265, .158, .206)
     s.lathe(main, [[-.232, 0], [-.229, .253], [-.21, .28], [-.164, .279],
       [.114, .217], [.188, .147], [.192, 0]], .83, 16)
     s.lathe(white, [[-.194, .28], [-.164, .284]], .835, 16)
-    s.oval(light, 0, .105, -.125, .295, .14, .157)
-    s.line(light, .021, [[0, -.158, .226], [0, -.02, .205], [0, .106, .179]])
-    s.oval(sunshine, 0, .031, .208, .047)
-    s.oval(white, .136, -.021, .172, .047, .046, .023, 0, 0, .46)
+    if(look.outfit==='hoodie'){
+      s.oval(light, 0, .105, -.125, .295, .14, .157)
+      s.line(light, .021, [[0, -.158, .226], [0, -.02, .205], [0, .106, .179]])
+      s.oval(sunshine, 0, .031, .208, .047)
+      s.oval(white, .136, -.021, .172, .047, .046, .023, 0, 0, .46)
+    }else if(look.outfit==='dress'){
+      s.lathe(main,[[-.292,0],[-.287,.359],[-.256,.363],[-.039,.211]],.87)
+      s.lathe(light,[[-.272,.366],[-.234,.351]],.875)
+      daisy(s,[0,-.031,.218],.079,light)
+    }else if(look.outfit==='overalls'){
+      for(const side of signs){
+        s.box(light,side*.111,.05,.153,.079,.285,.069,.022,-side*.174)
+        s.oval(sunshine,side*.097,-.005,.197,.036)
+      }
+      s.box(light,0,-.099,.222,.201,.122,.038,.015)
+    }else{
+      s.oval(light,0,-.181,-.313,.338,.417,.063,0,.352)
+      s.box(light,0,.107,0,.467,.092,.386,.039)
+      s.add(new T.OctahedronGeometry(.121),sunshine,0,-.026,.203)
+    }
+    if(look.species==='fox'||look.species==='cat'){
+      const fox=look.species==='fox'
+      s.line(skin,fox?.138:.055,[[0,-.169,-.148],[.257,-.212,-.386],[.421,-.096,-.475],[.458,.094,-.507]])
+      s.oval(rgb(look.hairColor),.438,.131,-.499,fox?.13:.057,fox?.162:.089,fox?.13:.059,.3)
+    }else if(look.species==='bunny'||look.species==='bear')s.oval(white,0,-.164,-.245,.132)
+    else if(look.species==='dragon')for(const side of signs){
+      s.oval(skin,side*.3,.016,-.245,.27,.084,.149,side*.69)
+      s.oval(light,side*.308,-.053,-.291,.186,.059,.144,side*.63)
+    }
   })
   const head = part(body, kind + ' head', [0, .637, 0], s => {
-    face(s, curl)
-    if (curl) curls(s)
-    else bob(s)
+    face(s,look)
+    if(look.species==='human'){
+      s.hairUnderHat=['wizard','cap','beanie'].includes(look.hat)
+      humanHair(s,look)
+      s.hairUnderHat=false
+    }else creature(s,look)
+    headwear(s,look)
+    glasses(s,look.glasses)
   })
   const limbs = signs.map(side => {
     const leg = part(body, kind + ' shoe', [side * .125, -.221, 0], s => {
@@ -487,10 +694,10 @@ function crown(group: T.Group) {
 }
 
 /** +Z is forward. Feet touch y=0. The caller positions and turns the root. */
-export function makeFigure(kind: Kind): { group: T.Group, animate: (timeSeconds: number, running: boolean) => void } {
+export function makeFigure(kind: Kind,look?:Look): { group: T.Group, animate: (timeSeconds: number, running: boolean) => void } {
   const group = new T.Group()
   group.name = kind
-  const animate = kind === 'curl' || kind === 'bob' ? girl(group, kind) :
+  const animate = kind === 'curl' || kind === 'bob' ? runner(group,look??defaultLook(kind==='curl'?0:1)) :
     kind === 'crown' ? crown(group) : snack(group, kind)
   animate(0, false)
   return { group, animate }

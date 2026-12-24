@@ -7,7 +7,9 @@ import { resolve } from 'node:path'
 import { example,search,makeTown } from './maps.js'
 import { Chase } from './simulation.js'
 import type {Town} from '../shared/types.js'
-import {DURATION,type Seat,type Move} from '../shared/play.js'
+import {DURATION,names,playerCount,type Seat,type Move} from '../shared/play.js'
+import {cleanLook,type Look} from '../shared/look.js'
+import {finishTicket,rankingRoutes,restore,stamp} from './rankings.js'
 import {RaceClock} from '../shared/pace.js'
 
 const port=Number(process.env.PORT||2589)
@@ -27,43 +29,65 @@ class Match extends Room{
   private hostSeat:Seat=0
   private seats=new Map<string,Seat>()
   private welcomed=new WeakSet<Client>()
-  private ready=[false,false]
+  private ready:boolean[]=[]
+  private looks:(Look|null)[]=[]
   private absent=new Set<string>()
+  private tickets:string[]=[]
+  private result(client:Client){
+    const seat=this.seats.get(client.sessionId)
+    if(seat!==undefined)client.send('end',{...this.match.frame(),ticket:this.tickets[seat]})
+  }
   private phase:'waiting'|'live'|'finished'|'closed'='waiting'
   private idle=Date.now()
   private tick=0
   private raceClock=new RaceClock()
   private lobby(){
-    const occupied=[...this.seats.values()]
-    this.broadcast('lobby',{seats:[occupied.includes(0),occupied.includes(1)],ready:this.ready,paused:this.absent.size>0,speed:this.raceClock.speed})
+    const seats=this.ready.map(()=>false)
+    for(const i of this.seats.values())seats[i]=true
+    this.broadcast('lobby',{seats,ready:this.ready,looks:this.looks,paused:this.absent.size>0,speed:this.raceClock.speed})
   }
-  onCreate(opts:{key:string;seat:number;speed?:unknown}){
+  onCreate(opts:{key:string;seat:number;speed?:unknown;count?:unknown}){
     const entry=maps.get(opts?.key)
     if(!entry||entry.expires<Date.now())throw new ServerError(4100,'Please build the map again.')
     if(occupied.size>=24)throw new ServerError(4102,'The game is busy. Try again shortly.')
     this.town=entry.town
     this.hostSeat=opts.seat===1?1:0
+    this.maxClients=playerCount(opts.count)
+    this.ready=Array(this.maxClients).fill(false)
+    this.looks=Array(this.maxClients).fill(null)
     this.raceClock.speed=opts.speed
     do{this.roomId=Array.from({length:6},()=>alphabet[randomInt(alphabet.length)]).join('')}while(occupied.has(this.roomId))
     occupied.add(this.roomId)
     void this.setPrivate(true)
-    this.onMessage('hello',client=>{
+    this.onMessage('hello',(client,message:{look?:unknown})=>{
       const seat=this.seats.get(client.sessionId)
       if(seat===undefined||this.welcomed.has(client))return
       this.welcomed.add(client)
+      if(this.phase==='waiting'){
+        const look=cleanLook(message?.look)
+        // A custom nickname stays on its owner's device.
+        this.looks[seat]=look?{...look,name:names[seat]}:null
+      }
       client.send('welcome',{seat,town:this.town})
       this.lobby()
     })
+    this.onMessage('look',(client,data:{look?:unknown})=>{
+      const i=this.seats.get(client.sessionId)
+      if(this.phase!=='waiting'||i===undefined||this.ready[i]||!this.welcomed.has(client))return
+      const look=cleanLook(data?.look)
+      this.looks[i]=look?{...look,name:names[i]}:null
+      this.lobby()
+    })
     this.onMessage('ready',client=>{
-      if(this.phase==='closed'||this.phase==='live')return
+      if(this.phase==='closed'||this.phase==='live'||this.absent.size)return
       const seat=this.seats.get(client.sessionId)
-      if(seat===undefined)return
+      if(seat===undefined||this.ready[seat]||this.phase==='waiting'&&!this.welcomed.has(client))return
       this.ready[seat]=true
       this.lobby()
-      if(this.ready.every(Boolean)&&this.seats.size===2){
+      if(this.ready.every(Boolean)&&this.seats.size===this.maxClients){
         this.phase='live'
-        this.ready=[false,false]
-        this.match=new Chase(this.town)
+        this.ready=Array(this.maxClients).fill(false)
+        this.match=new Chase(this.town,Math.random,this.maxClients)
         this.raceClock.reset();this.tick=0
         this.broadcast('start',this.match.frame())
       }
@@ -83,7 +107,8 @@ class Match extends Room{
         this.match.step(.025)
         if(this.match.time>=DURATION){
           this.phase='finished';this.idle=Date.now()
-          this.broadcast('end',this.match.frame())
+          this.tickets=this.match.frame().players.map(p=>finishTicket(Math.round(p.score*100),this.maxClients))
+          this.clients.forEach(c=>this.result(c))
           this.lobby()
           break
         }
@@ -92,12 +117,14 @@ class Match extends Room{
     },25)
   }
   onJoin(client:Client){
-    if(this.phase!=='waiting'||this.seats.size>=2)throw new ServerError(4101,'This race has already started.')
-    this.seats.set(client.sessionId,this.seats.size===0?this.hostSeat:(1-this.hostSeat) as Seat)
+    if(this.phase!=='waiting'||this.seats.size>=this.maxClients)throw new ServerError(4101,'This race has already started.')
+    const taken=new Set(this.seats.values())
+    const seat=taken.size?this.ready.findIndex((_,i)=>!taken.has(i as Seat)):this.hostSeat
+    this.seats.set(client.sessionId,seat as Seat)
     this.idle=Date.now()
   }
   onDrop(client:Client){
-    if(this.phase==='closed')return
+    if(this.phase==='closed'||this.phase==='waiting')return
     this.absent.add(client.sessionId)
     this.lobby()
     this.allowReconnection(client,18).catch(()=>{})
@@ -106,10 +133,19 @@ class Match extends Room{
     this.absent.delete(client.sessionId)
     this.lobby()
     if(this.phase==='live')client.send('frame',this.match.frame())
-    if(this.phase==='finished')client.send('end',this.match.frame())
+    if(this.phase==='finished')this.result(client)
   }
   onLeave(client:Client){
+    const seat=this.seats.get(client.sessionId)
+    if(seat===undefined)return
     this.seats.delete(client.sessionId)
+    this.absent.delete(client.sessionId)
+    if(this.phase==='waiting'){
+      this.ready[seat]=false
+      this.looks[seat]=null
+      this.lobby()
+      return
+    }
     if(this.phase==='closed')return
     this.phase='closed'
     this.broadcast('left',{})
@@ -129,7 +165,7 @@ const server=defineServer({
       res.set('X-Content-Type-Options','nosniff')
       next()
     })
-    app.use('/api',express.json({limit:'2kb'}),(req,res,next)=>{
+    app.use('/api',(req,res,next)=>{
       res.set('Cache-Control','no-store')
       if(req.headers.origin && req.headers.origin!=='http://'+req.headers.host &&
         req.headers.origin!=='https://'+req.headers.host && process.env.ALLOWED_ORIGIN!==req.headers.origin){
@@ -137,23 +173,26 @@ const server=defineServer({
       }
       next()
     })
+    app.use(['/api/score','/api/restore'],express.json({limit:'4mb'}))
+    app.use('/api',express.json({limit:'2kb'}))
+    rankingRoutes(app)
     app.get('/health',(_req,res)=>{res.set('X-Sweet-Street','1');res.json({ok:true})})
     app.post('/api/search',async(req,res)=>{
       try{res.json({results:await search(typeof req.body?.query==='string'?req.body.query:'')})}
       catch(e){res.status(400).json({error:(e as Error).message})}
     })
-    app.post('/api/build',async(req,res)=>{
+    app.post(['/api/build','/api/restore'],async(req,res)=>{
       if(builds>=4){res.status(429).json({error:'A few maps are building. Please try again shortly.'});return}
       builds++
       try{
-        const town=req.body?.example===true?await example():await makeTown(req.body?.lat,req.body?.lon)
+        const town=req.path==='/api/restore'?restore(req.body):req.body?.example===true?await example():await makeTown(req.body?.lat,req.body?.lon)
         const via=req.body?.via
-        if(req.body?.example!==true && (via==='geoapify'||via==='opencage'||via==='opengeocoder'))town.via=via
+        if(req.path==='/api/build'&&req.body?.example!==true && (via==='geoapify'||via==='opencage'||via==='opengeocoder'))town.via=via
         const key=randomUUID()
         if(maps.size>=30)maps.delete(maps.keys().next().value!)
         maps.set(key,{town,expires:Date.now()+600000})
         const invite=host==='0.0.0.0'&&localIP&&/^(127\.0\.0\.1|localhost)$/.test(req.hostname)?'http://'+localIP+':'+port:''
-        res.json({key,town,invite})
+        res.json({key,town,invite,stamp:stamp(town)})
       }catch(e){res.status(400).json({error:(e as Error).message})}
       finally{builds--}
     })

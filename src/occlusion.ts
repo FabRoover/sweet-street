@@ -14,12 +14,12 @@ type Block = {
   back: number
   height: number
 }
-type Mask = { feet:T.Vector4; blocks:Block[]; surface:T.ShaderMaterial }
+type Mask = { feet:T.Vector2[]; blocks:Block[]; surface:T.ShaderMaterial }
 const masks = new WeakMap<T.Group,Mask>()
 
 // View-space XY is already in projected metres with an orthographic
-// camera. Both feet and the fragments use the actual camera transform.
-function maskMaterial(feet:T.Vector4,second:boolean) {
+// camera. All runners and the fragments use the actual camera transform.
+function maskMaterial(feet:T.Vector2[],second:boolean) {
   const mat = new T.ShaderMaterial({
     uniforms: { feet: {value:feet} },
     // Queue both passes after opaque street actors and their translucent
@@ -31,22 +31,30 @@ function maskMaterial(feet:T.Vector4,second:boolean) {
     blendSrcAlpha:T.OneFactor, blendDstAlpha:T.OneMinusSrcAlphaFactor,
     defines:second?{REVEAL:1}:{},
     vertexShader: `
-      uniform vec4 feet;
+      uniform vec2 feet[4];
       varying vec3 tint;
-      varying vec4 delta;
+      varying vec4 delta0;
+      varying vec4 delta1;
+      vec2 cameraXY(vec2 p) {
+        return (viewMatrix * vec4(p.x,0.,p.y,1.)).xy;
+      }
       void main() {
         vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
         gl_Position = projectionMatrix * mvPosition;
         tint = color;
-        delta.xy = mvPosition.xy - (viewMatrix * vec4(feet.x,0.,feet.y,1.)).xy;
-        delta.zw = mvPosition.xy - (viewMatrix * vec4(feet.z,0.,feet.w,1.)).xy;
+        delta0 = mvPosition.xyxy - vec4(cameraXY(feet[0]),cameraXY(feet[1]));
+        delta1 = mvPosition.xyxy - vec4(cameraXY(feet[2]),cameraXY(feet[3]));
       }
     `,
     fragmentShader: `
       varying vec3 tint;
-      varying vec4 delta;
+      varying vec4 delta0;
+      varying vec4 delta1;
+      float nearest(vec4 delta) {
+        return min(dot(delta.xy,delta.xy),dot(delta.zw,delta.zw));
+      }
       void main() {
-        float d2 = min(dot(delta.xy,delta.xy),dot(delta.zw,delta.zw));
+        float d2 = min(nearest(delta0),nearest(delta1));
         const float radius2 = ${(outer*outer).toFixed(1)};
         #ifdef REVEAL
           if (d2 >= radius2) discard;
@@ -67,7 +75,7 @@ function maskMaterial(feet:T.Vector4,second:boolean) {
 }
 
 export function prepareOcclusion(model:T.Group) {
-  const feet = new T.Vector4().setScalar(10000)
+  const feet = Array.from({length:4},()=>new T.Vector2().setScalar(10000))
   const surface = maskMaterial(feet,false), material = maskMaterial(feet,true)
   const blocks:Block[] = []
   for(const solid of model.children) {
@@ -97,20 +105,19 @@ export function prepareOcclusion(model:T.Group) {
 export function updateOcclusion(model:T.Group,players:readonly Point[],scale:number) {
   const mask = masks.get(model)
   if(!mask)return
-  const one = players[0], two = players[1]??one
   // The radii are defined in projected metres, so CSS scale cancels out
   // at any zoom. A zero-sized viewport needs no additional passes.
-  const active = !!one && scale>0
-  const a = active?toScreen(one.x,one.y):null
-  const b = active&&one!==two?toScreen(two.x,two.y):null
-  if(active)mask.feet.set(one.x,one.y,two.x,two.y)
-  else mask.feet.setScalar(10000)
+  const active = players.length>0 && scale>0
+  const projected=active?players.map(p=>toScreen(p.x,p.y)):[]
+  for(const [i,feet] of mask.feet.entries()){
+    if(active&&players[i])feet.set(players[i].x,players[i].y)
+    else feet.setScalar(10000)
+  }
   mask.surface.blending = active?T.CustomBlending:T.NoBlending
   for(const block of mask.blocks){
     const {solid,reveal,left,right,front,back,height}=block
     const rear = back-height*solid.scale.y
-    const near = !!(a&&a.x>=left&&a.x<=right&&a.y>=rear&&a.y<=front ||
-                    b&&b.x>=left&&b.x<=right&&b.y>=rear&&b.y<=front)
+    const near = projected.some(p=>p.x>=left&&p.x<=right&&p.y>=rear&&p.y<=front)
     // Only nearby blocks need the second pass. The first pass renders
     // everything outside the aperture in its normal, stable draw order.
     reveal.visible = near
