@@ -30,7 +30,7 @@ Choose **Explore 3D** to inspect the neighbourhood before racing. Drag to pan, p
 
 Golden roads show where you can run. Blue no-through-road signs mark turns leading into dead ends, including where the course stops at its outer edge. Zoom in for street names and landmarks. Tap **Back** to pick your runner. The buildings follow mapped footprints. Selected landmarks have distinctive architectural details. The source link along the bottom shows which layers loaded for this map.
 
-The server samples [open satellite, aerial and elevation data](public/imagery.html) for slopes, roof colours, gardens and trees. English laser surveys and French building records can add heights and roof details. Coverage and dates vary. Windows, balconies and lane widths are stylised. The race still works if a survey is missing. The offline Covent Garden example includes terrain. A saved map keeps its original survey data. Rebuild it from its location to get the latest layers.
+The server samples [open satellite, aerial and elevation data](public/imagery.html) for slopes, roof colours, gardens and trees. English laser surveys, French building records and Overture building parts can add heights, materials and roof details. The game also looks for recognisable shapes such as domes, spires, arches and stadiums. Details depend on local coverage and some are inferred. The race still works if a survey is missing. The offline Covent Garden example includes terrain. A saved map keeps its original survey data. Rebuild it from its location to get the latest layers.
 
 ## Play solo
 

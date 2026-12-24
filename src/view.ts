@@ -12,6 +12,7 @@ import { drawFlat } from './flat'
 import { actorWindows } from './actor-windows'
 import { position } from '../shared/mercator'
 import { Atlas } from './atlas'
+import { joinLandmarkParts } from './join-landmarks'
 import { architecture,landmarkHeight } from './architecture'
 import { level,relief,groundPoint,pickGround,type Ground } from './relief'
 import { Roads,distance } from '../shared/roads'
@@ -162,6 +163,7 @@ export class View{
     document.fonts.ready.then(()=>this.dirty=true)
   }
   setTown(town:Town){
+    town=joinLandmarkParts(town)
     this.preview=true;this.dirty=true;this.streetActors.visible=this.tokens.visible=false
     this.explore()
     if(this.town===town)return

@@ -6,6 +6,7 @@ import {landscape,roofColours} from './landscape.js'
 import {relief} from './roof-relief.js'
 import {frenchBuildings} from './bd-topo.js'
 import {globalGround,terrain} from './terrain.js'
+import {overture} from './overture.js'
 
 // Only the shared map needs these samples. Never send the underlying
 // photographs to either player. Each layer can fail independently.
@@ -19,10 +20,11 @@ async function optional<T>(job:Promise<T>,signal:AbortSignal){
 
 export async function enhance(town:Town,signal=AbortSignal.timeout(6700)){
   if(!town.grid||signal.aborted)return town
-  const [s2,chm,photo,heights,ground,updates]=await Promise.all([
+  const [s2,chm,photo,heights,ground,updates,buildings]=await Promise.all([
     optional(sentinel(town,signal),signal),optional(canopy(town,signal),signal),
     optional(aerial(town,signal),signal),optional(lidar(town,signal),signal),
-    optional(globalGround(town,signal),signal),optional(frenchBuildings(town,signal),signal)
+    optional(globalGround(town,signal),signal),optional(frenchBuildings(town,signal),signal),
+    optional(overture(town,signal),signal)
   ])
   const sources:Scenery['sources']=[]
   if(s2)sources.push('sentinel')
@@ -33,6 +35,11 @@ export async function enhance(town:Town,signal=AbortSignal.timeout(6700)){
   if(!land&&ground){
     land=terrain(town.radius,ground)
     if(land)sources.push('dem')
+  }
+  if(buildings?.size){
+    const infos=town.buildingInfo??=town.buildings.map(()=>({}))
+    for(const [i,change] of buildings)Object.assign(infos[i]??={},change)
+    sources.push('overture')
   }
   if(updates){
     const infos=town.buildingInfo??=town.buildings.map(()=>({}))

@@ -4,6 +4,7 @@ import { District, Frame } from './town-geometry'
 import { prepareOcclusion } from './occlusion'
 export { updateOcclusion } from './occlusion'
 import { buildings } from './buildings'
+import { insideArena } from './arenas'
 import { tree, shrub } from './town-details'
 import { planting } from './planting'
 import { streetLayout } from './streets'
@@ -92,7 +93,9 @@ function balustrades(ground:Frame,decks:ReturnType<typeof roadPlan>['decks'],rad
 
 function parks(world:District,town:Town,paths:ReturnType<typeof roadPlan>['paths']){
   const measured=planting(town)
-  if(measured)for(const {x,y,size,ink,rnd} of measured)tree(world,world.at(x,y),size,rnd,ink)
+  if(measured)for(const {x,y,size,ink,rnd} of measured){
+    if(!insideArena(world,x,y))tree(world,world.at(x,y),size,rnd,ink)
+  }
   if(!town.water.length&&(measured||!town.parks.length))return
   const monuments=town.landmarks?.filter(l=>l.kind==='monument'||l.kind==='tower')??[]
   const r=town.radius
@@ -113,7 +116,7 @@ function parks(world:District,town:Town,paths:ReturnType<typeof roadPlan>['paths
         world.ground.floor(0xabf5ef,x+1.24,.067,z+.94,1.56,.31)
         continue
       }
-      if(measured||!town.parks.some(p=>contains(x,z,p)))continue
+      if(measured||!town.parks.some(p=>contains(x,z,p))||insideArena(world,x,z))continue
       if(monuments.some(m=>Math.hypot(m.x-x,m.y-z)<13))continue
       if(paths.some(p=>{
         const u=x-p.a.x,v=z-p.a.y,t=Math.min(p.len,Math.max(0,u*p.c+v*p.s))
@@ -161,8 +164,8 @@ export function makeTownView(town:Town):T.Group {
   const {paths,layers,decks}=roadPlan(town)
   ribbons(ground,layers,r)
   balustrades(ground,decks,r)
-  parks(world,town,paths)
   buildings(world,town)
+  parks(world,town,paths)
   for(const batch of [ground.batch,world.shade])trim(batch.position,r)
   const model=world.finish()
   for(const mesh of model.children)if(mesh instanceof T.Mesh&&mesh.userData.building){

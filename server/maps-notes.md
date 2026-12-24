@@ -23,6 +23,14 @@ Once the course is fixed, the server reads small windows of public imagery for t
 - In France, matching IGN BD TOPO building records can supply heights, materials and storey counts. Ambiguous matches are left out.
 - Ground elevations come from the English terrain survey when available and otherwise from Mapzen Terrain Tiles. The game filters the height grid, limits steep slopes and projects scenery, roads, runners and touch targets onto a common surface. The street graph and the distances used for gameplay stay in plan metres. Existing saved maps without this layer remain level.
 
+## Automated landmark rendering
+
+On fresh map builds the server reads small parts of the [Overture Maps Foundation Buildings archive](https://docs.overturemaps.org/examples/overture-tiles/). Only OpenStreetMap-sourced attributes are used. A match must agree with the existing outline in both directions and, for a part, the mapped base and top. Conflicting candidates, cropped features and custom models are skipped. Requests use the archive version and tile byte ranges. They contain no player names or address text. The optional lookup runs within the scenery timeout. At most four tiles are sampled, with a 6 MiB in-memory byte cache.
+
+For each neighbourhood the renderer checks for compatible parts on opposite sides of a tile seam. It joins only unambiguous multi-level matches. It uses measured walls, heights and roof tags first, then looks for patterns such as a round raised cap over a drum, or a tall shaft with a square chamber, dial panels and a series of narrower roofs. A clock face is decorative. A repeated oval ring can form an amphitheatre, while four matching piers supporting a raised stone block can form a triumphal arch. The renderer leaves uncertain features in their ordinary form. These decisions are made on the display geometry and leave street distances and steering intact.
+
+The dedicated models such as Rome's Pantheon take priority. Saved maps get the new shape rules whenever they are drawn and keep the original data. Rebuilding the same location can add new roof records. The lightweight Canvas view uses simpler buildings for complex arenas and arches.
+
 ## Services and privacy
 
 - **Drop a pin** opens [Leaflet](https://leafletjs.com/) with [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) map tiles. The browser sends the tile coordinates of the areas viewed and the game origin to the [tile service](https://operations.osmfoundation.org/policies/tiles/). It respects browser caching. No GPS, address search or reverse lookup is used. Confirming with **Play here** sends latitude and longitude to the server. The map is limited to the playable range of 85 degrees north or south. For a different tile service, configure `VITE_PIN_TILES` and update attribution before publishing.

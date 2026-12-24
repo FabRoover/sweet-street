@@ -1,0 +1,178 @@
+import type {Town,Point,BuildingInfo} from '../shared/types'
+import {basis,siteOf} from '../shared/roof-basis'
+import {pantheonPlan} from './pantheon'
+
+// A landmark can consist of hundreds of individually mapped courses,
+// roofs, towers and decks. Read the assembly once, before drawing any part.
+// The rules refer to geometry and building use, never a list of addresses.
+export type Detail={
+  use:'sanctuary'|'tower'|'monument'|'hall'
+  form?:'dome'|'pyramidal'|'gabled'|'barrel'
+  rise?:number
+  pointed?:boolean
+  colonnades?:number[]
+  shaft?:boolean
+  clock?:boolean
+  dialPanel?:boolean
+  foundation?:boolean
+}
+const cache=new WeakMap<Town,Map<number,Detail>>()
+const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y)
+
+function measure(i:number,ring:Point[],info:BuildingInfo){
+  let area=0,perimeter=0
+  let prev=ring[ring.length-1]
+  for(const p of ring){
+    area+=p.x*prev.y-p.y*prev.x
+    perimeter+=distance(p,prev)
+    prev=p
+  }
+  const {c,s,u0,u1,v0,v1}=basis(ring)
+  const x=(c*(u1+u0)-s*(v1+v0))/2,y=(s*(u1+u0)+c*(v1+v0))/2
+  const width=Math.min(u1-u0,v1-v0),length=Math.max(u1-u0,v1-v0)
+  const k=2*Math.PI*Math.abs(area)/(perimeter*perimeter||1)
+  const round=k>.855&&length<1.25*width&&ring.length>=6
+  const top=info.height??(info.levels??0)*3.3,base=info.base??0
+  return {i,x,y,width,length,round,n:ring.length,top,base,rise:top-base,info}
+}
+type Part=ReturnType<typeof measure>
+const above=(p:Part,q:Part)=>q.top>p.top+.5&&q.width>=p.width*.77&&
+  distance(p,q)<Math.max(1.25,p.width*.15)
+const worship=/^(place_of_worship|church|cathedral|chapel|temple|mosque|synagogue|basilica|religious|shrine|monastery)$/
+const cultural=/^(theatre|museum|town_hall|government|courthouse|marketplace|arts_centre|gallery|library|civic|railway|train_station)$/
+const landmark=/^(tower|monument|memorial|historic|attraction|castle|lighthouse)$/
+
+function classify(parts:Part[],result:Map<number,Detail>){
+  const kind=parts.find(p=>p.info.kind)?.info.kind??''
+  const high=Math.max(...parts.map(p=>p.top))
+  const lanterns=parts.filter(p=>p.round&&p.width>=8&&p.base>0)
+  const tall=parts.filter(p=>p.width>1.5&&p.length<22&&p.top>24&&p.rise>p.length*2.2)
+  const religious=worship.test(kind)
+  // Attraction tags frequently replace the use of a church. In that case
+  // require both intersecting raised ridges and a thin projecting pinnacle.
+  const ridges=parts.filter(p=>p.n===4&&p.base>12&&p.rise>3&&p.length>1.65*p.width)
+  const gothic=kind==='attraction'&&parts.length>=10&&ridges.length>=2&&
+    tall.some(p=>p.round&&p.top>60&&p.width<10)
+  const sanctuary=religious||gothic
+  const type=sanctuary?'sanctuary':cultural.test(kind)?'hall':
+    kind==='tower'||kind==='lighthouse'||(landmark.test(kind)&&tall.length&&parts.every(p=>p.length<32))?'tower':
+    kind==='monument'||kind==='memorial'?'monument':undefined
+  const stacked=landmark.test(kind)&&lanterns.length>=4&&high>30&&parts.every(p=>p.length<35)
+  const assembly=type??(stacked?'tower':undefined)
+  for(const p of parts){
+    const {i,width,length,round,base,top,rise,n,info}=p
+    if(!(rise>0&&width>.15))continue
+    const tag=info.roofShape
+    const detail:Detail={use:assembly??'hall'}
+    if(!assembly&&!tag)continue
+    if(assembly)result.set(i,detail)
+    if(info.holes?.length||info.survey?.steps?.length||info.survey?.form)continue
+    // A mapped roof type always beats guesses, including explicit flat roofs.
+    if(tag){
+      if(tag==='dome'||tag==='onion'){
+        detail.form='dome'
+        detail.pointed=tag==='onion'||sanctuary&&!base&&n===8&&rise>=width*1.25&&width>15
+      }else if(tag==='pyramidal'||tag==='pyramid'||tag==='cone'||tag==='conical'){
+        detail.form='pyramidal'
+        if(sanctuary&&round&&tall.includes(p))detail.shaft=true
+      }else continue
+    }else if(sanctuary&&round&&width>=6&&width<=80&&n>=7&&rise>=width*.19&&
+      (base>=3||parts.length>=2&&top>20&&top>=high*.78&&width>=15)&&
+      !parts.some(q=>above(p,q))){
+      detail.form='dome'
+      detail.pointed=!base&&n===8&&rise>=width*1.25
+    }else if(sanctuary&&tall.includes(p)&&round&&top>=high*.79&&
+        (gothic||tall.length>=2)&&!parts.some(q=>above(p,q))){
+      detail.form='pyramidal'
+      detail.shaft=true
+    }else if(sanctuary&&base&&width<7&&round&&rise>width&&top>30&&!parts.some(q=>above(p,q))){
+      detail.form='pyramidal'
+    }else if(sanctuary&&n===4&&width>=6&&length>=width*1.75&&
+        (base>=8&&rise>=2&&rise<width*1.5||religious&&!base&&rise>8&&length>=24&&length<110)){
+      detail.form='gabled'
+    }
+    if(detail.form){
+      const guess=detail.form==='dome'?width*(detail.pointed?.94:.59):
+        detail.form==='gabled'?width*.47:detail.shaft?Math.min(rise*.36,width*4.4):
+          width*(base?1.65:.85)
+      const declared=info.roofRise
+      const limit=detail.form==='dome'?width*1.08:detail.form==='gabled'?width*1.3:rise
+      const h=declared&&declared>0&&declared<=limit&&declared<rise+.5?declared:guess
+      detail.rise=Math.min(rise*(base?.985:.89),h)
+      result.set(i,detail)
+    }
+    if(!tag&&stacked&&round&&rise>18&&width>=6){
+      // Repeated separate ledge heights around a narrower central core.
+      const rows=lanterns.filter(q=>q.width>width*1.2&&q.width<width*2&&q.rise<3&&
+        distance(p,q)<1.6&&q.top<=top).map(q=>q.top).sort((a,b)=>a-b)
+      const decks=rows.filter((y,i)=>!i||y-rows[i-1]>2.5)
+      if(decks.length>=4)detail.colonnades=decks
+    }
+  }
+}
+
+// A tower label sometimes belongs to the clock storey alone. Only connect
+// a square chamber to a narrow shaft and upper tiers on the same axis.
+function towers(town:Town,result:Map<number,Detail>){
+  const marks=town.landmarks??[]
+  for(const m of marks){
+    if(m.building==null||!landmark.test(m.kind)||!town.buildings[m.building]?.length)continue
+    if(!marks.some(p=>distance(p,m)<6&&/\b(tower|belfry|campanile|glockenturm|uhrturm|torre|clocher)\b/i.test(p.name)))continue
+    const i=m.building,info=town.buildingInfo?.[i]
+    if(!info||siteOf(town,info))continue
+    const belt=measure(i,town.buildings[i],info)
+    if(belt.n!==4||belt.base<18||belt.length>22||belt.length>belt.width*1.18)continue
+    let shaft=-1
+    const caps:Part[]=[],panels:Part[]=[]
+    for(const [j,b] of (town.buildingInfo??[]).entries()){
+      const r=town.buildings[j]
+      if(!b||!r||r.length<3||i===j||distance(m,r[0])>23||siteOf(town,b))continue
+      const part=measure(j,r,b)
+      // Matching thin square slabs on several faces at the same height
+      // are dial panels. Do not turn an ordinary bell tower into a clock.
+      if(part.n===4&&part.width<.9&&Math.abs(part.top-belt.top)<1&&part.base>=belt.base&&
+        part.length>belt.width*.43&&part.length<belt.length*.85&&Math.abs(part.rise-part.length)<2&&
+        Math.abs(distance(part,belt)-belt.width/2)<1.1)panels.push(part)
+      if(b.group!=null||b.landmark!=null)continue
+      if(distance(part,belt)>1.6||part.length>belt.length*1.25||part.width<1)continue
+      if(!part.base&&part.width>belt.width*.66&&Math.abs(part.top-belt.base)<5)shaft=j
+      if(part.base>=belt.top-2&&part.top>belt.top&&part.length<part.width*1.35)caps.push(part)
+    }
+    if(shaft>=0&&panels.length>=2&&caps.length>=2&&belt.rise>belt.width*.62&&belt.rise<belt.width*1.32){
+      for(const panel of panels)result.set(panel.i,{use:'tower',dialPanel:true})
+      result.set(shaft,{use:'tower'})
+      result.set(i,{use:'tower',clock:true})
+      for(const p of caps){
+        const cap=result.get(p.i)??{use:'tower'}
+        cap.use='tower'
+        if(!p.info.roofShape){cap.form='pyramidal';cap.rise=p.rise*.8}
+        result.set(p.i,cap)
+      }
+    }else if(shaft<0&&info.group===i&&m.footprint&&m.footprint.length>4&&belt.rise<belt.width*.55&&
+      belt.base>belt.width*2&&town.buildingInfo?.every((q,j)=>j===i||q?.group!==i)&&
+      m.footprint.every(p=>distance(m,p)<belt.length*1.1)){
+      // A shell with just one raised cap still has a mapped footprint.
+      result.set(i,{...result.get(i),use:'tower',foundation:true})
+    }
+  }
+}
+
+export function landmarkShapes(town:Town){
+  const known=cache.get(town)
+  if(known)return known
+  const result=new Map<number,Detail>(),groups=new Map<number,Part[]>()
+  const pantheon=pantheonPlan(town)
+  for(const [i,info] of (town.buildingInfo??[]).entries()){
+    const ring=town.buildings[i]
+    if(!ring||ring.length<3||!info||pantheon?.parts.has(i)||siteOf(town,info))continue
+    if(!info.roofShape&&info.group==null&&(!info.kind||!(
+      worship.test(info.kind)||cultural.test(info.kind)||landmark.test(info.kind))))continue
+    const key=info.group??i
+    if(!groups.has(key))groups.set(key,[])
+    groups.get(key)!.push(measure(i,ring,info))
+  }
+  for(const group of groups.values())classify(group,result)
+  towers(town,result)
+  cache.set(town,result)
+  return result
+}

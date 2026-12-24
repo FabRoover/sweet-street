@@ -6,6 +6,10 @@ import { gable, pitchedRoof } from './roof'
 import { monument } from './landmark-models'
 import { pantheonPlan } from './pantheon'
 import { buildPantheon, macuteo } from './rotunda'
+import { arenas } from './arenas'
+import { archways } from './archways'
+import { landmarkRoof, arcades, clockFace, drumFace } from './landmark-detail'
+import { siteOf } from '../shared/roof-basis'
 import {frontages,shop,terrace,chimney,rail,dormers,type Accent} from './frontage'
 
 const ivory=0xfff7d5
@@ -121,6 +125,35 @@ function windows(g:Frame,len:number,profile:Architecture,top:number,light:number
   const {base,site,style,levels:floors}=profile
   const rise=top-base
   if(len<2.65||rise<2.28||style==='portico'||style==='vault'||site==='eiffel')return
+  if(profile.detail?.use==='monument'||profile.detail?.shaft||profile.detail?.colonnades)return
+  if(profile.detail?.clock)return clockFace(g,len,base,top)
+  if(profile.detail?.pointed&&profile.form==='dome'&&rise>22&&len>10)
+    return drumFace(g,len,base,top,light)
+  if(profile.detail&&(style==='church'||style==='civic')&&rise>13){
+    const storeys=Math.min(6,Math.max(1,Math.round(rise/(style==='church'?15:8))))
+    const n=Math.max(1,Math.round(len/(style==='church'?7.9:5.2))),pitch=len/n,dy=rise/storeys
+    const w=Math.min(pitch*.51,4.15)
+    for(let j=0;j<storeys;j++){
+      const low=base+j*dy
+      g.front(0xc39568,0,low+.48,.11,len,.57,light)
+      g.front(ivory,0,low+.89,.15,len,.53,light*1.22)
+      for(let k=0;k<n;k++){
+        const x=(k+.5-n*.5)*pitch
+        if(dy>4){
+          const h=dy*(j===0&&storeys>1?.45:.62)
+          const y=low+dy*.82-h
+          arc(g,x,y-.22,.12,w+.75,h+.65,ivory,light)
+          arc(g,x,y,.15,w,h,0x425875,light)
+          g.front(0x668597,x,y+h*.36,.17,w*.86,h*.65,light)
+          g.front(0xe6ddc3,x,y+h*.49,.19,.17,h*.97,light)
+          g.front(0xe6ddc3,x,y+h*.62,.19,w,.16,light)
+          g.front(ivory,x,y-.19,.22,w+.81,.4,light)
+        }
+        if(k>0)g.box(0xf5e8c9,x-pitch/2,low+dy*.5,.24,.39,dy-.3,.58)
+      }
+    }
+    return
+  }
   if(accent==='terrace'&&len>11){
     const n=Math.round(len/6.6),w=len/n
     for(let i=0;i<n;i++){
@@ -145,7 +178,7 @@ function windows(g:Frame,len:number,profile:Architecture,top:number,light:number
   }
   // Long strips keep tall buildings legible without adding a separate
   // mesh for every pane in a tower.
-  if(style==='glass'||floors>9){
+  if(style==='glass'||floors>9&&style==='standard'){
     const n=Math.min(48,Math.max(1,Math.round(len/3.6))),dx=len/n
     const rib=style==='glass'?0xd6eade:profile.wall,ledge=style==='glass'?0xe1f4eb:profile.wall
     g.front(0x5086a0,0,base+rise/2,.041,len-.25,rise-.3,light)
@@ -175,8 +208,8 @@ function windows(g:Frame,len:number,profile:Architecture,top:number,light:number
     }
     return
   }
-  if((market||site==='museum'||site==='paul'||site==='allSaints'||style==='opera'||site==='drury')&&len>4.2){
-    const church=site==='paul'||site==='allSaints'
+  if((market||site==='museum'||site==='paul'||site==='allSaints'||style==='opera'||site==='drury'||style==='church'||style==='civic')&&len>2.65){
+    const church=site==='paul'||site==='allSaints'||style==='church'
     const n=Math.max(1,Math.round(len/(church?6:market?5.35:5)))
     const dx=(len-.45)/n
     const w=dx*(church?.45:market?.8:.62)
@@ -270,14 +303,19 @@ export function buildings(world:District,town:Town) {
   const pantheon=pantheonPlan(town)
   if(pantheon)buildPantheon(world,pantheon)
   if(pantheon?.fountain)macuteo(world,pantheon.fountain)
+  const protectedParts=new Set(pantheon?.parts)
+  town.buildingInfo?.forEach((b,i)=>{if(b&&siteOf(town,b))protectedParts.add(i)})
+  const bowl=arenas(world,town,protectedParts)
+  const arches=archways(world,town,protectedParts)
   for(let i=0; i<town.buildings.length; i++) {
-    if(pantheon?.parts.has(i))continue
+    if(pantheon?.parts.has(i)||bowl.has(i)||arches.has(i))continue
     const ring=contour(town.buildings[i])
     if(ring.length<3||area(ring)<.01)continue
     const info=town.buildingInfo?.[i]
     const holes=(info?.holes??[]).map(h=>contour(h,true)).filter(h=>h.length>=3)
     const rings=[ring,...holes]
     const profile=architecture(town,i)
+    if(profile.detail?.dialPanel)continue
     const {base,top,eave,wall,roof,form}=profile
     world.anchor(town.buildings[info?.group??i]??ring)
     if(monument(world,town,i,profile))continue
@@ -286,8 +324,10 @@ export function buildings(world:District,town:Town) {
     const bevel=form==='flat'?Math.min(.51,(top-base)*.15):0
     const cornice=eave-bevel
     const folded=profile.perimeter?rings.map(r=>r.map((_,i)=>inset(r,i,1.45))):undefined
+    const crown=!!profile.detail&&rings.length===1&&landmarkRoof(f,ring,profile)
     if(folded)slab(f,folded,top,roof)
-    else slab(f,rings,cornice+.024,roof,profile)
+    else if(!crown)slab(f,rings,cornice+.024,roof,profile)
+    if(profile.detail?.colonnades)arcades(f,ring,profile.detail.colonnades)
     upperDecks(f,profile,cornice)
     let stack=false
     if(base>.05)slab(f,rings,base,wall)
@@ -311,7 +351,7 @@ export function buildings(world:District,town:Town) {
         f.quad(roof,[a.x,top,a.y],[b.x,top,b.y],[q.x,cornice+.03,q.y],[p.x,cornice+.03,p.y],
           1.31,.62)
         g.front(roof,0,top-.5*bevel,0,len,bevel,light)
-      }else gable(f,a,b,profile,light)
+      }else if(!crown)gable(f,a,b,profile,light)
       if(.44*dz-.9*dx>.01*len){
         if(form==='mansard'&&boundary===ring)dormers(g,len,profile)
         const h=Math.min(.36,(cornice-base)*.23)

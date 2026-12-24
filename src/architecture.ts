@@ -2,6 +2,7 @@ import type { Landmark, Point, Town } from '../shared/types'
 import { siteOf, type Site } from '../shared/roof-basis'
 import { roofAxis } from './streets'
 import { platform } from './harbour'
+import { landmarkShapes,type Detail } from './landmark-shapes'
 
 type Axis = ReturnType<typeof roofAxis>
 type Form = 'flat'|'gabled'|'hipped'|'barrel'|'dome'|'pyramidal'|'mansard'|'gambrel'|'skillion'
@@ -9,7 +10,7 @@ type Style = 'standard'|'glass'|'church'|'civic'|'market'|'opera'|'vault'|'porti
 export type Architecture = {
   wall:number;roof:number;base:number;top:number;eave:number
   form:Form;style:Style;site:Site;levels:number;axis:Axis
-  perimeter?:boolean
+  perimeter?:boolean;detail?:Detail
   steps?:[number,number,number,number,number][]
 }
 
@@ -55,7 +56,8 @@ export function architecture(town:Town,index:number):Architecture {
   if(cache[index])return cache[index]
   const ring=town.buildings[index],info=town.buildingInfo?.[index]??{}
   const axis=roofAxis(ring),length=axis.u1-axis.u0,width=axis.v1-axis.v0
-  const bottom=info.base||0,site=siteOf(town,info),kind=info.kind||''
+  const detail=landmarkShapes(town).get(index)
+  const bottom=detail?.foundation?0:info.base||0,site=siteOf(town,info),kind=info.kind||''
   const survey=!site&&info.group==null&&!bottom?info.survey:undefined
   const raw=site==='allSaints'?info.survey?.height||14:
     survey?.height||info.height||(info.levels?info.levels*3.3:2.5)
@@ -81,7 +83,7 @@ export function architecture(town:Town,index:number):Architecture {
   // In central Paris many building surveys supply only the overall ridge
   // height. Infer the two slopes of a zinc roof within that height when
   // there are no mapped roof parts or measured decks to contradict it.
-  const parisRoof=area==='paris'&&!site&&!shape&&!survey?.form&&!survey?.steps?.length&&
+  const parisRoof=area==='paris'&&!site&&!detail&&!shape&&!survey?.form&&!survey?.steps?.length&&
     !bottom&&info.group==null&&width>=7&&(width<60||kind==='hotel'||!!info.holes?.length)&&
     raw>=13&&raw<33&&(style==='standard'||kind==='museum')&&
     !/^(industrial|garage|warehouse|school|tower)$/.test(kind)
@@ -182,15 +184,35 @@ export function architecture(town:Town,index:number):Architecture {
   else if(site==='eiffel'){
     wall=bottom===0?0xae9584:0x895336;roof=bottom===0?0x96684c:raw===61?0xcb9862:0x946447
   }
+  if(!site&&detail){
+    if(detail.use==='sanctuary'||detail.use==='tower'){
+      style='church'
+      wall=tint(0xf0dcb9,info.colour,.72)
+      roof=0x657988
+    }else if(detail.use==='monument'){
+      style='civic'
+      wall=tint(0xf0d7ae,info.colour,.69)
+      roof=0xc09a77
+    }
+    if(detail.form){
+      form=detail.form
+      if(form==='dome')roof=detail.pointed?0xc36646:0x87a0a9
+      if(form==='pyramidal')roof=0x48677c
+      if(form==='gabled'&&detail.use==='sanctuary')roof=0x687c90
+      roofRise=detail.rise??roofRise
+    }
+  }
+  if(!site&&shape&&info.roofRise&&!detail?.rise&&info.roofRise>0&&info.roofRise<=rise)
+    roofRise=info.roofRise
   wall=tint(wall,masonry[material],info.colour==null?.57:0)
-  const sampled=(!site&&!info.roofMaterial)?info.imageColour:undefined
+  const sampled=(!site&&!info.roofMaterial&&(!detail||!base))?info.imageColour:undefined
   roof=tint(roof,info.roofColour??masonry[info.roofMaterial||'']??sampled,.88)
   const eave=form==='flat'?top:top-Math.min(rise*.98,roofRise)
   const levels=Math.min(80,Math.max(1,Math.round(info.levels&&info.levels<=rise/2&&info.levels>=rise/6?
     info.levels:(eave-base)/3.45)))
   const steps=form==='flat'?survey?.steps?.map(([u,v,w,d,h]):[number,number,number,number,number]=>
     [u,v,w,d,elevation(h)]):undefined
-  return cache[index]={wall,roof,top,base,eave,form,style,site,levels,axis,steps,perimeter}
+  return cache[index]={wall,roof,top,base,eave,form,style,site,levels,axis,steps,perimeter,detail}
 }
 
 export function roofHeight(profile:Architecture,p:Point) {

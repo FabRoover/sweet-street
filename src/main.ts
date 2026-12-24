@@ -428,7 +428,7 @@ function displayTown(town:Town){
   view??=new View()
   view.setTown(town)
   const sources=town.scenery?.sources??[]
-  const names={sentinel:'Sentinel-2',canopy:'Tree cover',ea:'LiDAR',ign:'IGN aerial',usgs:'USGS aerial',dem:'Terrain',bdtopo:'IGN 3D'}
+  const names={sentinel:'Sentinel-2',canopy:'Tree cover',ea:'LiDAR',ign:'IGN aerial',usgs:'USGS aerial',dem:'Terrain',bdtopo:'IGN 3D',overture:'Overture Maps Foundation'}
   const credit=el('imageCredit') as HTMLAnchorElement
   credit.textContent=sources.length?sources.map(s=>names[s]).join(' · '):'Street data only'
   credit.href='./imagery.html?layers='+sources.join(',')+'&date='+encodeURIComponent(town.scenery?.date??'')

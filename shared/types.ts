@@ -7,7 +7,7 @@ export type ContextLine = {a:Point;b:Point;width:number;name?:string;kind?:strin
 export type BuildingInfo = {
   height?:number;base?:number;holes?:Point[][];colour?:number
   name?:string;kind?:string;material?:string;levels?:number
-  roofShape?:string;roofColour?:number;roofMaterial?:string
+  roofShape?:string;roofColour?:number;roofMaterial?:string;roofRise?:number
   // Image-derived estimates are separate from mapped colours and heights.
   imageColour?:number
   survey?:{height:number;rise?:number;form?:'gabled'|'hipped';cross?:boolean;steps?:[number,number,number,number,number][]}
@@ -20,7 +20,7 @@ export type Landmark = Point & {
   footprint?:Point[] // complete mapped outline, when available
 }
 export type Scenery = {
-  sources: ('sentinel'|'canopy'|'ign'|'ea'|'usgs'|'dem'|'bdtopo')[]
+  sources: ('sentinel'|'canopy'|'ign'|'ea'|'usgs'|'dem'|'bdtopo'|'overture')[]
   // Ground elevations in metres relative to the pin, row-major from NW to SE.
   terrain?: {size:number;heights:number[]}
   date: string

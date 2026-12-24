@@ -52,6 +52,7 @@ function blocks(town: Town) {
     if (ring.length < 3) return
     if (pantheon?.parts.has(i) && i !== pantheon.index) return
     const profile = architecture(town, i)
+    if(profile.detail?.dialPanel)return
     const info = town.buildingInfo?.[i]
     const rings = [ring, ...(info?.holes || []).filter(h => h.length >= 3)]
     if (pantheon && i === pantheon.index) {
@@ -222,7 +223,17 @@ function facade(ctx: Brush, a: Point, b: Point, width: number, rise: number, pro
   ctx.fillRect(0, 0, width, Math.min(.65, height))
   ctx.fillStyle = '#fffae0'
   ctx.fillRect(0, 0, width, Math.min(.26, height))
-  if (!portico && Math.abs(dx) > 3 && height * rise > 3 && width > 2 && height > 2) {
+  if(profile.detail?.clock){
+    const r=Math.min(width,height)*.4
+    ctx.translate(width*.5,height*.5)
+    oval(ctx,'#694334',0,0,r,r)
+    oval(ctx,'#fff2be',0,0,r*.85,r*.85)
+    ctx.strokeStyle='#24233b';ctx.lineWidth=r*.12;ctx.beginPath()
+    ctx.moveTo(-r*.47,-r*.29);ctx.lineTo(0,0);ctx.lineTo(r*.55,-r*.36);ctx.stroke()
+    ctx.restore()
+    return
+  }
+  if (!portico && profile.detail?.use!=='monument' && !profile.detail?.shaft && Math.abs(dx) > 3 && height * rise > 3 && width > 2 && height > 2) {
     const columns = Math.min(40, Math.max(1, Math.floor(width / (glass ? 2.3 : church ? 5.6 : arcade ? 4.4 : 3.5))))
     const floors = church || arcade ? 1 : Math.min(14, Math.max(1, levels || Math.round(height / 3.45)))
     const pitch = width / columns, storey = (height - .55) / floors
