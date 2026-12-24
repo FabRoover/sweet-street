@@ -1,4 +1,4 @@
-import {fromArrayBuffer,fromFile} from 'geotiff'
+import {fromUrl,fromFile} from 'geotiff'
 import proj4 from 'proj4'
 import {position} from '../shared/mercator.js'
 import type {Town} from '../shared/types.js'
@@ -57,84 +57,80 @@ async function localGrid(grid:Grid,signal:AbortSignal){
   }finally{await file.close()}
 }
 
-const sources=[
-  ['surface-model-last-return-dsm','9ba4d5ac-d596-445a-9056-dae3ddec0178__Lidar_Composite_Elevation_LZ_DSM_1m'],
-  ['terrain-model-dtm','13787b9a-26a4-4775-8523-806d13af58fc__Lidar_Composite_Elevation_DTM_1m']
-]
-async function coverage([layer,id]:string[],west:number,north:number,side:number,signal:AbortSignal){
-  const pixels=Math.min(side,1024)
-  const url='https://environment.data.gov.uk/spatialdata/lidar-composite-digital-'+layer+'-1m/wcs'+
-    '?service=WCS&version=2.0.1&request=GetCoverage&coverageId='+id+'&format=image/tiff'+
-    '&subset=E('+west+','+(west+side)+')&subset=N('+(north-side)+','+north+')'+
-    (side>pixels?'&scaleSize=i(1024),j(1024)':'')
-  const response=await fetch(url,{signal,redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',
-    headers:{'User-Agent':'SweetStreet/1.1 (https://fabroover.github.io/sweet-street/)','Accept':'image/tiff'}})
-  const limit=4*pixels*pixels+65536
-  if(!response.ok||!response.body||!response.headers.get('content-type')?.startsWith('image/tiff')||
-    Number(response.headers.get('content-length'))>limit)throw Error('Invalid elevation response '+response.status)
-  // Cap the decoded stream even when Content-Length is absent.
-  const data=new Uint8Array(limit),reader=response.body.getReader()
-  let used=0
-  for(;;){
-    const {done,value}=await reader.read()
-    if(done)break
-    if(used+value.length>limit)throw Error('Oversized elevation response')
-    data.set(value,used);used+=value.length
-  }
-  signal.throwIfAborted()
-  const image=await (await fromArrayBuffer(data.buffer.slice(0,used),signal)).getImage()
-  const bounds=[west,north-side,west+side,north]
-  if(image.getWidth()!==pixels||image.getHeight()!==pixels||image.getSamplesPerPixel()!==1||
-    image.getTileWidth()>pixels||image.getTileHeight()>pixels||image.getFileDirectory().getValue('Compression')!==1||
-    image.getSampleFormat()!==3||image.getBitsPerSample()!==32||image.getGeoKeys()?.ProjectedCSTypeGeoKey!==27700||
-    !image.getBoundingBox().every((v,i)=>Math.abs(v-bounds[i])<.01))throw Error('Unexpected elevation grid')
-  return image.readRasters({interleave:true,signal})
+// National LiDAR Programme, via the Rebalance Earth cloud-optimised
+// GeoTIFF release. Name the 5 km square locally from the National Grid.
+// Each pair covers the exact same one-metre cells, even at a sheet edge.
+type Part={west:number;north:number;left:number;top:number;right:number;bottom:number}
+type Layer='FZ_DSM'|'DTM'
+type Reader=(layer:Layer,part:Part,signal:AbortSignal)=>Promise<Float32Array>
+export function sheetName(west:number,south:number){
+  const letters='ABCDEFGHJKLMNOPQRSTUVWXYZ'
+  const e=Math.floor(west/100000),n=Math.floor(south/100000)
+  return letters[17+Math.floor(e/5)-5*Math.floor(n/5)]+letters[(4-n%5)*5+e%5]+
+    Math.floor(west/10000)%10+String(Math.floor(south/10000)%10)+
+    (south%10000>=5000?'n':'s')+(west%10000>=5000?'e':'w')
 }
 
-export async function lidar(town:Town,signal:AbortSignal):Promise<Height|undefined>{
+const read:Reader=async(layer,part,signal)=>{
+  const {west,north,left,top,right,bottom}=part
+  const name=sheetName(west,north-5000)
+  const url='https://data.source.coop/rebalance-earth/ea-dem/'+layer+'/DEFLATE/'+name+'_'+layer+'_1m.tif'
+  const options={blockSize:65536,cacheSize:64,allowFullFile:false}
+  const file=await fromUrl(url,options,signal)
+  const image=await file.getImage()
+  const bounds=[west,north-5000,west+5000,north]
+  if(image.getWidth()!==5000||image.getHeight()!==5000||image.getSamplesPerPixel()!==1||
+    image.getTileWidth()!==512||image.getTileHeight()!==512||image.getFileDirectory().getValue('Compression')!==8||
+    image.getSampleFormat()!==3||image.getBitsPerSample()!==32||image.getGeoKeys()?.ProjectedCSTypeGeoKey!==27700||
+    !image.getBoundingBox().every((v,i)=>Math.abs(v-bounds[i])<.01))throw Error('Unexpected elevation grid')
+  signal.throwIfAborted()
+  const pixels=await image.readRasters({interleave:true,window:[left-west,north-top,right-west,north-bottom],signal})
+  if(!(pixels instanceof Float32Array)||pixels.length!==(right-left)*(top-bottom))throw Error('Invalid elevation crop')
+  return pixels
+}
+
+async function aboveGround(part:Part,signal:AbortSignal,reader:Reader){
+  const [surface,ground]=await Promise.all([reader('FZ_DSM',part,signal),reader('DTM',part,signal)])
+  signal.throwIfAborted()
+  let valid=false
+  for(let i=0;i<surface.length;i++){
+    const a=surface[i],b=ground[i]
+    // Both rasters use the lowest Float32 value for missing pixels.
+    if(a>=-100&&a<2000&&b>=-100&&b<2000){surface[i]=Math.max(0,a-b);valid=true}
+    else surface[i]=NaN
+  }
+  return valid?{...part,pixels:surface}:undefined
+}
+
+export async function lidar(town:Town,signal:AbortSignal,reader:Reader=read):Promise<Height|undefined>{
   const {grid,radius}=town
   if(signal.aborted||!grid||!(grid.width>0)||!(radius>0&&radius<=520)||!inEngland(position(grid,{x:0,y:0})))return
   const controller=new AbortController()
   const active=AbortSignal.any([signal,controller.signal,AbortSignal.timeout(6500)])
-  const start=Date.now()
-  let step='alignment'
   try{
     const g=await localGrid(grid,active)
     active.throwIfAborted()
-    // Ask both services for the same rounded square, never the precise pin.
-    // At most four 512x512 Float32 tiles per layer, even on wide boards.
-    const side=radius<=220?512:radius<=400?1024:1216
-    const west=Math.round(g.e/50)*50-side/2,north=Math.round(g.n/50)*50+side/2
-    step='coverage'
-    const [surface,ground]=await Promise.all(sources.map(s=>coverage(s,west,north,side,active)))
-    active.throwIfAborted()
-    let valid=false
-    for(let i=0;i<surface.length;i++){
-      const a=surface[i],b=ground[i]
-      // Both services use the lowest Float32 value for missing pixels.
-      if(a>=-100&&a<2000&&b>=-100&&b<2000){surface[i]=Math.max(0,a-b);valid=true}
-      else surface[i]=NaN
+    // Project the board's extent too, to allow for grid north rotation.
+    const w=radius*(Math.abs(g.xx)+Math.abs(g.yx))+1,h=radius*(Math.abs(g.xy)+Math.abs(g.yy))+1
+    const x0=Math.floor(g.e-w),x1=Math.ceil(g.e+w),y0=Math.floor(g.n-h),y1=Math.ceil(g.n+h)
+    const parts:Part[]=[]
+    for(let west=Math.floor(x0/5000)*5000;west<x1;west+=5000){
+      for(let south=Math.floor(y0/5000)*5000;south<y1;south+=5000){
+        parts.push({west,north:south+5000,left:Math.max(west,x0),right:Math.min(west+5000,x1),
+          top:Math.min(south+5000,y1),bottom:Math.max(south,y0)})
+      }
     }
-    if(!valid)return
-    const width=surface.width,scale=width/side
+    const rasters=await Promise.all(parts.map(p=>aboveGround(p,active,reader).catch(()=>undefined)))
+    if(!rasters.some(Boolean))return
     return (x,y)=>{
-      const col=Math.floor((g.e-west+x*g.xx+y*g.xy)*scale)
-      const row=Math.floor((north-g.n-x*g.yx-y*g.yy)*scale)
-      if(col<0||row<0||col>=width||row>=width)return
-      const value=surface[row*width+col]
-      return Number.isFinite(value)?value:undefined
+      const east=g.e+x*g.xx+y*g.yx,north=g.n+x*g.xy+y*g.yy
+      for(const r of rasters){
+        if(!r||east<r.left||east>=r.right||north>r.top||north<=r.bottom)continue
+        const index=Math.floor(r.top-north)*(r.right-r.left)+Math.floor(east-r.left)
+        const value=r.pixels[index]
+        if(Number.isFinite(value))return value
+      }
     }
-  }catch(error){
-    // Keep requests, coordinates and raw exception messages out of logs.
-    if(process.env.RENDER){
-      const reason=error as {message?:string;cause?:{code?:string};code?:string}
-      const code=reason.cause?.code??reason.code??''
-      const known=/^(?:Invalid elevation response \d{3}|Unexpected elevation grid|Oversized elevation response)$/
-      const detail=active.aborted?'timeout':known.test(reason.message??'')?reason.message:
-        /^[A-Z_0-9]{2,48}$/.test(code)?code:'unavailable'
-      console.warn('Elevation layer',step,detail,Date.now()-start,'ms')
-    }
-    return undefined
-  }
+  }catch{return undefined}
   finally{controller.abort()}
 }
