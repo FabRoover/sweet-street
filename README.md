@@ -83,7 +83,7 @@ Open **Play Sweet Street.cmd** in the Windows game folder. Keep the PC awake. Ch
 | Steer | Swipe, use the arrow keys or WASD, or tap a street or the mini-map. |
 | Grab the crown | Run over it. It jumps at 30, 60 and 90 seconds. Tap the gold target when it appears five seconds early. |
 | Dash | Tap **Dash** or press **Space**. Smash through sweets for 1.5 seconds. Dash is ready again five seconds after you start it. |
-| Steal the crown | Look for the gold name and score card. Dash into the wearer, even in a bubble. A shield blocks one steal. After a steal the crown is safe from rivals for three seconds. |
+| Steal the crown | Look for the crown beside the player’s name and the gold score card. Dash into the wearer, even in a bubble. A shield blocks one steal. After a steal the crown is safe from rivals for three seconds. |
 | Clear banana peels | Dash through one peel to clear that rival’s whole trail and stop any more drops from that use. |
 | Dodge sweets | A hit stuns you and knocks the crown loose. |
 | Eat fruit or veg | Fruit speeds you up for four seconds. Veg gives you an eight-second shield that breaks to stop one sweet or steal. |

@@ -63,7 +63,7 @@ function label(x:number,y:number,text:string,size:number,bg:string,used:Box[],lo
   }
   const box={x,y,w:r,h:h/2}
   used.push(box)
-  ctx.fillStyle=crowned?'#ffec65':bg;ctx.strokeStyle=edge;ctx.lineWidth=2
+  ctx.fillStyle=bg;ctx.strokeStyle=edge;ctx.lineWidth=2
   ctx.beginPath();ctx.roundRect(x-width/2,y-h/2,width,h,h/2);ctx.fill();ctx.stroke()
   if(Math.abs(x-anchor)>r){
     const dir=Math.sign(anchor-x),a=x+(r-h*.1)*dir
