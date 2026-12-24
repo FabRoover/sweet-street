@@ -14,9 +14,9 @@ const contests=g=>g.events.filter(e=>e.what==='steal'||e.what==='block')
 function place(p,x=0){
   Object.assign(p,{a:0,b:1,x,y:0,moving:false,path:[]})
 }
-function setup(mode='classic',count=2){
+function setup(mode='classic',count=2,map=town){
   let seed=7
-  const g=new Chase(town,()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/2**32),count,mode)
+  const g=new Chase(map,()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/2**32),count,mode)
   g.time=1
   g.nextHunt=DURATION
   if(!g.team)g.holder=0
@@ -68,6 +68,55 @@ for(const mode of ['classic','chaos']){
     assert.equal(g.events.at(-1).what,'smash')
   })
 }
+
+test('any rival can dash into a floating crown holder, including the runner who cast the bubble',()=>{
+  for(const challenger of [1,2]){
+    const g=setup('chaos',3)
+    const [wearer,caster,third]=g.girls
+    place(caster,-15);place(third,30)
+    caster.queue.push('bubble')
+    g.input(1,{type:'power'})
+    assert.equal(g.events.at(-1).target,0)
+    place(g.girls[challenger],-8.5)
+    tick(g)
+    assert.equal(g.holder,0)
+    dash(g,challenger);tick(g)
+    assert.equal(g.holder,challenger)
+    assert.ok(wearer.effects.bubble>0&&wearer.immune>0&&wearer.stun>0)
+    assert.equal(g.crownLock,stealProtection)
+    assert.deepEqual(contests(g).map(e=>[e.what,e.who,e.target]),[['steal',challenger,0]])
+  }
+})
+
+test('a bubble does not remove a shield or override a fresh steal lock',()=>{
+  for(const protectedBy of ['shield','lock']){
+    const g=setup('chaos')
+    const [wearer,rival]=g.girls
+    wearer.shield=shieldDuration
+    if(protectedBy==='lock')g.crownLock=1
+    rival.queue.push('bubble')
+    g.input(1,{type:'power'})
+    dash(g,1);tick(g,60)
+    assert.equal(g.holder,0)
+    assert.equal(wearer.guard,protectedBy==='lock')
+    assert.deepEqual(contests(g).map(e=>e.what),protectedBy==='lock'?[]:['block'])
+  }
+})
+
+test('tapping a bubble at a rounded bridge crossing follows the wearer’s road',()=>{
+  const map=structuredClone(town)
+  map.nodes[3].y=-2.992
+  const g=setup('chaos',2,map)
+  const [wearer,rival]=g.girls
+  // Both roads round to y=0 in the frame, while the wearer is on the second one.
+  Object.assign(wearer,g.roads.point(2,3,.5))
+  Object.assign(rival,g.roads.point(2,3,.46))
+  rival.queue.push('bubble')
+  g.input(1,{type:'power'})
+  g.input(1,{type:'go',...g.frame().crown})
+  dash(g,1);tick(g,30)
+  assert.equal(g.holder,1)
+})
 
 test('ordinary contact, the wearer dashing and speed powers do not steal or break a shield',()=>{
   for(const action of ['run','wearer','toot','giant','vacuum']){

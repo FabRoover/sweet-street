@@ -7,7 +7,7 @@ import { resolve } from 'node:path'
 import { example,search,makeTown } from './maps.js'
 import { Chase } from './simulation.js'
 import type {Town} from '../shared/types.js'
-import {gameMode,names,playerCount,type Seat,type Move,type GameMode} from '../shared/play.js'
+import {gameMode,names,playerCount,type Seat,type Move,type GameMode,type MapChoice} from '../shared/play.js'
 import {Director} from '../shared/reel.js'
 import {boardPoints,displayName} from '../shared/scores.js'
 import {cleanLook,defaultLook,lookKey,type Look} from '../shared/look.js'
@@ -19,6 +19,10 @@ const host=process.env.HOST||'127.0.0.1'
 const candidates=Object.values(networkInterfaces()).flat().filter(x=>x&&x.family==='IPv4'&&!x.internal&&/^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(x.address))
 const localIP=candidates.find(x=>x?.address.startsWith('192.168.'))?.address||candidates[0]?.address
 const maps=new Map<string,{town:Town;expires:number}>()
+function townFor(key:unknown){
+  const entry=typeof key==='string'?maps.get(key):undefined
+  return entry&&entry.expires>Date.now()?entry.town:undefined
+}
 setInterval(()=>{for(const [key,a] of maps)if(a.expires<Date.now())maps.delete(key)},30000).unref()
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const occupied=new Set<string>()
@@ -27,7 +31,7 @@ class Match extends Room{
   maxClients=2
   maxMessagesPerSecond=36
   private town!:Town
-  private match!:Chase
+  private match?:Chase
   private mode:GameMode='classic'
   private director=new Director()
   private hostSeat:Seat=0
@@ -40,13 +44,17 @@ class Match extends Room{
   private tickets:string[]=[]
   private result(client:Client){
     const seat=this.seats.get(client.sessionId)
-    if(seat!==undefined)client.send('end',{...this.match.frame(),ticket:this.tickets[seat],reel:this.director.clip})
+    if(seat!==undefined&&this.match)client.send('end',{...this.match.frame(),ticket:this.tickets[seat],reel:this.director.clip})
   }
   private phase:'waiting'|'live'|'finished'|'closed'='waiting'
   private idle=Date.now()
   private tick=0
   private raceClock=new RaceClock()
   private speed=DEFAULT_PACE
+  private mapVersion=0
+  private nextChoice=0
+  private mapChoice?:MapChoice
+  private choiceDeadline=0
   // A null look means the seat's own built-in character. Only occupied
   // seats reserve characters, so a change or departure releases the old one.
   private available(seat:Seat,look:Look|null){
@@ -66,13 +74,75 @@ class Match extends Room{
     const seats=this.ready.map(()=>false)
     for(const i of this.seats.values())seats[i]=true
     this.broadcast('lobby',{seats,ready:this.ready,looks:this.looks,nicknames:this.nicknames,
-      paused:this.absent.size>0,speed:this.speed,mode:this.mode})
+      paused:this.absent.size>0,speed:this.speed,mode:this.mode,mapVersion:this.mapVersion,
+      ...(this.mapChoice?{mapChoice:this.mapChoice}:{})})
+  }
+  // Keep the old town, clock, votes for a rematch and any unposted results
+  // intact until the chooser commits a map the server has actually built.
+  private showChoice(choice?:MapChoice){
+    this.mapChoice=choice
+    this.idle=Date.now()
+    this.choiceDeadline=this.idle+(choice?.seconds??0)*1000
+    this.lobby()
+  }
+  private mapMessages(){
+    const error=(client:Client,message:string)=>client.send('mapError',{message})
+    const current=(client:Client,id:unknown)=>{
+      const choice=this.mapChoice
+      if(choice&&choice.id===id&&Date.now()<this.choiceDeadline&&this.phase!=='closed'&&
+        !this.absent.size&&this.seats.has(client.sessionId))return choice
+      error(client,'That map choice has ended.')
+    }
+    this.onMessage('pickMap',(client,data:{mapVersion?:number})=>{
+      const by=this.seats.get(client.sessionId)
+      if(by===undefined||this.phase==='closed'||this.absent.size||this.phase==='waiting'&&!this.welcomed.has(client))
+        return error(client,'Wait until everyone is connected.')
+      if(this.mapChoice)return error(client,'Someone is already choosing a map.')
+      if((data?.mapVersion??0)!==this.mapVersion)return error(client,'Your room already changed maps.')
+      const live=this.phase==='live'
+      this.showChoice({id:++this.nextChoice,by,live,stage:live?'vote':'pick',
+        votes:this.ready.map((_,i)=>i===by),seconds:live?15:150})
+    })
+    this.onMessage('voteMap',(client,data:{id:number;yes:boolean})=>{
+      const choice=current(client,data?.id)
+      const seat=this.seats.get(client.sessionId)
+      if(!choice||seat===undefined)return
+      if(choice.stage!=='vote'||typeof data.yes!=='boolean')return error(client,'That vote is no longer available.')
+      if(!data.yes)return this.showChoice()
+      if(choice.votes[seat])return
+      choice.votes[seat]=true
+      if(choice.votes.every(Boolean))this.showChoice({...choice,stage:'pick',seconds:150})
+      else this.lobby()
+    })
+    this.onMessage('cancelMap',(client,data:{id:number})=>{
+      if(current(client,data?.id))this.showChoice()
+    })
+    this.onMessage('applyMap',(client,data:{id:number;key:string})=>{
+      const choice=current(client,data?.id)
+      if(!choice)return
+      if(choice.stage!=='pick'||choice.by!==this.seats.get(client.sessionId))
+        return error(client,'Only the chosen player can set the map.')
+      const town=townFor(data.key)
+      if(!town)return error(client,'That map expired. Pick it again or choose another.')
+      // The SDK may have reconnected a runner on a fresh client object since
+      // the initial handshake. All runners from a race are already known.
+      if(this.phase!=='waiting')for(const c of this.clients)this.welcomed.add(c)
+      this.phase='waiting'
+      this.town=town
+      this.mapVersion++
+      this.ready.fill(false)
+      this.match=undefined
+      this.director=new Director()
+      this.tickets=[]
+      this.broadcast('mapChanged',{town,by:choice.by,mapVersion:this.mapVersion})
+      this.showChoice()
+    })
   }
   onCreate(opts:{key:string;seat:number;speed?:unknown;count?:unknown;mode?:unknown}){
-    const entry=maps.get(opts?.key)
-    if(!entry||entry.expires<Date.now())throw new ServerError(4100,'Please build the map again.')
+    const town=townFor(opts?.key)
+    if(!town)throw new ServerError(4100,'Please build the map again.')
     if(occupied.size>=24)throw new ServerError(4102,'The game is busy. Try again shortly.')
-    this.town=entry.town
+    this.town=town
     this.hostSeat=opts.seat===1?1:0
     this.maxClients=playerCount(opts.count)
     this.ready=Array(this.maxClients).fill(false)
@@ -83,6 +153,7 @@ class Match extends Room{
     do{this.roomId=Array.from({length:6},()=>alphabet[randomInt(alphabet.length)]).join('')}while(occupied.has(this.roomId))
     occupied.add(this.roomId)
     void this.setPrivate(true)
+    this.mapMessages()
     this.onMessage('hello',(client,message:{look?:unknown;nickname?:unknown})=>{
       const seat=this.seats.get(client.sessionId)
       if(seat===undefined||this.welcomed.has(client))return
@@ -111,8 +182,9 @@ class Match extends Room{
       this.nicknames[seat]=name
       this.lobby()
     })
-    this.onMessage('ready',(client,data:{nickname?:unknown;look?:unknown})=>{
-      if(this.phase==='closed'||this.phase==='live'||this.absent.size)return
+    this.onMessage('ready',(client,data:{nickname?:unknown;look?:unknown;mapVersion?:number})=>{
+      if(this.phase==='closed'||this.phase==='live'||this.absent.size||this.mapChoice)return
+      if((data?.mapVersion??0)!==this.mapVersion)return
       const seat=this.seats.get(client.sessionId)
       if(seat===undefined||this.ready[seat]||this.phase==='waiting'&&!this.welcomed.has(client))return
       // Commit the final edit in the same lobby snapshot as Ready. Rematches
@@ -144,10 +216,16 @@ class Match extends Room{
     })
     this.onMessage('move',(client,move:Move)=>{
       const seat=this.seats.get(client.sessionId)
-      if(this.phase==='live'&&!this.absent.size&&seat!==undefined)this.match.input(seat,move)
+      if(this.phase==='live'&&!this.absent.size&&!this.mapChoice&&seat!==undefined)this.match?.input(seat,move)
     })
     this.setSimulationInterval(ms=>{
-      if(this.phase!=='live'){
+      if(this.mapChoice){
+        const seconds=Math.ceil((this.choiceDeadline-Date.now())/1000)
+        if(seconds<=0)this.showChoice()
+        else if(seconds!==this.mapChoice.seconds){this.mapChoice.seconds=seconds;this.lobby()}
+        return
+      }
+      if(this.phase!=='live'||!this.match){
         if(Date.now()-this.idle>600000)void this.disconnect()
         return
       }
@@ -186,18 +264,20 @@ class Match extends Room{
   onDrop(client:Client){
     if(this.phase==='closed'||this.phase==='waiting')return
     this.absent.add(client.sessionId)
+    this.mapChoice=undefined
     this.lobby()
     this.allowReconnection(client,18).catch(()=>{})
   }
   onReconnect(client:Client){
     this.absent.delete(client.sessionId)
     this.lobby()
-    if(this.phase==='live')client.send('frame',this.match.frame())
+    if(this.phase==='live'&&this.match)client.send('frame',this.match.frame())
     if(this.phase==='finished')this.result(client)
   }
   onLeave(client:Client){
     const seat=this.seats.get(client.sessionId)
     if(seat===undefined)return
+    if(this.phase!=='waiting'||this.mapChoice?.by===seat)this.mapChoice=undefined
     this.seats.delete(client.sessionId)
     this.absent.delete(client.sessionId)
     if(this.phase==='waiting'){

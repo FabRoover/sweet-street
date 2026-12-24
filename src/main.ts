@@ -24,6 +24,8 @@ import {boardPoints,displayName,type Entry,type ScoreReply} from '../shared/scor
 import coventGarden from '../server/maps-example.json'
 import './nicknames.css'
 import './setup.css'
+import './holder.css'
+import './room-map.css'
 
 type Mode='home'|'pin'|'preview'|'atlas'|'waiting'|'play'|'result'
 type MapReply={town:Town;key:string;invite:string;stamp:string}
@@ -67,6 +69,8 @@ let localLook=custom,preferredSeat:Seat=0
 let labels=names.slice(),faces:string[]=[]
 let playerTotal=2
 let lastLobby:Lobby|undefined
+let mapPick:{previous:Board;from:Mode;heading:string;message:string}|undefined
+const mapVote=el('mapVote') as HTMLDialogElement
 let posted:Entry[]|undefined
 let ticket=''
 const publicLook=()=>localLook?{...localLook,name:'Runner'}:null
@@ -77,7 +81,7 @@ function fallback(i:number,look:Look|null){
   return index<0?'Player '+(i+1):names[index]
 }
 const myDefault=()=>fallback(seat,localLook)
-const playing=()=>music(state==='play'&&!paused&&!(solo&&modal),silent)
+const playing=()=>music(state==='play'&&!paused&&!lastLobby?.mapChoice&&!(solo&&modal),silent)
 
 // A player's public nickname is independent of their private character design.
 let nickname=''
@@ -189,6 +193,7 @@ function popup(what:string,heading:string,message='',canClose=true){
   el('home').inert=true
   modal=what;playing();title('heading',heading);title('message',message)
   show('options',false)
+  show('askMap',false)
   for(const id of ['loader','alternatives','places','enter','rules','about','result','cancel','confirm'])show(id,id===what)
   const soloMenu=!!solo&&(what==='result'||what==='resume')
   show('pick',soloMenu);show('quitSolo',soloMenu)
@@ -219,6 +224,7 @@ function mode(next:Mode){
   close()
 }
 function leave(){
+  clearMapChoice()
   finale?.stop();finale=undefined
   replay?.stop();replay=undefined;lastFinish=undefined;quiet()
   session++;abort?.abort()
@@ -410,6 +416,11 @@ async function fetchBoard(place?:Pick<Place,'lat'|'lon'|'via'>):Promise<Board>{
   // Room creation keys expire after ten minutes. Solo rematches can run for longer.
   return {...data,place,refreshAt:Date.now()+9*60_000}
 }
+async function keyedBoard(data:Board){
+  if(data.key&&Date.now()<(data.refreshAt||0))return data
+  if(data.stamp)return {...data,...await post<MapReply>('restore',{town:data.town,stamp:data.stamp}),refreshAt:Date.now()+540000}
+  return {...data,...await fetchBoard(data.place)}
+}
 function displayTown(town:Town){
   view??=new View()
   view.setTown(town)
@@ -448,7 +459,7 @@ function preview(data:Board,label:string){
   mode('preview')
   searchBox.value=''
   searchBox.setCustomValidity('')
-  refreshSetup()
+  if(!mapPick)refreshSetup()
   fx('pickup')
 }
 function titleMapButton(){
@@ -565,9 +576,124 @@ async function share(){
     toast('Invite copied!')
   }catch{show('url');input('url').select();toast('Select and copy the link below the code.')}
 }
+// Use a public map feature in the lobby. A saved map's label and the original
+// address search are private to the player who chose it.
+function nearbyName(town:Town){
+  let best=Infinity,name=''
+  for(const point of town.landmarks??[]){
+    const distance=Math.hypot(point.x,point.y)
+    if(distance<best&&distance<town.radius*.55){best=distance;name=point.name}
+  }
+  if(name)return name
+  for(const e of town.edges){
+    if(!e.name)continue
+    const a=town.nodes[e.a],b=town.nodes[e.b]
+    const distance=Math.hypot(a.x+b.x,a.y+b.y)
+    if(distance<best){best=distance;name=e.name}
+  }
+  return name||'Current map'
+}
+function presentChoice(choice:NonNullable<Lobby['mapChoice']>){
+  const voting=choice.stage==='vote'
+  const mine=choice.by===seat
+  const time=Math.floor(choice.seconds/60)+':'+String(choice.seconds%60).padStart(2,'0')
+  if(!voting&&mine&&board){
+    if(!mapPick){
+      mapVote.close()
+      mapPick={previous:board,from:state,heading:el('heading').textContent||'',message:el('message').textContent||''}
+      document.body.classList.add('pickingMap')
+      title('whereTitle','Choose a new map')
+      title('mapNote',choice.live?'This ends the race. Everyone returns to the same room and sees the new map centre.':'Everyone in this room will see the new map centre and tap Ready again.')
+      mode('home')
+    }
+    for(const node of document.querySelectorAll('.mapTime'))node.textContent='Room '+room!.roomId+' · '+time
+    return
+  }
+  const name=labels[choice.by]||'A friend'
+  const votes=choice.votes.filter(Boolean).length+' of '+choice.votes.length+' agreed'
+  title('voteTitle',voting?'Change the map?':'Choosing a map')
+  title('voteMessage',voting?
+    (mine?'You asked':name+' wants')+' to switch maps. The race is paused. A new map ends this round for everyone.':
+    name+' is picking a new map. '+(choice.live?'The race is paused.':'You’ll stay in this room.'))
+  title('voteCount',(voting?votes:'Room '+room!.roomId)+' · '+time)
+  show('voteMap',voting&&!choice.votes[seat])
+  title('keepMap',choice.live?'Keep racing':'Keep current map')
+  if(!mapVote.open){
+    if(choice.live){keys.clear();start=undefined;window.clearTimeout(swipeTimer);close();quiet()}
+    mapVote.showModal()
+  }
+}
+function clearMapChoice(){
+  mapVote.close()
+  if(!mapPick)return
+  ++session;abort?.abort()
+  document.querySelectorAll<HTMLDialogElement>('dialog.extraBox[open]').forEach(box=>box.close())
+  mapPick=undefined
+  document.body.classList.remove('pickingMap')
+  title('whereTitle','Where shall we play?')
+  searchBox.value=''
+  searchBox.setCustomValidity('')
+}
+function restoreMap(){
+  const saved=mapPick
+  clearMapChoice()
+  if(!saved)return
+  board=saved.previous
+  searchCredit(el('sourceCredit'),board.town.via)
+  displayTown(board.town)
+  mode(saved.from)
+  if(current&&saved.from!=='waiting')view?.start(current,seat)
+  if(saved.from==='result'){
+    popup('result',saved.heading,saved.message,false)
+    if(!posted)submitScore.disabled=false
+  }
+}
+function changeTown(town:Town,by:Seat,mapVersion:number){
+  clearMapChoice()
+  ++session;abort?.abort()
+  document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach(box=>box.close())
+  finale?.stop();finale=undefined;replay?.stop();replay=undefined
+  quiet();keys.clear();current=undefined;lastFinish=undefined;posted=undefined;ticket=''
+  document.body.dataset.replay='false'
+  if(lastLobby)lastLobby={...lastLobby,mapVersion,mapChoice:undefined}
+  board=by===seat?{...board,town}:{town}
+  searchCredit(el('sourceCredit'),town.via)
+  displayTown(town)
+  mode('waiting')
+  toast('')
+}
+btn('roomMap').onclick=btn('resultMap').onclick=btn('askMap').onclick=()=>{
+  if(!room||paused||lastLobby?.mapChoice)return
+  room.send('pickMap',{mapVersion:lastLobby?.mapVersion??0})
+}
+btn('voteMap').onclick=()=>{
+  const choice=lastLobby?.mapChoice
+  if(choice?.stage==='vote')room?.send('voteMap',{id:choice.id,yes:true})
+}
+function keepCurrentMap(){
+  const choice=lastLobby?.mapChoice
+  if(choice)room?.send('cancelMap',{id:choice.id})
+}
+btn('keepMap').onclick=btn('cancelRoomMap').onclick=btn('cancelPreviewMap').onclick=keepCurrentMap
+mapVote.oncancel=e=>{e.preventDefault();keepCurrentMap()}
+btn('applyMap').onclick=async()=>{
+  const choice=lastLobby?.mapChoice
+  if(!mapPick||!room||!board||!choice||modal)return
+  const token=++session
+  popup('loader','Changing the map…','Keeping everyone in this room.',false)
+  try{
+    const fresh=await keyedBoard(board)
+    if(token!==session)return
+    board=fresh
+    room.send('applyMap',{id:choice.id,key:fresh.key})
+  }catch(e){if(token===session)error(readable(e))}
+}
 function lobby(m:Lobby){
   if(paused!==m.paused)setPaused(m.paused)
+  const choosing=!!lastLobby?.mapChoice
   lastLobby=m
+  if(m.mapChoice){presentChoice(m.mapChoice);return}
+  if(choosing){restoreMap();playing()}
   const count=m.seats.length
   if(state==='result'){
     const waiting=m.ready[seat]
@@ -580,6 +706,7 @@ function lobby(m:Lobby){
     loadVoice(engine)
   }
   title('roomGame',games[game]+(game==='apocalypse'?' · Co-op':''))
+  if(board)title('roomPlace',nearbyName(board.town))
   title('roomRules',roomRules[game])
   if(m.looks){
     localLook=privateLook(m.looks[seat],localLook)
@@ -609,12 +736,15 @@ async function connect(code?:string){
   const id=++session
   popup('loader',code?'Joining your friend…':'Creating your room…')
   let left=false
+  // A room outlives individual search and build requests in the map picker.
+  let joined:Room|undefined
   const lost=(other=false)=>{
-    if(id!==session||left)return
+    if(left||(joined?room!==joined:id!==session))return
     left=true
+    restoreMap()
     const finished=state==='result'
     if(finished){
-      room=undefined;btn('again').disabled=true
+      room=undefined;btn('again').disabled=true;show('resultMap',false)
       title('again','Friend left the room')
       return
     }
@@ -623,9 +753,7 @@ async function connect(code?:string){
   }
   try{
     if(!code&&board&&(!board.key||Date.now()>=(board.refreshAt||0))){
-      const fresh=board.stamp?
-        {...board,...await post<MapReply>('restore',{town:board.town,stamp:board.stamp}),refreshAt:Date.now()+540000}:
-        {...board,...await fetchBoard(board.place)}
+      const fresh=await keyedBoard(board)
       if(id!==session)return
       board=fresh
       displayTown(board.town)
@@ -638,31 +766,39 @@ async function connect(code?:string){
     if(id!==session)return
     const r=code?await client.joinById(code):await client.create('chase',{key:board!.key,seat,speed:raceSpeed,count:countChoice,mode:game})
     if(id!==session){void r.leave();return}
-    room=r;r.reconnection.minUptime=0
+    joined=room=r;r.reconnection.minUptime=0
     r.onMessage('welcome',({seat:i,town}:{seat:Seat;town:Town})=>{
-      if(session!==id)return
+      if(room!==r)return
       seat=i
       input('roomName').value=nickname
       input('roomName').placeholder=names[i]
       nameError('roomName')
-      if(code){displayTown(town);searchCredit(el('sourceCredit'),town.via)}
+      if(code){board={town};displayTown(town);searchCredit(el('sourceCredit'),town.via)}
       mode('waiting');invitation(r)
       const slots=Array(code?Math.max(i+1,2):countChoice).fill(false)
       slots[i]=true
       lobby({seats:slots,ready:slots.map(()=>false),paused:false})
     })
     r.onMessage('lookTaken',({look}:{look:Look|null})=>{
-      if(session!==id)return
+      if(room!==r)return
       localLook=privateLook(look,localLook)
       toast('That character is taken. Choose another before you’re ready.')
     })
-    r.onMessage('lobby',(m:Lobby)=>{if(session===id)lobby(m)})
-    r.onMessage('start',(f:Frame)=>{if(session===id)begin(f)})
-    r.onMessage('frame',(f:Frame)=>{if(session===id&&state==='play'){current=f;hud(f)}})
-    r.onMessage('end',(f:Frame)=>{if(session===id)finish(f)})
+    r.onMessage('lobby',(m:Lobby)=>{if(room===r)lobby(m)})
+    r.onMessage('mapChanged',({town,by,mapVersion}:{town:Town;by:Seat;mapVersion:number})=>{
+      if(room===r)changeTown(town,by,mapVersion)
+    })
+    r.onMessage('mapError',({message}:{message:string})=>{
+      if(room!==r)return
+      if(mapPick&&modal==='loader')error(message)
+      else toast(message)
+    })
+    r.onMessage('start',(f:Frame)=>{if(room===r)begin(f)})
+    r.onMessage('frame',(f:Frame)=>{if(room===r&&state==='play'){current=f;hud(f)}})
+    r.onMessage('end',(f:Finish)=>{if(room===r)finish(f)})
     r.onMessage('left',()=>lost(true))
-    r.onDrop(()=>{if(session===id)setPaused(true)})
-    r.onReconnect(()=>{if(session===id)setPaused(false)})
+    r.onDrop(()=>{if(room===r)setPaused(true)})
+    r.onReconnect(()=>{if(room===r)setPaused(false)})
     r.onLeave(()=>lost())
     r.send('hello',{look:publicLook(),...(!code?{nickname:nickname||myDefault()}:{})})
   }catch{
@@ -703,8 +839,8 @@ function begin(f:Frame){
   }
   music(true,silent,true)
   current=f;notice=0;keys.clear();start=undefined;lastCount='';hideBanner=0;turnAt=0
-  set('exit',icons(solo?'pause':'x'))
-  btn('exit').ariaLabel=solo?'Pause game':'Leave game'
+  set('exit',icons(solo?'pause':'roomMenu'))
+  btn('exit').ariaLabel=btn('exit').title=solo?'Pause game':'Room menu'
   title('raceCall','');duelUntil=0;show('banner',false);mode('play')
   btn('dash').title=game==='apocalypse'?'Dash through sweets (Space)':'Dash through sweets or into a rival to steal the crown (Space)'
   ;(document.activeElement as HTMLElement)?.blur()
@@ -831,6 +967,7 @@ function finish(f:Finish){
   title('postHint',coop&&!solo?'Post as '+labels[seat]+'. Everyone’s name and team score go public once all players join.':
     'Optional · Share '+(coop?'the team score':'your score')+' publicly as '+labels[seat]+(coop?' with '+names[1-seat]+' (CPU)':'')+'.')
   show('leaveRoom',!solo)
+  show('resultMap',!!room)
   btn('again').disabled=false;title('again','Race again')
   const auto=!!f.reel?.frames.length&&!matchMedia('(prefers-reduced-motion: reduce)').matches
   show('veil',false)
@@ -901,7 +1038,7 @@ function hud(f:Frame){
   title('hint',el('banner').hidden?hint(f,seat,dashed,labels):'')
 }
 function turn(m:Move){
-  if(state!=='play'||paused||modal)return
+  if(state!=='play'||paused||modal||lastLobby?.mapChoice)return
   if(m.type==='turn'||m.type==='go')window.clearTimeout(swipeTimer)
   if(solo)solo.input(m)
   else if(room)room.send('move',m)
@@ -1056,7 +1193,8 @@ bindPower('dash',()=>turn({type:'dash'}))
 bindPower('usePower',()=>turn({type:'power'}))
 btn('exit').onclick=()=>{
   if(solo){pauseSolo();return}
-  keys.clear();popup('confirm','Leave the race?','This ends the round for everyone.')
+  keys.clear();popup('confirm','Room menu','Everyone must agree to change the map. Leaving ends the race for everyone.')
+  show('askMap')
   title('confirm','Leave game');btn('confirm').onclick=leave;show('cancel')
 }
 function rules(){
@@ -1085,7 +1223,7 @@ input('masterSound').onchange=()=>setSound(input('masterSound').checked)
 btn('close').onclick=dismiss
 document.querySelectorAll<HTMLButtonElement>('.dismiss').forEach(b=>b.onclick=dismiss)
 document.querySelectorAll<HTMLButtonElement>('.leave').forEach(b=>b.onclick=leave)
-btn('change').onclick=leave
+btn('change').onclick=()=>mapPick?mode('home'):leave()
 btn('solo').onclick=playSolo
 btn('pick').onclick=pickAgain
 btn('create').onclick=()=>void connect()
@@ -1100,10 +1238,10 @@ el('search').onsubmit=e=>{e.preventDefault();void find()}
 btn('share').onclick=()=>void share()
 btn('ready').onclick=btn('again').onclick=()=>{
   if(solo){playSolo();return}
-  if(!room||paused)return
+  if(!room||paused||lastLobby?.mapChoice)return
   const name=state==='waiting'?confirmName('roomName'):labels[seat]
   if(!name)return
-  room.send('ready',{nickname:name,...(state==='waiting'?{look:publicLook()}:{})});fx('pickup')
+  room.send('ready',{nickname:name,mapVersion:lastLobby?.mapVersion??0,...(state==='waiting'?{look:publicLook()}:{})});fx('pickup')
 }
 audio()
 class Street extends Phaser.Scene{

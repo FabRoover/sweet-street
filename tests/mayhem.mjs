@@ -153,6 +153,50 @@ test('chicken slows rivals, bubble traps one, and banana skins trip everyone exc
   assert.equal(g.girls[1].effects.spin,1.25)
   assert.equal(g.girls[0].stun,0)
 })
+test('one dash clears a whole banana trail and stops new drops from that power at every pace',()=>{
+  for(let pace=5;pace<=15;pace++){
+    const g=setup('chaos',3)
+    g.setSpeed(pace/10)
+    const [owner,rival,other]=g.girls
+    place(owner,-150);place(rival,-166);place(other,150)
+    offer(g,'banana',owner.x)
+    owner.moving=true
+    offer(g,'banana',other.x)
+    run(g,3.9)
+    const before=g.frame()
+    assert.equal(before.peels.filter(p=>p.x<0).length,4)
+    assert.equal(before.peels.filter(p=>p.x===150).length,1)
+    g.input(1,{type:'dash'})
+    run(g,1)
+    assert.deepEqual(g.frame().peels,[{x:150,y:0}])
+    assert.equal(owner.effects.banana,undefined)
+    assert.ok(other.effects.banana>0)
+    assert.equal(before.peels.length,5)
+    run(g,1.5)
+    assert.ok(!g.events.some(e=>e.what==='slip'))
+    assert.ok(g.frame().peels.every(p=>p.x===150))
+    // A separately saved banana still works.
+    owner.queue.push('banana')
+    g.input(0,{type:'power'})
+    run(g,.025)
+    assert.ok(g.frame().peels.some(p=>p.x<150))
+  }
+})
+test('a buffered dash clears peels on the launch tick without affecting the owner’s own dash',()=>{
+  const g=setup()
+  offer(g,'banana')
+  g.input(0,{type:'dash'})
+  run(g,.025)
+  assert.equal(g.frame().peels.length,1)
+  const runner=place(g.girls[1],g.girls[0].x)
+  runner.cooldown=.025
+  g.input(1,{type:'dash'})
+  run(g,.025)
+  assert.ok(runner.burst>0)
+  assert.equal(runner.stun,0)
+  assert.deepEqual(g.frame().peels,[])
+  assert.equal(g.girls[0].effects.banana,undefined)
+})
 test('turbo toot pushes sweets away, giants squash them and clones disperse',()=>{
   const g=setup()
   const sweet=place(g.pieces[0],-42)
@@ -219,6 +263,10 @@ test('a bridge blocks peels, stomps and the vacuum even when the roads overlap',
   offer(g,'banana',0)
   run(g,.025)
   assert.equal(g.girls[1].stun,0)
+  g.input(1,{type:'dash'})
+  run(g,.025)
+  assert.equal(g.frame().peels.length,1)
+  assert.ok(g.girls[0].effects.banana>0)
   g.girls[1].x=80
   Object.assign(g.pieces.find(o=>o.kind==='apple'),below)
   for(const kind of ['giant','vacuum'])offer(g,kind,0)

@@ -44,6 +44,8 @@ Choose **2**, **3** or **4** on the map preview, including yourself. Tap the gol
 
 Pick **Choose character** before tapping **I’m ready**. Each character is available once per room. In larger rooms Pip the cat and Sunny the fox join Clara, Eloise and your saved characters. Where the street layout allows, starting positions are equally far from the crown. Narrow networks can use staggered starts with random assignment.
 
+Tap **Change map** in the lobby, on the results screen or in the room menu during a race. During a race everyone has 15 seconds to agree. The clock pauses while you vote and choose. Anyone can tap **Keep racing** to carry on. The player who asked has 2½ minutes to pick a map. **Use this map** ends the old round and brings everyone back to the same room to ready up. Your names, characters, game mode and speed stay the same.
+
 ## Make a character
 
 Choose **Create a character** on the home screen or **Create with AI** when setting up your game. Describe your character and ask for edits such as “keep the eyes, make the hoodie green and add headphones”. Use **Customise** to adjust individual parts and colours. **Save for later** keeps a copy on this device. **Use now** selects the character. The character name stays private. Your nickname is the name others see.
@@ -81,7 +83,8 @@ Open **Play Sweet Street.cmd** in the Windows game folder. Keep the PC awake. Ch
 | Steer | Swipe, use the arrow keys or WASD, or tap a street or the mini-map. |
 | Grab the crown | Run over it. It jumps at 30, 60 and 90 seconds. Tap the gold target when it appears five seconds early. |
 | Dash | Tap **Dash** or press **Space**. Smash through sweets for 1.5 seconds. Dash is ready again five seconds after you start it. |
-| Steal the crown | Dash into the wearer. Ordinary bumps do nothing. For three seconds after a steal, rivals can’t steal it back. Sweets and scheduled jumps can still dislodge it. |
+| Steal the crown | Look for the gold name and score card. Dash into the wearer, even in a bubble. A shield blocks one steal. After a steal the crown is safe from rivals for three seconds. |
+| Clear banana peels | Dash through one peel to clear that rival’s whole trail and stop any more drops from that use. |
 | Dodge sweets | A hit stuns you and knocks the crown loose. |
 | Eat fruit or veg | Fruit speeds you up for four seconds. Veg gives you an eight-second shield that breaks to stop one sweet or steal. |
 | Use a power | In Chaos and Sweet Apocalypse, tap the picture above **Dash** or press **E**. The oldest saved power goes first. The smaller picture shows what’s next. |

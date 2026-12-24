@@ -28,7 +28,7 @@ async function startServer(t) {
   await new Promise(resolve => probe.close(resolve))
   const server = spawn(process.execPath, [process.env.CHECK_BUNDLE ? 'sweet-street.mjs' : 'build/server/main.js'], {
     cwd: process.env.CHECK_BUNDLE || new URL('../', import.meta.url), windowsHide: true,
-    env: { ...process.env, PORT: String(port), HOST: host },
+    env: { ...process.env, STREET_DB: '', STREET_PUBLISHABLE: '', RENDER: '', PORT: String(port), HOST: host },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   let logs = ''
@@ -50,16 +50,154 @@ async function startServer(t) {
   return { http, client: () => new Client('ws://' + address) }
 }
 
-function track(room) {
+function track(room, hello = true) {
   // Reconnect explicitly below, so a failed assertion cannot leave a retry timer.
   room.reconnection.enabled = false
   const received = {}
   room.onMessage('*', (type, message) => (received[type] ??= []).push(message))
   const next = (type, condition = () => true) =>
     until(() => received[type]?.find(condition), type + ' in ' + room.roomId)
-  room.send('hello', {})
+  if (hello) room.send('hello', {})
   return { room, received, next }
 }
+
+async function exampleMap(http, saved) {
+  const response = await fetch(http + (saved ? '/api/restore' : '/api/build'), {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(saved || { example: true }),
+  })
+  assert.equal(response.status, 200)
+  return response.json()
+}
+
+test('a lobby map change requires a valid server key and fresh ready messages on the same room', async t => {
+  const { http, client } = await startServer(t)
+  const original = await exampleMap(http)
+  const { key, town } = await exampleMap(http, original)
+  const host = track(await client().create('chase', { key: original.key, seat: 1 }))
+  const roomId = host.room.roomId
+  host.room.send('ready', { nickname: 'Clover' })
+  await host.next('lobby', l => l.ready[1])
+  const guest = track(await client().joinById(roomId))
+  guest.room.send('nickname', { nickname: 'Peach' })
+  guest.room.send('pickMap', {})
+  const { id, stage, live, by } = (await host.next('lobby', l => l.mapChoice)).mapChoice
+  assert.deepEqual({ stage, live, by }, { stage: 'pick', live: false, by: 0 })
+  host.room.send('applyMap', { id, key })
+  await host.next('mapError')
+  guest.room.send('ready', {})
+  guest.room.send('applyMap', { id, key: 'unknown', town: { name: 'Untrusted' } })
+  await guest.next('mapError')
+  assert.equal(host.received.start, undefined)
+  assert.equal(guest.received.mapChanged, undefined)
+  guest.room.send('applyMap', { id, key, town: { name: 'Ignored' } })
+  for (const p of [host, guest]) {
+    assert.deepEqual(await p.next('mapChanged'), { town, by: 0, mapVersion: 1 })
+    const l = await p.next('lobby', l => l.mapVersion === 1)
+    assert.equal(l.mapChoice, undefined)
+    assert.deepEqual(l.ready, [false, false])
+    assert.deepEqual(l.nicknames, ['Peach', 'Clover'])
+  }
+
+  host.room.send('ready', { mapVersion: 0 })
+  host.room.send('pickMap', {})
+  await until(() => host.received.mapError?.length === 2, 'old map request rejected')
+  guest.room.send('pickMap', { mapVersion: 1 })
+  const next = await host.next('lobby', l => l.mapChoice?.id > id)
+  assert.deepEqual(next.ready, [false, false])
+  guest.room.send('applyMap', { id, key })
+  await until(() => guest.received.mapError?.length === 2, 'old map commit rejected')
+  await guest.room.leave()
+  await host.next('lobby', l => l.mapVersion === 1 && !l.mapChoice && !l.seats[0])
+  const replacement = track(await client().joinById(roomId))
+  assert.deepEqual(await replacement.next('welcome'), { seat: 0, town })
+  for (const p of [host, replacement]) p.room.send('ready', { mapVersion: 1 })
+  assert.deepEqual(await host.next('start'), await replacement.next('start'))
+  await Promise.all([host.room.leave(), replacement.room.leave()])
+})
+
+test('live map changes require unanimity, preserve the paused race on cancellation and restart together', async t => {
+  const { http, client } = await startServer(t)
+  const { key } = await exampleMap(http)
+  const host = track(await client().create('chase', { key, count: 3, mode: 'chaos', speed: 1.2 }))
+  const roomId = host.room.roomId
+  const guest = track(await client().joinById(roomId))
+  let picker = track(await client().joinById(roomId))
+  const labels = ['Peach', 'Mango', 'Plum']
+  for (const [i, p] of [host, guest, picker].entries()) p.room.send('ready', { nickname: labels[i] })
+  host.room.send('move', { type: 'go', ...(await host.next('start')).crown })
+  await host.next('frame', f => f.players[0].score > 0)
+  const latest = () => host.received.lobby.at(-1)
+  let id = 0
+  async function request() {
+    picker.room.send('pickMap', {})
+    const choice = (await host.next('lobby', l => l.mapChoice?.id > id)).mapChoice
+    assert.deepEqual(choice.votes, [false, false, true])
+    assert.equal(choice.stage, 'vote')
+    assert.equal(choice.live, true)
+    assert.equal(choice.seconds, 15)
+    assert.equal(latest().paused, false)
+    id = choice.id
+  }
+  async function agree() {
+    for (const p of [host, guest]) p.room.send('voteMap', { id, yes: true })
+    await until(() => latest().mapChoice?.stage === 'pick', 'all three players agreed')
+    assert.equal(latest().mapChoice.seconds, 150)
+  }
+  await request()
+  const before = host.received.frame.at(-1)
+  guest.room.send('move', { type: 'dash' })
+  guest.room.send('voteMap', { id, yes: true })
+  await until(() => latest().mapChoice?.votes[1], 'second vote')
+  picker.room.send('applyMap', { id, key })
+  await picker.next('mapError')
+  await sleep(200)
+  assert.equal(host.received.frame.at(-1), before)
+  host.room.send('voteMap', { id, yes: false })
+  const resumed = await host.next('frame', f => f.time > before.time)
+  assert.ok(resumed.time - before.time < .06)
+  assert.ok(resumed.players[0].score >= before.players[0].score)
+  assert.equal(resumed.players[1].cooldown, 0)
+
+  await request()
+  host.room.send('voteMap', { id: id - 1, yes: false })
+  await host.next('mapError')
+  await agree()
+  picker.room.send('cancelMap', { id })
+  await until(() => !latest().mapChoice, 'first map cancelled')
+  await request()
+  await agree()
+  const token = picker.room.reconnectionToken
+  await picker.room.leave(false)
+  await until(() => latest().paused && !latest().mapChoice, 'picker disconnected')
+  // Normal automatic reconnection does not repeat the initial hello message.
+  picker = track(await client().reconnect(token), false)
+  await picker.next('frame')
+  await request()
+  if (process.env.FULL === '1') {
+    await until(() => !latest().mapChoice, 'vote timed out', 17000)
+    await request()
+  }
+  await agree()
+  const roster = latest().looks
+  picker.room.send('applyMap', { id, key })
+  for (const p of [host, guest, picker]) {
+    assert.equal((await p.next('mapChanged')).by, 2)
+    const l = await p.next('lobby', l => l.mapVersion === 1)
+    assert.equal(p.room.roomId, roomId)
+    assert.equal(l.speed, 1.2)
+    assert.equal(l.mode, 'chaos')
+    assert.deepEqual(l.looks, roster)
+    assert.deepEqual(l.nicknames, labels)
+    assert.deepEqual(l.ready, [false, false, false])
+    p.room.send('ready', { mapVersion: l.mapVersion })
+  }
+  const restart = await until(() => host.received.start?.[1], 'new countdown')
+  assert.equal(restart.time, -COUNTDOWN)
+  assert.deepEqual(await picker.next('start'), restart)
+  assert.deepEqual(await until(() => guest.received.start?.[1], 'guest restart'), restart)
+  await Promise.all([host.room.leave(), guest.room.leave(), picker.room.leave()])
+})
 
 test('two Colyseus clients share a private map, countdown, movement, reconnect and leave', { timeout: 25000 }, async t => {
   const { http, client } = await startServer(t)

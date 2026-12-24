@@ -73,6 +73,7 @@ export function hint(f:Frame,seat:Seat,dashed:boolean,labels:readonly string[]=n
   if(me.shield>shieldDuration-3)return f.team?'Shield blocks one sweet':'Shield blocks one steal or sweet'
   if(f.holder>=0&&!own&&me.cooldown<=dashBuffer){
     if(f.players[f.holder].guard)return 'Dash to break their shield!'
+    if(f.players[f.holder].effects?.bubble)return 'Dash into the bubble to steal the crown!'
     return 'Dash into the wearer to steal the crown!'
   }
   if(!dashed&&f.time<12)return touch?'Tap Dash to smash sweets!':'Press Space to smash sweets!'

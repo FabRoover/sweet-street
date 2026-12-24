@@ -1,0 +1,34 @@
+.roomPlace,.mapReturn{
+  display:flex;gap:.52em;align-items:center;justify-content:space-between;
+  padding:.32em .42em .32em .64em;background:#2f1d72;border:2px solid #a894ff80;border-radius:1.3em
+}
+.roomPlace svg{width:1.65em;height:1.65em}
+#roomPlace{
+  min-width:0;flex:1;text-align:left;font-size:.9em;line-height:1.22;overflow:hidden;overflow-wrap:anywhere;
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2
+}
+#roomMap,#cancelRoomMap{
+  color:#211348;background:#91f9ec;box-shadow:inset 0 -3px #30bcd3;
+  padding:.49em .78em .59em;flex:none;border-radius:1.5em;font:400 1em var(--head)
+}
+#mapVote{
+  color:white;width:min(92vw,395px);max-height:92dvh;overflow:auto;
+  font-size:clamp(14px,2.2vmin,18px);margin:auto;overflow-wrap:anywhere
+}
+#mapVote[open],.pickingMap #mapDecision{display:flex;flex-direction:column;gap:.78em;align-items:stretch}
+#mapVote>svg{margin:auto;width:3.5em;height:3.5em}
+#mapVote::backdrop{background:#180b4899;backdrop-filter:blur(3px)}
+#voteCount,.mapTime{color:#a5fff4;font:400 1.08em var(--head);font-variant-numeric:tabular-nums}
+#mapVote .action{font-size:1.22em}
+.pickingMap :is(.homeLinks,#badge,#paceButton,#credits),
+.pickingMap #preview>:not(.setupPlace):not(#mapDecision),
+body:not(.pickingMap) :is(.mapReturn,#mapDecision){display:none!important}
+.pickingMap #preview{display:flex;flex-direction:column}
+.mapReturn{margin-bottom:.75em;font-size:.88em}
+#mapDecision{margin-top:.3em}
+#mapNote{font-size:1em;text-wrap:balance}
+@media (max-height:560px){
+  #mapVote>svg,.pickingMap #home h1{display:none}
+  #mapVote{padding:1em}
+  .roomPlace{padding-block:.12em}
+}

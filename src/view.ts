@@ -31,27 +31,55 @@ function circle(x:number,y:number,r:number,fill:string,outline?:string,weight=2)
   ctx.beginPath();ctx.arc(x,y,r,0,tau);ctx.fillStyle=fill;ctx.fill()
   if(outline){ctx.lineWidth=weight;ctx.strokeStyle=outline;ctx.stroke()}
 }
-function label(x:number,y:number,text:string,size:number,ink:string,bg:string,used:{x:number;y:number;r:number}[],local:boolean){
+function label(x:number,y:number,text:string,size:number,bg:string,used:Box[],local:boolean,crowned:boolean){
   ctx.font=size+'px "Lilita One", sans-serif';ctx.textAlign='center';ctx.textBaseline='middle'
   // Fit the complete nickname, including names with identical prefixes.
-  const limit=Math.min(size*10,innerWidth*.4)
-  const width=Math.min(ctx.measureText(text).width,limit)+size*1.2,h=1.55*size
-  const r=width/2
-  if(x<0||y<0||x>innerWidth||y>innerHeight+h)return
-  x=Math.max(r+3,Math.min(innerWidth-r-3,x))
-  // Keep the local name legible when several runners meet at a junction.
-  for(let tries=0;used.some(p=>Math.abs(x-p.x)<r+p.r+3&&Math.abs(y-p.y)<h+3);tries++){
-    if(tries>=2)return
-    y-=h+4
+  const badge=crowned?size*1.3:0
+  const limit=Math.max(size,Math.min(size*10,innerWidth*.4-badge))
+  const width=Math.min(ctx.measureText(text).width,limit)+size*1.2+badge,h=1.55*size
+  const r=width/2,pad=h/2+4
+  if(x<0||x>innerWidth||y>innerHeight+h)return
+  const anchor=x
+  x=Math.max(r+4,Math.min(innerWidth-r-4,x))
+  y=Math.max(pad,Math.min(innerHeight-pad,y))
+  // Retain all four names at a junction. Stack upwards first, then move
+  // to the nearest free side when the screen edge or scoreboard intervenes.
+  const fits=(a:number,b:number)=>a>=r+3&&a<=innerWidth-r-3&&b>=pad&&b<=innerHeight-pad&&
+    !used.some(p=>Math.abs(a-p.x)<r+p.w+4&&Math.abs(b-p.y)<h/2+p.h+4)
+  if(!fits(x,y)){
+    const rows=[0,1,2,3,4].map(row=>y-row*(h+5))
+    rows.push(y+h*.4)
+    const free=rows.find(top=>fits(x,top))
+    if(free!==undefined)y=free
+    else{
+      const offset=r+size*2.5
+      const sides=[anchor-offset,anchor+offset,...used.flatMap(p=>[p.x-p.w-r-5,p.x+p.w+r+5])]
+        .sort((a,b)=>Math.abs(a-x)-Math.abs(b-x))
+      for(const top of [...rows,y+h+5,y+2*(h+5)]){
+        const side=sides.find(a=>Math.abs(a-x)<width+32&&(top<=y||Math.abs(a-anchor)>=offset)&&fits(a,top))
+        if(side!==undefined){x=side;y=top;break}
+      }
+    }
   }
-  used.push({x,y,r})
-  ctx.fillStyle=bg;ctx.strokeStyle=edge;ctx.lineWidth=2
+  const box={x,y,w:r,h:h/2}
+  used.push(box)
+  ctx.fillStyle=crowned?'#ffec65':bg;ctx.strokeStyle=edge;ctx.lineWidth=2
   ctx.beginPath();ctx.roundRect(x-width/2,y-h/2,width,h,h/2);ctx.fill();ctx.stroke()
-  if(local){
+  if(Math.abs(x-anchor)>r){
+    const dir=Math.sign(anchor-x),a=x+(r-h*.1)*dir
+    ctx.beginPath();ctx.moveTo(a,y-5);ctx.lineTo(a+7*dir,y);ctx.lineTo(a,y+5)
+    ctx.stroke();ctx.fill()
+  }else if(local){
     ctx.beginPath();ctx.moveTo(x-5,y+h/2-1);ctx.lineTo(x,y+h/2+5);ctx.lineTo(x+5,y+h/2-1)
     ctx.stroke();ctx.fill()
   }
-  ctx.fillStyle=ink;ctx.fillText(text,x,y+1,limit)
+  if(crowned){
+    const cx=x-r+h/2
+    circle(cx,y,h*.49,edge)
+    if(img.naturalWidth)ctx.drawImage(img,cx-h*.44,y-h*.46,h*.88,h*.88)
+  }
+  ctx.fillStyle=edge;ctx.fillText(text,x+badge/2,y+1,limit)
+  return box
 }
 function disk(r:number,colour:number,opacity:number,inner=0){
   const mat=new T.MeshBasicMaterial({color:colour,transparent:true,opacity,depthWrite:false,side:T.DoubleSide})
@@ -81,6 +109,7 @@ export class View{
   private looks=names.map((_,i)=>defaultLook(i))
   private runnerNames:readonly string[]=names
   private marker?:Point
+  private holderTag?:Box & {seat:number}
   private pickups:Pickup[]=[]
   private hud:Box[]=[]
   private hudState=-1
@@ -212,7 +241,7 @@ export class View{
     this.impacts=new Impacts()
     this.pulls=new Pulls(!!frame.mode&&frame.mode!=='classic')
     this.exploring=false
-    this.preview=false;this.dirty=true;this.seat=seat;this.marker=undefined;this.pickups=[]
+    this.preview=false;this.dirty=true;this.seat=seat;this.marker=undefined;this.holderTag=undefined;this.pickups=[]
     this.route=[];this.destination=undefined;this.particles=[];this.touched=false;this.pointer={x:0,y:0}
     const focus=frame.players[seat]
     const goal=this.follow(frame)
@@ -292,6 +321,18 @@ export class View{
     const q=toScreen(p.x-this.target.x,p.y-this.target.y)
     return {x:this.cx+q.x*this.scale,y:this.cy+(q.y-height*projectY)*this.scale}
   }
+  private tappedHolder(tap:Point,f:Frame){
+    const i=f.holder,runner=f.players[i]
+    if(!runner||runner.hidden||f.team||i===this.seat)return false
+    const tag=this.holderTag
+    if(tag?.seat===i&&Math.abs(tap.x-tag.x)<=tag.w&&Math.abs(tap.y-tag.y)<=tag.h)return true
+    // Aim at the sprite as drawn, including its crown and the whole bubble.
+    // The destination is still the runner's ground position at tap time.
+    const zoom=this.actorScale()*scaleOf(runner,f),lift=floatOf(runner,f),size=this.scale*zoom
+    if(runner.effects?.bubble&&distance(tap,this.screen(runner,5.9*zoom+lift))<=7.25*size)return true
+    const at=this.units[i]?.at??runner,feet=this.screen(at),top=this.screen(at,19*zoom+lift)
+    return Math.abs(tap.x-feet.x)<=Math.max(17,4.5*size)&&tap.y>=top.y&&tap.y<=feet.y+size*2
+  }
   aim(x:number,y:number,frame:Frame):Point{
     const mini=Math.max(Math.abs(x-this.mx),Math.abs(y-this.my))<=this.mapSize/2
     const dx=mini?(x-this.mx)/this.mapScale:(x-this.cx)/this.scale
@@ -311,7 +352,9 @@ export class View{
       const hits=[...(frame.holder<0&&!frame.team?[frame.crown]:[]),...frame.pieces.filter(f=>!f.hidden&&f.kind!=='choco'&&f.kind!=='candy')]
       const close=hits.find(h=>distance(tap,this.screen(h,5))<Math.max(18,this.scale*5))
       const power=tappedPickup(this.pickups,frame,tap)
-      if(power||close)q=power||close!
+      if(power)q=power
+      else if(this.tappedHolder(tap,frame))q=frame.players[frame.holder]
+      else if(close)q=close
     }
     // A tap sets one fixed destination, even if a runner moves away.
     const r=this.roads!,p=frame.players[this.seat]
@@ -320,7 +363,7 @@ export class View{
     this.destination=goal;this.destinationAge=0;this.touched=true
     // Use the announced coordinates so a crossing bridge doesn't divert
     // the player to a different segment when the server resolves the route.
-    return q===target||q===frame.crown?{x:q.x,y:q.y}:{x:goal.x,y:goal.y}
+    return q===target||q===frame.crown||q===frame.players[frame.holder]?{x:q.x,y:q.y}:{x:goal.x,y:goal.y}
   }
   steering(dx:number,dy:number){
     this.route=[];this.destination=undefined
@@ -462,13 +505,14 @@ export class View{
     }
   }
   private heads(f:Frame,t:number){
-    const used:{x:number;y:number;r:number}[]=[]
+    const used:Box[]=this.replay?[]:this.hud.slice()
+    this.holderTag=undefined
     if(!this.replay&&!f.team){
       const goal=streetTarget(f)
       this.marker=goal?crownGuide(ctx,img,this.screen(goal),this.w,this.h,this.hud,
         f.players.map(p=>this.screen(p)),this.pickups.map(p=>({x:p.x,y:p.y+p.h})),
         this.scale,f.landing?f.jump:0):undefined
-      if(this.marker)used.push({...this.marker,r:34})
+      if(this.marker)used.push({...this.marker,w:34,h:18})
     }
     const priority=(i:number)=>i===this.seat?0:i===f.holder?1:2
     for(const [i,g] of [...f.players.entries()].sort(([a],[b])=>priority(a)-priority(b))){
@@ -477,18 +521,18 @@ export class View{
       const h=(f.holder===i?20:14)*zoom+lift+
         (f.mode==='chaos'||f.mode==='apocalypse'?2.9*zoom:0)
       const at=this.renderer?this.units[i].at:g
+      if(this.screen(at).y<0)continue
       const a=this.screen(at,h)
       const size=this.scale*zoom
-      let top=a.y-9+Math.sin(t*3)*1.5
+      let top=a.y-9+(reducedMotion.matches?0:Math.sin(t*3)*1.5)
       if(g.shield>0||g.immune>0||g.burst>0){
         const centre=this.screen(at,5.7*zoom+lift)
         const rim=drawPower(ctx,centre,Math.max(21,7.25*size),g,f.time)
         top=Math.min(top,rim-12)
       }
-      const e=g.effects
-      const txt=e?.bubble?'Pop in '+Math.ceil(e.bubble):e?.spin?'Whoops!':e?.chicken?'Bawk!':e?.toot?'Pfffft!':e?.giant?'Stomp!':e?.vacuum?'Slurp!':
-        g.stun>0?'Ouch!':g.burst>0?(f.team?'Smash!':'Dash!'):g.boost>0?'Speed '+Math.ceil(g.boost)+'s':this.runnerNames[i]||names[i]
-      label(a.x,top,txt,Math.min(16,Math.max(12,this.scale*2.2)),edge,colours[i],used,i===this.seat&&!this.replay)
+      const crowned=!f.team&&i===f.holder
+      const box=label(a.x,top,this.runnerNames[i]||names[i],Math.min(16,Math.max(12,this.scale*2.2)),colours[i],used,i===this.seat&&!this.replay,crowned)
+      if(crowned&&box)this.holderTag={...box,seat:i}
     }
   }
   render(t:number,ms:number,f?:Frame){

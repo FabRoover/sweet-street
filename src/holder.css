@@ -1,0 +1,37 @@
+/* Change the whole score card on possession, keeping the runner's own
+   colour behind their portrait. Nothing shifts when the crown moves. */
+#scores .score.holder{
+  color:var(--ink);
+  text-shadow:0 1px #fff9;
+  background:linear-gradient(#fff9ad,#ffe24a 56%,#ffb428);
+  box-shadow:inset 0 3px #fff9,inset 0 -4px #ed8718,0 3px var(--ink),0 2px 16px #ffcf36bd;
+  outline:3px solid #fff7a1
+}
+#scores .score.holder img{
+  background:linear-gradient(var(--top),var(--base));
+  border-radius:50%;
+  box-shadow:0 0 0 1.5px var(--ink)
+}
+#scores .score.holder::after{
+  left:-.43em;top:-.5em;
+  border-radius:50%;
+  background-color:var(--ink);
+  background-repeat:no-repeat;
+  background-size:82%;
+  box-shadow:0 0 0 2px #ffde37,0 0 0 3.5px var(--ink);
+  transform:rotate(-14deg)
+}
+#scores .score.holder[data-self=true]:has(small[data-length=long])::before{
+  background:var(--ink);color:#ffef88
+}
+@media (max-width:540px){
+  .partyRace #scores .score.holder{outline-width:2px}
+  .partyRace #scores .score.holder::after{left:-.08em;top:-.46em;width:1.45em;height:1.45em}
+}
+@media (prefers-reduced-motion:no-preference){
+  #scores .score.holder::after{animation:takeCrown .35s ease-out}
+  @keyframes takeCrown{
+    from{transform:scale(.68) rotate(12deg)}
+    65%{transform:scale(1.14) rotate(-20deg)}
+  }
+}

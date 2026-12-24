@@ -305,7 +305,8 @@ export class Chase {
       return
     }
     me.effects[kind]=powerLife[kind]
-    if(kind==='banana')this.nextPeel[i]=0
+    // Refreshing the same trail must not bypass its drop interval.
+    if(kind==='banana'&&!this.peels.some(skin=>skin.owner===i))this.nextPeel[i]=0
     if(kind==='clones'){
       this.doubles=this.doubles.filter(p=>p.seat!==i)
       for(let j=0;j<3;j++){
@@ -344,10 +345,29 @@ export class Chase {
     for(const i of this.seats){
       const p=this.girls[i]
       if(p.effects.banana&&this.nextPeel[i]<=this.time){
-        this.peels.push({a:p.a,b:p.b,x:p.x,y:p.y,owner:i,until:this.time+5})
-        this.nextPeel[i]=this.time+.8
+        // Leave at most four live skins per trail. Don't stack them when
+        // a runner stops, turns back or gets trapped in a bubble.
+        if(!this.peels.some(s=>s.owner===i&&s.until>this.time&&this.roads.within(p,s,5)))
+          this.peels.push({a:p.a,b:p.b,x:p.x,y:p.y,owner:i,until:seconds(this.time+5)})
+        this.nextPeel[i]=seconds(this.time+1.25)
       }
     }
+    this.doubles=this.doubles.filter(p=>this.girls[p.seat].effects.clones)
+    this.doubles.forEach((p,j)=>this.move(p,dt*this.speed*(.82+.21*(j%3))))
+  }
+  private clearTrails(i:Seat){
+    if(!this.peels.length)return
+    // A sprint through one skin sweeps that rival's whole trail and stops
+    // this power dropping any more. Other runners keep their own trails.
+    const owners=new Set<Seat>()
+    for(const skin of this.peels){
+      if(skin.owner!==i&&skin.until>this.time&&this.roads.within(this.girls[i],skin,5))owners.add(skin.owner)
+    }
+    if(!owners.size)return
+    for(const owner of owners)delete this.girls[owner].effects.banana
+    this.peels=this.peels.filter(skin=>!owners.has(skin.owner))
+  }
+  private slips(){
     this.peels=this.peels.filter(skin=>{
       if(skin.until<=this.time)return false
       for(const i of this.seats){
@@ -360,8 +380,6 @@ export class Chase {
       }
       return true
     })
-    this.doubles=this.doubles.filter(p=>this.girls[p.seat].effects.clones)
-    this.doubles.forEach((p,j)=>this.move(p,dt*this.speed*(.82+.21*(j%3))))
   }
   private huge(p:Girl){return p.effects.giant||this.active==='tiny'}
   private restore(i:Seat,amount:number){
@@ -428,7 +446,8 @@ export class Chase {
     p.stealSpent=this.holder===i
     p.moving=true
     this.notice(i,'dash')
-    // A sweet already in reach may be behind us after the first step.
+    // A peel or sweet in reach may be behind us after the first step.
+    this.clearTrails(i)
     this.smash(i)
   }
   // A dash gets one chance at the wearer. A shield or the three-second
@@ -436,9 +455,12 @@ export class Chase {
   private dashContacts(attempts:Seat[]){
     if(this.holder<0||this.team)return
     const wearer=this.girls[this.holder]
+    // The floating bubble is a larger target. It immobilises the wearer,
+    // but its immunity to sweets gives no protection from a rival's dash.
+    const reach=wearer.effects.bubble?9:6.5
     for(const i of this.seats){
       const p=this.girls[i]
-      if(!p.burst||p.stun||p.stealSpent||!this.roads.within(p,wearer,6.5))continue
+      if(!p.burst||p.stun||p.stealSpent||!this.roads.within(p,wearer,reach))continue
       p.stealSpent=true
       if(i!==this.holder&&!this.crownLock)attempts.push(i)
     }
@@ -501,6 +523,7 @@ export class Chase {
     if(m.type==='go'){
       // Rounded display coordinates can sit closer to a bridge overhead.
       const marker=this.landing&&distance(m,this.landing)<.01?this.landing:
+        this.holder>=0&&i!==this.holder&&distance(m,this.girls[this.holder])<.01?this.girls[this.holder]:
         this.holder<0&&distance(m,this.crown)<.01?this.crown:undefined
       this.follow(p,marker??this.roads.nearest(m))
     }else if(m.type==='turn'){
@@ -806,9 +829,12 @@ export class Chase {
     // the final sprint tick and a buffered dash starting at this instant.
     for(const i of this.seats){
       const p=this.girls[i]
+      if(p.burst>0)this.clearTrails(i)
       if(p.burst>0||this.huge(p)||p.effects.toot){this.smash(i);p.burst=remaining(p.burst,dt)}
     }
     this.releaseDashes()
+    // A dash starting on this exact tick also beats a peel.
+    if(this.peels.length)this.slips()
     this.dashContacts(attempts)
     this.contest(attempts)
     for(const i of this.seats)this.collision(i)

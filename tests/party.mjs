@@ -213,7 +213,26 @@ async function race({key,client,api},mode,count){
     }
     const originalLooks=group[0].lobby.looks
     assert.equal(originalLooks[0].hat,'wizard')
-    for(const p of group)p.room.send('ready',{nickname:'LateEdit',look:defaultLook(0)})
+    if(coop){
+      // A guest can change maps at results, even after another player has
+      // asked for a rematch. Nobody carries that vote onto the new map.
+      const picker=group[2]
+      group[0].room.send('ready',{})
+      await until(()=>picker.lobby.ready[0])
+      picker.room.send('pickMap',{})
+      const choice=await until(()=>picker.lobby.mapChoice)
+      assert.equal(choice.stage,'pick')
+      assert.equal(choice.live,false)
+      picker.room.send('applyMap',{id:choice.id,key})
+      for(const p of group){
+        await until(()=>p.mapChanged&&p.lobby.mapVersion===1)
+        assert.equal(p.mapChanged.by,2)
+        assert.ok(p.lobby.ready.every(r=>!r))
+        assert.deepEqual(p.lobby.looks,originalLooks)
+        assert.deepEqual(p.lobby.nicknames,labels)
+      }
+      for(const p of group)p.room.send('ready',{mapVersion:1})
+    }else for(const p of group)p.room.send('ready',{nickname:'LateEdit',look:defaultLook(0)})
     const next=await until(()=>group[0].starts[1])
     assert.equal(next.time,-COUNTDOWN)
     assert.equal(next.mode,mode)

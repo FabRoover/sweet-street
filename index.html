@@ -47,6 +47,7 @@
   <symbol id="sound" viewBox="0 0 24 24"><path fill="currentColor" d="M3 9h4l5-4v14l-5-4H3z"/><path d="M16 8q4 4 0 8m3-11q6 7 0 14"/></symbol>
   <symbol id="muted" viewBox="0 0 24 24"><path fill="currentColor" d="M3 9h4l5-4v14l-5-4H3z"/><path d="m16 9 6 6m0-6-6 6"/></symbol>
   <symbol id="x" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+  <symbol id="roomMenu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
   <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4.5" d="M8 5v14M16 5v14"/></symbol>
   <symbol id="globe" viewBox="0 0 24 24"><g stroke-width="2"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.5" ry="10"/><path d="M2 12h20"/></g></symbol>
   <symbol id="boxIcon" viewBox="0 0 24 24"><path stroke-width="2" d="M12 1 2 6.5v11L12 23l10-5.5v-11ZM2 6.5 12 12l10-5.5M12 12v11"/></symbol>
@@ -61,6 +62,7 @@
 <main id="home">
   <h1><img src="./title.svg" alt="Sweet Street" fetchpriority="high"></h1>
   <section class="card" id="address" aria-labelledby="whereTitle">
+    <div class="mapReturn"><span class="mapTime"></span><button id="cancelRoomMap">Keep current map</button></div>
     <h2 id="whereTitle">Where shall we play?</h2>
     <form id="search" role="search" novalidate>
       <div class="placeField">
@@ -149,6 +151,12 @@
     <div><h2 id="placeName"></h2><p id="scale"></p></div>
     <div id="placeActions"><button id="saveMap"><svg><use href="#heart"/></svg><span>Save map</span></button><button id="change">Change map</button></div>
   </header>
+  <div id="mapDecision">
+    <span class="mapTime"></span>
+    <p id="mapNote"></p>
+    <button class="action gold" id="applyMap">Use this map <svg><use href="#check"/></svg></button>
+    <button class="text" id="cancelPreviewMap">Keep current map</button>
+  </div>
   <section class="setupGame">
     <div class="setupLine"><h3 id="modeHeading">Game mode</h3><button class="guide setupLink">How to play <svg><use href="#arrow"/></svg></button></div>
     <div id="games" role="group" aria-labelledby="modeHeading">
@@ -200,6 +208,11 @@
   <h2 id="waitingTitle">Invite a friend</h2>
   <p id="iam"></p>
   <div id="roomGame"></div>
+  <div class="roomPlace">
+    <svg aria-hidden="true"><use href="#foldedMap"/></svg>
+    <span id="roomPlace"></span>
+    <button id="roomMap">Change map</button>
+  </div>
   <div id="invite">
     <p id="connectionHint">Scan on the other device or enter this code.</p>
     <div class="invitegrid">
@@ -389,6 +402,7 @@
     </form>
     <button class="text" id="seeRanks"><svg><use href="#cup"/></svg> Global leaderboard</button>
     <button class="action gold" id="again">Race again</button>
+    <button class="action ice" id="resultMap" hidden><svg><use href="#foldedMap"/></svg> Change map</button>
     <button class="text leave" id="leaveRoom">Leave room</button>
     </div>
   </section>
@@ -396,10 +410,19 @@
   <button class="text guide" id="pauseGuide" hidden>How to play</button>
   <button class="action ice" id="pick" hidden>Change runner</button>
   <button class="text leave" id="quitSolo" hidden>Leave game</button>
+  <button class="action gold" id="askMap" hidden><svg><use href="#foldedMap"/></svg> Change map</button>
   <button class="action ice" id="confirm" hidden>Okay</button>
   <button class="text dismiss" id="cancel" hidden>Keep playing</button>
 </section>
 </div>
+<dialog id="mapVote" class="card" aria-labelledby="voteTitle" aria-describedby="voteMessage">
+  <svg aria-hidden="true"><use href="#foldedMap"/></svg>
+  <h2 id="voteTitle"></h2>
+  <p id="voteMessage"></p>
+  <div id="voteCount"></div>
+  <button class="action gold" id="voteMap">Yes, change map</button>
+  <button class="action ice" id="keepMap">Keep current map</button>
+</dialog>
 <div id="toast" role="status" hidden></div>
 <script type="module" src="./src/main.ts"></script>
 </body>

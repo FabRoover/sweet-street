@@ -17,11 +17,11 @@ export const roomRules={
   apocalypse:'Survive 4 waves together. Smash sweets to score and collect snacks to heal!'
 }
 const powers:Record<Power,[string,string]>={
-  banana:['Banana Bottom','Leave slippery peels behind for 6s.'],
+  banana:['Banana Bottom','Drop peels for 6s. Dash through one to clear that rival’s whole trail.'],
   chicken:['Chickenification','Slow rivals down as chickens for 5s.'],
   toot:['Turbo Toot','Blast off and blow away nearby sweets!'],
   giant:['Gigantosaurus','Grow huge and squash sweets for 6s.'],
-  bubble:['Bubble Trouble','Float the nearest rival in a bubble for 3s.'],
+  bubble:['Bubble Trouble','Float a rival for 3s. Dash into the bubble to steal their crown!'],
   vacuum:['Royal Vacuum','Pull in snacks and the loose crown for 7s.'],
   clones:['Doppelgänger','Send three copies to distract sweets for 7s.']
 }
