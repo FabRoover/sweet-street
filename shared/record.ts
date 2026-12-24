@@ -40,7 +40,7 @@ export function validRun(r:Recording){
     const [at,m]=a
     if(!Number.isInteger(at)||at<last||at>=raceTicks||!m)return false
     last=at
-    if(m.type==='dash')continue
+    if(m.type==='dash'||m.type==='power')continue
     if(m.type==='go'&&++targets>1200)return false
     if(!['go','turn'].includes(m.type)||!Number.isFinite(m.x)||!Number.isFinite(m.y)||Math.hypot(m.x,m.y)>5000)return false
   }

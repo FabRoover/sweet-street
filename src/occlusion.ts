@@ -31,10 +31,11 @@ function maskMaterial(feet:T.Vector2[],second:boolean) {
     blendSrcAlpha:T.OneFactor, blendDstAlpha:T.OneMinusSrcAlphaFactor,
     defines:second?{REVEAL:1}:{},
     vertexShader: `
-      uniform vec2 feet[4];
+      uniform vec2 feet[5];
       varying vec3 tint;
       varying vec4 delta0;
       varying vec4 delta1;
+      varying vec2 deltaGoal;
       vec2 cameraXY(vec2 p) {
         return (viewMatrix * vec4(p.x,0.,p.y,1.)).xy;
       }
@@ -44,17 +45,20 @@ function maskMaterial(feet:T.Vector2[],second:boolean) {
         tint = color;
         delta0 = mvPosition.xyxy - vec4(cameraXY(feet[0]),cameraXY(feet[1]));
         delta1 = mvPosition.xyxy - vec4(cameraXY(feet[2]),cameraXY(feet[3]));
+        // A smaller opening shows the road beneath the landing marker.
+        deltaGoal = (mvPosition.xy - cameraXY(feet[4])) * 1.5;
       }
     `,
     fragmentShader: `
       varying vec3 tint;
       varying vec4 delta0;
       varying vec4 delta1;
+      varying vec2 deltaGoal;
       float nearest(vec4 delta) {
         return min(dot(delta.xy,delta.xy),dot(delta.zw,delta.zw));
       }
       void main() {
-        float d2 = min(nearest(delta0),nearest(delta1));
+        float d2 = min(min(nearest(delta0),nearest(delta1)),dot(deltaGoal,deltaGoal));
         const float radius2 = ${(outer*outer).toFixed(1)};
         #ifdef REVEAL
           if (d2 >= radius2) discard;
@@ -75,7 +79,7 @@ function maskMaterial(feet:T.Vector2[],second:boolean) {
 }
 
 export function prepareOcclusion(model:T.Group) {
-  const feet = Array.from({length:4},()=>new T.Vector2().setScalar(10000))
+  const feet = Array.from({length:5},()=>new T.Vector2().setScalar(10000))
   const surface = maskMaterial(feet,false), material = maskMaterial(feet,true)
   const blocks:Block[] = []
   for(const solid of model.children) {
@@ -102,15 +106,17 @@ export function prepareOcclusion(model:T.Group) {
   masks.set(model,{feet,blocks,surface})
 }
 
-export function updateOcclusion(model:T.Group,players:readonly Point[],scale:number) {
+export function updateOcclusion(model:T.Group,players:readonly Point[],scale:number,goal?:Point) {
   const mask = masks.get(model)
   if(!mask)return
   // The radii are defined in projected metres, so CSS scale cancels out
   // at any zoom. A zero-sized viewport needs no additional passes.
   const active = players.length>0 && scale>0
   const projected=active?players.map(p=>toScreen(p.x,p.y)):[]
+  if(active&&goal)projected.push(toScreen(goal.x,goal.y))
   for(const [i,feet] of mask.feet.entries()){
-    if(active&&players[i])feet.set(players[i].x,players[i].y)
+    const point=i===4?goal:players[i]
+    if(active&&point)feet.set(point.x,point.y)
     else feet.setScalar(10000)
   }
   mask.surface.blending = active?T.CustomBlending:T.NoBlending

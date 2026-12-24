@@ -2,7 +2,8 @@ import * as T from 'three'
 import { makeTownView, updateOcclusion } from './town'
 import { Motion } from './motion'
 import { drawPower,Impacts } from './effects'
-import { Pulls,updateBonuses } from './bonuses'
+import { Pulls,updatePulls } from './bonuses'
+import { drawTarget, crownGuide, streetTarget, type Box } from './landing'
 import { makeFigure,disposeAvatar,type Kind } from './figures'
 import { active, dress, floatOf, guest, Parade, reducedMotion, royal, scaleOf } from './parade'
 import { drawWeather, powerColour, updateWorld } from './mayhem-world'
@@ -18,7 +19,7 @@ const gold='#ffe530', edge='#2b194a'
 const angles=[Math.sin(ANGLE),Math.cos(ANGLE)]
 const tau=2*Math.PI
 const ease=(ms:number,delay:number)=>1-Math.exp(-ms/delay)
-type Token=ReturnType<typeof guest> & {shadow:T.Mesh;ring?:T.Mesh;outline?:T.Mesh;at:Point;hen?:ReturnType<typeof guest>}
+type Token=ReturnType<typeof guest> & {shadow:T.Mesh;ring?:T.Mesh;at:Point;hen?:ReturnType<typeof guest>}
 const img=new Image();img.src='./icons/crown.png'
 const surface=document.getElementById('town') as HTMLCanvasElement
 const canvas=document.getElementById('overlay') as HTMLCanvasElement
@@ -36,7 +37,7 @@ function label(x:number,y:number,text:string,size:number,ink:string,bg:string,us
   const r=width/2
   if(x<0||y<0||x>innerWidth||y>innerHeight+h)return
   x=Math.max(r+3,Math.min(innerWidth-r-3,x))
-  // Keep the local tag legible when several runners meet at a junction.
+  // Keep the local name legible when several runners meet at a junction.
   for(let tries=0;used.some(p=>Math.abs(x-p.x)<r+p.r+3&&Math.abs(y-p.y)<h+3);tries++){
     if(tries>=2)return
     y-=h+4
@@ -63,7 +64,7 @@ export class View{
   private streetActors=new T.Group()
   private parade=new Parade(this.streetActors)
   private cast=new T.Scene()
-  private bonusTokens=new T.Group()
+  private pullTokens=new T.Group()
   private worldTokens=new T.Group()
   private blockHeight=1
   private pulls=new Pulls()
@@ -77,7 +78,10 @@ export class View{
   private units:Token[]=[]
   private looks=names.map((_,i)=>defaultLook(i))
   private runnerNames:readonly string[]=names
-  private rival=-1
+  private marker?:Point
+  private hud:Box[]=[]
+  private hudState=-1
+  private hudBottom=0
   private tokens:T.Group=new T.Group()
   private preview=true
   private replay=false
@@ -92,7 +96,6 @@ export class View{
   private mx=0
   private my=0
   private mapSize=0
-  private powers={left:0,top:0}
   private mapScale=1
   private seat:Seat=0
   private route:Point[]=[]
@@ -117,7 +120,7 @@ export class View{
     sun.position.set(-60,100,65)
     const sky=new T.HemisphereLight(0xfff8ff,0xffd6ec,1.94)
     this.cast.add(sky,sun,this.tokens)
-    this.streetActors.add(this.bonusTokens,this.worldTokens)
+    this.streetActors.add(this.pullTokens,this.worldTokens)
     this.scene.add(sky.clone(),sun.clone(),this.streetActors)
     window.addEventListener('resize',()=>this.dirty=true)
     surface.addEventListener('webglcontextrestored',()=>this.dirty=true)
@@ -164,7 +167,7 @@ export class View{
     this.pan((x-this.cx)*(this.zoom/z-1),(y-this.cy)*(this.zoom/z-1))
     this.zoom=z
   }
-  crownJump(to:number,time:number){this.motion.jump(to,time)}
+  crownJump(_from:number,time:number,to?:Point){this.motion.jump(time,to)}
   setLooks(looks:(Look|null)[],labels:readonly string[]=names){
     this.runnerNames=labels
     for(let i=0;i<names.length;i++){
@@ -190,7 +193,7 @@ export class View{
     for(const obj of this.units){
       obj.group.removeFromParent()
       if(obj.ring)disposeAvatar(obj.group)
-      for(const disk of [obj.shadow,obj.ring,obj.outline]){
+      for(const disk of [obj.shadow,obj.ring]){
         if(!disk)continue
         disk.removeFromParent()
         disk.geometry.dispose()
@@ -204,12 +207,13 @@ export class View{
     this.motion=new Motion()
     this.parade.reset()
     this.impacts=new Impacts()
-    this.pulls=new Pulls()
+    this.pulls=new Pulls(!!frame.mode&&frame.mode!=='classic')
     this.exploring=false
-    this.preview=false;this.dirty=true;this.seat=seat;this.rival=-1
+    this.preview=false;this.dirty=true;this.seat=seat;this.marker=undefined
     this.route=[];this.destination=undefined;this.particles=[];this.touched=false;this.pointer={x:0,y:0}
     const focus=frame.players[seat]
-    this.target=frame.team||this.replay?{x:focus.x,y:focus.y}:{x:focus.x*.67+frame.crown.x*.33,y:focus.y*.67+frame.crown.y*.33}
+    const goal=this.follow(frame)
+    this.target={x:focus.x*.67+goal.x*.33,y:focus.y*.67+goal.y*.33}
     this.streetActors.visible=this.tokens.visible=true
     if(!this.renderer)return
     const list=[...frame.players,...frame.pieces,{...frame.crown,kind:'crown',enemy:undefined}]
@@ -223,12 +227,8 @@ export class View{
         // Street actors and their shadows share the town's depth buffer.
         const layer=i<count||p.kind==='crown'?this.tokens:this.streetActors
         layer.add(fig.group,shadow)
-        const outline=i<count?disk(5.94,0x4a2147,.97,4.01):undefined
-        if(ring&&outline){
-          this.tokens.add(outline,ring)
-          ring.renderOrder=1
-        }
-        this.units.push({...fig,shadow,ring,outline,at:{x:0,y:0}})
+        if(ring){this.tokens.add(ring);ring.renderOrder=1}
+        this.units.push({...fig,shadow,ring,at:{x:0,y:0}})
       }
       const obj=this.units[i]
       obj.at={x:p.x,y:p.y}
@@ -270,8 +270,7 @@ export class View{
         if(rect.left<left+this.mapSize+10 || (id==='transfer'&&w<560))top=Math.max(top,rect.bottom+12)
       }
       this.mx=left+half;this.my=top+half
-      const dash=document.getElementById('dash')!.getBoundingClientRect()
-      this.powers={left:dash.left-31,top:dash.top-31}
+      this.hudState=-1
       this.mapScale=this.mapSize/(this.town!.radius*2.96)
     }
     this.blockHeight=this.preview?1:.70
@@ -296,25 +295,33 @@ export class View{
     const dy=mini?(y-this.my)/this.mapScale:(y-this.cy)/this.scale
     let q=fromScreen(dx,mini?dy*Math.sin(TILT):dy)
     if(!mini){q.x+=this.target.x;q.y+=this.target.y}
-    // Players often aim for the crown or the rival's head, above the road.
-    if(!mini){
-      const hits=[...(frame.team?[]:[frame.crown]),...frame.players.filter((_,i)=>i!==this.seat),
-        ...frame.pieces.filter(f=>!f.hidden&&f.kind!=='choco'&&f.kind!=='candy')]
-      const close=hits.find(h=>distance({x,y},this.screen(h,5))<Math.max(18,this.scale*5))
-      const bonus=[...frame.powers??[],...frame.bonuses??[]].find(b=>{
+    // A marked street can be chosen on the ground, on its floating
+    // countdown or arrow, or directly on the overview.
+    const tap={x,y}
+    const target=streetTarget(frame)
+    if(target&&(
+      mini&&distance(tap,this.miniPoint(target))<10||
+      !mini&&this.marker&&Math.abs(x-this.marker.x)<34&&Math.abs(y-this.marker.y)<23||
+      !mini&&distance(tap,this.screen(target))<21
+    ))q=target
+    else if(!mini){
+      const hits=[...(frame.holder<0&&!frame.team?[frame.crown]:[]),...frame.pieces.filter(f=>!f.hidden&&f.kind!=='choco'&&f.kind!=='candy')]
+      const close=hits.find(h=>distance(tap,this.screen(h,5))<Math.max(18,this.scale*5))
+      const power=frame.powers?.find(b=>{
         if(b.hidden)return false
-        const p=this.screen(b),size='freeze'===b.kind||'magnet'===b.kind?
-          Math.max(43,Math.min(66,this.scale*11.8)):Math.max(53,Math.min(75,this.scale*12.5))
+        const p=this.screen(b),size=Math.max(53,Math.min(75,this.scale*12.5))
         return Math.abs(p.x-x)<size*.46&&y>=p.y-size&&y<=p.y+4
       })
-      if(bonus||close)q=bonus||close!
+      if(power||close)q=power||close!
     }
     // A tap sets one fixed destination, even if a runner moves away.
     const r=this.roads!,p=frame.players[this.seat]
     const goal=r.nearest(q)
     this.route=r.route(r.nearest(p),goal).slice(0,-1).map(i=>r.nodes[i])
     this.destination=goal;this.destinationAge=0;this.touched=true
-    return {x:goal.x,y:goal.y}
+    // Use the announced coordinates so a crossing bridge doesn't divert
+    // the player to a different segment when the server resolves the route.
+    return q===target||q===frame.crown?{x:q.x,y:q.y}:{x:goal.x,y:goal.y}
   }
   steering(dx:number,dy:number){
     this.route=[];this.destination=undefined
@@ -336,12 +343,9 @@ export class View{
     const dx=p.x-a.x,dz=p.y-a.y,running=Math.hypot(dx,dz)>.12
     const mix=distance(p,a)>20?1:ease(ms,46)
     a.x+=dx*mix;a.y+=dz*mix
-    // A little leap on a successful tag keeps the runners visible.
-    const hop=i===f.holder&&f.grace>1.95?Math.sin((2.7-f.grace)*Math.PI/.75)*4:0
-    g.set(a.x,.45+hop,a.y)
+    g.set(a.x,.45,a.y)
     group.visible=obj.shadow.visible=!p.hidden
     if(obj.ring)obj.ring.visible=!p.hidden
-    if(obj.outline)obj.outline.visible=false
     if(p.hidden)return
     const player=i<f.players.length,sweet=p.kind==='candy'||p.kind==='choco'
     const runner=player?f.players[i]:undefined
@@ -376,33 +380,22 @@ export class View{
     }
     obj.shadow.scale.setScalar(size)
     obj.shadow.position.set(g.x,.36,g.z)
-    if(obj.ring&&obj.outline){
+    if(obj.ring){
       const ring=obj.ring as T.Mesh<T.BufferGeometry,T.MeshBasicMaterial>
       ring.position.set(g.x,.41,g.z)
-      const safe=f.holder===i&&f.grace>0
-      ring.material.color.set(safe?gold:colours[i])
-      // Each segment of the ground ring contains a pair of triangles.
-      const fraction=safe?Math.min(1,f.grace/(f.graceTotal||2.7)):1
-      ring.geometry.setDrawRange(0,6*Math.ceil(40*fraction))
+      ring.material.color.set(colours[i])
       ring.scale.setScalar(this.actorScale()*size*(1+.045*Math.sin(time*7)))
-      // The gold tag timer needs contrast against yellow roads.
-      const outline=obj.outline
-      outline.visible=safe
-      if(safe){
-        outline.position.copy(ring.position)
-        outline.scale.copy(ring.scale)
-        outline.geometry.setDrawRange(0,ring.geometry.drawRange.count)
-      }
     }
-    if(!sweet||!f.freeze)obj.animate(time+i*1.92,running&&!stunned,p.panic,p.charging)
+    obj.animate(time+i*1.92,running&&!stunned,p.panic,p.charging)
   }
   private actorScale(){return Math.max(1,Math.min(1.49,5.4/this.scale))}
+  private miniPoint=(p:Point)=>{
+    const a=toScreen(p.x,p.y)
+    return{x:this.mx+a.x*this.mapScale,y:this.my+a.y*this.mapScale/Math.sin(TILT)}
+  }
   private minimap(f:Frame){
     const s=this.mapSize/2,x=this.mx,y=this.my
-    const local=(p:Point)=>{
-      const a=toScreen(p.x,p.y)
-      return{x:x+a.x*this.mapScale,y:y+a.y*this.mapScale/Math.sin(TILT)}
-    }
+    const local=this.miniPoint
     ctx.beginPath();ctx.roundRect(x-s,y-s,2*s,2*s,15)
     ctx.fillStyle='#271b4ad9';ctx.fill();ctx.strokeStyle='#fffa';ctx.lineWidth=2;ctx.stroke()
     ctx.beginPath()
@@ -411,14 +404,8 @@ export class View{
       ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y)
     }
     ctx.lineCap='round';ctx.lineWidth=Math.max(1.55,s/34);ctx.strokeStyle='#d3c8f39e';ctx.stroke()
-    for(const b of f.bonuses??[])if(!b.hidden){
-      const m=local(b)
-      ctx.save();ctx.translate(m.x,m.y);ctx.rotate(Math.PI*.25)
-      ctx.fillStyle=b.kind==='freeze'?'#63bbff':'#fa57ff';ctx.strokeStyle='white';ctx.lineWidth=1
-      ctx.fillRect(-2.65,-2.65,5.3,5.3);ctx.strokeRect(-2.65,-2.65,5.3,5.3);ctx.restore()
-    }
     for(const p of f.pieces)if(!p.hidden&&(p.kind==='choco'||p.kind==='candy')){
-      const m=local(p);circle(m.x,m.y,2.4,f.freeze>0||p.panic?'#b6faff':'#ff722e',edge,1)
+      const m=local(p);circle(m.x,m.y,2.4,p.panic?'#b6faff':'#ff722e',edge,1)
     }
     for(const b of f.powers??[])if(!b.hidden){
       const q=local(b);circle(q.x,q.y,3.4,powerColour[b.kind],'#fff',1)
@@ -430,6 +417,7 @@ export class View{
     }
     const c=local(f.crown)
     if(!f.team&&img.naturalWidth)ctx.drawImage(img,c.x-9,c.y-17,18,18)
+    if(f.landing)drawTarget(ctx,local(f.landing),8,f.jump,true)
   }
   private waypoints(f:Frame,dt:number){
     const p=f.players[this.seat]
@@ -456,26 +444,38 @@ export class View{
     }
   }
   private follow(f:Frame){
-    if(f.team||this.replay)return f.players[this.seat]
-    if(f.holder!==this.seat)return f.crown
-    // Track the nearest threat while carrying the crown. Retain the same
-    // rival on close calls so the camera never flicks between chasers.
-    const local=f.players[this.seat]
-    let best=this.rival>=0&&f.players[this.rival]?distance(local,f.players[this.rival])*.81:Infinity
-    for(const [i,p] of f.players.entries()){
-      if(i===this.seat)continue
-      const d=distance(local,p)
-      if(d<best){this.rival=i;best=d}
+    return this.replay?f.players[this.seat]:streetTarget(f)??f.players[this.seat]
+  }
+  private getHud(f:Frame){
+    const me=f.players[this.seat]
+    // Remeasure at layout changes, not every animation frame.
+    const state=Number(!!f.landing)+2*Number(!!f.event)+4*Number(me.shield>0)+8*(me.effects?Object.keys(me.effects).length:0)
+    if(state===this.hudState)return
+    this.hudState=state
+    const r=this.mapSize/2
+    this.hudBottom=0
+    this.hud=[{x:this.mx,y:this.my,w:r,h:r}]
+    for(const id of ['scores','transfer','tools','dash','usePower','powers','street','hint','banner','eventFlag']){
+      const box=document.getElementById(id)?.getBoundingClientRect()
+      if(!box?.width||!box.height)continue
+      if(id==='eventFlag'||id==='transfer')this.hudBottom=Math.max(this.hudBottom,box.bottom)
+      this.hud.push({x:box.left+box.width/2,y:box.top+box.height/2,w:box.width/2,h:box.height/2})
     }
-    return f.players[this.rival]??f.crown
   }
   private heads(f:Frame,t:number){
     const used:{x:number;y:number;r:number}[]=[]
+    if(!this.replay&&!f.team){
+      const goal=streetTarget(f)
+      this.marker=goal?crownGuide(ctx,img,this.screen(goal),this.w,this.h,this.hud,
+        f.players.map(p=>this.screen(p)),f.powers?.filter(p=>!p.hidden).map(p=>this.screen(p))??[],
+        this.scale,f.landing?f.jump:0):undefined
+      if(this.marker)used.push({...this.marker,r:34})
+    }
     const priority=(i:number)=>i===this.seat?0:i===f.holder?1:2
     for(const [i,g] of [...f.players.entries()].sort(([a],[b])=>priority(a)-priority(b))){
       if(g.hidden)continue
       const zoom=this.actorScale()*scaleOf(g,f),lift=floatOf(g,f)
-      const h=(f.holder===i?20:14)*zoom+(f.holder===i&&f.grace>1.95?4:0)+lift+
+      const h=(f.holder===i?20:14)*zoom+lift+
         (f.mode==='chaos'||f.mode==='apocalypse'?2.9*zoom:0)
       const at=this.renderer?this.units[i].at:g
       const a=this.screen(at,h)
@@ -488,58 +488,37 @@ export class View{
       }
       const e=g.effects
       const txt=e?.bubble?'Pop in '+Math.ceil(e.bubble):e?.spin?'Whoops!':e?.chicken?'Bawk!':e?.toot?'Pfffft!':e?.giant?'Stomp!':e?.vacuum?'Slurp!':
-        g.stun>0?'Ouch!':g.burst>0?'Smash!':g.magnet>0?'Magnet':g.boost>0?'Speed '+Math.ceil(g.boost)+'s':this.runnerNames[i]||names[i]
+        g.stun>0?'Ouch!':g.burst>0?'Smash!':g.boost>0?'Speed '+Math.ceil(g.boost)+'s':this.runnerNames[i]||names[i]
       label(a.x,top,txt,Math.min(16,Math.max(12,this.scale*2.2)),edge,colours[i],used,i===this.seat&&!this.replay)
-    }
-    if(f.team||this.replay)return
-    const other=f.holder===this.seat
-    const goal=other?f.players[this.rival]??f.crown:f.crown
-    const q=this.screen(goal,5)
-    const x=q.x-this.cx,y=q.y-this.cy
-    const k=Math.max(Math.abs(x)/(this.w*.46-18),Math.abs(y)/(this.h*.38-24))
-    if(k>1){
-      let tx=this.cx+x/k,ty=this.cy+y/k
-      const limitX=this.mx+this.mapSize/2+25,limitY=this.my+this.mapSize/2+25
-      if(tx<limitX&&ty<limitY&&ty>this.my-this.mapSize/2-25){
-        if(limitX-tx<limitY-ty)tx=limitX
-        else ty=limitY
-      }
-      const me=f.players[this.seat]
-      const powerTop=this.powers.top-[me.shield,me.magnet,f.freeze].filter(x=>x>0).length*37
-      if(tx>this.powers.left&&ty>powerTop){
-        if(tx-this.powers.left<ty-powerTop)tx=this.powers.left
-        else ty=powerTop
-      }
-      ctx.save();ctx.translate(tx,ty);ctx.rotate(Math.atan2(y,x))
-      ctx.beginPath();ctx.moveTo(25,0);ctx.lineTo(11,-10);ctx.lineTo(11,10);ctx.closePath();ctx.lineWidth=3;ctx.strokeStyle=edge
-      ctx.fillStyle=other?colours[this.rival]:gold;ctx.fill();ctx.stroke();ctx.restore()
-      circle(tx,ty,16,edge,'white')
-      if(other)circle(tx,ty,9,colours[this.rival])
-      else if(img.naturalWidth)ctx.drawImage(img,tx-13,ty-13,26,26)
     }
   }
   render(t:number,ms:number,f?:Frame){
     if(!this.town||(!this.dirty&&this.preview))return
     if(f&&this.replay)t=f.time
     if(this.dirty||this.w!==innerWidth||this.h!==innerHeight)this.resize()
-    const dt=ms/1000,flight=!!f&&!this.preview&&this.motion.flying(f)
+    const dt=ms/1000,flight=!!f&&!this.preview&&this.motion.flying(f,this.actorScale())
     if(f&&!this.preview){
       f=this.pulls.frame(f)
+      if(!this.replay)this.getHud(f)
       const g=f.players[this.seat],k=ease(ms,110)
-      // Leave space between the runners for reading the next turn. Limit
-      // the lead so the local player always has room to reverse direction.
+      // Ease toward the announced street and leave room to change direction.
       const focus=this.follow(f)
       const dx=focus.x-g.x,dy=focus.y-g.y
       const v=toScreen(dx,dy)
-      // Pull back gently during a long chase without changing orientation.
       const fit=Math.min(this.raceScale,.61*this.w/(Math.abs(v.x)||1),.46*this.h/(Math.abs(v.y)||1))
       const desired=Math.max(fit,this.raceScale*.71)
       this.scale+=(desired-this.scale)*ease(ms,desired<this.scale?265:560)
       this.frameCamera()
       const lead=Math.min(.36,.215*this.w/this.scale/(Math.abs(v.x)||1),.15*this.h/this.scale/(Math.abs(v.y)||1))
-      this.target.x+=(g.x+dx*lead-this.target.x)*k;this.target.y+=(g.y+dy*lead-this.target.y)*k
+      // At phone landscape heights an event and the countdown can stack
+      // over a runner. Keep their face and route in the visible strip.
+      const room=this.hudBottom+17*this.actorScale()*this.scale*projectY+19
+      const shift=this.replay?0:Math.max(0,Math.min(this.h*.615,room)-(this.cy-v.y*lead*this.scale))
+      const correction=fromScreen(0,shift/this.scale)
+      this.target.x+=(g.x+dx*lead-correction.x-this.target.x)*k
+      this.target.y+=(g.y+dy*lead-correction.y-this.target.y)*k
       if(this.renderer){
-        updateBonuses(this.bonusTokens,f,this.scale)
+        updatePulls(this.pullTokens,f,this.scale)
         updateWorld(this.worldTokens,f,this.scale)
         const height=active(f,'tiny')?.23:active(f,'jelly')&&!reducedMotion.matches?.70+.13*Math.sin(f.time*10):.70
         if(this.model&&this.blockHeight!==height){
@@ -565,7 +544,7 @@ export class View{
     cam.lookAt(this.target.x,0,z)
     ctx.clearRect(0,0,this.w,this.h)
     if(this.renderer){
-      if(this.model)updateOcclusion(this.model,this.preview||!f?[]:f.players,this.scale)
+      if(this.model)updateOcclusion(this.model,this.preview||!f?[]:f.players,this.scale,f&&streetTarget(f))
       this.renderer.render(this.scene,cam)
       if(!this.preview){
         // Only the runners and crown stay legible through a building.
@@ -585,10 +564,11 @@ export class View{
       const a=this.screen(p,5)
       return {x:a.x,y:a.y,w:5*this.scale,h:8*this.scale}
     })
-    for(const b of [...f.powers??[],...f.bonuses??[]])if(!b.hidden){
+    for(const b of f.powers??[])if(!b.hidden){
       const a=this.screen(b,6)
       occupied.push({x:a.x,y:a.y,w:31,h:32})
     }
+    if(f.landing)occupied.push({...this.screen(f.landing),w:58,h:65})
     drawWeather(ctx,f,this.screen,this.scale,this.w,this.h)
     this.motion.trails(ctx,this.screen,f,this.scale,colours)
     this.motion.party(ctx,this.screen,f,this.scale,this.actorScale())

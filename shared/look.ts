@@ -27,6 +27,18 @@ export function defaultLook(seat:number):Look {
   return {...(defaults[seat]??defaults[0])}
 }
 
+// Match the model drawn on screen, independent of private design names,
+// object property order, colour casing and hairstyle controls hidden by the model.
+export function lookKey(look:Look):string {
+  const covered=['wizard','cap','beanie'].includes(look.hat)
+  const hair=look.species!=='human'?'none':covered&&look.hair==='spikes'?'short':look.hair
+  return [look.species,hair,look.hat,look.glasses,look.outfit,...colours.map(k=>look[k].toLowerCase())].join('|')
+}
+const presets=defaults.map(lookKey)
+export function presetIndex(look:Look):number {
+  return presets.indexOf(lookKey(look))
+}
+
 const fields=Object.keys(defaults[0])
 export function cleanLook(input:unknown):Look|null {
   if(!input||typeof input!=='object'||Array.isArray(input))return null

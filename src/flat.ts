@@ -7,7 +7,8 @@ import { guestImage, runnerImage } from './portrait'
 import { active, attendants, escort, floatOf, reducedMotion, royal, scaleOf } from './parade'
 import { drawWorld } from './mayhem-world'
 import { architecture, roofHeight } from './architecture'
-import { drawBonuses } from './bonuses'
+import { drawPulls } from './bonuses'
+import { streetTarget } from './landing'
 
 type Brush = CanvasRenderingContext2D
 type Project = (p: Point, h?: number) => Point
@@ -598,25 +599,36 @@ function makeMask() {
 }
 
 let mask: ReturnType<typeof makeMask> | undefined
-function fadeScenery(ctx: Brush, points: Point[], scale: number) {
-  const r = 24 * scale
+function fadeScenery(ctx: Brush, points: Point[], scale: number, goal?: Point) {
+  if(goal)points.push(goal)
+  const radius=(p:Point)=>(p===goal?16:24)*scale
   mask ??= makeMask()
   ctx.save()
   ctx.globalCompositeOperation = 'destination-out'
-  // Only the closest runner affects a pixel. Bisect overlapping openings
+  // Only the closest opening affects a pixel. Bisect overlapping openings
   // before erasing so a crowd never wipes out the scenery completely.
   for (const [i, p] of points.entries()) {
     if (points.some((q, j) => j < i && p.x === q.x && p.y === q.y)) continue
+    const r=radius(p)
     ctx.save()
     ctx.translate(p.x, p.y)
     for (const q of points) {
       const dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy)
-      if (!d || d >= r * 2) continue
+      const other=radius(q)
+      if (!d || d >= r + other) continue
       const a = Math.atan2(dy, dx)
       ctx.rotate(a)
       ctx.beginPath()
-      ctx.rect(-r, -r, r + d / 2, 2 * r)
-      ctx.clip()
+      if(r===other)ctx.rect(-r, -r, r + d / 2, 2 * r)
+      else{
+        // The equal-fade boundary is a circle for unequal radii. Keep
+        // the outside for the runner and the inside for the smaller pin.
+        const k=d*r/(r*r-other*other)
+        if(r>other)ctx.rect(-r,-r,2*r,2*r)
+        ctx.moveTo(k*r+Math.abs(k)*other,0)
+        ctx.arc(k*r,0,Math.abs(k)*other,0,2*Math.PI)
+      }
+      ctx.clip('evenodd')
       ctx.rotate(-a)
     }
     ctx.drawImage(mask, -r, -r, 2 * r, 2 * r)
@@ -696,12 +708,13 @@ function landscape(ctx: Brush, town: Town, frame: Frame | undefined, project: Pr
   ctx.drawImage(layer.canvas, x, y, width, height)
   ctx.restore()
   if (frame && layer.floor) {
-    fadeScenery(ctx, frame.players.map(p => project(p)), scale)
+    const goal=streetTarget(frame)
+    fadeScenery(ctx, frame.players.map(p => project(p)), scale, goal&&project(goal))
     // Work from the camera towards the ground. Opaque walls hide street
     // actors, while arches, lattice gaps and player windows let them show.
     ctx.globalCompositeOperation = 'destination-over'
     drawWorld(ctx, frame, project, scale)
-    drawBonuses(ctx, frame, project, scale)
+    drawPulls(ctx, frame, project, scale)
     drawActors(ctx, frame, project, scale * actorZoom, false)
     const count=attendants(frame)
     for(let n=0;n<count;n++){
@@ -765,22 +778,12 @@ function drawActors(ctx: Brush, frame: Frame, project: Project, scale: number, p
     if (player) {
       oval(ctx, '#5b345366', x, y, size * .35, size * .14)
       ctx.lineWidth = Math.max(2, size * .064)
-      const safe = actor === frame.players[frame.holder] && frame.grace > 0
-      const fraction = safe ? Math.min(1, frame.grace / (frame.graceTotal || 2.7)) : 1
       ctx.beginPath()
-      ctx.ellipse(x, y, size * .405, size * .198, 0, 0, Math.PI * 2 * fraction)
-      if (safe) {
-        ctx.save()
-        ctx.lineWidth += 3
-        ctx.strokeStyle = '#4a2147'
-        ctx.stroke()
-        ctx.restore()
-      }
-      ctx.strokeStyle = safe ? '#ffe530' : seatColors[seat]
+      ctx.ellipse(x, y, size * .405, size * .198, 0, 0, Math.PI * 2)
+      ctx.strokeStyle = seatColors[seat]
       ctx.stroke()
     }
-    const frozen = frame.freeze > 0 && (actor.kind === 'candy' || actor.kind === 'choco')
-    const bob = frozen ? 0 : Math.sin(frame.time * (actor.panic?22:8) + actor.facing) * size * (actor.enemy==='gary'?.091:.036)
+    const bob = Math.sin(frame.time * (actor.panic?22:8) + actor.facing) * size * .036
     ctx.save()
     const lift=runner?project(actor,floatOf(runner,frame)).y-y:0
     ctx.translate(x, y - size * (player ? .359 : .41) - bob+lift)
@@ -799,7 +802,7 @@ function drawActors(ctx: Brush, frame: Frame, project: Project, scale: number, p
       ctx.drawImage(runner.effects?.chicken?guestImage('chicken'):runnerImage(looks?.[seat]??defaultLook(seat)),-size/2,-size/2,size,size)
       if(stage>=3)for(const side of [-1,1])oval(ctx,'#271539',size*(.055+side*.083),-.037*size,.117*size,.041*size)
     }else if(actor.enemy){
-      if(!frozen)ctx.rotate(actor.enemy==='donut'?frame.time*7:Math.sin(frame.time*14)*(actor.panic?.31:.11))
+      ctx.rotate(actor.enemy==='donut'?frame.time*7:Math.sin(frame.time*14)*(actor.panic?.31:.11))
       ctx.drawImage(guestImage(actor.enemy,actor.panic),-size/2,-size/2,size,size)
     }else icon(ctx, actor.kind, 0, 0, size)
     ctx.restore()

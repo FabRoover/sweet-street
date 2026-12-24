@@ -7,13 +7,13 @@ const el=(id:string)=>document.getElementById(id)!
 const write=(node:Element,text:string)=>{if(node.textContent!==text)node.textContent=text}
 export const games={classic:'Classic',chaos:'Chaos',apocalypse:'Sweet Apocalypse'}
 const brief={
-  classic:'2 minutes · Most crown time wins',
-  chaos:'2 minutes · Crown tag with wild powers and surprises!',
-  apocalypse:'Co-op · Share hearts and survive 4 waves together!'
+  classic:'Wear the crown longest in 2 minutes.',
+  chaos:'Win on crown time with wild powers and surprises!',
+  apocalypse:'Team up, share hearts and survive 4 waves!'
 }
 export const roomRules={
-  classic:'Tag the crown holder. After 30 seconds the crown jumps to the next runner.',
-  chaos:'Hold the crown longest. Run over powers to use them and watch for two big surprises!',
+  classic:'Most crown time wins! Race to the gold target every 30 seconds.',
+  chaos:'Most crown time wins! Save powers for the right moment and watch for two big surprises.',
   apocalypse:'One team, shared hearts. Dash through sweets and collect snacks to heal. Survive 2 minutes together!'
 }
 const powers:Record<Power,[string,string]>={
@@ -25,9 +25,40 @@ const powers:Record<Power,[string,string]>={
   vacuum:['Royal Vacuum','Pull in snacks and the loose crown for 7s.'],
   clones:['Doppelgänger','Send three copies to distract sweets for 7s.']
 }
+const shortPower:Record<Power,string>={
+  banana:'Drop peels', chicken:'Chickens', toot:'Turbo Toot', giant:'Go giant',
+  bubble:'Bubble', vacuum:'Vacuum', clones:'Clones'
+}
+export function queueButton(f:Frame,seat:Seat,touch:boolean){
+  const button=el('usePower') as HTMLButtonElement
+  const enabled=f.mode==='chaos'||f.mode==='apocalypse'
+  button.hidden=!enabled
+  if(!enabled)return
+  const me=f.players[seat],queue=me.queue??[]
+  const [kind,next]=queue
+  const waiting=f.time<0||me.stun>0
+  const stamp=[kind,next,queue.length,waiting].join()
+  if(button.dataset.stamp===stamp)return
+  button.dataset.stamp=stamp
+  button.disabled=!kind||waiting
+  const image=el('powerPicture') as HTMLImageElement
+  const second=el('powerNext') as HTMLImageElement
+  const total=el('powerCount')
+  button.classList.toggle('loaded',!!kind)
+  image.hidden=!kind
+  if(kind)image.src=powerIcon(kind)
+  second.hidden=!next
+  if(next)second.src=powerIcon(next)
+  total.hidden=queue.length<2
+  write(total,String(queue.length))
+  const description=kind?('Use '+powers[kind][0]+'. '+(kind==='vacuum'&&f.team?'Pull in nearby snacks for 7s.':powers[kind][1])):'Collect a power to use it here'
+  button.title=description+(next?' Next up, '+powers[next][0]+'.':'')
+  button.setAttribute('aria-label',button.title+' '+queue.length+' saved.')
+  write(el('powerName'),kind?shortPower[kind]:'Power')
+  write(el('powerPrompt'),!kind?'Find one':waiting?'Wait…':touch?'Tap to use':'Press E')
+}
 const villains:[Enemy,string,string][]=[
   ['baron','Baron von Bonbon','Gets faster as the clock ticks down.'],
-  ['gary','Gary the Gummy Bear','Gets muddled at junctions.'],
   ['mallow','Madame Marshmallow','Smash her and watch for the little ones!'],
   ['lol','Sir Licks-a-Lot','Charges down straight streets. Turn a corner!'],
   ['donut','The Donut of Doom','Rolls faster and faster. Dodge or dash!']
@@ -39,7 +70,7 @@ const events:Record<Happening,[string,string]>={
 }
 const guest=(kind:Enemy|'chicken')=>guestImage(kind).toDataURL()
 export function chooseMode(m:GameMode){
-  for(const b of document.querySelectorAll<HTMLButtonElement>('[data-game]')){
+  for(const b of document.querySelectorAll<HTMLButtonElement>('#games [data-game]')){
     b.setAttribute('aria-pressed',String(b.dataset.game===m))
     const icon=b.querySelector('img')!
     if(!icon.hasAttribute('src'))icon.src=guest(b.dataset.game==='chaos'?'chicken':'donut')
@@ -74,13 +105,14 @@ export function explain(m:GameMode){
   }
   line('p',team?'Each unshielded hit costs a team heart. Fill the heart meter with 8 snack points. Each fruit or veg adds 1 and each sweet smashed adds 2. Stay alive through four 30-second waves.':
     'Keep the crown to earn sparkles, a cape, a moustache and an entire royal parade! Two surprise events shake up each game. Look for the countdown.')
-  line('h3','Run over a power to use it')
+  line('h3','Pick up now, use later')
+  line('p','Run over a power to save it. Tap its picture above Dash or press E to use it. Your oldest power goes first. Fruit and veg work straight away.')
   for(const k of Object.keys(powers) as Power[]){
     if(team&&['bubble','banana','chicken'].includes(k))continue
     const [name,desc]=powers[k]
     row(powerIcon(k),name,team&&k==='vacuum'?'Pull in nearby snacks for 7s.':desc)
   }
-  line('h3','Meet the troublemakers')
+  line('h3','Meet the sweets')
   for(const [kind,name,desc] of villains)row(guest(kind),name,desc)
 }
 
@@ -89,6 +121,7 @@ export function extraMessage(e:Notice,f:Frame,seat:Seat,labels:string[]){
   if(e.what==='wave')return 'Wave '+f.team?.wave+' of 4!'
   if(e.what==='splat')return f.event?.kind==='duck'?'Flattened by a duck!':'Chocolate splat!'
   if(e.what==='slip')return 'Banana spin!'
+  if(e.what==='collect'&&e.power)return powers[e.power][0]+' saved!'
   if(e.what==='power'&&e.power){
     if(e.who===seat)return powers[e.power][0]+'!'
     if(e.power==='chicken')return 'You’re a chicken!'
@@ -126,6 +159,6 @@ export function powerHint(f:Frame,seat:Seat){
   if(me.effects?.chicken)return 'Tiny chicken legs! Dash still works'
   if(me.effects?.giant)return 'Run over sweets to squash them!'
   const near=f.powers?.find(q=>!q.hidden&&Math.hypot(q.x-me.x,q.y-me.y)<19)
-  if(near)return f.team&&near.kind==='vacuum'?'Vacuum pulls in snacks':powers[near.kind][1]
+  if(near)return 'Pick up '+powers[near.kind][0]+' to use later'
   return ''
 }

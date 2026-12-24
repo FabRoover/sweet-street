@@ -6,19 +6,19 @@ Race for the crown or team up against the sweets in real neighbourhoods. Choose 
 
 ## Choose a game
 
-Pick a mode on the map preview. Enter a nickname under **Your name**, tap **Suggest** or leave it blank for your runner’s default name. Choose **Play solo** or invite friends for a game with two to four players.
+Choose **Classic**, **Chaos** or **Sweet Apocalypse**. Pick **Solo** for a computer player or **2**, **3** or **4** for that many people, including you. Pick your character, enter a nickname and press the gold button to play or invite friends.
 
 If you join by link, QR code or room code, enter your name in the lobby before tapping **I’m ready**. Everyone can change their name there until they are ready. Use one nickname of up to 14 characters. The game remembers it on this device. Friends see your nickname during the game and in replays. Posting it to the global leaderboard is optional.
 
 - **Classic** is the original two-minute race. Hold the crown the longest to win.
-- **Chaos** adds seven powers, five sweet villains, a royal procession and two surprise events to each crown race. Watch for the warning before chocolate starts falling or a giant rubber duck crosses the road.
+- **Chaos** adds seven powers, four special sweets, a royal procession and two surprise events to each crown race. Watch for the warning before chocolate starts falling or a giant rubber duck crosses the road.
 - **Sweet Apocalypse** puts everyone on one team. Survive four 30-second waves with six shared hearts plus one per runner. An unshielded hit costs one heart. Collect fruit and veg for one point each or dash through a sweet for two. Eight points restore a heart. Lose your last heart and the round ends early. In solo play the computer joins your team.
 
-Tap **Rules** to see what each power and villain does. Chaos and Sweet Apocalypse feature a slow-motion highlight from your round. Choose **Results** to skip it or **Watch replay** to see it again. With reduced motion enabled, the replay waits for you to start it. Use **Game speed** to switch the commentator on or off independently of race music. The speaker button mutes all game audio.
+Tap **How to play** to see what each power and sweet does. Chaos and Sweet Apocalypse feature a slow-motion highlight from your round. Choose **Results** to skip it or **Watch replay** to see it again. With reduced motion enabled, the replay waits for you to start it. Use **Settings** to switch the commentator on or off independently of race music. The speaker button mutes all game audio.
 
 **Drop a pin** opens the world map with no address lookup. Tap a region, pinch or use **Zoom here** to get closer, then tap or slide a street under the pin and choose **Play here**. You can also start from a city shortcut. If there are too few roads, move the pin and try again. The picker uses [Leaflet](https://leafletjs.com/) with [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) tiles. Your browser requests the areas you view. Only the selected point goes to the game server when you confirm it.
 
-**More places** opens shortcuts to Covent Garden, the Eiffel Tower and Washington Square Arch. It also offers a UK postcode lookup via Postcodes.io. Select **Find area** to send just the postcode. The pin starts near the centre of that postcode. This works independently of the usual address search.
+**More places** includes Tokyo Station, The Rocks in Sydney and Copacabana in Rio, alongside the three Quick picks. It also offers a UK postcode lookup via Postcodes.io. Select **Find area** to send just the postcode. The pin starts near the centre of that postcode. This works independently of the usual address search.
 
 ## Explore your neighbourhood
 
@@ -36,13 +36,13 @@ Solo races run entirely in the browser once the map is ready. Covent Garden is i
 
 ## Play with friends online
 
-Choose **2 players**, **3 players** or **4 players** on the map preview, including yourself. Tap **Invite a friend** or **Invite friends**. Share the same invitation link, QR code or six-character code privately with everyone. Each guest uses a separate device and can tap **Join with a code**. Anyone with the code can take an open seat. Everyone sees the map and its exact centre. When all seats are filled and everyone has pressed **I’m ready**, the countdown begins. Play again when everyone accepts the rematch.
+Choose **2**, **3** or **4** on the map preview, including yourself. Tap the gold **Invite** button. Share the same invitation link, QR code or six-character code privately with everyone. Each guest uses a separate device and can tap **Join with a code**. Anyone with the code can take an open seat. Everyone sees the map and its exact centre. When all seats are filled and everyone has pressed **I’m ready**, the countdown begins. Play again when everyone accepts the rematch.
 
-Clara and Eloise are joined by Pip the cat and Sunny the fox. Use **Change my runner** before marking yourself ready. Where the street layout allows, starting positions are equally far from the crown. Narrow networks can use staggered starts with random assignment.
+Pick **Choose character** before tapping **I’m ready**. Each character is available once per room. In larger rooms Pip the cat and Sunny the fox join Clara, Eloise and your saved characters. Where the street layout allows, starting positions are equally far from the crown. Narrow networks can use staggered starts with random assignment.
 
-## Make a runner
+## Make a character
 
-Use **AI creator** at home or on a map. Describe your character, then ask for edits such as “keep the eyes, make the hoodie green and add headphones”. Use **Style** for individual parts and colours. Undo and redo let you compare changes. **Save** keeps a copy on this device. **Saved** reopens or deletes a copy. **Use runner** selects it for racing.
+Choose **Create a character** on the home screen or **Create with AI** when setting up your game. Describe your character and ask for edits such as “keep the eyes, make the hoodie green and add headphones”. Use **Customise** to adjust individual parts and colours. **Save for later** keeps a copy on this device. **Use now** selects the character. The character name stays private. Your nickname is the name others see.
 
 A small on-device text classifier learns from examples for 26 styles. It combines a suggested style with the specific features and colours in the prompt. It works best in English and fits designs to eight cartoon character types and the available model parts. Design text and saved character names stay in the browser. Other players receive the chosen visual settings and see your game nickname.
 
@@ -52,7 +52,7 @@ Choose **Save map** on a preview. **My maps** lists snapshots in this browser, i
 
 ## Scores and music
 
-Each race ends with a different title for every runner, including the computer in solo play. The results show everyone's title and what earned it. Smash several sweets in one dash or try stealing the crown in the final five seconds. Titles stay in the race and reset for a rematch.
+Each race ends with a different title for every runner, including the computer in solo play. The results show everyone's title and what earned it. Smash several sweets in one dash or scoop up a loose crown in the final five seconds. Titles stay in the race and reset for a rematch.
 
 Open **Leaderboard** from home. Choose Classic, Chaos or Sweet Apocalypse and the number of human players. Each board shows the top 25 results in each category. Equal scores share a rank.
 
@@ -62,7 +62,7 @@ Open **Leaderboard** from home. Choose Classic, Chaos or Sweet Apocalypse and th
 
 Posting is optional. The server checks solo moves and movement settings against the map, simulation and computer runner. Multiplayer scores come from the shared simulation. Incomplete team entries stay on the game server for up to an hour. Supabase stores the public nicknames, score, game, player count, submission date and an opaque run ID. No map coordinates, room codes, prompts or contact details are needed in the ranking database.
 
-**Crown Hop** is an original instrumental race loop created with Sound. **Game speed** also has a **Race music** switch. Turning it off leaves sound effects on. The speaker button mutes both.
+**Crown Hop** is an original instrumental race loop created with Sound. **Settings** also has a **Race music** switch. Turning it off leaves sound effects on. The speaker button mutes both.
 
 GitHub Pages serves the browser game. A separate Render Free web service in Frankfurt runs map lookup, multiplayer and score verification. The online leaderboard uses a separate free Supabase project. No player sign-in is required. Free services can sleep or become unavailable if their allowance runs out.
 
@@ -72,17 +72,16 @@ Open **Play Sweet Street.cmd** in the Windows game folder. Keep the PC awake. Ch
 
 ## How to race
 
-Select **Game speed** on the home screen or use the speedometer when choosing your runner. The slider changes how fast the runners, sweets, fruit and vegetables move. It goes from 0.5× to 1.5× and defaults to 0.8×. Every race has a three-second countdown and two minutes of play. Crown time, jumps, bonus durations and cooldowns always use real seconds. You can adjust movement while paused in solo. Your device remembers your choice. In multiplayer the host chooses before sending an invitation. All players see the speed in the lobby and use it for the whole match and any rematch.
+Select **Settings** on the home screen or tap the gear when choosing your runner. The slider changes how fast the runners, sweets, fruit and vegetables move. It goes from 0.5× to 1.5× and defaults to 0.8×. Every race has a three-second countdown and two minutes of play. Crown time, jumps, bonus durations and cooldowns always use real seconds. You can adjust movement while paused in solo. Your device remembers your choice. In multiplayer the host chooses before sending an invitation. All players see the speed in the lobby and use it for the whole match and any rematch.
 
-* Wear the crown for the most time in two minutes. Tag the wearer once her gold ring fades to steal it. Run over a dropped crown to pick it up.
-* The crown jumps to the next runner after 30 seconds of possession. A drop pauses the countdown. Taking it from the other runner resets it. Watch the bar under the match timer for the next recipient and a five-second warning.
+* Wear the crown for the most time in two minutes to win. Running into another player is safe. Run over a loose crown to pick it up.
+* The crown jumps to a nearby street after 30, 60 and 90 seconds. The gold target appears five seconds before it lands. Tap the target to run there.
 * Tap a road or the mini-map to run to that spot. Change direction with a swipe, the arrow keys or WASD. You choose where to go even when the crown moves.
 * Chocolates follow you and wrapped sweets try to cut you off. An unprotected hit stuns you and knocks the crown loose.
-* Keep steering and tap **Dash** on the right or press Space just before contact. For 1.5 seconds you smash through sweets at 2.25 times your usual speed. Each sweet you hit disappears for four seconds. You keep your shield and any crown you are wearing, but the other runner can still tag you if you have no protection.
+* Keep steering and tap **Dash** on the right or press Space just before contact. For 1.5 seconds you smash through sweets at 2.25 times your usual speed. Each sweet you hit disappears for four seconds. You keep your shield and any crown you are wearing.
 * Dash is ready five seconds after you start it. A press in the last fifth of a second before the start, recharge or recovery from a stun queues one sprint.
-* Fruit speeds you up for four seconds. Each carrot or broccoli gives a fresh eight-second shield. The thin blue ring drains and turns orange in its final two seconds. A shield absorbs one sweet or one tag and then disappears. When it blocks a tag you keep the crown, with a two-second gold ring to get away. A shield cannot stop the scheduled crown jump.
-* Run over the snowflake marked **Freeze**. All sweets freeze for five seconds, so all runners can pass safely or smash them with Dash.
-* Run over the pink **Magnet**. For eight seconds it collects fruit and vegetables up to 32 metres away along connected streets. Collected bonuses reappear after 12 seconds wherever there is room on the roads.
+* Fruit speeds you up for four seconds. Each carrot or broccoli gives a fresh eight-second shield. The thin blue ring drains and turns orange in its final two seconds. A shield blocks one hit from a sweet. The crown still jumps on schedule.
+* In Chaos and Sweet Apocalypse, pick up a special power to save it. Tap its picture above **Dash** or press **E** when you want to use it. The oldest pickup goes first. The number shows how many you have, and the smaller picture shows what comes next. Fruit and veg take effect immediately.
 * Open **How to play** before the race or during a solo pause to practise Dash. The practice run does not affect your score.
 
 ## Run from source

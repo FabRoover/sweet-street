@@ -211,7 +211,7 @@
   }
   #home h1 { width: min(75%, 34vh) }
   #club { bottom: max(12px, env(safe-area-inset-bottom)) }
-  body[data-state=home] #paceButton span { display: none }
+  body[data-state=home] #paceBadge { display: none }
 }
 @media (min-aspect-ratio:4/5) and (max-height:450px) {
   #home { height: calc(100% - 50px); --row: 2.95em; font-size: clamp(11px, 3.14vh, 13px) }
@@ -251,9 +251,16 @@
   #home { width: min(265px, 92vw); height: calc(100% - 112px) }
   #home h1 { width: 23vh }
 }
-@media (max-width:380px) and (max-height:710px), (max-width:590px) and (max-height:450px) {
+@media (max-width:380px) and (max-height:710px), (max-width:690px) and (max-height:450px) {
+  #myRunner span { max-width: 5.5em; white-space: normal; line-height: .98 }
   .homeLinks #join, .homeLinks #club button { padding-inline: .51em; font-size: 12px }
   .homeLinks #club svg { display: none }
+}
+@media (min-aspect-ratio:7/5) and (max-height:345px) {
+  #home { height:calc(100% - 60px); gap:5px; --row:2.86em }
+  #home h1 { width:24vh }
+  #home #address { padding-block:.5em .72em }
+  .homeLinks #club button { padding-block:.32em .43em }
 }
 
 /* More places and address matches use the existing game dialog. */

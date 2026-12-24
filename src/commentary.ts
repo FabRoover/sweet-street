@@ -3,7 +3,7 @@ import type {Frame,Notice} from '../shared/play'
 import {duckMusic} from './music'
 
 // Each four-second slot contains one call and its own breath of silence.
-const calls=['go','steal','block','chicken','toot','giant','slip','bubble','clones','vacuum',
+const calls=['go','','','chicken','toot','giant','slip','bubble','clones','vacuum',
   'smash','jump','duck','rain','frenzy','disco','jelly','tiny','team','heal','wave','replay','replay2','royal']
 const toggle=document.getElementById('talk') as HTMLInputElement
 let voice:Phaser.Sound.BaseSound|undefined
@@ -23,7 +23,7 @@ export function loadVoice(scene?:Phaser.Scene){
   loading=true
   scene.load.once('filecomplete-audio-announcer',()=>{
     voice=scene.sound.add('announcer')
-    calls.forEach((name,i)=>voice!.addMarker({name,start:4*i,duration:3.8}))
+    calls.forEach((name,i)=>{if(name)voice!.addMarker({name,start:4*i,duration:3.8})})
     voice.on('complete',()=>duckMusic(false))
   })
   scene.load.audio('announcer','./commentator.mp3?v=2')
@@ -80,7 +80,7 @@ export function comment(f:Frame,e?:Notice){
     else if(f.event&&f.time>=f.event.starts&&f.time<f.event.starts+1)cue=f.event.kind
     else if((f.royal??0)>=15&&(f.royal??0)<16)cue='royal'
   }else if(e.what==='power'&&e.power!=='banana')cue=e.power||''
-  else if(['steal','block','slip','smash','jump','heal','wave'].includes(e.what))cue=e.what
+  else if(['slip','smash','jump','heal','wave'].includes(e.what))cue=e.what
   if(!cue||heard.has(cue))return
   // Leave space for a world event or the next wave. Avoid talking over every
   // pickup or repeating a line when two players trigger the same joke.

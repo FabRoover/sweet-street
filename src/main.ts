@@ -4,10 +4,9 @@ import {Client,type Room} from '@colyseus/sdk'
 import type {Place,Town} from '../shared/types'
 import {lookup} from '../shared/places'
 import {extractPostcode,lookupPostcode} from '../shared/postcode'
-import {DURATION,names,shieldDuration,freezeDuration,magnetDuration,type Seat,type Frame,type Lobby,type Move,type Notice} from '../shared/play'
+import {DURATION,names,shieldDuration,type Seat,type Frame,type Lobby,type Move,type Notice} from '../shared/play'
 import {View} from './view'
 import {DEFAULT_PACE,pace} from '../shared/pace'
-import {prepareBadges} from './bonuses'
 import {guide,hint} from './guide'
 import {SoloRace} from './solo'
 import {myMaps,rankings,saveMap,type Board} from './extras'
@@ -17,11 +16,12 @@ import type {Finish} from '../shared/reel'
 import {Replay} from './replay'
 import {antics,comment,effectVolume,loadVoice,quiet,resetVoice,silence} from './commentary'
 import {games,explain,roomRules,specials,chooseMode,extraMessage} from './modes'
-import {cleanLook,defaultLook,seatColors,type Look} from '../shared/look'
-import {portrait} from './portrait'
+import {cleanLook,defaultLook,seatColors,lookKey,presetIndex,type Look} from '../shared/look'
+import {face,characterCard,choicesFor,privateLook,takenInRoom} from './characters'
 import {boardPoints,displayName,type Entry,type ScoreReply} from '../shared/scores'
 import coventGarden from '../server/maps-example.json'
 import './nicknames.css'
+import './setup.css'
 
 type Mode='home'|'pin'|'preview'|'atlas'|'waiting'|'play'|'result'
 type MapReply={town:Town;key:string;invite:string;stamp:string}
@@ -50,24 +50,30 @@ let raceSpeed=DEFAULT_PACE
 let game:GameMode='classic'
 let replay:Replay|undefined
 let lastFinish:Finish|undefined
-for(const b of document.querySelectorAll<HTMLButtonElement>('[data-game]')){
+for(const b of document.querySelectorAll<HTMLButtonElement>('#games [data-game]')){
   b.onclick=()=>{
     game=gameMode(b.dataset.game)
-    select(seat,true)
+    refreshSetup()
     if(game!=='classic')loadVoice(engine)
     fx('pickup')
   }
 }
 let custom:Look|null=null
 try{custom=cleanLook(JSON.parse(localStorage.getItem('street.selected')||'null'))}catch{}
-let localLook=custom
+let localLook=custom,preferredSeat:Seat=0
 let labels=names.slice(),faces:string[]=[]
 let playerTotal=2
 let lastLobby:Lobby|undefined
 let posted:Entry[]|undefined
 let ticket=''
 const publicLook=()=>localLook?{...localLook,name:'Runner'}:null
-const party=el('party') as HTMLSelectElement
+let countChoice=1
+const wardrobe=el('wardrobe') as HTMLDialogElement
+function fallback(i:number,look:Look|null){
+  const index=look?presetIndex(look):i
+  return index<0?'Player '+(i+1):names[index]
+}
+const myDefault=()=>fallback(seat,localLook)
 const playing=()=>music(state==='play'&&!paused&&!(solo&&modal),silent)
 
 // A player's public nickname is independent of their private character design.
@@ -83,7 +89,7 @@ function nameError(id:NameField,message=''){
 function confirmName(id:NameField){
   const field=input(id),value=displayName(field.value)
   if(field.value.trim()&&!value){
-    nameError(id,'Use one friendly nickname, up to 14 letters or numbers. Leave blank for '+names[seat]+'.')
+    nameError(id,'Use one friendly nickname, up to 14 letters or numbers. Leave blank for '+myDefault()+'.')
     field.focus()
     return ''
   }
@@ -98,7 +104,7 @@ function confirmName(id:NameField){
     if(value)localStorage.setItem('street.nickname',value)
     else localStorage.removeItem('street.nickname')
   }catch{}
-  return value||names[seat]
+  return value||myDefault()
 }
 function roomIdentity(name:string,speed?:number){
   el('statusCard'+seat).querySelector('span')!.textContent=name
@@ -108,7 +114,7 @@ for(const id of ['playerName','roomName'] as const){
   const field=input(id)
   const edit=()=>{
     nameError(id)
-    if(id==='roomName'&&state==='waiting')roomIdentity(displayName(field.value)||names[seat],lastLobby?.speed)
+    if(id==='roomName'&&state==='waiting')roomIdentity(displayName(field.value)||myDefault(),lastLobby?.speed)
   }
   const shareNickname=()=>{
     if(id!=='roomName'||state!=='waiting'||lastLobby?.ready[seat])return
@@ -149,19 +155,20 @@ for(const stop of document.querySelectorAll<HTMLButtonElement>('[data-pace]')){
   stop.onclick=()=>setSpeed(Number(stop.dataset.pace),true)
 }
 btn('paceButton').onclick=()=>{
-  popup('speed','Race settings')
+  popup('speed','Settings')
   slider.focus({preventScroll:true})
 }
 // The old street.pace preference changed the length of a race.
 try{raceSpeed=pace(Number(localStorage.getItem('street.movement')??DEFAULT_PACE))}catch{}
 setSpeed(raceSpeed)
-prepareBadges()
 function fx(name:string,rate=1){
   if(!silent&&engine?.cache.audio.exists(name))engine.sound.play(name,{volume:effectVolume(.38),rate})
 }
 function audio(){
   silence(silent)
   playing()
+  input('masterSound').checked=!silent
+  input('music').disabled=input('talk').disabled=silent
   set('audio',icons(silent?'muted':'sound'))
   btn('audio').ariaLabel=silent?'Turn sound on':'Mute sound'
 }
@@ -215,7 +222,7 @@ function leave(){
   if(old){old.reconnection.enabled=false;void old.leave()}
   current=undefined;board=undefined;solo=undefined;paused=false;keys.clear();start=undefined;toast('')
   lastLobby=undefined;localLook=custom;playerTotal=2
-  select(0,true);mode('home')
+  wardrobe.close();seat=preferredSeat;mode('home')
 }
 function dismiss(){
   if(modal==='rules'&&solo&&state==='play'){pauseSolo();return}
@@ -437,7 +444,7 @@ function preview(data:Board,label:string){
   mode('preview')
   searchBox.value=''
   searchBox.setCustomValidity('')
-  select(seat,true)
+  refreshSetup()
   fx('pickup')
 }
 function titleMapButton(){
@@ -448,25 +455,70 @@ btn('saveMap').onclick=()=>{
   if(board)saveMap(board,el('placeName').textContent!,name=>{title('placeName',name);titleMapButton();toast('Map saved!')})
 }
 btn('myMaps').onclick=()=>void myMaps(preview)
-function select(i:Seat,keep=false){
-  seat=i
-  input('playerName').placeholder=names[i]
-  if(!keep)localLook=null
-  if(state==='preview')chooseMode(game)
-  title('opponent',game==='apocalypse'?names[1-i]+' is your teammate in solo mode.':'The computer plays '+names[1-i]+' in solo mode.')
-  document.querySelectorAll<HTMLButtonElement>('#choices button').forEach((b,j)=>{
-    const change=i===j?localLook:null
-    b.setAttribute('aria-pressed',String(i===j))
-    b.querySelector('img')!.src=change?portrait(change):'./icons/'+(j?'bob':'curl')+'.png'
-    b.querySelector('span')!.textContent=change?.name??names[j]
-    b.title=change?'Return to '+names[j]:names[j]
-  })
+function refreshSetup(){
+  if(state!=='preview')return
+  const soloGame=countChoice===1
+  const opponent=names[1-seat]
+  title('opponent',soloGame?(game==='apocalypse'?'Team up with ':'Race against ')+opponent+' (CPU)':countChoice+' people · Separate devices')
+  input('playerName').placeholder=myDefault()
+  chooseMode(game)
+  for(const b of document.querySelectorAll<HTMLButtonElement>('[data-count]')){
+    b.setAttribute('aria-pressed',String(Number(b.dataset.count)===countChoice))
+  }
+  show('solo',soloGame);show('create',!soloGame)
+  btn('create').querySelector('span')!.textContent=countChoice===2?'Invite a friend':'Invite '+(countChoice-1)+' friends'
+  el('preview').querySelector<HTMLElement>('.privacy')!.hidden=soloGame
+  const current=localLook??defaultLook(seat)
+  const options=choicesFor(current,2)
+  const cards=options.slice(0,3).map(l=>characterCard(l,current,new Set(),pickCharacter))
+  el('choices').replaceChildren(...cards)
+  el('choices').parentElement!.classList.toggle('hasCustom',cards.length>2)
+  view?.invalidate()
 }
+function pickCharacter(look:Look){
+  const preset=presetIndex(look)
+  if(state==='waiting'){
+    if(!lastLobby||lastLobby.ready[seat]||takenInRoom(lastLobby,seat).has(lookKey(look))){
+      toast('Already taken. Choose a different character.')
+      return
+    }
+    localLook=preset===seat?null:look
+    input('roomName').placeholder=myDefault()
+    room?.send('look',{look:publicLook()})
+    if(!input('roomName').value.trim())room?.send('nickname',{nickname:myDefault()})
+  }else{
+    if(preset===0||preset===1)seat=preset
+    localLook=preset===seat?null:look
+    preferredSeat=seat
+    custom=localLook
+    try{localStorage.setItem('street.selected',JSON.stringify(custom))}catch{}
+    refreshSetup()
+    if(state==='home')toast(look.name+' is ready to race!')
+  }
+  wardrobe.close()
+  fx('pickup')
+}
+function showCharacters(){
+  const waiting=state==='waiting'
+  if(waiting&&lastLobby?.ready[seat])return
+  const selected=localLook??defaultLook(seat)
+  const options=choicesFor(selected,waiting?lastLobby?.seats.length??2:2)
+  const taken=takenInRoom(waiting?lastLobby:undefined,seat)
+  title('wardrobeNote',waiting?'Choose a free character before tapping Ready.':'Tap a character to play as them.')
+  el('allChoices').replaceChildren(...options.map(l=>characterCard(l,selected,taken,pickCharacter)))
+  title('editCharacter','Edit '+selected.name)
+  if(!wardrobe.open)wardrobe.showModal()
+}
+for(const b of document.querySelectorAll<HTMLButtonElement>('[data-count]')){
+  b.onclick=()=>{countChoice=Number(b.dataset.count);refreshSetup()}
+}
+btn('library').onclick=btn('roomDesign').onclick=showCharacters
+btn('wardrobeClose').onclick=()=>wardrobe.close()
 function roster(looks:(Look|null)[],count:number,nicknames:string[]=[]){
   playerTotal=count
   const list=Array.from({length:count},(_,i)=>i===seat?localLook:looks[i]??null)
-  labels=list.map((_,i)=>displayName(nicknames[i])||(i===seat?nickname:'')||names[i])
-  faces=list.map((look,i)=>look||i>=2?portrait(look??defaultLook(i)):'./icons/'+(i?'bob':'curl')+'.png')
+  labels=list.map((_,i)=>displayName(nicknames[i])||(i===seat?nickname:'')||fallback(i,list[i]))
+  faces=list.map((look,i)=>face(look??defaultLook(i)))
   view?.setLooks(list,labels)
   for(let i=0;i<4;i++){
     const active=i<count
@@ -477,23 +529,19 @@ function roster(looks:(Look|null)[],count:number,nicknames:string[]=[]){
     card.querySelector('span')!.textContent=labels[i]
   }
 }
-async function design(){
+async function design(edit=false){
   const sessionId=session
+  wardrobe.close()
   try{
     const {createRunner}=await import('./creator')
-    const changed=await createRunner(localLook,seat)
-    if(changed===undefined||sessionId!==session)return
-    custom=localLook=changed
-    try{localStorage.setItem('street.selected',JSON.stringify(custom))}catch{}
-    if(state==='waiting'&&lastLobby){
-      room?.send('look',{look:publicLook()})
-      lobby(lastLobby)
-    }else select(seat,true)
-    if(state==='home')toast(changed?changed.name+' is ready to race!':'Original runners restored')
+    const changed=await createRunner(edit?(localLook??defaultLook(seat)):null,seat)
+    if(sessionId!==session)return
+    if(changed===undefined){refreshSetup();return}
+    pickCharacter(changed??defaultLook(seat))
   }catch{toast('Couldn’t open the creator. Reload and try again.')}
 }
-btn('myRunner').onclick=btn('design').onclick=btn('roomDesign').onclick=()=>void design()
-party.onchange=()=>{btn('create').querySelector('span')!.textContent=party.value==='2'?'Invite a friend':'Invite friends'}
+btn('myRunner').onclick=btn('design').onclick=btn('newCharacter').onclick=()=>void design()
+btn('editCharacter').onclick=()=>void design(true)
 function invitation(r:Room){
   const origin=board?.invite||location.origin
   invite=origin+location.pathname+'#join='+r.roomId
@@ -529,12 +577,17 @@ function lobby(m:Lobby){
   }
   title('roomGame',games[game]+(game==='apocalypse'?' · Co-op':''))
   title('roomRules',roomRules[game])
+  if(m.looks){
+    localLook=privateLook(m.looks[seat],localLook)
+    input('roomName').placeholder=myDefault()
+    if(wardrobe.open)showCharacters()
+  }
   roster(m.looks??[],count,m.nicknames)
   const full=m.seats.every(Boolean)
   title('waitingTitle',full?'Ready to race?':m.seats.filter(Boolean).length+' of '+count+' players')
   show('roomNameLine',!m.ready[seat])
   if(m.ready[seat])nameError('roomName')
-  roomIdentity(m.ready[seat]?labels[seat]:displayName(input('roomName').value)||names[seat],m.speed)
+  roomIdentity(m.ready[seat]?labels[seat]:displayName(input('roomName').value)||myDefault(),m.speed)
   show('paired',full);show('invite',!full)
   el('statusCards').classList.toggle('waiting',!full)
   for(let i=0;i<count;i++){
@@ -543,6 +596,7 @@ function lobby(m:Lobby){
   }
   btn('ready').disabled=m.ready[seat]||m.paused
   show('roomDesign',!m.ready[seat])
+  if(m.ready[seat]&&wardrobe.open)wardrobe.close()
   set('ready',m.ready[seat]?'Waiting for friends…':'I’m ready '+icons('check'))
   view?.invalidate()
 }
@@ -578,7 +632,7 @@ async function connect(code?:string){
       try{await online(controller.signal)}finally{clearTimeout(timeout)}
     }
     if(id!==session)return
-    const r=code?await client.joinById(code):await client.create('chase',{key:board!.key,seat,speed:raceSpeed,count:Number(party.value),mode:game})
+    const r=code?await client.joinById(code):await client.create('chase',{key:board!.key,seat,speed:raceSpeed,count:countChoice,mode:game})
     if(id!==session){void r.leave();return}
     room=r;r.reconnection.minUptime=0
     r.onMessage('welcome',({seat:i,town}:{seat:Seat;town:Town})=>{
@@ -589,9 +643,14 @@ async function connect(code?:string){
       nameError('roomName')
       if(code){displayTown(town);searchCredit(el('sourceCredit'),town.via)}
       mode('waiting');invitation(r)
-      const slots=Array(code?Math.max(i+1,2):Number(party.value)).fill(false)
+      const slots=Array(code?Math.max(i+1,2):countChoice).fill(false)
       slots[i]=true
       lobby({seats:slots,ready:slots.map(()=>false),paused:false})
+    })
+    r.onMessage('lookTaken',({look}:{look:Look|null})=>{
+      if(session!==id)return
+      localLook=privateLook(look,localLook)
+      toast('That character is taken. Choose another before you’re ready.')
     })
     r.onMessage('lobby',(m:Lobby)=>{if(session===id)lobby(m)})
     r.onMessage('start',(f:Frame)=>{if(session===id)begin(f)})
@@ -601,7 +660,7 @@ async function connect(code?:string){
     r.onDrop(()=>{if(session===id)setPaused(true)})
     r.onReconnect(()=>{if(session===id)setPaused(false)})
     r.onLeave(()=>lost())
-    r.send('hello',{look:publicLook(),...(!code?{nickname:nickname||names[seat]}:{})})
+    r.send('hello',{look:publicLook(),...(!code?{nickname:nickname||myDefault()}:{})})
   }catch{
     if(session!==id)return
     error(code?'That room is full, closed or unknown. Check the six-character code and the host’s game link.':'Couldn’t open a room. Please rebuild the map and try again.')
@@ -657,7 +716,7 @@ function pickAgain(){
   solo=undefined;current=undefined;keys.clear();start=undefined
   displayTown(board.town)
   mode('preview')
-  select(seat,true)
+  refreshSetup()
 }
 function pauseSolo(){
   keys.clear();start=undefined;view?.steering(0,0)
@@ -740,8 +799,7 @@ function finish(f:Finish){
     card.classList.toggle('won',coop?won:t===best)
     card.querySelector('img')!.src=faces[i]
     card.querySelector('span')!.textContent=labels[i]+(i===seat?' · YOU':solo?' · CPU':'')
-    const tags=f.players[i].tags
-    card.querySelector('em')!.textContent=coop?'':tags===1?'1 tag':tags+' tags'
+    card.querySelector('em')!.textContent=coop||!f.players[i].smashes?'':f.players[i].smashes+' smashed'
     const time=card.querySelector('b')!
     time.id='result'+i
     time.textContent=coop?(f.players[i].smashes??0)+' smashed':(t/100).toFixed(2)+'s'
@@ -771,28 +829,24 @@ function event(e:Notice,f:Frame){
     power:extraMessage(e,f,seat,labels),slip:'Banana spin!',splat:extraMessage(e,f,seat,labels),
     heal:'Team heart restored!',wave:'Wave '+f.team?.wave+' of 4!',
     grab:self?'You have it! Run!':who+' has the crown!',
-    steal:self?'You stole the crown!':who+' stole the crown!',
-    jump:self?'Crown jumped to you!':'Crown jumped to '+who+'!',
+    collect:extraMessage(e,f,seat,labels),
+    jump:'Crown landed! Race for it!',
     drop:who+' dropped the crown!',hit:'Stunned by a sweet!',save:'Shield blocked a hit!',
-    block:self?'Shield saved your crown!':who+' blocked your tag!',
-    freeze:'Sweets frozen for '+freezeDuration+'s!',
-    magnet:'Snack magnet! '+magnetDuration+'s',
     fruit:'Fruit! Faster for 4s',veg:'Shield up! '+shieldDuration+'s',dash:'',smash:e.sweet==='choco'?'Chocolate smashed!':'Candy smashed!'
   }[e.what]
-  if(e.what==='jump'){landing=f.time+1.1;view?.crownJump(e.who,f.time)}
+  if(e.what==='jump'){landing=f.time+1.1;view?.crownJump(e.who,f.time,e.at)}
   if(e.what==='dash'&&self)dashed=true
   if(e.what==='smash'||e.snack)view?.impact(e,f)
-  // The flying snacks and timers confirm magnet catches without interrupting
-  // the bonus explanation or a tag warning with a burst of pickup messages.
+  // Royal Vacuum can gather several snacks in one tick.
   if(e.snack)return
   const hit=e.what==='hit'||e.what==='drop'
-  const big=['steal','grab','drop','jump','block','freeze','heal','wave'].includes(e.what)
-  if((self||big||e.target===seat||e.power==='chicken')&&text){
+  const big=['grab','drop','jump','heal','wave'].includes(e.what)
+  if((self||big||e.target===seat||(e.what==='power'&&e.power==='chicken'))&&text){
     title('banner',text);hideBanner=f.time+(e.what==='jump'?2.25:e.what==='smash'?.95:1.45)
     fx(hit?'hit':'pickup',big?1:1.25)
   }
-  const tint=e.what==='freeze'?'#79eeff':e.what==='magnet'?'#ff76ec':e.what==='block'?'#a4f8ff':hit?'#ff684b':big?'#ffdf35':seatColors[e.who]
-  if(e.what!=='smash'&&e.what!=='veg')view?.burst(f.players[e.who],tint)
+  const tint=hit?'#ff684b':big?'#ffdf35':seatColors[e.who]
+  if(e.what!=='smash'&&e.what!=='veg')view?.burst(e.at??f.players[e.who],tint)
 }
 function hud(f:Frame){
   specials(f,seat)
@@ -820,7 +874,7 @@ function hud(f:Frame){
 }
 function turn(m:Move){
   if(state!=='play'||paused||modal)return
-  if(m.type!=='dash')window.clearTimeout(swipeTimer)
+  if(m.type==='turn'||m.type==='go')window.clearTimeout(swipeTimer)
   if(solo)solo.input(m)
   else if(room)room.send('move',m)
   else return
@@ -949,6 +1003,7 @@ window.addEventListener('keydown',e=>{
     return
   }
   if(state!=='play'||modal)return
+  if(e.code==='KeyE'){e.preventDefault();if(!e.repeat)btn('usePower').click()}
   if(e.code==='Space'){e.preventDefault();if(!e.repeat)btn('dash').click()}
   if(/^(Arrow(Up|Down|Left|Right)|Key[WASD])$/.test(e.code)){
     e.preventDefault();if(!e.repeat){keys.add(e.code);steer()}
@@ -969,6 +1024,7 @@ function bindPower(id:string,action:()=>void){
   control.oncontextmenu=e=>e.preventDefault()
 }
 bindPower('dash',()=>turn({type:'dash'}))
+bindPower('usePower',()=>turn({type:'power'}))
 btn('exit').onclick=()=>{
   if(solo){pauseSolo();return}
   keys.clear();popup('confirm','Leave the race?','This ends the round for everyone.')
@@ -990,15 +1046,16 @@ btn('tryDash').onclick=()=>{
   runner.classList.add('sprint');title('tryDash','Again!')
 }
 btn('credits').onclick=()=>popup('about','Game credits')
-btn('audio').onclick=()=>{
-  silent=!silent;audio()
+function setSound(enabled:boolean){
+  silent=!enabled;audio()
   try{localStorage.setItem('street.mute',silent?'y':'n')}catch{}
   fx('pickup')
 }
+btn('audio').onclick=()=>setSound(silent)
+input('masterSound').onchange=()=>setSound(input('masterSound').checked)
 btn('close').onclick=dismiss
 document.querySelectorAll<HTMLButtonElement>('.dismiss').forEach(b=>b.onclick=dismiss)
 document.querySelectorAll<HTMLButtonElement>('.leave').forEach(b=>b.onclick=leave)
-document.querySelectorAll<HTMLButtonElement>('#choices button').forEach((b,i)=>b.onclick=()=>{select(i as Seat);fx('pickup',.93+.19*i)})
 btn('change').onclick=leave
 btn('solo').onclick=playSolo
 btn('pick').onclick=pickAgain
@@ -1017,7 +1074,7 @@ btn('ready').onclick=btn('again').onclick=()=>{
   if(!room||paused)return
   const name=state==='waiting'?confirmName('roomName'):labels[seat]
   if(!name)return
-  room.send('ready',{nickname:name});fx('pickup')
+  room.send('ready',{nickname:name,...(state==='waiting'?{look:publicLook()}:{})});fx('pickup')
 }
 audio()
 class Street extends Phaser.Scene{

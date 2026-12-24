@@ -16,7 +16,7 @@ function isolated(board,count){
   let seed=42
   const rand=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/2**32)
   const race=new Chase(board,rand,count)
-  for(const item of [...race.pieces,...race.bonuses])item.rest=DURATION+5
+  for(const item of race.pieces)item.rest=DURATION+5
   race.time=0
   return race
 }
@@ -47,54 +47,49 @@ for(const count of [3,4]){
     assert.equal(new Set(times).size,1)
   })
 
-  test(count+' runners and their countdowns agree on the next wearer, including wraparound',async()=>{
+  test(count+' runners see the same landing street and jump countdown',async()=>{
     const race=isolated(await example(),count)
-    race.holder=race.lastHolder=count-1
+    race.holder=count-1
     for(let n=0;n<4;n++){
-      const owner=race.holder,recipient=(owner+1)%count
       for(let i=0;i<25*40;i++)race.step(.025)
+      const frame=race.frame()
       for(let seat=0;seat<count;seat++){
-        const cue=crownCue(race.frame(),seat)
+        const cue=crownCue(frame,seat)
         if(n<3){
-          assert.equal(cue.label,'Crown jumps to '+(recipient===seat?'YOU':names[recipient])+' in')
+          assert.equal(cue.label,'Race to the marker!')
           assert.equal(cue.seconds,5)
           assert.equal(cue.warning,true)
+          assert.ok(frame.landing)
+          assert.ok(distance(frame.landing,frame.crown)>15)
         }else assert.equal(cue.seconds,0)
       }
       for(let i=0;i<5*40;i++)race.step(.025)
-      assert.equal(race.holder,n<3?recipient:owner)
-      if(n<3)assert.equal(race.jump,JUMP)
+      assert.equal(race.holder,-1)
+      assert.equal(race.jump,n<2?JUMP:0)
+      if(n<3)assert.deepEqual(race.frame().crown,frame.landing)
     }
     assert.equal(race.events.filter(e=>e.what==='jump').length,3)
     assert.equal(race.time,DURATION)
-    assert.equal(race.girls.reduce((total,p)=>total+p.score,0),DURATION)
+    assert.equal(race.girls.reduce((total,p)=>total+p.score,0),JUMP)
   })
 }
 
-test('four players fit a single street, and a shield blocks only one simultaneous tag',()=>{
+test('four players fit a single street and their paths can cross without costing a shield',()=>{
   const board={nodes:[{x:-85,y:0},{x:85,y:0}],edges:[{a:0,b:1}],radius:220}
   const race=isolated(board,4)
   assert.equal(new Set(race.girls.map(p=>p.x)).size,4)
-  const wearer=race.girls[2]
-  race.holder=race.lastHolder=2
-  wearer.shield=8
+  race.holder=2
+  race.girls[2].shield=8
   for(const p of race.girls)Object.assign(p,race.crown)
-  race.step(.025)
+  for(let i=0;i<9*40;i++)race.step(.025)
   assert.equal(race.holder,2)
-  assert.equal(wearer.shield,0)
-  assert.deepEqual(race.events.map(e=>[e.what,e.who]),[['block',2]])
-  race.girls[0].stun=race.girls[1].stun=3
-  for(let i=0;i<79;i++)race.step(.025)
-  assert.equal(race.holder,2)
-  race.step(.025)
-  assert.equal(race.holder,3)
-  assert.equal(race.girls[3].tags,1)
-  assert.equal(race.jump,JUMP)
-  assert.equal(race.grace,2.7)
-  assert.deepEqual(race.events.map(e=>e.what),['block','steal'])
+  assert.equal(race.girls[2].shield,0)
+  assert.equal(race.girls[2].score,9)
+  assert.equal(race.jump,21)
+  assert.deepEqual(race.events,[])
 })
 
-test('late-seat buffered Dash, bonus and candy collision are charged to their own runner',async()=>{
+test('late-seat buffered Dash, fruit and candy collision are charged to their own runner',async()=>{
   const race=isolated(await example(),4)
   race.time=-.1
   race.input(3,{type:'dash'})
@@ -102,12 +97,12 @@ test('late-seat buffered Dash, bonus and candy collision are charged to their ow
   assert.deepEqual(race.girls.map(p=>p.burst),[0,0,0,dashDuration])
   assert.equal(race.girls[3].cooldown,dashDelay)
   const {x,y,a,b}=race.girls[2]
-  Object.assign(race.bonuses[1],{x,y,a,b,rest:0})
+  Object.assign(race.pieces.find(p=>p.kind==='apple'),{x,y,a,b,rest:0,moving:false})
   race.step(.025)
-  assert.ok(race.girls[2].magnet>0)
+  assert.deepEqual(race.girls.map(p=>p.boost),[0,0,4,0])
   race.nextHunt=DURATION
   Object.assign(race.pieces[0],{x,y,a,b,rest:0,moving:false})
-  race.holder=race.lastHolder=2
+  race.holder=2
   race.step(.025)
   assert.equal(race.holder,-1)
   assert.equal(race.events.at(-1).who,2)

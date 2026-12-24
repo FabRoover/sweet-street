@@ -24,15 +24,21 @@ for(const game of ['classic','chaos','apocalypse']){
     t.mock.method(crypto,'getRandomValues',values=>values.fill(1))
     const town=await example(),race=new SoloRace(town,1,.8,game)
     const {x,y}=race.frame().crown
+    let fired=false
     race.input({type:'go',x,y})
     for(let i=0;i<(COUNTDOWN+DURATION)*4;i++){
       if(i===75){race.setSpeed(1.1);race.setSpeed(1.3)}
       if(i===147)race.setSpeed(.7)
       if(i%23===0)race.input({type:'dash'})
-      race.advance(250)
+      if(game!=='classic' && i%3===0)race.input({type:'power'})
+      const frame=race.advance(250)
+      if(frame?.events.some(e=>e.what==='power'&&e.who===1))fired=true
     }
     const f=race.frame(),record=JSON.parse(JSON.stringify(race.recording))
     assert.equal(record.game,game)
+    assert.equal(fired,game!=='classic')
+    assert.ok(validRun(record))
+    if(game!=='classic')assert.ok(record.moves.some(([,m])=>m.type==='power'))
     assert.deepEqual(record.paces,[[0,.8],[750,1.3],[1470,.7]])
     assert.equal(f.time,DURATION)
     if(game==='apocalypse'){

@@ -1,26 +1,23 @@
-import { Roads, distance, type Track } from '../shared/roads.js'
+import { Roads, distance, sameRoad, type Track } from '../shared/roads.js'
 import { pace } from '../shared/pace.js'
 import { Highlights, raceAwards } from '../shared/awards.js'
-import { COUNTDOWN, DURATION, JUMP, dashBuffer, dashDelay, dashDuration, shieldDuration, nextHolder, playerCount,
-  freezeDuration, magnetDuration, toScreen, type Seat, type Frame, type Notice, type Actor,
-  type Move, type Player, type Bonus } from '../shared/play.js'
+import { COUNTDOWN, DURATION, JUMP, JUMP_WARNING, dashBuffer, dashDelay, dashDuration, shieldDuration, playerCount,
+  toScreen, type Seat, type Frame, type Notice, type Actor,
+  type Move, type Player } from '../shared/play.js'
 import type { Point,Town } from '../shared/types.js'
 import type { GameMode, Power, Happening, Enemy } from '../shared/play.js'
 type Mover=Track & {kind:Actor; facing:number; rest:number; moving:boolean; path:number[]; intent?:Point; until:number;
   enemy?:Enemy; panic?:boolean; charging?:boolean; rush?:number}
-type Girl=Mover & Player & {effects:NonNullable<Player['effects']>}
+type Girl=Mover & Player & {usedAt:number;effects:NonNullable<Player['effects']>}
 type Prize=Track & {kind:Power;rest:number;age:number}
 type Clone=Mover & {seat:Seat}
 type Shower=Track & {impact:number}
-const villains:Enemy[]=['baron','gary','mallow','lol','donut']
+const villains:Enemy[]=['baron','mallow','lol','donut']
 const coopPowers:Power[]=['toot','giant','vacuum','clones']
 const partyPowers:Power[]=[...coopPowers,'banana','bubble','chicken']
 const happenings:Happening[]=['rain','frenzy','jelly','duck','tiny','disco']
 const effects:(Power|'spin')[]=[...partyPowers,'spin']
 const powerLife:Record<Power,number>={toot:2.5,giant:6,vacuum:7,clones:7,banana:6,bubble:3,chicken:5}
-type Pickup=Track & {kind:Bonus['kind'];rest:number}
-const bonusKinds:Bonus['kind'][]=['freeze','magnet','magnet','freeze']
-const bonusDelay=12
 function clearance(q:Point,objects:Point[]){
   let gap=Infinity
   for(const p of objects){
@@ -34,13 +31,13 @@ const origin={x:0,y:0}
 const seconds=(value:number)=>Math.round(value*1e6)/1e6
 const remaining=(value:number,dt:number)=>Math.max(0,seconds(value-dt))
 const mover=(p:Track,kind:Actor):Mover=>({...p,kind,facing:0,rest:0,moving:true,path:[],until:0})
-const girl=(p:Track,kind:Actor):Girl=>({...mover(p,kind),score:0,boost:0,guard:false,shield:0,magnet:0,stun:0,immune:0,burst:0,cooldown:0,hidden:false,street:'',moving:false,tags:0,effects:{}})
+const girl=(p:Track,kind:Actor):Girl=>({...mover(p,kind),score:0,boost:0,guard:false,shield:0,stun:0,immune:0,burst:0,cooldown:0,hidden:false,street:'',moving:false,queue:[],usedAt:-1,effects:{}})
 const swap=(p:Track)=>{const a=p.a;p.a=p.b;p.b=a}
 const others:Actor[]=['choco','candy','choco','candy','apple','carrot','berry','broccoli','apple','carrot','berry','broccoli','apple','carrot','berry','broccoli']
 const pos=(q:Point)=>({x:Math.round(q.x*100)/100,y:Math.round(q.y*100)/100})
 const token=(q:Mover)=>({...pos(q),kind:q.kind,facing:Math.round(q.facing*100)/100,hidden:q.rest>0,
   ...(q.enemy?{enemy:q.enemy,panic:!!q.panic,charging:!!q.charging}:{})})
-const detail=(q:Girl):Player=>({...token(q),score:q.score,boost:q.boost,guard:q.guard,shield:q.shield,magnet:q.magnet,stun:q.stun,immune:q.immune,burst:q.burst,cooldown:q.cooldown,street:q.street,tags:q.tags})
+const detail=(q:Girl):Player=>({...token(q),score:q.score,boost:q.boost,guard:q.guard,shield:q.shield,stun:q.stun,immune:q.immune,burst:q.burst,cooldown:q.cooldown,street:q.street,queue:[...q.queue]})
 
 // Put the prize on the street by the pin. Road segments end at bends and
 // junctions, so neither the prize nor the runners need a long straight edge.
@@ -181,15 +178,11 @@ export class Chase {
   private nextDamage=0
   team?:Frame['team']
   get done(){return this.time>=DURATION||this.team?.lives===0}
-  bonuses:Pickup[]=[]
-  freeze=0
   time=-COUNTDOWN
   crown:Track
   holder=-1
-  lastHolder=-1
-  jump=JUMP
-  grace=0
-  graceTotal=0
+  landing?:Track
+  private looseAt=0
   tie:Seat
   nextHunt=0
   private seats:Seat[]
@@ -202,6 +195,12 @@ export class Chase {
   private rate=1
   // Both movement and the bot's travel estimates use metres per real second.
   get speed(){return this.baseSpeed*this.rate}
+  get availablePowers(){return this.prizes.filter(p=>!p.rest)}
+  get jump(){
+    const now=Math.max(0,this.time)
+    const next=(Math.floor(now/JUMP)+1)*JUMP
+    return this.team||next>=DURATION?0:seconds(next-now)
+  }
   setSpeed(value:unknown){
     this.rate=pace(value)
     return this.rate
@@ -222,8 +221,6 @@ export class Chase {
     }
     this.girls=starts.map((start,i)=>girl(start,i%2?'bob':'curl'))
     for(const p of this.girls)this.street(p)
-    // Reserve clear positions for the four stationary rewards first.
-    for(let i=0;i<bonusKinds.length;i++)this.bonuses.push(this.spawnBonus(i))
     if(mode==='classic'){
       for(let i=0;i<others.length;i++)this.pieces.push(mover(this.spawn(i),others[i]))
     }else this.setupParty()
@@ -243,13 +240,13 @@ export class Chase {
         this.schedule.push({kind,starts,ends:starts+10})
       }
     }
-    this.maxEnemies=coop?10:5
+    this.maxEnemies=coop?10:villains.length
     this.enemyCount=this.maxEnemies+2
     for(let i=0;i<this.enemyCount;i++){
       const enemy=i>=this.maxEnemies?'mini':villains[i%villains.length]
       const p=mover(this.spawn(i),enemy==='baron'||enemy==='donut'?'choco':'candy')
       p.enemy=enemy
-      if(i>=(coop?4:5))p.rest=Infinity
+      if(i>=villains.length)p.rest=Infinity
       this.pieces.push(p)
     }
     for(const kind of others.slice(4))this.pieces.push(mover(this.spawn(this.pieces.length),kind))
@@ -258,7 +255,8 @@ export class Chase {
       p.rest=Infinity
       this.pieces.push(p)
     }
-    for(let i=0;i<2*this.girls.length;i++)this.prizes.push(this.prize(i))
+    // One nearby prize per player. Half the starting positions also get a second route.
+    for(let i=0;i<Math.ceil(1.5*this.girls.length);i++)this.prizes.push(this.prize(i))
   }
   // Trace the road itself, including bends. Never place a pickup in a
   // building or let a trap at an overpass touch a runner on another road.
@@ -276,8 +274,8 @@ export class Chase {
   private prize(i:number):Prize{
     if(!this.bag.length)this.bag=[...(this.team?coopPowers:partyPowers)]
     const [kind]=this.bag.splice(Math.floor(this.rand()*this.bag.length),1)
-    const obstacles=[...this.girls,this.crown,...this.bonuses.filter(p=>!p.rest),...this.prizes.filter((p,j)=>i!==j&&!p.rest)]
-    const me=this.girls[i%this.girls.length]
+    const obstacles=[...this.girls,this.crown,...this.prizes.filter((p,j)=>i!==j&&!p.rest)]
+    const me=this.girls[(i+this.tie)%this.girls.length]
     const from={...me}
     if(i>=this.girls.length)swap(from)
     let choice=this.ahead(from,35),best=0
@@ -336,7 +334,9 @@ export class Chase {
       }
       const runners=this.seats.filter(i=>!this.girls[i].stun&&this.roads.within(this.girls[i],p,6.5))
       if(runners.length){
-        this.activate(this.winner(runners),p.kind)
+        const i=this.winner(runners)
+        this.girls[i].queue.push(p.kind)
+        this.notice(i,'collect',{power:p.kind,at:pos(p)})
         p.rest=10
       }else if((p.age+=dt)>20)p.rest=1
     }
@@ -373,63 +373,15 @@ export class Chase {
       this.notice(i,'heal')
     }
   }
-  private spawnBonus(i:number):Pickup{
-    // One close pickup per runner, then the complementary kind a little
-    // farther away. Evaluate walking distance and on-screen clearance
-    // separately so neither a bridge nor a long bend hides the reward.
-    const focus=this.girls[(i+this.tie)%this.girls.length]
-    const field=this.roads.distances(focus), desired=i<this.girls.length?22:40
-    const {edges,nodes}=this.roads.town
-    const clearOf:Point[]=this.holder<0?[...this.girls,this.crown]:[...this.girls]
-    const bonuses=this.bonuses.filter((p,j)=>j!==i&&p.rest<=0)
-    const pieces=this.pieces.filter(p=>p.rest<=0)
-    let best=Infinity,choice:Track|undefined
-    for(const {a,b} of edges){
-      const direct=a===focus.a&&b===focus.b||a===focus.b&&b===focus.a
-      if(!direct&&Math.min(field[a],field[b])>desired+best)continue
-      const length=distance(nodes[a],nodes[b]),samples=Math.ceil(length/3)
-      for(let j=0;j<samples;j++){
-        const t=(j+.5)/samples, q=this.roads.point(a,b,t)
-        const walk=direct?distance(focus,q):Math.min(field[a]+length*t,field[b]+length*(1-t))
-        if(Math.abs(walk-desired)>=best)continue
-        const nearby=clearance(q,clearOf),other=clearance(q,bonuses)
-        if(nearby<10||other<11)continue
-        const cost=Math.abs(walk-desired)+Math.max(0,15-nearby)*5+
-          Math.max(0,18-other)*4+Math.max(0,11-clearance(q,pieces))*6
-        if(cost<best){best=cost;choice=q}
-      }
-    }
-    // A tiny road can run out of space. Wait for room instead of
-    // placing another pickup on top of the crown or a stationary runner.
-    const {a,b,x,y}=choice??focus
-    return {a,b,x,y,kind:bonusKinds[i],rest:choice?0:bonusDelay}
-  }
   private winner(picks:Seat[]){
     if(picks.length===this.girls.length)return this.tie
     return picks.length===1?picks[0]:picks[Math.floor(this.rand()*picks.length)]
-  }
-  private collectBonuses(dt:number){
-    for(const [index,pickup] of this.bonuses.entries()){
-      if(pickup.rest>0){
-        pickup.rest=remaining(pickup.rest,dt)
-        if(!pickup.rest)Object.assign(pickup,this.spawnBonus(index))
-        continue
-      }
-      const picks=this.seats.filter(i=>this.girls[i].stun<=0&&this.roads.within(this.girls[i],pickup,6.5))
-      if(!picks.length)continue
-      const i=this.winner(picks)
-      if(pickup.kind==='freeze')this.freeze=freezeDuration
-      else this.girls[i].magnet=magnetDuration
-      pickup.rest=bonusDelay
-      this.notice(i,pickup.kind,{at:pos(pickup)})
-    }
   }
   private spawn(i:number){
     const focus=this.girls[i%this.girls.length], enemy=i<this.enemyCount
     const desired=(enemy?3.7+(i%5)*.66:1.8+(i%6)*1.05)*this.baseSpeed
     const {nodes,edges}=this.roads.town
     const field=this.roads.distances(focus)
-    const bonuses=this.bonuses.filter(o=>o.rest<=0)
     let best=Infinity,selected!:Track
     for(let j=0;j<90;j++){
       const {a,b}=edges[Math.floor(this.rand()*edges.length)]
@@ -440,22 +392,19 @@ export class Chase {
       // Stage encounters by running distance along the actual lanes.
       const run=Math.min(field[a]+distance(p,nodes[a]),field[b]+distance(p,nodes[b]))
       const cost=Math.abs(run-desired)+Math.max(0,(enemy?45:14)-close)*9+
-        Math.max(0,24-gap)*3+Math.max(0,13-clearance(p,bonuses))*40+
+        Math.max(0,24-gap)*3+
         (distance(nodes[a],nodes[b])<5?10:0)
       if(cost<best){selected=p;best=cost}
     }
     return selected
   }
   private notice(who:Seat,what:Notice['what'],impact?:Pick<Notice,'at'|'sweet'|'snack'|'power'|'target'>){
-    if(what==='steal'||what==='jump'||what==='drop'||what==='grab')this.royal=0
+    if(what==='jump'||what==='drop'||what==='grab')this.royal=0
     const event={id:++this.counter,who,what,...impact}
     this.highlights[who].note(event,this.time)
     this.events.push(event)
-    // Two magnets or dashes can collect many pieces between broadcasts.
+    // Vacuum powers or dashes can collect many pieces between broadcasts.
     if(this.events.length>24)this.events.shift()
-  }
-  private protect(duration:number){
-    this.grace=this.graceTotal=duration
   }
   private street(p:Girl){
     p.street=this.roads.exits[p.a].find(e=>e.to===p.b)?.name||''
@@ -500,6 +449,14 @@ export class Chase {
   input(i:Seat,m:Move){
     if(!m||!this.girls[i]||this.done)return
     const p=this.girls[i]
+    if(m.type==='power'){
+      // Ignore duplicate input in the same tick. The server always chooses
+      // the oldest prize, even if a client tries to specify a different one.
+      if(this.time<0||p.stun>0||p.usedAt===this.time||!p.queue.length)return
+      p.usedAt=this.time
+      this.activate(i,p.queue.shift()!)
+      return
+    }
     if(m.type==='dash'){
       // One pending press per runner. Steering stays independent, and
       // repeated presses cannot stack or shorten a cooldown.
@@ -511,7 +468,9 @@ export class Chase {
     if(!Number.isFinite(m.x)||!Number.isFinite(m.y)||Math.hypot(m.x,m.y)>5000)return
     if(m.type==='go'){
       // Rounded display coordinates can sit closer to a bridge overhead.
-      this.follow(p,this.holder<0&&distance(m,this.crown)<.01?this.crown:this.roads.nearest(m))
+      const marker=this.landing&&distance(m,this.landing)<.01?this.landing:
+        this.holder<0&&distance(m,this.crown)<.01?this.crown:undefined
+      this.follow(p,marker??this.roads.nearest(m))
     }else if(m.type==='turn'){
       const r=Math.hypot(m.x,m.y)
       if(r<.01)return
@@ -591,9 +550,7 @@ export class Chase {
       if(p.rest>0)continue
       if(p.enemy){
         if(p.panic||p.rush)continue
-        // Gary gets distracted at junctions. The Baron goes straight
-        // for the crown. Lollipops commit to a straight charge.
-        if(p.enemy==='gary'&&this.rand()<.3){p.path=[];if(this.rand()<.35)swap(p);continue}
+        // The Baron prioritises the crown. Lollipops charge on straight roads.
         let target:Track=this.girls[p.enemy==='baron'&&this.holder>=0?this.holder:i%this.girls.length]
         for(const clone of this.doubles)if(distance(p,clone)<distance(p,target)+32)target=clone
         this.follow(p,target)
@@ -618,7 +575,6 @@ export class Chase {
     if(this.active==='disco'&&this.time%1<.45)return
     let speed=.7
     if(p.panic)speed=.74
-    else if(p.enemy==='gary')speed=.84
     else if(p.enemy==='baron')speed=.72+Math.min(.18,this.time/600)
     else if(p.enemy==='mallow')speed=.62
     else if(p.enemy==='mini')speed=.94
@@ -678,7 +634,7 @@ export class Chase {
     for(const [j,o] of this.pieces.entries()){
       if(o.rest>0||p.stun>0||!this.roads.within(p,o,6.5))continue
       if(j<this.enemyCount){
-        if(this.freeze>0||p.immune>0||this.time<this.nextDamage)continue
+        if(p.immune>0||this.time<this.nextDamage)continue
         this.retire(o,3.5);p.immune=2.2
         if(p.guard){p.guard=false;p.shield=0;this.notice(i,'save');continue}
         if(this.team){
@@ -688,7 +644,7 @@ export class Chase {
         }
         p.stun=1.15;p.boost=0;p.burst=0;this.dashAt[i]=Infinity
         if(this.holder===i){
-          this.holder=-1;this.protect(.18)
+          this.holder=-1;this.looseAt=this.time+.18
           this.crown={x:p.x,y:p.y,a:p.a,b:p.b}
           this.notice(i,'drop')
         }else this.notice(i,'hit')
@@ -702,25 +658,55 @@ export class Chase {
     this.highlights[i].food[snack]++
     if(fruit)p.boost=4
     else {p.guard=true;p.shield=shieldDuration}
-    this.notice(i,fruit?'fruit':'veg',p.magnet>0||p.effects.vacuum?{at:pos(o),snack}:undefined)
+    this.notice(i,fruit?'fruit':'veg',p.effects.vacuum?{at:pos(o),snack}:undefined)
     this.restore(i,1)
     o.rest=fruit&&this.active==='frenzy'?1.6:4
   }
   private attract(i:Seat){
     const p=this.girls[i]
-    if((p.magnet<=0&&!p.effects.vacuum)||p.stun>0)return
-    // A direct pickup wins over a distant magnet. Measure along streets,
+    if(!p.effects.vacuum||p.stun>0)return
+    // A direct pickup wins over a distant vacuum. Measure along streets,
     // including corners, and send the original point for the animation.
     for(let j=this.enemyCount;j<this.pieces.length;j++){
       const o=this.pieces[j]
-      if(o.rest<=0&&this.roads.within(p,o,p.effects.vacuum?52:32))this.eat(i,o)
+      if(o.rest<=0&&this.roads.within(p,o,52))this.eat(i,o)
     }
+  }
+  private chooseLanding(){
+    // Aim for a few seconds' run along real streets. Prefer somewhere two
+    // runners can reach and a different road, but allow a single-lane map.
+    const {nodes,edges}=this.roads.town
+    const from=this.holder<0?this.crown:this.girls[this.holder]
+    const sources=[from,...this.girls]
+    const fields=sources.map(p=>this.roads.distances(p))
+    const desired=Math.min(92,Math.max(30,this.speed*3.6))
+    const clear=Math.min(28,desired*.6)
+    const {a,b,x,y}=from
+    let best=Infinity,landing:Track={a,b,x,y}
+    for(const {a,b} of edges){
+      const length=distance(nodes[a],nodes[b])
+      if(length<.01||!Number.isFinite(fields[0][a]))continue
+      const samples=Math.max(2,Math.ceil(length/5))
+      for(let n=0;n<samples;n++){
+        const t=(n+.5)/samples,q=this.roads.point(a,b,t)
+        const [walk,...runners]=sources.map((p,i)=>sameRoad(q,p)?distance(q,p):
+          Math.min(fields[i][a]+t*length,fields[i][b]+(1-t)*length))
+        if(!runners.every(Number.isFinite))continue
+        runners.sort((u,v)=>u-v)
+        const cost=Math.abs(walk-desired)+Math.max(0,clear-clearance(q,[from]))*4+
+          Math.max(0,14-runners[0])*2+Math.min(30,runners[1]*.25)+(sameRoad(q,from)?10:0)
+        if(cost<best){best=cost;landing=q}
+      }
+    }
+    return landing
   }
   step(dt:number){
     if(this.done||!Number.isFinite(dt)||dt<=0)return
-    // Split at a transfer or either end of a dash, even on fractional ticks.
-    const transfer=this.time>=0&&this.holder>=0&&this.jump>0?this.jump:Infinity
-    const before=Math.min(transfer,seconds(Math.min(...this.dashAt)-this.time),
+    // Split at the warning and the jump even on fractional ticks. Possession,
+    // drops, movement speed and pickups never change these times.
+    const jump=this.jump
+    const boundary=jump?seconds(jump-(jump>JUMP_WARNING?JUMP_WARNING:0)-Math.min(0,this.time)):Infinity
+    const before=Math.min(boundary,seconds(Math.min(...this.dashAt)-this.time),
       ...this.girls.map(p=>p.burst||Infinity))
     if(before>0&&before<dt){
       this.step(before)
@@ -734,27 +720,15 @@ export class Chase {
       if(this.time===0)this.releaseDashes()
       return
     }
-    this.grace=remaining(this.grace,dt)
-    const sweetTime=remaining(dt,this.freeze)
-    this.freeze=remaining(this.freeze,dt)
     if(this.mode!=='classic')this.chaosClock(dt)
     if(this.holder>=0){
       const wearer=this.girls[this.holder]
       this.royal=seconds(this.royal+dt)
       wearer.score=seconds(wearer.score+dt)
-      this.jump=remaining(this.jump,dt)
-      if(this.jump===0&&this.time<DURATION){
-        const other=nextHolder(this.holder,this.girls.length)
-        this.holder=this.lastHolder=other;this.protect(2.7);this.jump=JUMP
-        this.girls[other].immune=Math.max(1.2,this.girls[other].immune)
-        this.notice(other,'jump')
-      }
     }
-    const wearer=this.girls[this.holder]
-    const close=wearer&&this.grace>1.68?this.girls.filter(p=>p!==wearer&&distance(p,wearer)<20):[]
     for(const [i,p] of this.girls.entries()){
       const moving=remaining(dt,p.stun)
-      for(const key of ['boost','shield','magnet','stun','immune','cooldown'] as const)p[key]=remaining(p[key],dt)
+      for(const key of ['boost','shield','stun','immune','cooldown'] as const)p[key]=remaining(p[key],dt)
       p.guard=p.shield>0
       let speed=this.speed*(this.holder===i?.93:1.11)
       if(this.mode!=='classic'){
@@ -770,20 +744,24 @@ export class Chase {
       }
       if(p.burst>0)speed*=2.25
       else if(p.boost>0)speed*=1.43
-      // Give a new wearer a brief head start when the runners are close.
-      if(p===wearer&&close.some(q=>q.moving))speed*=1.33
-      else if(wearer?.moving&&close.includes(p))speed*=.64
       if(moving>0)this.move(p,moving*speed,this.highlights[i])
     }
-    this.collectBonuses(dt)
+    if(jump&&dt===jump){
+      const previous=this.holder
+      this.crown=this.landing??this.chooseLanding()
+      this.landing=undefined
+      this.holder=-1
+      this.looseAt=this.time+.18
+      this.notice((previous>=0?previous:0) as Seat,'jump',{at:pos(this.crown)})
+    }
     if(this.mode!=='classic')this.tricks(dt)
-    if(!this.freeze&&this.time>=this.nextHunt)this.hunt()
+    if(this.time>=this.nextHunt)this.hunt()
     for(const [i,p] of this.pieces.entries()){
       if(p.rest>0){
         p.rest=remaining(p.rest,dt)
         if(p.rest<=0)this.respawn(p,i)
       }else if(i>=this.enemyCount)this.move(p,dt*this.speed*.32)
-      else if(!this.freeze&&sweetTime>0)this.enemyMove(p,sweetTime)
+      else this.enemyMove(p,dt)
     }
     // Resolve all runners' smashes before ordinary hits. This includes
     // the final sprint tick and a buffered dash starting at this instant.
@@ -795,27 +773,14 @@ export class Chase {
     for(const i of this.seats)this.collision(i)
     for(const i of this.seats)this.attract(i)
     if(this.team)return
-    if(this.holder<0&&this.grace<=0){
+    if(this.holder<0&&this.time>=this.looseAt){
       const picks=this.seats.filter(i=>this.girls[i].stun<=0&&this.roads.within(this.girls[i],this.crown,this.girls[i].effects.vacuum?52:6))
       if(picks.length){
         const winner=this.winner(picks)
-        if(winner!==this.lastHolder)this.jump=JUMP
-        this.holder=this.lastHolder=winner;this.protect(2.35);this.notice(winner,'grab')
-      }
-    }else if(this.holder>=0&&this.grace<=0){
-      const holder=this.holder as Seat
-      const hunters=this.seats.filter(i=>i!==holder&&this.girls[i].stun<=0&&this.roads.within(this.girls[i],wearer,7))
-      if(hunters.length){
-        if(wearer.guard){
-          wearer.guard=false;wearer.shield=0
-          this.protect(2);this.notice(holder,'block')
-        }else{
-          const hunter=this.winner(hunters)
-          this.girls[hunter].tags++
-          this.holder=this.lastHolder=hunter;this.jump=JUMP;this.protect(2.7);this.notice(hunter,'steal')
-        }
+        this.holder=winner;this.notice(winner,'grab')
       }
     }
+    if(!this.landing&&this.jump>0&&this.jump<=JUMP_WARNING)this.landing=this.chooseLanding()
   }
   frame():Frame{
     // Reuse the same honours for every seat and any reconnects.
@@ -836,12 +801,12 @@ export class Chase {
       extra.peels=this.peels.map(pos)
       extra.powers=this.prizes.map(q=>({...pos(q),kind:q.kind,hidden:q.rest>0}))
     }
-    return {time:this.time,holder:this.holder,grace:this.grace,graceTotal:this.graceTotal,jump:this.jump,
+    return {time:this.time,holder:this.holder,jump:this.jump,
+      ...(this.landing?{landing:pos(this.landing)}:{}),
       ...extra,
       ...(this.awards?{awards:this.awards}:{}),
       crown:pos(this.holder<0?this.crown:this.girls[this.holder]),
       players,
-      pieces:this.pieces.map(token),freeze:this.freeze,
-      bonuses:this.bonuses.map(p=>({...pos(p),kind:p.kind,hidden:p.rest>0})),events:this.events.slice()}
+      pieces:this.pieces.map(token),events:this.events.slice()}
   }
 }

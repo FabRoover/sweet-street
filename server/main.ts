@@ -10,7 +10,7 @@ import type {Town} from '../shared/types.js'
 import {gameMode,names,playerCount,type Seat,type Move,type GameMode} from '../shared/play.js'
 import {Director} from '../shared/reel.js'
 import {boardPoints,displayName} from '../shared/scores.js'
-import {cleanLook,type Look} from '../shared/look.js'
+import {cleanLook,defaultLook,lookKey,type Look} from '../shared/look.js'
 import {finishTicket,rankingRoutes,restore,stamp} from './rankings.js'
 import {DEFAULT_PACE,pace,RaceClock} from '../shared/pace.js'
 
@@ -48,6 +48,21 @@ class Match extends Room{
   private tick=0
   private raceClock=new RaceClock()
   private speed=DEFAULT_PACE
+  // A null look means the seat's own built-in character. Only occupied
+  // seats reserve characters, so a change or departure releases the old one.
+  private available(seat:Seat,look:Look|null){
+    const key=lookKey(look??defaultLook(seat))
+    for(const i of this.seats.values()){
+      if(i!==seat&&lookKey(this.looks[i]??defaultLook(i))===key)return false
+    }
+    return true
+  }
+  private choose(seat:Seat,look:Look|null){
+    if(!this.available(seat,look))return false
+    // Never infer a public nickname from a private character design.
+    this.looks[seat]=look?{...look,name:names[seat]}:null
+    return true
+  }
   private lobby(){
     const seats=this.ready.map(()=>false)
     for(const i of this.seats.values())seats[i]=true
@@ -73,20 +88,20 @@ class Match extends Room{
       const seat=this.seats.get(client.sessionId)
       if(seat===undefined||this.welcomed.has(client))return
       this.welcomed.add(client)
+      let taken=false
       if(this.phase==='waiting'){
         const look=cleanLook(message?.look)
-        // Never infer a public nickname from a private character design.
-        this.looks[seat]=look?{...look,name:names[seat]}:null
+        if(look)taken=!this.choose(seat,look)
         this.nicknames[seat]=displayName(message?.nickname)
       }
       client.send('welcome',{seat,town:this.town})
+      if(taken)client.send('lookTaken',{look:this.looks[seat]})
       this.lobby()
     })
     this.onMessage('look',(client,data:{look?:unknown})=>{
       const i=this.seats.get(client.sessionId)
       if(this.phase!=='waiting'||i===undefined||this.ready[i]||!this.welcomed.has(client))return
-      const look=cleanLook(data?.look)
-      this.looks[i]=look?{...look,name:names[i]}:null
+      if(!this.choose(i,cleanLook(data?.look)))client.send('lookTaken',{look:this.looks[i]})
       this.lobby()
     })
     this.onMessage('nickname',(client,data:{nickname?:unknown})=>{
@@ -97,16 +112,24 @@ class Match extends Room{
       this.nicknames[seat]=name
       this.lobby()
     })
-    this.onMessage('ready',(client,data:{nickname?:unknown})=>{
+    this.onMessage('ready',(client,data:{nickname?:unknown;look?:unknown})=>{
       if(this.phase==='closed'||this.phase==='live'||this.absent.size)return
       const seat=this.seats.get(client.sessionId)
       if(seat===undefined||this.ready[seat]||this.phase==='waiting'&&!this.welcomed.has(client))return
       // Commit the final edit in the same lobby snapshot as Ready. Rematches
       // use the original roster, even if a late edit is still in flight.
-      if(this.phase==='waiting'&&data?.nickname!==undefined){
-        const name=displayName(data.nickname)
-        if(!name)return
-        this.nicknames[seat]=name
+      if(this.phase==='waiting'){
+        const name=displayName(data?.nickname)
+        if(data?.nickname!==undefined&&!name)return
+        if(data?.look!==undefined){
+          const look=cleanLook(data.look)
+          if((data.look!==null&&!look)||!this.choose(seat,look)){
+            client.send('lookTaken',{look:this.looks[seat]})
+            this.lobby()
+            return
+          }
+        }
+        if(name)this.nicknames[seat]=name
       }
       this.ready[seat]=true
       this.lobby()
@@ -154,8 +177,11 @@ class Match extends Room{
   onJoin(client:Client){
     if(this.phase!=='waiting'||this.seats.size>=this.maxClients)throw new ServerError(4101,'This race has already started.')
     const taken=new Set(this.seats.values())
-    const seat=taken.size?this.ready.findIndex((_,i)=>!taken.has(i as Seat)):this.hostSeat
-    this.seats.set(client.sessionId,seat as Seat)
+    const seat=(taken.size?this.ready.findIndex((_,i)=>!taken.has(i as Seat)):this.hostSeat) as Seat
+    // Reserve immediately, before any other client's messages can advertise
+    // this seat. At most three characters are in use and four are built in.
+    if(!this.choose(seat,null))names.some((_,i)=>this.choose(seat,defaultLook(i)))
+    this.seats.set(client.sessionId,seat)
     this.idle=Date.now()
   }
   onDrop(client:Client){

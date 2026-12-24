@@ -5,7 +5,7 @@ import {floatOf,royal,scaleOf} from './parade'
 type Project=(p:Point,height?:number)=>Point
 type TrailPoint=Point & {time:number}
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
-const flightSeconds=1.05
+const flightSeconds=.46
 
 function trim(points:TrailPoint[],now:number,life:number){
   // A replay can rewind the clock between the final race frame and the highlight.
@@ -14,17 +14,23 @@ function trim(points:TrailPoint[],now:number,life:number){
 }
 
 export class Motion {
-  private flight?:{to:number;start:number}
+  private flight?:{from:Point;height:number;to:Point;start:number}
+  private last?:{crown:Point;height:number}
   private tracks:TrailPoint[][]=[]
   private clouds:TrailPoint[][]=[]
-  private shower?:{to:number;start:number}
+  private shower?:{to:Point;start:number}
 
-  jump(to:number,time:number){
-    if(!reduced.matches)this.shower=this.flight={to,start:time}
+  jump(time:number,to?:Point){
+    if(reduced.matches||!to)return
+    this.shower={to,start:time}
+    // It can jump from a street, not just from a runner's head.
+    if(this.last)this.flight={...this.shower,from:this.last.crown,height:this.last.height}
   }
-  flying(f:Frame){
+  flying(f:Frame,zoom:number){
+    const owner=f.players[f.holder]
+    this.last={crown:f.crown,height:owner?15*zoom*scaleOf(owner,f)+floatOf(owner,f):5*zoom}
     const a=this.flight
-    if(a&&(f.holder!==a.to||f.time<a.start||f.time-a.start>=flightSeconds))this.flight=undefined
+    if(a&&(f.holder>=0||f.time<a.start||f.time-a.start>=flightSeconds))this.flight=undefined
     return !!this.flight
   }
   trails(ctx:CanvasRenderingContext2D,project:Project,f:Frame,scale:number,inks:string[]){
@@ -114,37 +120,32 @@ export class Motion {
     }
     if(this.shower&&f.mode==='chaos'){
       const {start,to}=this.shower
-      const age=f.time-start
-      if(age<0||age>2.1){this.shower=undefined;return}
-      for(const [j,i] of [(to+f.players.length-1)%f.players.length,to].entries()){
-        const k=(age-j*.97)/1.12
-        if(k<0||k>1)continue
-        const q=project(f.players[i],15*zoom)
-        for(let n=0;n<28;n++){
-          const dx=Math.sin(n*2.39)*k,dy=k*(k*2.85-2.4+Math.cos(18*n)*1.05)
-          ctx.save()
-          ctx.translate(q.x+dx*76,q.y+dy*61);ctx.rotate(k*n)
-          ctx.globalAlpha=Math.min(1,3*(1-k))
-          ctx.fillStyle=['#fff393','#ff318a','#a9ff8a','#5be2ff'][n%4]
-          ctx.fillRect(-2,-4,4,8);ctx.restore()
-        }
+      const k=(f.time-start-flightSeconds)/1.12
+      if(k<0)return
+      if(k>1){this.shower=undefined;return}
+      const q=project(to,5*zoom)
+      for(let n=0;n<28;n++){
+        const dx=Math.sin(n*2.39)*k,dy=k*(k*2.85-2.4+Math.cos(18*n)*1.05)
+        ctx.save()
+        ctx.translate(q.x+dx*76,q.y+dy*61);ctx.rotate(k*n)
+        ctx.globalAlpha=Math.min(1,3*(1-k))
+        ctx.fillStyle=['#fff393','#ff318a','#a9ff8a','#5be2ff'][n%4]
+        ctx.fillRect(-2,-4,4,8);ctx.restore()
       }
     }
   }
   crown(ctx:CanvasRenderingContext2D,project:Project,f:Frame,img:HTMLImageElement,actorScale:number,w:number,h:number){
     if(!this.flight||!img.naturalWidth)return
-    const {to,start}=this.flight
+    const {from,height,to,start}=this.flight
     const u=Math.max(0,Math.min(1,(f.time-start)/flightSeconds))
-    const anchor=(i:number)=>{
-      const p=f.players[i],head=project(p,13*actorScale*scaleOf(p,f)+floatOf(p,f))
-      return {x:Math.max(25,Math.min(w-25,head.x)),y:Math.max(h*.25,Math.min(h-48,head.y))}
-    }
-    const a=anchor((to+f.players.length-1)%f.players.length),b=anchor(to)
+    const source=project(from,height)
+    const a={x:Math.max(25,Math.min(w-25,source.x)),y:Math.max(h*.25,Math.min(h-48,source.y))}
+    const b=project(to,5*actorScale)
     const lift=Math.min(h*.19,Math.max(42,Math.min(a.y,b.y)-Math.min(h*.21,145)),155)
     const point=(t:number)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t-4*t*(1-t)*lift})
     ctx.save()
     ctx.lineCap='round'
-    // The arc remains visible when one runner is beyond the viewport.
+    // Draw from the visible edge when the old position was off screen.
     for(let i=0;i<18;i++){
       const t=u-(18-i)/55
       if(t<0)continue

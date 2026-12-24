@@ -14,7 +14,7 @@ export function active(f:Frame|undefined,kind:Happening) {
 }
 export const scaleOf=(p:Player,f:Frame)=>p.effects?.giant?1.69:active(f,'tiny')?1.37:1
 export const floatOf=(p:Player,f:Frame)=>p.effects?.bubble?3.7+sin(f.time*4):0
-export const royal=(f:Frame,i:number)=>f.holder===i&&f.mode==='chaos'?Math.floor((f.royal??0)/5):0
+export const royal=(f:Frame,i:number)=>i>=0&&f.holder===i&&f.mode==='chaos'?Math.floor((f.royal??0)/5):0
 export const attendants=(f:Frame)=>royal(f,f.holder)>=5?4:royal(f,f.holder)>=4?2:0
 
 function eyes(s:Sculpt,depth:number,panic:boolean,kind:Guest) {
@@ -39,8 +39,7 @@ function eyes(s:Sculpt,depth:number,panic:boolean,kind:Guest) {
   if(kind==='donut'&&!panic)return // the hole is its shout
   s.oval(dark,0,-.147,depth,.154,panic?.126:.081,.061,panic?0:.15)
   s.oval(red,0,-.18,depth+.034,.076,.042,.034)
-  if(kind==='gary') s.oval(0xa2064a,0,-.04,depth+.085,.067,.048,.036)
-  else for(const k of sides)s.add(new T.ConeGeometry(.046,.11,6),white,.083*k,-.13+.014*k,depth+.065,PI)
+  for(const k of sides)s.add(new T.ConeGeometry(.046,.11,6),white,.083*k,-.13+.014*k,depth+.065,PI)
 }
 
 function torso(s:Sculpt,kind:Guest) {
@@ -58,16 +57,6 @@ function torso(s:Sculpt,kind:Guest) {
       s.add(new T.CylinderGeometry(.296,.221,.32,16),dark,-.138,.684,0,.19)
       s.oval(dark,-.108,.51,0,.411,.043,.374,.19)
       s.add(new T.CylinderGeometry(.249,.246,.072,16),red,-.119,.572,0,.19)
-      break
-    case 'gary':
-      s.oval(0xee1150,0,-.246,0,.35,.339,.312)
-      s.oval(0xff5e75,0,-.32,.26,.186,.183,.073)
-      for(const k of sides){
-        s.oval(0xe90952,k*.347,.384,-.025,.201,.196,.171)
-        s.oval(0xff879c,k*.347,.384,.053,.136,.136,.111)
-      }
-      s.oval(0xf80d48,0,.062,0,.451,.419,.37,0,0,0,18)
-      s.oval(0xffb999,-.198,.363,.211,.099,.033,.021,.43,-.25)
       break
     case 'mini': case 'mallow':
       s.add(new T.CylinderGeometry(.434,.441,.773,20),0xffefed)
@@ -127,30 +116,29 @@ export function guest(kind:Guest) {
   const chicken=kind==='chicken',guard=kind==='guard',roll=kind==='donut'
   const height=chicken?1.05:guard?.923:kind==='lol'?.93:roll?.622:.79
   const sweet=part(body,kind+' body',[0,0,0],s=>torso(s,kind))
-  const depth={baron:.293,mini:.409,mallow:.409,gary:.34,lol:.113,donut:.263,chicken:.479,guard:.35}[kind]
+  const depth={baron:.293,mini:.409,mallow:.409,lol:.113,donut:.263,chicken:.479,guard:.35}[kind]
   const faces=[false,true].map(scared=>part(body,kind+' face '+scared,[0,roll?.231:0,0],s=>eyes(s,depth,scared,kind)))
   const limbs=roll?[]:sides.map(k=>{
     const leg=part(group,'marching '+kind,[k*.198,.345,0],s=>{
       s.oval(chicken?honey:dark,0,-.089,0,.063,.211,.063)
-      s.oval(chicken?honey:kind==='gary'?red:dark,0,-.239,.069,.135,.103,.163)
+      s.oval(chicken?honey:dark,0,-.239,.069,.135,.103,.163)
     })
     const arm=part(body,kind+' arm',[k*(chicken?.415:.377),-.09,0],s=>{
       if(chicken)s.oval(0xffcd40,0,-.104,-.011,.122,.232,.352)
       else{
-        s.oval(guard?red:kind==='gary'?red:dark,0,-.112,0,.072,.182,.067)
-        s.oval(kind==='gary'?0xee0e52:white,0,-.244,.021,.119,.121,.119)
+        s.oval(guard?red:dark,0,-.112,0,.072,.182,.067)
+        s.oval(white,0,-.244,.021,.119,.121,.119)
       }
     })
     return {leg,arm,k}
   })
   const animate=(t:number,running:boolean,panic=false,charging=false)=>{
-    const tempo=panic?24:charging?22:kind==='gary'?12:16
+    const tempo=panic?24:charging?22:16
     const stride=running?sin(t*tempo):0, bounce=running?stride**2:0
-    body.position.y=height+(kind==='gary'?.228:roll?.023:.075)*bounce+.017*cos(t*4)
+    body.position.y=height+(roll?.023:.075)*bounce+.017*cos(t*4)
     body.rotation.x=-.45+.061*sin(t*9)
     body.rotation.z=(panic?.28:.112)*sin(t*tempo)+(charging?.24:0)
     if(roll)sweet.rotation.z=t*(running?(charging?13:8):1)
-    if(kind==='gary')body.scale.set(1.06-.12*bounce,.93+.17*bounce,1)
     faces[0].visible=!panic;faces[1].visible=panic
     for(const {leg,arm,k} of limbs){
       leg.rotation.x=k*1.03*stride

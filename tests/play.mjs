@@ -4,7 +4,7 @@ import { Chase } from '../build/server/simulation.js'
 import { example } from '../build/server/maps.js'
 import { distance,Roads } from '../build/shared/roads.js'
 import { COUNTDOWN, DURATION, JUMP, JUMP_WARNING, dashBuffer, dashDelay, dashDuration, shieldDuration,
-  freezeDuration, magnetDuration, fromScreen, names, toScreen } from '../build/shared/play.js'
+  fromScreen, names, toScreen } from '../build/shared/play.js'
 
 const junction = {
   nodes: [{ x: -60, y: 0 }, { x: 60, y: 0 }, { x: 60, y: 70 },
@@ -16,7 +16,7 @@ const junction = {
   parks: [], water: [], buildings: [], radius: 225, attribution: 'Fixture',
 }
 const dt = .025
-test('tags and pickups cannot cross a wall between neighbouring streets',()=>{
+test('pickups cannot cross a wall between neighbouring streets',()=>{
   const roads=new Roads({nodes:[{x:0,y:0},{x:30,y:0},{x:30,y:3},{x:0,y:3}],
     edges:[{a:0,b:1},{a:1,b:2},{a:2,b:3}]})
   assert.equal(roads.within(roads.point(0,1,.5),roads.point(2,3,.5),7),false)
@@ -31,7 +31,7 @@ function fixture() {
   const game = new Chase(junction, seeded(7))
   // Isolate each rule by keeping all unrelated pieces off the road.
   game.time = 0
-  for (const p of [...game.pieces,...game.bonuses]) p.rest = DURATION + 10
+  for (const p of game.pieces) p.rest = DURATION + 10
   return game
 }
 function encounter(game, kind, seat=0) {
@@ -47,13 +47,6 @@ function sweetAt(game,index,x){
   Object.assign(o,{a:0,b:1,x,y:0,moving:false,path:[],rest:0})
   return o
 }
-function bonusAt(game,kind,seat=0){
-  const item=game.bonuses.find(b=>b.kind===kind)
-  const {a,b,x,y}=game.girls[seat]
-  Object.assign(item,{a,b,x,y,rest:0})
-  return item
-}
-
 test('a pin beside a winding street starts both runners equally close across short segments', () => {
   const town = {
     ...junction,
@@ -124,111 +117,90 @@ test('countdown freezes actors but accepts steering, then awards only crown time
   step(game, DURATION / dt)
   const end = game.frame()
   assert.equal(end.time, 120)
-  near(first.score+second.score, DURATION - 45 * dt + previous)
+  near(first.score+second.score, JUMP - 45 * dt + previous)
   game.input(0, { type: 'dash' })
   step(game, 5)
   assert.deepEqual(game.frame(), end)
 })
 
-test('the five-second warning pauses on a drop, then transfers after 30 earned seconds', () => {
+test('a sweet drop and a new wearer during the warning cannot alter the announced landing or timer', () => {
   assert.equal(JUMP,30)
   assert.equal(JUMP_WARNING,5)
   const game=fixture()
   Object.assign(game.girls[0],game.crown)
-  step(game)
+  step(game,25/dt-1)
   assert.equal(game.holder,0)
-  step(game,(JUMP-JUMP_WARNING)/dt-1)
-  assert.equal(game.frame().jump,JUMP_WARNING+dt)
+  assert.equal(game.frame().landing,undefined)
   encounter(game,'candy').rest=DURATION
-  assert.equal(game.holder,-1)
   const dropped=game.frame()
-  assert.equal(dropped.graceTotal,.18)
-  assert.equal(dropped.jump,JUMP_WARNING)
-  assert.equal(dropped.players[0].score,25)
+  assert.equal(dropped.holder,-1)
+  assert.equal(dropped.jump,5)
+  assert.ok(dropped.landing)
+  assert.ok(distance(dropped.landing,dropped.crown)>20)
+  near(dropped.players[0].score,25-dt)
+  Object.assign(game.girls[1],game.crown)
   step(game,20)
-  assert.equal(game.holder,-1)
-  assert.equal(game.jump,dropped.jump)
-  while(game.holder<0&&game.time<dropped.time+2)step(game)
-  assert.equal(game.holder,0)
-  assert.equal(game.frame().jump,JUMP_WARNING)
-  step(game,JUMP_WARNING/dt-1)
-  assert.equal(game.holder,0)
+  assert.equal(game.holder,1)
+  assert.equal(game.jump,4.5)
+  assert.deepEqual(game.frame().landing,dropped.landing)
+  step(game,4.5/dt-1)
+  assert.equal(game.holder,1)
   assert.equal(game.jump,dt)
   step(game)
-  assert.equal(game.holder,1)
-  assert.equal(game.girls[0].score,JUMP)
-  assert.equal(game.jump,JUMP)
+  assert.equal(game.time,30)
+  assert.equal(game.holder,-1)
+  assert.deepEqual(game.frame().crown,dropped.landing)
+  assert.equal(game.frame().landing,undefined)
+  assert.equal(game.jump,30)
   assert.equal(game.events.at(-1).what,'jump')
-  assert.equal(game.frame().graceTotal,2.7)
-  assert.ok(game.grace>0)
+  assert.deepEqual(game.events.at(-1).at,dropped.landing)
 })
 
-test('a steal or a different runner claiming a loose crown starts a full transfer clock',()=>{
-  for(const drop of [false,true]){
+test('a loose crown jumps to a street at 30, 60 and 90 seconds regardless of movement speed',()=>{
+  for(const speed of [.5,.8,1.5]){
     const game=fixture()
-    Object.assign(game.girls[0],game.crown)
-    step(game)
-    step(game,(JUMP-JUMP_WARNING)/dt)
-    assert.equal(game.frame().jump,JUMP_WARNING)
-    if(drop)encounter(game,'candy').rest=DURATION
-    Object.assign(game.girls[1],game.crown)
-    while(game.holder!==1&&game.time<26)step(game)
-    assert.equal(game.holder,1)
-    assert.equal(game.jump,JUMP)
-    assert.equal(game.events.at(-1).what,drop?'grab':'steal')
-    assert.equal(game.girls[1].tags,drop?0:1)
+    game.setSpeed(speed)
+    for(let cycle=1;cycle<=4;cycle++){
+      const spot=game.frame().crown
+      step(game,25/dt)
+      const announced=game.frame().landing
+      if(cycle<4){
+        assert.ok(announced)
+        assert.ok(distance(announced,spot)>15)
+        assert.ok(game.roads.within(game.crown,game.landing,115))
+      }else assert.equal(announced,undefined)
+      step(game,5/dt)
+      assert.equal(game.time,cycle*JUMP)
+      assert.equal(game.jump,cycle>=3?0:30)
+      assert.equal(game.holder,-1)
+      assert.deepEqual(game.frame().crown,announced??spot)
+    }
+    assert.deepEqual(game.girls.map(p=>p.score),[0,0])
+    assert.deepEqual(game.events.map(e=>e.what),['jump','jump','jump'])
   }
 })
 
-test('three automatic transfers split two minutes equally and there is no jump on the whistle',()=>{
+test('a fractional tick crossing a jump awards only pre-jump time to the wearer',()=>{
   const game=fixture()
-  game.holder=game.lastHolder=0
-  for(let cycle=0;cycle<4;cycle++){
-    step(game,(JUMP-JUMP_WARNING)/dt)
-    assert.equal(game.jump,JUMP_WARNING)
-    assert.equal(game.holder,cycle%2)
-    step(game,JUMP_WARNING/dt)
-    assert.equal(game.time,(cycle+1)*30)
-  }
-  assert.equal(game.time,120)
-  assert.deepEqual(game.girls.map(p=>p.score),[60,60])
-  assert.deepEqual(game.events.map(e=>[e.what,e.who]),[['jump',1],['jump',0],['jump',1]])
-  assert.equal(game.holder,1)
-  assert.equal(game.jump,0)
-})
-
-test('a fractional tick crossing a transfer awards time to both wearers',()=>{
-  const game=fixture()
-  game.holder=game.lastHolder=0
+  game.holder=0
   step(game,JUMP/dt-1)
   game.step(.01)
   game.step(.025)
-  assert.equal(game.holder,1)
-  assert.deepEqual(game.girls.map(p=>p.score),[30,.01])
+  assert.equal(game.holder,-1)
+  assert.deepEqual(game.girls.map(p=>p.score),[30,0])
   assert.equal(game.jump,29.99)
 })
 
-test('simultaneous pickups have a single winner, with protected periods between steals in either direction', () => {
-  const game = fixture()
-  assert.equal(game.frame().graceTotal,0)
-  for (const p of game.girls) Object.assign(p, game.crown)
+test('simultaneous pickups have a single winner, and touching another runner cannot change ownership', () => {
+  const game=fixture()
+  for(const p of game.girls)Object.assign(p,game.crown)
   step(game)
-  const winner = game.holder
-  assert.equal(winner, game.tie)
-  assert.equal(game.frame().graceTotal,2.35)
-  step(game, 92)
-  assert.equal(game.holder, winner)
-  assert.equal(game.frame().graceTotal,2.35)
-  assert.equal(game.frame().grace,.05)
-  step(game, 4)
-  assert.equal(game.holder, 1 - winner)
-  assert.equal(game.frame().graceTotal,2.7)
-  step(game, 100)
-  assert.equal(game.holder, 1 - winner)
-  step(game, 12)
-  assert.equal(game.holder, winner)
-  assert.deepEqual(game.events.map(e => e.what), ['grab', 'steal', 'steal'])
-  near(game.girls[0].score + game.girls[1].score, game.time - dt)
+  assert.equal(game.holder,game.tie)
+  step(game,8/dt)
+  assert.equal(game.holder,game.tie)
+  assert.deepEqual(game.events.map(e=>e.what),['grab'])
+  near(game.girls[game.tie].score,8)
+  near(game.girls[1-game.tie].score,0)
 })
 
 test('fruit gives a temporary speed increase and returns to play after collection', () => {
@@ -306,181 +278,27 @@ test('vegetables renew one eight-second shield that expires exactly on time',()=
   }
 })
 
-test('one shield blocks a valid tag without resetting either score, tags or the jump clock',()=>{
+test('runner contact preserves the shield and a scheduled jump always leaves a loose crown',()=>{
   for(const holder of [0,1]){
-    const game=fixture(), wearer=game.girls[holder], hunter=game.girls[1-holder]
-    game.holder=game.lastHolder=holder
-    game.jump=10
-    encounter(game,'carrot',holder).rest=DURATION
-    Object.assign(hunter,game.roads.point(wearer.a,wearer.b,.3))
-    hunter.x=wearer.x
-    hunter.tags=2
-    hunter.score=3
-    game.grace=.05
-    step(game)
-    assert.equal(wearer.guard,true)
-    step(game)
-    const f=game.frame()
-    assert.equal(f.holder,holder)
-    assert.equal(f.players[holder].score,.075)
-    assert.equal(f.players[holder].guard,false)
-    assert.equal(f.players[holder].shield,0)
-    assert.equal(hunter.tags,2)
-    assert.equal(hunter.score,3)
-    assert.equal(f.jump,9.925)
-    assert.equal(f.grace,2)
-    assert.equal(f.graceTotal,2)
-    assert.deepEqual(f.events.map(e=>[e.what,e.who]),[['veg',holder],['block',holder]])
-    step(game,2/dt-1)
-    assert.equal(game.holder,holder)
-    step(game)
-    assert.equal(game.holder,1-holder)
-    assert.equal(hunter.tags,3)
-    assert.equal(game.jump,JUMP)
-  }
-})
-
-test('the scheduled crown transfer takes priority over both a shield and block protection',()=>{
-  for(const block of [false,true]){
     const game=fixture()
-    game.holder=game.lastHolder=0
-    encounter(game,'broccoli').rest=DURATION
-    game.jump=.05
-    if(block)game.girls[1].x=game.girls[0].x
-    step(game,2)
-    assert.equal(game.holder,1)
-    assert.equal(game.girls[0].guard,!block)
-    assert.equal(game.girls[1].tags,0)
-    assert.equal(game.jump,JUMP)
-    assert.equal(game.events.at(-1).what,'jump')
+    game.holder=holder
+    game.time=24
+    encounter(game,'broccoli',holder).rest=DURATION
+    for(const p of game.girls)Object.assign(p,game.crown)
+    step(game,1/dt-1)
+    assert.equal(game.holder,holder)
+    assert.ok(game.girls[holder].guard)
+    assert.deepEqual(game.events.map(e=>e.what),['veg'])
+    Object.assign(game.girls[1-holder],game.landing)
+    step(game,5/dt)
+    assert.equal(game.holder,-1)
+    assert.ok(game.girls[holder].guard)
+    assert.equal(game.jump,30)
+    step(game,8)
+    assert.equal(game.holder,1-holder)
+    assert.equal(game.jump,29.8)
+    assert.deepEqual(game.events.map(e=>e.what),['veg','jump','grab'])
   }
-})
-
-test('each runner starts near a stationary bonus, clear of players, pieces and crown',async()=>{
-  const town=await example()
-  const gap=(p,q)=>{
-    const v=toScreen(p.x-q.x,p.y-q.y)
-    return Math.hypot(v.x,v.y)
-  }
-  for(const seed of [0,3,7,2147483647]){
-    const game=new Chase(town,seeded(seed))
-    const start=game.frame().bonuses
-    assert.deepEqual(start.map(b=>b.kind).sort(),['freeze','freeze','magnet','magnet'])
-    assert.ok(start.every(b=>!b.hidden))
-    assert.equal(game.frame().pieces.length,16)
-    for(const p of game.girls)assert.ok(game.bonuses.some(b=>game.roads.within(p,b,26)))
-    for(const bonus of game.bonuses){
-      for(const p of [...game.girls,...game.pieces,game.crown,...game.bonuses]){
-        if(p!==bonus)assert.ok(gap(p,bonus)>10)
-      }
-    }
-    step(game,(COUNTDOWN+1)/dt)
-    assert.deepEqual(game.frame().bonuses,start)
-  }
-})
-
-test('a bonus returns after 12 seconds close to a runner, never piled up on a tiny road',()=>{
-  for(const kind of ['freeze','magnet']){
-    const game=fixture(), item=bonusAt(game,kind)
-    const index=game.bonuses.indexOf(item)
-    step(game)
-    Object.assign(game.girls[0],game.roads.point(1,2,.6))
-    Object.assign(game.girls[1],game.roads.point(1,4,.6))
-    step(game,12/dt-1)
-    assert.equal(game.frame().bonuses[index].hidden,true)
-    step(game)
-    assert.equal(game.frame().bonuses[index].hidden,false)
-    assert.ok(game.girls.some(p=>game.roads.within(p,item,28)))
-    assert.ok(game.girls.every(p=>distance(p,item)>=10))
-  }
-  const tiny=new Chase({...junction,nodes:[{x:-4,y:0},{x:4,y:0}],edges:[{a:0,b:1}]},seeded(1))
-  assert.ok(tiny.frame().bonuses.every(p=>p.hidden))
-})
-
-test('a snowflake protects both players and stops sweets, while food moves and Dash still smashes',()=>{
-  assert.equal(freezeDuration,5)
-  const game=fixture()
-  const [first,second]=game.girls
-  const sweets=[first.x,second.x,-55,55].map((x,i)=>sweetAt(game,i,x))
-  for(const p of sweets)p.moving=true
-  const previous=sweets.map(({x,y})=>({x,y}))
-  const apple=game.pieces[4]
-  Object.assign(apple,game.roads.point(1,3,.1),{rest:0,moving:true})
-  const origin=apple.x
-  bonusAt(game,'freeze',1)
-  step(game)
-  assert.equal(game.frame().freeze,5)
-  assert.deepEqual(game.events.map(e=>[e.what,e.who]),[['freeze',1]])
-  step(game,freezeDuration/dt-1)
-  assert.equal(game.frame().freeze,dt)
-  assert.ok(apple.x>origin)
-  assert.deepEqual(sweets.map(({x,y})=>({x,y})),previous)
-  assert.ok(game.girls.every(p=>p.stun===0&&p.immune===0))
-  game.input(0,{type:'dash'})
-  assert.equal(sweets[0].rest,4)
-  assert.equal(game.events.at(-1).what,'smash')
-  step(game)
-  assert.equal(game.frame().freeze,0)
-  assert.ok(second.stun>0)
-  step(game)
-  assert.ok(sweets[2].x>previous[2].x)
-})
-
-test('a magnet collects all four snack types around corners up to 32 road metres for eight seconds',()=>{
-  assert.equal(magnetDuration,8)
-  for(const seat of [0,1]){
-    const game=fixture(), p=game.girls[seat], rival=game.girls[1-seat]
-    Object.assign(p,game.roads.point(0,1,.875))
-    Object.assign(rival,game.roads.point(0,1,.05))
-    const positions=[game.roads.point(1,2,17/70),game.roads.point(1,4,15/70),
-      game.roads.point(0,1,.7),game.roads.point(0,1,.75),game.roads.point(1,2,17.1/70)]
-    const snacks=game.pieces.slice(4,9)
-    snacks.forEach((o,i)=>Object.assign(o,positions[i],{rest:0,moving:false}))
-    bonusAt(game,'magnet',seat)
-    step(game)
-    const f=game.frame()
-    assert.equal(f.players[seat].magnet,8)
-    assert.equal(f.players[1-seat].magnet,0)
-    assert.equal(p.boost,4)
-    assert.equal(p.shield,8)
-    assert.equal(snacks[4].rest,0)
-    assert.deepEqual(f.events.map(e=>[e.what,e.who]),['magnet','fruit','veg','fruit','veg'].map(what=>[what,seat]))
-    for(const [i,o] of snacks.slice(0,4).entries()){
-      assert.equal(o.rest,4)
-      assert.equal(f.events[i+1].snack,o.kind)
-      near(distance(f.events[i+1].at,o),0)
-      o.rest=DURATION
-    }
-    step(game,magnetDuration/dt-1)
-    assert.equal(p.magnet,dt)
-    Object.assign(snacks[4],positions[0])
-    step(game)
-    assert.equal(p.magnet,0)
-    assert.equal(snacks[4].rest,0)
-  }
-})
-
-test('a magnet, a snowflake and a shielded tag all respect walls between nearby streets',()=>{
-  const game=new Chase({...junction,
-    nodes:[{x:-60,y:0},{x:60,y:0},{x:60,y:3},{x:-60,y:3}],
-    edges:[{a:0,b:1},{a:1,b:2},{a:2,b:3}]},seeded(7))
-  game.time=0
-  for(const o of [...game.pieces,...game.bonuses])o.rest=DURATION
-  game.holder=0
-  Object.assign(game.girls[0],game.roads.point(0,1,.25),{shield:8,guard:true})
-  Object.assign(game.girls[1],game.roads.point(2,3,.75),{stun:dt*2})
-  const across=game.roads.point(2,3,.75)
-  Object.assign(game.pieces[4],across,{rest:0,moving:false})
-  Object.assign(game.bonuses.find(b=>b.kind==='freeze'),across,{rest:0})
-  bonusAt(game,'magnet')
-  step(game)
-  assert.equal(game.girls[0].magnet,8)
-  assert.equal(game.pieces[4].rest,0)
-  assert.equal(game.freeze,0)
-  step(game)
-  assert.equal(game.girls[0].guard,true)
-  assert.equal(game.holder,0)
-  assert.ok(game.girls[1].boost>0)
 })
 
 test('tap routing, screen-relative turns, reversing, dash cooldown and invalid input', () => {
@@ -491,7 +309,7 @@ test('tap routing, screen-relative turns, reversing, dash cooldown and invalid i
   }
   assert.ok(!p.moving)
   game.input(0, { type: 'go', x: 63, y: 35 })
-  step(game, 200)
+  step(game, 220)
   assert.equal(p.street, 'South')
   assert.ok(p.y > 0)
   near(p.x, 60)
@@ -548,7 +366,7 @@ test('both girls can dash from a standstill for 1.5 s, including a fractional la
 test('a dash clears every sweet in reach, keeps the crown and shield, and reports each impact',()=>{
   for(const seat of [0,1]){
     const game=fixture(), p=game.girls[seat]
-    game.holder=game.lastHolder=seat
+    game.holder=seat
     Object.assign(p,game.roads.point(0,1,.15))
     Object.assign(game.girls[1-seat],game.roads.point(0,1,.97))
     encounter(game,'carrot',seat).rest=DURATION
@@ -696,23 +514,16 @@ test('a loose crown stays on its street until a runner reaches it',()=>{
   assert.equal(game.holder,1)
 })
 
-test('a tag separates the runners briefly, then both keep their normal speeds even far apart',()=>{
+test('runners retain their normal speeds while sharing a street',()=>{
   const game=fixture()
   const [a,b]=game.girls
   game.holder=1
   for(const p of game.girls)Object.assign(p,game.roads.point(0,1,.24),{moving:true})
-  step(game)
-  assert.equal(game.holder,0)
-  assert.equal(a.tags,1)
-  step(game,36)
-  assert.ok(a.x-b.x>8)
-  game.grace=0
-  Object.assign(a,game.roads.point(0,1,.72))
-  Object.assign(b,game.roads.point(0,1,.12))
   const first=a.x,second=b.x
   step(game,24)
-  near(a.x-first,game.speed*.93*24*dt)
-  near(b.x-second,game.speed*1.11*24*dt)
+  assert.equal(game.holder,1)
+  near(a.x-first,game.speed*1.11*24*dt)
+  near(b.x-second,game.speed*.93*24*dt)
 })
 
 test('both villains approach their assigned players and unguarded contact costs movement', () => {
@@ -746,7 +557,7 @@ test('full match on the stored neighbourhood keeps every actor on a connected ro
       }
     }
     step(game)
-    for (const p of [...game.girls, ...game.pieces, ...game.bonuses]) {
+    for (const p of [...game.girls, ...game.pieces, game.crown, ...(game.landing?[game.landing]:[])]) {
       assert.ok(game.roads.exits[p.a].some(e => e.to === p.b))
       const a = town.nodes[p.a], b = town.nodes[p.b]
       near(distance(p, a) + distance(p, b), distance(a, b))

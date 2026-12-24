@@ -13,7 +13,7 @@ const cap:Record<string,string>={
   vacuum:'The lunchbox has achieved lift-off.',slip:'Ten out of ten for the spin. Blame the banana.',
   duck:'Run over by a bath toy. A first for this sport!',splat:'The forecast did say heavy chocolate.',
   heal:'Emergency snacks save the day!',jump:'The hat has left the building!',
-  steal:'One crown, zero receipts.',block:'This robbery was stopped by a salad.',
+  grab:'A perfect fit. Practically made to measure!',
   hit:'A little too close to the sweet counter.',drop:'Royal headwear found in the road.',
   save:'A vegetable just took one for the team.',royal:'Who ordered the royal entourage?',
   start:'Minutes before the pudding hit the fan.'
@@ -26,7 +26,7 @@ const alternate:Record<string,string>={
   chicken:'The fastest eggs on two legs!',heal:'A snack a day keeps the sweets at bay.',
   giant:'Someone’s outgrown their trainers.',clones:'Four runners, one pair of clean socks.',
   bubble:'Ground control, we’ve lost a runner.',toot:'The wind has changed. Run!',
-  steal:'There’s a suspicious bulge in that hat.',stomp:'New world record for squashing sweets!'
+  grab:'Crown secured. Hairdo ruined!',stomp:'New world record for squashing sweets!'
 }
 
 function tween(a:Frame,b:Frame,at:number):Frame{
@@ -61,9 +61,9 @@ export class Replay{
     while(frames[this.index+1]?.time<=at){
       const f=frames[++this.index]
       for(const e of f.events){
-        if(e.what==='jump')this.view.crownJump(e.who,f.time)
+        if(e.what==='jump')this.view.crownJump(e.who,f.time,e.at)
         if(e.what==='smash'||e.snack)this.view.impact(e,f)
-        if(['steal','slip','splat','power','heal'].includes(e.what))this.view.burst(f.players[e.who],'#ffeb65')
+        if(['grab','slip','splat','power','heal'].includes(e.what))this.view.burst(f.players[e.who],'#ffeb65')
       }
     }
     const a=frames[Math.max(0,this.index)],b=frames[this.index+1]

@@ -28,7 +28,7 @@ function advance(game, bot, ticks) {
 }
 
 for (const seat of [0, 1]) {
-  test('seat ' + seat + ' waits, grabs, escapes, dashes and tags after a crown jump', () => {
+  test('seat ' + seat + ' waits, grabs and races for the marked landing', () => {
     const game = emptyRoads()
     const bot = new Bot(game, seat, seeded(7))
     const me = game.girls[seat], rival = game.girls[1 - seat]
@@ -38,14 +38,20 @@ for (const seat of [0, 1]) {
     assert.equal(me.moving, false)
     advance(game, bot, 2 / dt)
     assert.equal(game.holder, seat)
-    const gap = distance(me, rival)
-    advance(game, bot, 2 / dt)
-    assert.ok(distance(me, rival) > gap)
-    assert.ok(me.cooldown > 0)
-    advance(game, bot, (JUMP - 2) / dt)
-    assert.ok(game.events.some(e => e.what === 'jump' && e.who === 1 - seat))
+
+    advance(game, bot, (JUMP - 7) / dt)
+    assert.equal(game.time,25)
+    assert.ok(game.landing)
+    const marker = game.frame().landing
+    const before=distance(me,marker)
+    advance(game,bot,2/dt)
+    assert.ok(distance(me,marker)<before)
+    advance(game,bot,3/dt)
+    assert.equal(game.holder,-1)
+    assert.deepEqual(game.frame().crown,marker)
     advance(game, bot, 12 / dt)
-    assert.ok(game.events.some(e => e.what === 'steal' && e.who === seat))
+    assert.equal(game.holder,seat)
+    assert.equal(game.events.filter(e=>e.what==='grab'&&e.who===seat).length,2)
     assert.equal(rival.moving, false)
     assert.equal(distance(initial.players[1-seat],rival),0)
   })
@@ -69,7 +75,8 @@ for (const seat of [0, 1]) {
     assert.equal(atFork().b, 3)
     for (const threat of ['choco', 'candy']) {
       const me = atFork(threat, 3)
-      assert.equal(me.b, 2)
+      // Continuing straight or turning back both avoid the dangerous branch.
+      assert.ok(me.b===0 || me.b===2)
       assert.equal(me.stun, 0)
     }
     for (const fruit of ['apple', 'berry']) assert.ok(atFork(fruit, 2).boost > 0)

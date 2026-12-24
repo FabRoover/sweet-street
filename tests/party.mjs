@@ -6,6 +6,7 @@ import { createServer } from 'node:net'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { Client } from '@colyseus/sdk'
 import { COUNTDOWN, DURATION } from '../build/shared/play.js'
+import { defaultLook, lookKey, presetIndex } from '../build/shared/look.js'
 
 async function until(read,timeout=8500){
   const end=Date.now()+timeout
@@ -40,6 +41,93 @@ async function service(t){
   return {key,client:()=>new Client('ws://'+address),api:'http://'+address+'/api/'}
 }
 
+test('character identity ignores private names, colour casing and invisible hair changes',()=>{
+  const clara=defaultLook(0),pip=defaultLook(2)
+  assert.equal(presetIndex({...clara,name:'Private',color:clara.color.toUpperCase()}),0)
+  assert.equal(presetIndex({...pip,hair:'long'}),2)
+  assert.equal(presetIndex({...clara,hat:'wizard'}),-1)
+  assert.equal(lookKey({...clara,hat:'cap',hair:'short'}),lookKey({...clara,hat:'cap',hair:'spikes'}))
+  assert.notEqual(lookKey({...clara,hair:'short'}),lookKey({...clara,hair:'spikes'}))
+})
+
+test('a room reserves each character once, handles contested picks and releases abandoned choices',async t=>{
+  const {key,client}=await service(t)
+  const history=[]
+  let id
+  async function join(look){
+    const room=id?await client().joinById(id):await client().create('chase',{key,count:4})
+    id=room.roomId
+    room.reconnection.enabled=false
+    const player={room,taken:[]}
+    room.onMessage('*',(type,data)=>{
+      if(type==='lookTaken')player.taken.push(data)
+      else if(type==='lobby'){history.push(data);player.lobby=data}
+      else if(type==='welcome')player.seat=data.seat
+      else if(type==='start')player.start=data
+    })
+    room.send('hello',{look})
+    await until(()=>player.seat!==undefined&&player.lobby)
+    return player
+  }
+  const keys=m=>m.looks.map((look,i)=>lookKey(look??defaultLook(i)))
+  const eloise=defaultLook(1)
+  const own={...defaultLook(2),hat:'wizard',name:'Private Cat'}
+  const copy={...own,name:'My Secret',skin:own.skin.toUpperCase()}
+  const host=await join(eloise)
+  const guest=await join(eloise)
+  assert.equal(guest.taken.length,1)
+  assert.equal(presetIndex(guest.taken[0].look),0)
+  const third=await join(own)
+  const fourth=await join(copy)
+  assert.deepEqual(fourth.taken,[{look:null}])
+  assert.deepEqual(keys(fourth.lobby),[eloise,defaultLook(0),own,defaultLook(3)].map(lookKey))
+
+  // A stale selection sent with Ready must leave the seat editable.
+  guest.room.send('ready',{nickname:'TooEarly',look:copy})
+  await until(()=>guest.taken.length===2)
+  guest.room.send('look',{look:null})
+  await until(()=>guest.taken.length===3)
+  assert.equal(guest.lobby.ready[1],false)
+  assert.equal(guest.lobby.nicknames[1],'')
+  assert.equal(presetIndex(guest.lobby.looks[1]),0)
+
+  host.room.send('look',{look:defaultLook(2)})
+  await until(()=>presetIndex(guest.lobby.looks[0])===2)
+  guest.room.send('look',{look:null})
+  await until(()=>host.lobby.looks[1]===null)
+  await third.room.leave()
+  await until(()=>!host.lobby.seats[2])
+  fourth.room.send('look',{look:copy})
+  await until(()=>host.lobby.looks[3]?.hat==='wizard')
+  const replacement=await join(null)
+  assert.equal(replacement.seat,2)
+  assert.equal(presetIndex(replacement.lobby.looks[2]),0)
+
+  // Whoever wins a simultaneous request for the last free built-in
+  // keeps it, even if the other client also saw an available button.
+  const attempt=defaultLook(3)
+  host.room.send('look',{look:attempt})
+  replacement.room.send('look',{look:attempt})
+  await until(()=>host.taken.length+replacement.taken.length===1)
+  await until(()=>keys(guest.lobby).includes(lookKey(attempt)))
+  const approved=keys(guest.lobby)
+  const party=[host,guest,replacement,fourth]
+  for(const player of party){
+    player.room.send('ready',{look:guest.lobby.looks[player.seat]})
+    player.room.send('look',{look:own})
+  }
+  for(const player of party){
+    await until(()=>player.start)
+    assert.deepEqual(keys(player.lobby),approved)
+  }
+  for(const snapshot of history){
+    const occupied=keys(snapshot).filter((_,i)=>snapshot.seats[i])
+    assert.equal(new Set(occupied).size,occupied.length)
+  }
+  assert.doesNotMatch(JSON.stringify(history),/Private Cat|My Secret/)
+  await Promise.all(party.map(p=>p.room.leave()))
+})
+
 async function race({key,client,api},mode,count){
   const coop=mode==='apocalypse'
   const labels=['Clover','Éloïse','Pear','Sunny'].slice(0,count)
@@ -57,7 +145,7 @@ async function race({key,client,api},mode,count){
         if(data.event)info.events.add(data.event.kind)
       }else info[type]=data
     })
-    room.send('hello',{})
+    room.send('hello',seat?{}:{look:{...defaultLook(0),hat:'wizard'}})
     assert.equal((await until(()=>info.welcome)).seat,seat)
   }
   for(const [i,p] of group.entries()){
@@ -123,7 +211,9 @@ async function race({key,client,api},mode,count){
       assert.deepEqual(entries[0].names,labels.slice(0,count))
       assert.equal(entries[0].points,combined)
     }
-    for(const p of group)p.room.send('ready',{nickname:'LateEdit'})
+    const originalLooks=group[0].lobby.looks
+    assert.equal(originalLooks[0].hat,'wizard')
+    for(const p of group)p.room.send('ready',{nickname:'LateEdit',look:defaultLook(0)})
     const next=await until(()=>group[0].starts[1])
     assert.equal(next.time,-COUNTDOWN)
     assert.equal(next.mode,mode)
@@ -133,6 +223,7 @@ async function race({key,client,api},mode,count){
     for(const p of group){
       assert.deepEqual(await until(()=>p.starts[1]),next)
       assert.deepEqual(p.lobby.nicknames,labels)
+      assert.deepEqual(p.lobby.looks,originalLooks)
     }
   }
   await Promise.all(group.map(p=>p.room.leave()))

@@ -6,6 +6,7 @@ import { distance, sameRoad, type Track } from './roads.js'
 export class Bot {
   private delay: number
   private lastTurn = -10
+  private marker?: Track
 
   constructor(private chase: Chase, private seat: Seat, private rand = Math.random) {
     // A human who steers during the countdown gets the first shot at the crown.
@@ -16,6 +17,10 @@ export class Bot {
     const game = this.chase
     if (game.time < 0 || game.done) return
     const me = game.girls[this.seat], rival = game.girls[1 - this.seat]
+    if(game.landing!==this.marker){
+      this.marker=game.landing
+      this.delay=Math.min(this.delay,.32)
+    }
     this.delay -= dt
     if (me.stun > 0 || this.delay > 0) return
     const coop=!!game.team
@@ -24,11 +29,14 @@ export class Bot {
     const { roads, pieces, speed } = game
     const { nodes, exits } = roads
     const running = game.holder === this.seat
-    let target:Track = game.holder < 0 ? game.crown : rival
+    const crown = !coop && (game.landing ?? (game.holder < 0 ? game.crown : undefined))
+    // Aim at loose crowns and marked landing streets. When another runner
+    // is wearing it, build up supplies to survive the next scramble.
+    const supplies = [...game.availablePowers,...pieces.filter(p=>!p.rest&&p.kind!=='choco'&&p.kind!=='candy')]
+    const target:Track = crown || supplies.sort((a,b)=>distance(me,a)-distance(me,b))[0] || me
+    const roaming = target===me
+    if(me.queue.length&&!me.effects[me.queue[0]])game.input(this.seat,{type:'power'})
     if(coop){
-      const targets=[...game.bonuses,...pieces.filter(p=>!p.enemy)]
-        .filter(p=>!p.rest).sort((a,b)=>distance(me,a)-distance(me,b))
-      target=targets[0]??rival
       // Turn into a nearby sweet to rescue a teammate or help fill the shared heart.
       const threat=pieces.find(p=>p.enemy&&!p.rest&&roads.within(p,me,18))
       if(threat&&!me.cooldown&&this.rand()<.64){
@@ -46,8 +54,7 @@ export class Bot {
     const pace = speed * (running ? .93 : 1.11) * (me.boost > 0 ? 1.43 : 1)
     const horizon = 1.65 * pace
     const nearby = pieces.filter(p => p.rest <= 0 && distance(p, me) <= horizon + 13)
-    // When ahead, take more chances and get distracted by snacks. The
-    // opponent still has to tag us, but can catch up without perfect steering.
+    // When ahead, take more chances and get distracted by snacks.
     const watchful = this.rand() > (leading ? .69 : .31)
     const playful = this.rand() < (leading ? .54 : .24)
     let best = -Infinity, aim: Track = target, danger = 0
@@ -89,7 +96,7 @@ export class Bot {
       const gain = gap(q) - start
       const escape = gain - Math.max(0, progress) - (deadEnd && length < horizon * 1.4 ? 12 : 0)
       const pursue = .68 * progress - .32 * gain
-      const merit = (running ? escape : pursue) + treat * speed * (playful ? 3.2 : 1.1)
+      const merit = (roaming ? escape : pursue) + treat * speed * (playful ? 3.2 : 1.1)
         - (watchful ? risk * speed * (running||coop ? 2.15 : 1.25) : 0)
         - (reverse ? turnCost : 0) + jitter() * speed * (playful ? 3.8 : .36)
       if (merit > best) {
@@ -106,15 +113,15 @@ export class Bot {
       const p = reverse ? { x: me.x, y: me.y, a: me.b, b: me.a } : me
       look(p, 0, -Infinity, 0, 0, reverse, 0)
     }
-    // Grab or tag in reach even when the continuation would be a dead end.
-    if (!running && start < pace * .94 && game.grace < .5) aim = target
+    // Head straight for the visible marker, including a dead-end landing.
+    if (!roaming && (start < pace * .94 || game.landing && danger < .3)) aim = target
     const oldDirection = me.b
     game.input(this.seat, { type: 'go', x: aim.x, y: aim.y })
     if (oldDirection !== me.b) this.lastTurn = game.time
 
-    const escapeDash = running && (start < 2.3 * speed || danger > .3)
-    const chaseDash = !running && start > 9 && start < 3 * speed && game.grace < 1.1
-    if (!coop && game.time > 2 && me.cooldown <= 0 && (escapeDash || chaseDash) &&
+    const escapeDash = danger > .3
+    const grabDash = crown && start > 9 && start < 3 * speed
+    if (!coop && game.time > 2 && me.cooldown <= 0 && (escapeDash || grabDash) &&
         this.rand() < (leading ? .06 : .17)) game.input(this.seat, { type: 'dash' })
   }
 }

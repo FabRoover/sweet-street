@@ -1,16 +1,7 @@
-#games,#ruleModes{display:grid;grid-template-columns:1fr 1fr 1.32fr;gap:.3em;padding:.28em;border-radius:1.12em;background:#2d1867;box-shadow:inset 0 3px #21134c}
-#games button,#ruleModes button{min-width:0;display:flex;align-items:center;justify-content:center;gap:.2em;padding:.36em .1em;border-radius:.88em;
-  font:400 1em/1 var(--head);color:#eee7ff}
-#games img{width:2.24em;height:2.24em;object-fit:contain;filter:drop-shadow(0 2px 1px #22124877)}
-#games [aria-pressed=true],#ruleModes [aria-pressed=true]{background:linear-gradient(#fff783,#ffc434);box-shadow:inset 0 2px #fff9c6,inset 0 -3px #f89c15,0 2px #1d1146;color:var(--ink)}
-#games button[data-game=chaos][aria-pressed=true]{background:linear-gradient(#ffaccd,#ff639e);box-shadow:inset 0 2px #ffe0ec,inset 0 -3px #d6347e}
-#games button[data-game=apocalypse][aria-pressed=true]{background:linear-gradient(#a8fff6,#35eac3);box-shadow:inset 0 2px white,inset 0 -3px #14b299}
-#objective{font-size:.87em;color:#fff2a9;line-height:1.18;text-wrap:balance}
-#games{container-type:inline-size}
-#objectiveRow{display:flex;align-items:center;justify-content:space-between;gap:.36em;padding-inline:.12em;text-align:left}
-#objectiveRow button{font-size:.85em;color:#92fffc}
-#preview #runnerHead{margin-top:.18em}
-#preview #runnerHead h3{font-size:1.24em}
+#ruleModes{display:grid;grid-template-columns:1fr 1fr 1.32fr;gap:.3em;padding:.28em;border-radius:1.12em;background:#2d1867;box-shadow:inset 0 3px #21134c}
+#ruleModes button{min-width:0;border-radius:.88em;font:400 1em/1 var(--head);color:#eee7ff}
+#ruleModes [aria-pressed=true]{background:linear-gradient(#fff783,#ffc434);box-shadow:inset 0 2px #fff9c6,inset 0 -3px #f89c15,0 2px #1d1146;color:var(--ink)}
+
 #roomGame{align-self:center;border-radius:2em;background:#2d1867;padding:.3em 1em;color:#8bfff0;font:400 1.06em var(--head)}
 #ruleModes button{padding:.7em .1em}
 #newRules{display:grid;gap:.5em;background:#2c196caa;padding:.9em;border-radius:1.1em}
@@ -19,12 +10,34 @@
 #rules #newRules img{width:3em;height:3em;object-fit:contain}
 #newRules strong{color:#91fff2}
 #rules .snacks,#rules>*,#newRules>*{flex-shrink:0}
-#talkLine{display:flex;justify-content:space-between;margin-top:.5em;cursor:pointer;text-align:left}
 #talkLine small{display:block;font:800 .65em Nunito;color:var(--lilac);margin-top:.16em}
-#talk{margin:0;flex:none;width:49px;height:26px;padding:0;border:2px solid #1a103d;appearance:none;background:#715c9c;border-radius:100px;cursor:pointer}
-#talk:checked{background:#00d4ae}
-#talk:before{content:'';display:block;width:18px;height:18px;background:white;border-radius:50%;margin:2px;box-shadow:0 1px 2px #0006}
-#talk:checked:before{transform:translateX(23px)}
+
+/* The oldest pickup is always on the big button, with the second in miniature. */
+#usePower {
+  --size:clamp(66px,calc(var(--power)*.94),86px);
+  position:absolute; right:calc(var(--inset) - 5px); bottom:calc(var(--low) + var(--power) + 17px);
+  width:calc(var(--power) + 10px); height:var(--size); border-radius:22px;
+  display:flex; flex-direction:column; justify-content:center; align-items:center;
+  background:#382767dc; border:3px solid #2c1a52; box-shadow:inset 0 2px #ffffff50,0 3px #291750;
+  font:400 clamp(13px,calc(var(--power)*.19),19px)/1.05 var(--head);
+  touch-action:none; -webkit-touch-callout:none; padding-bottom:3px;
+}
+#usePower:disabled { filter:none; color:#e2dcff }
+#usePower.loaded { background:linear-gradient(#c58aff,#884cef 62%,#6928b8); color:white; text-shadow:0 1.5px #301353; border-color:#341960; box-shadow:inset 0 2px #f8cfff, inset 0 -4px #5b228b,0 3px #341960,0 0 0 2px #ffe66b }
+#usePower.loaded:disabled { filter:saturate(.6) }
+#usePower.loaded svg { display:none }
+#usePower svg { width:1.4em; height:1.4em; color:#d9baff }
+#usePower small { font:900 max(.67em,10px)/1.2 Nunito,sans-serif; margin-top:1px }
+#usePower.loaded small { color:#fff27e }
+#powerPicture { width:calc(var(--size)*.49); height:calc(var(--size)*.49); object-fit:contain; filter:drop-shadow(0 2px 1px #43207a) }
+#powerCount,#powerNext { position:absolute; top:-.6em; width:1.62em; height:1.62em; border:2px solid var(--ink); background:#ffe864; border-radius:50%; text-shadow:none }
+#powerCount { display:grid;place-items:center;right:-.4em;color:var(--ink);font-weight:400 }
+#powerNext { left:-.4em; background:#f2eaff }
+#play:has(#usePower:not([hidden])) #powers { bottom:calc(var(--low) + var(--power) + clamp(66px, var(--power)*.94,86px) + 34px) }
+@media(max-height:510px) {
+  #play:has(#usePower:not([hidden])) #powers {bottom:var(--low);right:calc(var(--inset) + var(--power) + 16px);width:auto;align-items:flex-end}
+  #play:has(#usePower:not([hidden])) #specials { width:120px }
+}
 #lives{color:#ff9bbc;font-weight:400}
 #lives:not([hidden])+#jumpLabel{font-size:.91em}
 body[data-game=apocalypse] .score b{display:flex;align-items:center;gap:.14em;white-space:nowrap}
@@ -63,35 +76,15 @@ body[data-game=apocalypse] #resultCards .awardFace{width:2.85em}
  .popup:has(#result:not([hidden])):has(#message:not(:empty)){grid-template-rows:auto auto auto 1fr}
  .popup:has(#result:not([hidden])):has(#message:not(:empty)) #postRace{grid-row:1/4}
 }
-@media(max-width:990px) and (orientation:landscape){
- #games button{font-size:.95em}
- #games img{width:2.02em;height:2.02em}
-}
 @media(max-width:410px){
- #games button{font-size:.96em}
- #games img{width:1.92em;height:1.92em}
+
  #eventFlag{top:calc(var(--safe) + 101px);max-width:52%}
  .partyRace #eventFlag{top:calc(var(--safe) + 116px)}
 }
 @media(max-height:620px) and (orientation:landscape){
- #preview #scale,#preview #opponent{display:none}
- #preview #games button{padding-block:.22em}
  #roomGame{font-size:1em;padding:.15em .75em}
  #eventFlag{top:calc(var(--safe) + 82px);font-size:12px;padding:.32em .76em}
  #reelCaption{bottom:8%;font-size:15px}
  #specials{flex-direction:row-reverse;align-self:flex-end;justify-content:flex-start;flex-wrap:wrap;width:155px}
  #specials div{font-size:11px}
-}
-@media (orientation:landscape) and (min-height:620px) and (max-width:1010px){
- #preview{width:min(42vw,368px);padding-inline:1em}
-}
-@container (max-width:340px){
- #games button{font-size:min(1em,4.62cqw);gap:.15em}
- #games img{width:1.87em;height:1.87em}
-}
-@media(max-height:400px) and (orientation:landscape){
- #preview #runnerHead h3{font-size:1.1em}
- #preview #objective{font-size:.87em}
- #preview #choices .portrait{padding:.14em .26em .28em}
- #preview #choices img{height:2em;width:2em}
 }

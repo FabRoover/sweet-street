@@ -33,9 +33,7 @@ export class Director{
       case 'slip': shot('slip',96);break
       case 'splat':shot(f.event?.kind==='duck'?'duck':'splat',97);break
       case 'heal':shot('heal',63);break
-      case 'jump':shot('jump',65);break
-      case 'steal':shot('steal',f.time>115?98:62);break
-      case 'block':shot('block',66);break
+      case 'grab':shot('grab',f.time>115?98:62);break
       case 'hit':shot('hit',20);break
       case 'drop':shot('drop',48);break
       case 'save':shot('save',49);break

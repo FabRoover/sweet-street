@@ -30,7 +30,7 @@
   border:3px solid var(--line);box-shadow:inset 0 4px #fff8,0 3px var(--line)
 }
 #cr-zoom:before{
-  content:"";position:absolute;inset:-40%;z-index:-2;opacity:.45;
+  content:"";position:absolute;inset:0;z-index:-2;opacity:.45;
   background:repeating-conic-gradient(from 8deg,transparent 0deg 12deg,#fff7 13deg 24deg)
 }
 #cr-zoom:after{content:"";z-index:-1;position:absolute;bottom:8%;left:18%;right:18%;height:9%;border-radius:50%;background:#40459246;box-shadow:0 0 20px #337be75e}
@@ -39,7 +39,7 @@
 #cr-zoom span svg{width:17px;height:17px}
 .cr-person{min-width:0}
 .cr-field,.cr-studio h3,.cr-heading{display:block;font:400 21px/1.1 var(--head);text-shadow:0 2px #251441;color:#fff8cc}
-.cr-field small{font:800 12px/1.18 Nunito,sans-serif;display:inline-block;color:#e5e3ff;margin-left:4px;text-shadow:none}
+#cr-private{display:block;color:#e9e4ff;font-size:13px;margin:6px 2px 0}
 .cr-studio input:not([type=color]),.cr-studio select,.cr-studio textarea{
   font:900 16px/1.28 'Nunito',sans-serif;color:var(--line);background:#fff;
   width:100%;min-width:0;display:block;border:2px solid var(--line);border-radius:14px;
@@ -51,7 +51,7 @@
 #cr-random{flex:1;white-space:nowrap}
 .cr-editor{display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0}
 .cr-tabs{gap:6px;padding:4px;background:#29176399;border-radius:30px;flex:none}
-.cr-tabs button{font:400 19px/1.1 var(--head);flex:1;border-color:transparent;box-shadow:none;background:none;gap:6px;min-height:38px;color:#e4e1ff}
+.cr-tabs button{font:400 19px/1.1 var(--head);flex:1;border-color:transparent;box-shadow:none;background:none;gap:6px;min-height:38px;color:#eeeaff;white-space:nowrap}
 .cr-tabs button[aria-selected=true]{background:linear-gradient(#fff68d,#ffd13b);color:var(--line);border-color:var(--line);box-shadow:0 2px var(--line),inset 0 -3px #f8ac27}
 .cr-tabs button svg{width:18px;height:18px}
 .cr-tabs button span:empty{display:none}
@@ -60,12 +60,24 @@
 .cr-studio textarea::placeholder{color:#817596;opacity:1}
 .cr-studio .action{font-size:21px;padding:8px 14px;gap:6px;min-height:44px}
 #cr-create{width:100%}
-.cr-try{justify-content:space-between;margin:19px 0 6px;font-size:15px}
-.cr-try button{gap:6px;font-size:13px;min-height:25px;color:#b3f9ff}
-#cr-examples{display:grid;gap:6px}
-#cr-examples button{font-size:14px;line-height:1.24;min-height:36px;padding:8px 12px;border-radius:13px;background:#362277b8;border:1px solid #b6b5ff5e;text-align:left}
-#cr-examples button:hover{background:#312073}
-.cr-help,#cr-list{font-size:13px;color:#dad8ff;line-height:1.33;margin-top:11px}
+.cr-try{justify-content:space-between;margin:16px 0 7px}
+.cr-try button{gap:6px;font-size:14px;min-height:32px;color:#9dffff}
+#cr-examples{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+#cr-examples button{
+  display:flex;flex-direction:column;align-items:center;gap:5px;
+  font:400 17px/1.1 var(--head);color:var(--line);padding-bottom:8px;
+  border-radius:16px;background:#fffaf0;border:3px solid var(--line);
+  box-shadow:inset 0 -3px #dbcff4,0 3px var(--line);overflow:hidden
+}
+#cr-examples img{
+  display:block;width:100%;height:clamp(72px,11vh,91px);
+  object-fit:contain;object-position:center bottom;
+  background:radial-gradient(ellipse at bottom,#fff0ed,#ff90bd);border-bottom:2px solid var(--line)
+}
+#cr-examples button:nth-child(2) img{background:radial-gradient(ellipse at bottom,#fff9cf,#ffbf51)}
+#cr-examples button:nth-child(3) img{background:radial-gradient(ellipse at bottom,#e1ffff,#58f0d3)}
+#cr-examples button:hover{border-color:#ffde55}
+.cr-help,#cr-list{font-size:14px;color:#e6e1ff;line-height:1.32;margin-top:13px}
 .cr-parts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .cr-parts label{font-size:18px}
 .cr-studio select{cursor:pointer;min-height:41px;padding:7px}
@@ -85,31 +97,33 @@
 #cr-list button:first-child{flex:1;text-align:left}
 #cr-list img{display:block;background:#b0eaff;border-radius:12px;width:53px;height:53px}
 #cr-list button+button{min-width:40px;min-height:40px;justify-content:center;background:#6b327b;color:#ffdbef;padding:5px 9px;border-radius:12px}
+#cr-list button.cr-use{background:#3ce8e9;color:var(--line);font:400 17px/1 var(--head);padding-inline:14px}
 #cr-notice{min-height:29px;display:grid;place-items:center;text-align:center;color:#ffe994;font-size:14px;margin:6px var(--pad) 0;line-height:1.24;flex:none}
 .cr-studio footer{padding-top:3px;padding-bottom:calc(8px + var(--pad))}
-#cr-reset{margin-right:auto;font-size:16px}
-#cr-save{min-width:120px}
-#cr-apply{min-width:190px}
+#cr-reset{margin-top:15px;font-size:15px}
+#cr-save,#cr-apply{flex:1;min-height:49px}
+#cr-save.stored svg{fill:#ff5f90}
 @media(max-width:730px),(max-height:570px){
  .cr-studio{--pad:11px;border-radius:22px;font-size:15px}
  .cr-studio header{padding-block:8px}
  #cr-close{width:32px;height:32px}
  .cr-studio .action{font-size:18px;padding:6px 10px;min-height:40px;white-space:nowrap}
- #cr-save,#cr-apply{min-width:0}
+ #cr-save,#cr-apply{min-height:42px}
  .cr-studio footer{padding-bottom:14px;gap:7px}
- #cr-reset{font-size:14px;line-height:1.15;padding-inline:0}
  .cr-editor{gap:6px}
- .cr-tabs button{font-size:16px;min-height:34px}
+ .cr-tabs button{font-size:16px;min-height:34px;gap:4px}
  .cr-field,.cr-studio h3,.cr-heading{font-size:18px}
  .cr-history button{min-width:32px;height:33px;font-size:13px}
  .cr-history{gap:5px;margin-top:7px}
- .cr-field small{font-size:11px}
+ #cr-private{font-size:12px}
  #cr-notice{font-size:12px;min-height:23px}
  .cr-studio input:not([type=color]),.cr-studio select,.cr-studio textarea{padding:7px 10px}
  .cr-studio textarea{min-height:63px;height:72px}
  .cr-try{margin-top:12px}
- .cr-help{font-size:12px;margin-top:8px}
- #cr-examples button{font-size:13px;padding-block:6px}
+ .cr-help{font-size:12px;margin-top:11px}
+ #cr-examples{gap:6px}
+ #cr-examples button{font-size:15px;border-width:2px;border-radius:13px}
+ #cr-examples img{height:clamp(58px,10vh,88px)}
  #cr-zoom span{width:24px;height:24px;bottom:5px;right:5px}
  #cr-zoom span svg{width:14px}
 }
@@ -124,37 +138,101 @@
  .cr-studio footer{gap:9px}
  .cr-inks label{font-size:14px}
  .cr-inks input[type=color]{width:42px;height:42px}
- #cr-apply{flex:1;max-width:160px}
- #cr-reset{white-space:nowrap}
+ .cr-tabs button svg{width:15px;height:15px}
+ .cr-history button{gap:4px}
+ #cr-random{font-size:12px}
+ .cr-history svg{width:14px}
 }
 @media(max-width:365px){
  .cr-studio{--pad:8px}
  .cr-studio h2{font-size:22px}
  .cr-tabs button{font-size:15px;gap:4px}
- .cr-field small{margin-left:2px;font-size:10px}
+ .cr-tabs button svg,#cr-random svg{display:none}
  .cr-preview{gap:7px}
  .cr-history{gap:4px}
  .cr-history button{min-width:30px;font-size:12px;gap:3px}
  .cr-history button svg{width:14px}
  .cr-studio footer{gap:6px}
  .cr-studio .action{padding-inline:8px;font-size:16px}
- #cr-reset{font-size:12px}
- #cr-save svg{display:none}
+ #cr-examples button{font-size:13px}
 }
 @media(max-height:450px){
  .cr-studio{height:97dvh;width:min(98vw,730px);--pad:9px}
  .cr-studio header{padding-block:5px}
  .cr-studio h2{font-size:21px}
  .cr-studio .action{min-height:34px;font-size:16px}
+ #cr-save,#cr-apply{min-height:34px}
  .cr-preview{gap:7px}
  .cr-person label{font-size:15px}
+ #cr-private{font-size:11px;margin-top:3px}
  .cr-history button{height:28px;min-width:28px;font-size:12px}
  .cr-studio input:not([type=color]){margin-top:4px;padding:4px 8px}
  .cr-tabs{padding:2px}
  .cr-tabs button{min-height:28px}
+ .cr-try{margin-block:9px 3px}
+ #cr-examples img{height:56px}
+ .cr-studio textarea{min-height:55px;height:55px;padding:6px 8px;margin-block:5px 8px}
+ .cr-studio .cr-heading{font-size:16px}
+ .cr-tabs button svg{width:14px;height:14px}
+ .cr-try button{min-height:28px}
  #cr-notice{margin-top:3px;min-height:19px}
  .cr-studio footer{padding-bottom:10px}
  #cr-zoom span{bottom:3px;right:3px}
+}
+@media (max-height:700px) and (max-width:610px), (max-height:375px) {
+ #cr-ai .cr-help span{display:none}
+ #cr-ai .cr-help{font-size:11px;text-align:center;line-height:1.08;margin-top:7px}
+}
+@media (min-height:451px) and (max-height:675px) and (max-width:610px) {
+ .cr-studio header{padding-block:6px}
+ .cr-preview{height:120px}
+ .cr-history{margin-top:5px}
+ .cr-studio .cr-person input{padding-block:5px}
+ .cr-history button{height:30px}
+ .cr-try{margin-block:8px 2px}
+ .cr-studio textarea{height:59px;min-height:59px;margin-block:5px 8px}
+ #cr-private{font-size:11px;margin-top:3px}
+}
+@media (max-height:450px) and (min-width:521px),(max-height:610px) and (max-width:610px) {
+ .cr-sheet{padding-top:3px}
+ #cr-form{display:grid;grid-template-columns:minmax(0,1fr) max(24%,74px);gap:5px 8px}
+ #cr-invite{grid-column:1/-1}
+ #cr-form textarea{margin:0;font-size:14px;height:55px;min-height:55px;padding:7px}
+ #cr-create{font-size:15px;line-height:1;white-space:normal;padding:3px 6px 5px;border-radius:14px}
+ #cr-create svg{display:none}
+ .cr-try{margin:6px 0 3px}
+ .cr-try button{min-height:23px;font-size:12px}
+ #cr-ideas{font-size:16px}
+ #cr-examples img{height:51px}
+ #cr-examples button{font-size:13px;gap:3px}
+ .cr-parts{gap:5px 8px}
+ .cr-parts .cr-field{font-size:15px}
+ .cr-studio select{padding:4px 6px;min-height:33px;font-size:14px;margin-top:2px}
+ #cr-style h3{font-size:15px;margin:9px 0 6px}
+ .cr-inks label{font-size:12px}
+ .cr-inks input[type=color]{width:30px;height:30px}
+}
+@media (max-height:450px) and (min-width:521px) {
+ #cr-image{inset:1%;width:98%;height:98%}
+ .cr-parts{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #cr-examples button{flex-direction:row;padding:0;min-height:42px;line-height:1.03}
+ #cr-examples img{width:39px;height:40px;border-right:1px solid var(--line);border-bottom:0}
+ #cr-examples button{padding-right:4px;gap:5px}
+ #cr-style h3{display:none}
+ .cr-inks{margin-top:10px}
+ #cr-notice:empty{min-height:6px}
+}
+@media(max-height:350px) and (min-width:521px){
+ #cr-notice{margin:3px var(--pad) 0;min-height:14px}
+ #cr-form textarea{min-height:47px;height:47px;padding-block:4px}
+ .cr-try{margin:5px 0 2px}
+ .cr-parts{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .cr-parts .cr-field{display:flex;align-items:center;font-size:13px;gap:3px}
+ .cr-studio select{padding:2px 3px;min-height:28px;font-size:13px}
+ .cr-history button svg{width:13px;height:13px}
+ .cr-history #cr-random{font-size:11px}
+ #cr-examples img{height:35px}
+ #cr-examples button{min-height:36px}
 }
 @media(max-height:300px),(max-width:520px) and (max-height:450px){
  .cr-studio[open]{display:block;overflow:auto;overscroll-behavior:contain}

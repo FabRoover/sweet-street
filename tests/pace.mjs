@@ -45,10 +45,9 @@ test('every moving actor scales by the same factor while shield, crown and scori
     const game = new Chase(board,()=>.25)
     game.time=0
     game.setSpeed(rate)
-    game.holder=game.lastHolder=0
+    game.holder=0
     game.nextHunt=DURATION
     game.girls[0].shield=shieldDuration
-    for(const item of game.bonuses)item.rest=DURATION
     const actors = [...game.girls,...game.pieces]
     actors.forEach((p,i)=>Object.assign(p,{x:-450+50*i,y:0,a:0,b:1,moving:true,path:[]}))
     const start = actors.map(p=>p.x)

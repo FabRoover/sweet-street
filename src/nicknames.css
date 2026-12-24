@@ -38,7 +38,6 @@
 
 /* Leave room for player names on small screens without covering the map. */
 @media (orientation:portrait){
-  #preview{max-height:71%}
   #waiting{max-height:78%;padding:.9em}
 }
 @media (max-height:750px) and (orientation:portrait){
@@ -47,14 +46,13 @@
 @media (orientation:landscape) and (min-height:541px){
   #waiting{width:min(42vw,390px);font-size:clamp(13px,1.95vh,17px)}
   #waiting #qr{max-width:17vh}
-  #preview{font-size:clamp(12px,1.87vh,17px)}
 }
 @media (max-height:540px) and (orientation:landscape){
   #waiting{width:48vw;gap:.35em;font-size:12px;padding:.7em}
   #waiting #qr{max-width:22vh}
   #waiting .pair img{max-width:8vh}
   #waiting #ready{font-size:1.22em;padding-block:.32em}
-  #preview .nameLine,#waiting .nameLine{padding-block:.1em}
+  #waiting .nameLine{padding-block:.1em}
   .nameLine input,.nameLine .suggestNick{min-height:32px;padding-block:.21em}
 }
 @media (max-height:450px) and (orientation:landscape){

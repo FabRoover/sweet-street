@@ -1,0 +1,162 @@
+/* Keep the map visible and show one clear path from game mode to Play. */
+#preview {
+  --gap:.64em;
+  width:min(47vw,470px);
+  right:3.2vw;
+  font-size:clamp(13px,min(1.79vw,1.96vh),18px);
+  gap:var(--gap);
+  border-width:3px;
+  padding:1em 1.08em 1.12em;
+  background:linear-gradient(155deg,#7456de,#5439b7 47%,#382178);
+}
+#preview h3 {font-size:1.23em;text-shadow:0 2px #311c64}
+.setupPlace,.setupLine {display:flex;align-items:center;justify-content:space-between;text-align:left;gap:.5em}
+.setupPlace {padding-bottom:.55em;border-bottom:2px solid #ece6ff38}
+.setupPlace>div:first-child {min-width:0}
+#preview #placeName {font-size:1.42em;line-height:1.03;text-wrap:balance}
+#placeName {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;padding-bottom:.1em}
+#scale {color:#ece4ff;margin-top:.25em;font-size:max(11px,.78em)}
+#placeActions {display:flex;flex-direction:column;align-items:stretch;flex:none}
+#placeActions button {justify-content:center;white-space:nowrap;font-size:max(11px,.81em)}
+#placeActions #saveMap {background:#321f7c;border-radius:2em;padding:.32em .65em}
+#placeActions #saveMap svg {color:#ff9acf}
+#placeActions #saveMap.saved svg {fill:currentColor}
+.setupLink {color:#a6fffa;display:flex;align-items:center;gap:.3em;font:900 max(.86em,12px) Nunito;min-height:1.9em}
+.setupLine {margin-bottom:.38em;line-height:1.07}
+#games,.runnerShelf,#party {display:grid;gap:.56em}
+#games {grid-template-columns:1fr 1fr 1.2fr}
+#games button,.characterCard,#design {
+  position:relative;display:flex;flex-direction:column;justify-content:center;
+  align-items:center;min-width:0;gap:.1em;padding:.27em .2em .44em;
+  border:2px solid var(--ink);border-radius:1em;
+  font:400 1.06em/1.02 var(--head);
+  text-shadow:0 1.5px #2c1457;
+  background:linear-gradient(#6751ba,#442b94);
+  box-shadow:inset 0 2px #ffffff53,inset 0 -3px #24176c66,0 3px #241646;
+}
+#games button {flex-direction:row;min-height:3.35em;gap:.22em}
+#games [data-game=chaos]:not([aria-pressed=true]) {background:linear-gradient(#ba54ca,#782291)}
+#games [data-game=apocalypse]:not([aria-pressed=true]) {background:linear-gradient(#2cabac,#106882)}
+#games img {width:2.05em;height:2.05em;object-fit:contain;filter:drop-shadow(0 2px 1px #371452aa)}
+#games button[aria-pressed=true] img {filter:drop-shadow(0 1px 0 #51255a) drop-shadow(0 -1px 0 #51255a)}
+#games button[data-game=apocalypse] {font-size:.97em}
+#games button[data-game=apocalypse] span {max-width:5.8em}
+#games button[aria-pressed=true],#party button[aria-pressed=true] {
+  background:linear-gradient(#fff88d,#ffd943 57%,#ffc127 59%);color:var(--ink);
+  text-shadow:0 1px #fffbb2;box-shadow:inset 0 2px #fff9cd,inset 0 -3px #f68e17,0 3px #281747
+}
+#objective {margin-top:.64em;text-align:left;font-size:max(12px,.88em);line-height:1.2;color:#fff2ad}
+#opponent {color:#e5e1ff;font-size:max(11px,.8em);text-align:right}
+#party {grid-template-columns:1.57fr repeat(3,1fr);padding:.22em;border-radius:1.35em;background:#2b175f;box-shadow:inset 0 2px #1d1043;gap:.25em}
+#party button {display:flex;justify-content:center;align-items:center;gap:.3em;background:#533cad;font:400 1.2em var(--head);border-radius:1.15em;padding:.35em .25em .42em}
+.runnerShelf {grid-template-columns:repeat(3,minmax(0,1fr));gap:.7em;padding:.16em .13em .33em}
+.runnerShelf.hasCustom {grid-template-columns:repeat(4,minmax(0,1fr))}
+#choices {display:contents}
+.characterCard {background:linear-gradient(var(--top),var(--base));box-shadow:inset 0 2px #ffffffa8,inset 0 -4px var(--deep),0 3px #261448;text-shadow:0 2px var(--deep)}
+.characterCard img {height:3.46em;width:100%;object-fit:contain;filter:drop-shadow(0 2px 1px #2b0e6359)}
+.characterCard span {white-space:nowrap;text-overflow:ellipsis;max-width:100%;overflow:hidden}
+.characterCard[aria-pressed=true] {outline:3px solid #ffe961;outline-offset:1px}
+.characterCard[aria-pressed=true]::after {
+  content:'✓';position:absolute;right:0;top:-.21em;font:900 1em/1.39 Nunito;
+  width:1.39em;color:#2b1753;border:2px solid var(--ink);border-radius:50%;background:#ffe65d;text-shadow:none
+}
+.characterCard small {position:absolute;inset:auto 0 33%;font:900 .85em Nunito;background:#2c1156e6}
+#design {border:2px dashed #d4bcff;background:#332173;box-shadow:none;color:#fff}
+#design svg {height:2.2em;width:2.2em;color:#ffe672;margin-bottom:.25em}
+.setupStart .action {width:100%;font-size:1.36em;min-height:2.23em;padding:.35em}
+.setupStart .privacy {font-size:max(10.5px,.76em);padding-top:.83em}
+#wardrobe {position:fixed;margin:auto;width:min(94vw,465px);max-height:91dvh;padding:1.25em;color:white;font-size:clamp(14px,2vmin,18px)}
+#wardrobe::backdrop {background:#20103fad;backdrop-filter:blur(4px)}
+#wardrobe h2 {font-size:1.75em;margin:0 1.18em}
+#wardrobeClose {position:absolute;right:10px;top:10px;width:36px;height:36px;font-size:21px}
+#wardrobeNote {margin-top:.66em;font-size:.93em}
+#allChoices {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1em .74em;margin:1.2em 0}
+.wardrobeActions {display:grid;gap:.75em}
+.wardrobeActions .action {font-size:1.16em;overflow-wrap:anywhere}
+@media (orientation:landscape) and (max-height:510px){
+  #wardrobe {width:min(96vw,680px);padding:.85em 1.25em 1em;max-height:96dvh}
+  #wardrobe h2 {font-size:1.48em}
+  #wardrobeNote {margin-top:.32em}
+  #allChoices {grid-template-columns:repeat(auto-fit,minmax(85px,1fr));margin:.88em 0 1.2em}
+  #wardrobe .characterCard img {height:2.65em}
+  .wardrobeActions {grid-template-columns:1.38fr 1fr;align-items:center}
+  .wardrobeActions .action {font-size:1.05em;padding:.46em}
+}
+#waiting #roomDesign {background:#311e79;border:2px solid #ac92ff;border-radius:1.3em;padding:.4em 1em;font:400 1em var(--head);text-decoration:none}
+
+@media (orientation:portrait){
+  #preview {width:min(94vw,478px);right:50%;bottom:max(4.9vh,calc(35px + env(safe-area-inset-bottom)));max-height:74%;font-size:clamp(12px,min(3.97vw,1.9vh),18px)}
+  #preview #placeName {font-size:1.34em}
+}
+@media (max-width:395px), (max-height:700px) {
+  #preview {--gap:.54em;padding:.82em .9em .95em}
+  #games {gap:.38em}
+  #games button {font-size:1em}
+  #games img {width:1.74em;height:1.74em}
+  .characterCard img {height:3em}
+  #design {font-size:1em}
+}
+@media (orientation:portrait) and (max-height:740px){
+  #preview {max-height:78%;font-size:clamp(12px,1.91vh,14px);--gap:.46em}
+  .setupPlace {padding-bottom:.3em}
+  .setupLine {margin-bottom:.26em}
+  #preview .nameLine input,#preview .nameLine button {min-height:32px;padding-block:.2em}
+}
+@media (orientation:landscape) and (max-height:710px) {
+  #preview {width:min(47vw,415px);font-size:clamp(12px,2.09vh,15px);max-height:calc(100% - 110px)}
+  .setupLine {margin-bottom:.25em}
+}
+/* A short screen uses the same decisions in two columns. */
+@media (orientation:landscape) and (max-height:560px) {
+  #preview {
+    top:49%;right:1.8vw;max-height:93%;width:min(64vw,565px);padding:.68em .82em .85em;
+    display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    align-items:center;gap:.44em .96em;font-size:clamp(12px,3.25vh,15px)
+  }
+  .setupPlace,.setupGame,#preview .nameError {grid-column:1/-1}
+  .setupPlace {padding-bottom:.4em}
+  #placeActions {flex-direction:row;gap:.6em}
+  #scale {display:none}
+  #preview #placeName {font-size:1.25em}
+  .setupGame {display:grid;grid-template-columns:1fr auto;align-items:center;gap:.4em}
+  .setupGame .setupLine {display:contents}
+  .setupGame .setupLink {grid-row:1;grid-column:2}
+  .setupGame h3 {display:none}
+  #games {grid-row:1;grid-column:1}
+  #games button {min-height:2.9em}
+  #objective {grid-column:1/-1;margin:0}
+  .setupParty {grid-column:1;grid-row:3}
+  #preview .setupLine #opponent {white-space:nowrap}
+  .setupRunner {grid-column:2;grid-row:3/5;align-self:center}
+  #preview .nameLine {grid-row:4;grid-column:1;padding-left:.4em}
+  #preview .nameLine input {padding:.25em;min-height:31px}
+  #preview .nameLine .suggestNick {display:none}
+  .setupStart {grid-column:1/-1}
+  .setupStart .action {font-size:1.24em;min-height:2em}
+  .setupStart .privacy {padding-top:.55em}
+  .runnerShelf {gap:.43em}
+  .setupLine {flex-wrap:wrap;gap:.1em}
+  #opponent {font-size:10.5px}
+  #preview #library {font-size:11px}
+  #library svg {display:none}
+  #choices button,#design {font-size:.94em}
+  #preview #choices img {height:3.1em}
+  #design svg {width:1.46em;height:1.46em}
+  body[data-state=preview] #tools {right:auto;left:12px}
+  body[data-state=preview] #paceButton {left:12px;right:auto;top:calc(var(--safe) + var(--round) + 12px)}
+  body[data-state=preview] #explore {left:calc(22px + 2 * var(--round) + 10px);font-size:13px;padding-inline:.6em}
+}
+@media (orientation:landscape) and (max-height:560px) and (max-width:655px) {
+  body[data-state=preview] #paceButton {
+    top:var(--safe);left:calc(32px + 2 * var(--round));width:var(--round);height:var(--round);padding:0;justify-content:center
+  }
+  body[data-state=preview] #paceButton :is(b,span) {display:none}
+  body[data-state=preview] #explore {
+    top:auto;bottom:max(34px,calc(30px + env(safe-area-inset-bottom)));left:16vw;transform:translateX(-50%);white-space:nowrap
+  }
+  #preview {max-height:calc(100% - 42px);top:calc(50% - 12px);gap:.34em .76em}
+  #preview .setupLine {gap:.18em}
+  #preview #opponent {white-space:normal}
+  #preview #placeName {font-size:1.2em}
+  #preview .setupStart .privacy {font-size:10px}
+}
