@@ -7,10 +7,10 @@
   <meta name="referrer" content="no-referrer">
   <title>Sweet Street · Solo or two-player crown tag</title>
   <link rel="icon" href="./icons/crown.png"/>
-  <script type="module" crossorigin src="./assets/index-CXzI3wiv.js"></script>
+  <script type="module" crossorigin src="./assets/index-Batye9tR.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/phaser-Dk_jDRwk.js">
   <link rel="modulepreload" crossorigin href="./assets/three-ywBMvr9b.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-wRySjQo5.css">
+  <link rel="stylesheet" crossorigin href="./assets/index-rSrQPUkA.css">
 </head>
 <body data-state="home">
 <svg aria-hidden="true" style="display:none" xmlns="http://www.w3.org/2000/svg">
@@ -20,6 +20,7 @@
   <symbol id="muted" viewBox="0 0 24 24"><path fill="currentColor" d="M3 9h4l5-4v14l-5-4H3z"/><path d="m16 9 6 6m0-6-6 6"/></symbol>
   <symbol id="x" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
   <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4.5" d="M8 5v14M16 5v14"/></symbol>
+  <symbol id="globe" viewBox="0 0 24 24"><g stroke-width="2"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.5" ry="10"/><path d="M2 12h20"/></g></symbol>
   <symbol id="mapIcon" viewBox="0 0 24 24"><path stroke-width="2" d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3Zm7-3v17m6-14v17"/></symbol>
   <symbol id="boxIcon" viewBox="0 0 24 24"><path stroke-width="2" d="M12 1 2 6.5v11L12 23l10-5.5v-11ZM2 6.5 12 12l10-5.5M12 12v11"/></symbol>
   <symbol id="targetIcon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/><circle cx="12" cy="12" r="1"/></symbol>
@@ -38,10 +39,37 @@
       <div class="field"><svg><use href="#pin"/></svg><input id="query" placeholder="Address, postcode or place" maxlength="180" minlength="2" enterkeyhint="search" autocomplete="off" required/></div>
       <button class="action gold" id="build">Build my map <svg><use href="#arrow"/></svg></button>
     </form>
+    <button class="action ice" id="openMap"><svg><use href="#globe"/></svg>Drop a pin</button>
     <div class="placesBar"><button class="text" id="demo" aria-label="Try Covent Garden, London">Try Covent Garden</button> · <button class="text" id="morePlaces">More places</button></div>
   </section>
   <button id="join" class="action ice"><svg><use href="#pad"/></svg> Join with a code</button>
 </main>
+  <section id="pinBoard" aria-label="Choose a location on the world map" hidden>
+    <header>
+      <h2>Drop a pin</h2>
+      <p>Tap a spot or slide the map under the pin.</p>
+      <button id="closeMap" class="round" aria-label="Close map"><svg><use href="#x"/></svg></button>
+    </header>
+    <div id="pinWindow">
+      <div id="earth" aria-label="World map. Pan with arrow keys or drag. Zoom with plus and minus."></div>
+      <div id="mapPin" aria-hidden="true"><svg><use href="#pin"/></svg></div>
+      <div id="earthTools">
+        <button id="earthPlus" class="round" aria-label="Zoom map in">+</button>
+        <button id="earthMinus" class="round" aria-label="Zoom map out">−</button>
+        <button id="earthReset" class="round" aria-label="Show whole world" title="Show whole world"><svg><use href="#globe"/></svg></button>
+      </div>
+      <a id="earthCredit" href="https://www.openstreetmap.org/copyright" rel="noreferrer" target="_blank">© OpenStreetMap contributors</a>
+      <p id="tileNote" role="status" hidden>Some map tiles didn’t load. Try another zoom level.</p>
+    </div>
+    <footer>
+      <div id="jumpCity" role="group" aria-label="Jump to a city"></div>
+      <p id="pinReadout" aria-live="polite">Pick any place with streets to race on.</p>
+      <div class="pinButtons">
+        <button id="closer" class="action ice">Zoom here</button>
+        <button id="playHere" class="action gold" disabled><svg><use href="#pin"/></svg>Play here</button>
+      </div>
+    </footer>
+  </section>
 <div id="world" hidden><canvas id="town"></canvas><canvas id="overlay"></canvas></div>
 <button class="mapButton" id="explore" hidden><svg><use href="#boxIcon"/></svg>Explore 3D</button>
 <section id="atlas" hidden aria-label="Explore the neighbourhood">
@@ -72,10 +100,10 @@
   <p id="scale"></p>
   <h3>Pick your runner</h3>
   <div id="choices">
-    <button class="portrait pink" aria-pressed="true"><img src="./icons/curl.png" alt="">Poppy</button>
-    <button class="portrait blue" aria-pressed="false"><img src="./icons/bob.png" alt="">Pip</button>
+    <button class="portrait pink" aria-pressed="true"><img src="./icons/curl.png" alt="">Clara</button>
+    <button class="portrait blue" aria-pressed="false"><img src="./icons/bob.png" alt="">Eloise</button>
   </div>
-  <p id="opponent" aria-live="polite">The computer plays Pip in solo mode.</p>
+  <p id="opponent" aria-live="polite">The computer plays Eloise in solo mode.</p>
   <div class="brief"><img src="./icons/crown.png" alt=""><span>2 minutes · Most crown time wins</span><button class="text guide">How to play</button></div>
   <button class="action gold" id="solo"><svg><use href="#pad"/></svg>Play solo</button>
   <button class="action ice" id="create"><svg><use href="#users"/></svg>Invite a friend</button>
@@ -96,8 +124,8 @@
   </div>
   <div id="paired" hidden>
     <div class="pair">
-      <div class="portrait pink"><img src="./icons/curl.png" alt="">Poppy<small id="status0"></small></div>
-      <div class="portrait blue"><img src="./icons/bob.png" alt="">Pip<small id="status1"></small></div>
+      <div class="portrait pink"><img src="./icons/curl.png" alt="">Clara<small id="status0"></small></div>
+      <div class="portrait blue"><img src="./icons/bob.png" alt="">Eloise<small id="status1"></small></div>
     </div>
     <p>Tag to steal the crown. Hold it for 30 seconds and it jumps to your rival. Most crown time in 2 minutes wins!</p>
     <button class="text guide">How to play</button>
@@ -107,9 +135,9 @@
 </section>
 <section id="play" hidden>
   <div id="scores">
-    <div id="p0" class="score pink"><img src="./icons/curl.png" alt=""><div><small>Poppy</small><b>0.0s</b></div></div>
+    <div id="p0" class="score pink"><img src="./icons/curl.png" alt=""><div><small>Clara</small><b>0.0s</b></div></div>
     <div id="timer">2:00</div>
-    <div id="p1" class="score blue"><img src="./icons/bob.png" alt=""><div><small>Pip</small><b>0.0s</b></div></div>
+    <div id="p1" class="score blue"><img src="./icons/bob.png" alt=""><div><small>Eloise</small><b>0.0s</b></div></div>
   </div>
   <div id="transfer">
     <img src="./icons/crown.png" alt="">
@@ -132,8 +160,9 @@
   <button id="close" class="round" aria-label="Close"><svg><use href="#x"/></svg></button>
   <h2 id="heading"></h2>
   <div id="message" aria-live="polite"></div>
-  <div id="loader" hidden><img src="./icons/crown.png" alt=""><button class="text" id="options" hidden>Pick a landmark or use a UK postcode</button></div>
+  <div id="loader" hidden><img src="./icons/crown.png" alt=""><button class="text" id="options" hidden>Use the map or pick a landmark</button></div>
   <div id="alternatives" hidden>
+    <button class="gold action" id="altMap"><svg><use href="#globe"/></svg>Drop a pin on the map</button>
     <button class="ice action" id="london">Covent Garden, London</button>
     <button class="ice action" id="paris">Eiffel Tower, Paris</button>
     <button class="ice action" id="newYork">Washington Square Arch, NYC</button>
@@ -152,7 +181,7 @@
     <p class="winRule"><img src="./icons/crown.png" alt=""><span>Wear the crown for the most time in 2 minutes to win.</span></p>
     <p><svg><use href="#pad"/></svg><span><strong>Run</strong> on golden streets. Tap a road or the mini-map. Steer with swipes, arrows or WASD.</span></p>
     <p><svg><use href="#targetIcon"/></svg><span><strong>Chase</strong> or C follows the crown for 4 seconds. Steer to take over. Tag the wearer when her gold ring fades.</span></p>
-    <p><svg><use href="#bolt"/></svg><span>Tap <strong>Dash</strong> or press Space to sprint ahead for half a second. It turns gold again in 5 seconds.</span></p>
+    <p><svg><use href="#bolt"/></svg><span>Steer with your left thumb. Tap the gold <strong>Dash</strong> with your right thumb or press Space for a half-second sprint. It recharges in 5 seconds.</span></p>
     <div class="demoLane"><img src="./icons/curl-run.png" alt=""><button id="tryDash" class="action gold">Try Dash</button></div>
     <p><img src="./icons/crown.png" alt=""><span>The <strong>crown jumps</strong> to the other girl after 30 seconds. A drop pauses the clock. Watch for the 5-second warning!</span></p>
     <p><img src="./icons/candy.png" alt=""><span><strong>Dodge sweets!</strong> They stun you. If you drop the crown, run back to get it.</span></p>
@@ -165,6 +194,7 @@
   </section>
   <section id="about" hidden>
     <p>When you submit an address, we try <a href="https://photon.komoot.io/" target="_blank" rel="noreferrer">Photon</a> first. If it’s unavailable or finds no match, we try <a href="https://opengeocoder.net/privacy/" target="_blank" rel="noreferrer">OpenGeocoder</a>. It may log your search and cache the result for up to seven days. Powered by <a href="https://www.geoapify.com/" target="_blank" rel="noreferrer">Geoapify</a>.</p>
+    <p>Drop a pin uses <a href="https://leafletjs.com" target="_blank" rel="noreferrer">Leaflet</a> and <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>. The map requests the tiles you view. Only Play here sends the pin to the game server.</p>
     <p>The game server loads map tiles from OpenFreeMap. The invitation contains a room code. Both players receive the exact map centre.</p>
     <p>Street shapes and names can reveal the area to your friend. Use a public landmark if you prefer.</p>
     <p>Streets, building outlines and landmarks use OpenStreetMap data. Road widths, heights and architectural details are approximate. Scenery fades near the runners so you can see their next turn.</p>
@@ -174,7 +204,7 @@
     <button class="action ice dismiss">Back</button>
   </section>
   <section id="result" hidden>
-    <div class="pair"><div class="portrait pink"><img src="./icons/curl.png" alt="">Poppy<b id="result0"></b></div><div class="portrait blue"><img src="./icons/bob.png" alt="">Pip<b id="result1"></b></div></div>
+    <div class="pair"><div class="portrait pink"><img src="./icons/curl.png" alt="">Clara<b id="result0"></b></div><div class="portrait blue"><img src="./icons/bob.png" alt="">Eloise<b id="result1"></b></div></div>
     <div id="stats"></div>
     <button class="action gold" id="again">Race again</button>
     <button class="text leave" id="leaveRoom">Leave room</button>
