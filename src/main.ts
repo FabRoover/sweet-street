@@ -9,7 +9,8 @@ import {View} from './view'
 import {DEFAULT_PACE,pace} from '../shared/pace'
 import {guide,hint} from './guide'
 import {SoloRace} from './solo'
-import {myMaps,rankings,saveMap,type Board} from './extras'
+import {myMaps,rankings,saveMap,refreshMap,type Board} from './extras'
+import {latestBuildings} from './saved-refresh'
 import {music,routeMusic} from './music'
 import {gameMode,type GameMode} from '../shared/play'
 import type {Finish} from '../shared/reel'
@@ -250,10 +251,10 @@ function setPaused(value:boolean){
 // One readiness check on demand. A sleeping free instance can take a minute
 // to start, and a browser's cross-origin preflight may otherwise time out.
 let lastReady=0
-async function online(signal:AbortSignal){
+async function online(signal:AbortSignal,quiet=false){
   if(serverOrigin===location.origin||Date.now()-lastReady<90_000)return
   const original=el('message').textContent||''
-  const tip=setTimeout(()=>{if(!signal.aborted)title('message','Waking up the game server. This can take a minute.')},2200)
+  const tip=quiet?undefined:setTimeout(()=>{if(!signal.aborted)title('message','Waking up the game server. This can take a minute.')},2200)
   const until=Date.now()+105_000
   try{
     while(!signal.aborted&&Date.now()<until){
@@ -264,7 +265,7 @@ async function online(signal:AbortSignal){
       await new Promise(resolve=>setTimeout(resolve,3500))
     }
     throw Error('The game server is still starting. Try again in a moment.')
-  }finally{clearTimeout(tip);if(!signal.aborted)title('message',original)}
+  }finally{clearTimeout(tip);if(!quiet&&!signal.aborted)title('message',original)}
 }
 async function post<T>(path:string,data:unknown){
   abort?.abort();abort=new AbortController()
@@ -424,9 +425,9 @@ async function keyedBoard(data:Board){
   if(data.stamp)return {...data,...await post<MapReply>('restore',{town:data.town,stamp:data.stamp}),refreshAt:Date.now()+540000}
   return {...data,...await fetchBoard(data.place)}
 }
-function displayTown(town:Town){
+function displayTown(town:Town,keepCamera=false){
   view??=new View()
-  view.setTown(town)
+  view.setTown(town,keepCamera)
   const sources=town.scenery?.sources??[]
   const names={sentinel:'Sentinel-2',canopy:'Tree cover',ea:'LiDAR',ign:'IGN aerial',usgs:'USGS aerial',dem:'Terrain',bdtopo:'IGN 3D',overture:'Overture Maps Foundation'}
   const credit=el('imageCredit') as HTMLAnchorElement
@@ -472,7 +473,33 @@ function titleMapButton(){
 btn('saveMap').onclick=()=>{
   if(board)saveMap(board,el('placeName').textContent!,name=>{title('placeName',name);titleMapButton();toast('Map saved!')})
 }
-btn('myMaps').onclick=()=>void myMaps(preview)
+async function openSaved(data:Board,name:string){
+  preview(data,name)
+  const token=session
+  try{
+    const updated=await refreshMap(data,async()=>{
+      // Background traffic has its own lifetime. Joining a room, loading
+      // another map or posting a score must not cancel it or be cancelled.
+      const controller=new AbortController()
+      const timer=setTimeout(()=>controller.abort(),serverOrigin===location.origin?37000:135000)
+      try{
+        await online(controller.signal,true)
+        return await latestBuildings(data,coventGarden as Town,(path,body)=>
+          fetch(serverOrigin+'/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},
+            body:JSON.stringify(body),signal:controller.signal}))
+      }finally{clearTimeout(timer)}
+    })
+    // A running game and its score proof always use the snapshot they
+    // started with. The library already holds the update for next time.
+    if(!updated||token!==session||board!==data||solo||room&&!mapPick||
+       state!=='preview'&&state!=='atlas'||updated.stamp===data.stamp)return
+    displayTown(updated.town,state==='atlas')
+    board={...data,town:updated.town,stamp:updated.stamp,buildingCheck:updated.buildingCheck}
+  }catch{
+    // The saved version remains playable offline. Try again on next open.
+  }
+}
+btn('myMaps').onclick=()=>void myMaps(openSaved)
 function refreshSetup(){
   if(state!=='preview')return
   const soloGame=countChoice===1

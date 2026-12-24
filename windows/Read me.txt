@@ -15,7 +15,7 @@ Use Rules for a guide to each mode. Chaos and Sweet Apocalypse have a commentato
 5. An unprotected hit from a sweet stuns you and makes you drop the crown. Fruit speeds you up for four seconds. Vegetables refill your shield. It lasts eight seconds or until it blocks one sweet or one tag. The slim blue ring turns orange in the final two seconds. A blocked tag keeps the crown on your head and gives you two seconds to escape. The crown still jumps on schedule. Run to the crown to pick it up after a drop. Both players can choose Race again.
 6. Run over a blue snowflake to freeze all sweets for five seconds. All players can safely pass them. A pink magnet pulls in nearby fruit and vegetables for eight seconds.
 
-Save map keeps a snapshot of the whole course on this device. In My maps you can play, favourite, rename or delete a saved course. AI creator turns descriptions and follow-up edits into cartoon runners. Use Style for manual changes and Saved for your collection.
+Save map keeps the course on this device. Open a saved map online and its buildings and roofs update automatically in the background. You can play straight away. Updates that arrive during a race appear when you next open that map. In My maps you can play, favourite, rename or delete a saved course. AI creator turns descriptions and follow-up edits into cartoon runners. Use Style for manual changes and Saved for your collection.
 
 The results show a funny title for every runner and how they earned it. Everyone sees the same awards. Start a rematch to earn new ones.
 

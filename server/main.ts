@@ -4,7 +4,7 @@ import express from 'express'
 import { randomInt,randomUUID } from 'node:crypto'
 import { networkInterfaces } from 'node:os'
 import { resolve } from 'node:path'
-import { example,search,makeTown } from './maps.js'
+import { example,search,makeTown,refreshBuildings } from './maps.js'
 import { Chase } from './simulation.js'
 import type {Town} from '../shared/types.js'
 import {gameMode,names,playerCount,type Seat,type Move,type GameMode,type MapChoice} from '../shared/play.js'
@@ -294,7 +294,7 @@ class Match extends Room{
   }
   onDispose(){occupied.delete(this.roomId)}
 }
-let builds=0
+let builds=0,refreshes=0
 const server=defineServer({
   greet:false,transport:new WebSocketTransport({maxPayload:4096}),
   rooms:{chase:defineRoom(Match)},
@@ -323,19 +323,35 @@ const server=defineServer({
       catch(e){res.status(400).json({error:(e as Error).message})}
     })
     app.post(['/api/build','/api/restore'],async(req,res)=>{
-      if(builds>=4){res.status(429).json({error:'A few maps are building. Please try again shortly.'});return}
+      const background=req.body?.refresh===true
+      // Leave capacity for players actively starting a room or a new map.
+      if(builds>=4||background&&refreshes>=2){res.status(429).json({error:'A few maps are building. Please try again shortly.'});return}
       builds++
+      if(background)refreshes++
       try{
+        // A background refresh must neither mint a room key nor evict a
+        // waiting host's map. Never sign geometry supplied without proof.
+        if(req.path==='/api/restore'&&background){
+          let saved:Town
+          try{saved=req.body.example===true?await example():restore(req.body)}
+          catch{res.status(409).json({refreshed:false});return}
+          const fresh=await refreshBuildings(saved)
+          if(fresh===saved){res.json({refreshed:false});return}
+          const proof=stamp(fresh)
+          res.json({refreshed:true,stamp:proof,town:proof===req.body.stamp?undefined:fresh})
+          return
+        }
         const town=req.path==='/api/restore'?restore(req.body):req.body?.example===true?await example():await makeTown(req.body?.lat,req.body?.lon)
         const via=req.body?.via
         if(req.path==='/api/build'&&req.body?.example!==true && (via==='geoapify'||via==='opencage'||via==='opengeocoder'))town.via=via
+        if(background){res.json({town,stamp:stamp(town)});return}
         const key=randomUUID()
         if(maps.size>=30)maps.delete(maps.keys().next().value!)
         maps.set(key,{town,expires:Date.now()+600000})
         const invite=host==='0.0.0.0'&&localIP&&/^(127\.0\.0\.1|localhost)$/.test(req.hostname)?'http://'+localIP+':'+port:''
         res.json({key,town,invite,stamp:stamp(town)})
       }catch(e){res.status(400).json({error:(e as Error).message})}
-      finally{builds--}
+      finally{builds--;if(background)refreshes--}
     })
     app.get('/',(_req,res)=>res.sendFile(resolve('dist/index.html')))
     app.use(express.static('dist'))

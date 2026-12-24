@@ -6,6 +6,7 @@ import coventGarden from './maps-example.json' with {type:'json'}
 import {lookup, supported} from '../shared/places.js'
 import {gridFor} from '../shared/mercator.js'
 import {enhance} from './scenery.js'
+import {updateBuildings} from './building-refresh.js'
 
 const headers = {'User-Agent':'SweetStreet/1.1 (street chase game)'}
 
@@ -83,6 +84,34 @@ export function streetCoverage(town:Town){
   }
   return {inside,outside,turns:degree.filter(d=>d>2).length,span:Math.min(span('x'),span('y'))}
 }
+async function loadArea({x,y,width}:NonNullable<Town['grid']>,radius:number,tiles:Map<string,Tile>){
+  const span=radius/width, jobs:Promise<void>[]=[]
+  for (let tx=Math.floor(x-span);tx<=Math.floor(x+span);tx++) {
+    for (let ty=Math.floor(y-span);ty<=Math.floor(y+span);ty++) {
+      const id=tx+'/'+ty
+      if (tiles.has(id) || ty<0 || ty>=n) continue
+      jobs.push(getTile(tx,ty).then(tile=>{
+        tiles.set(id,{tile,left:(tx-x)*width,top:(ty-y)*width,width})
+      }))
+    }
+  }
+  await Promise.all(jobs)
+  return [...tiles.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([,v])=>v)
+}
+
+// Only accepts a verified snapshot or the server's own bundled example.
+// Read the original crop directly. Choosing a radius again could move the
+// boundary or give a favourite a different race course after a map release.
+export async function refreshBuildings(saved:Town){
+  const {grid,radius}=saved
+  if(!grid||!(radius>0&&radius<=520&&grid.width>radius))return saved
+  const tiles=await loadArea(grid,radius,new Map())
+  const fresh=extract(tiles,radius)
+  fresh.grid=grid
+  await enhance(fresh,undefined,true)
+  return updateBuildings(saved,fresh)
+}
+
 export async function makeTown(lat:number,lon:number):Promise<Town> {
   if (!supported(lat,lon)) throw Error('Choose a location within the street map.')
   const {x,y,width}=gridFor(lat,lon)
@@ -93,21 +122,11 @@ export async function makeTown(lat:number,lon:number):Promise<Town> {
   let best:Town|undefined
   let checkJoin=false
   for (const radius of radii) {
-    const span=radius/width, jobs:Promise<void>[]=[]
-    for (let tx=Math.floor(x-span);tx<=Math.floor(x+span);tx++) {
-      for (let ty=Math.floor(y-span);ty<=Math.floor(y+span);ty++) {
-        const id=tx+'/'+ty
-        if (tiles.has(id) || ty<0 || ty>=n) continue
-        jobs.push(getTile(tx,ty).then(tile=>{
-          tiles.set(id,{tile,left:(tx-x)*width,top:(ty-y)*width,width})
-        }))
-      }
-    }
-    try {await Promise.all(jobs)} catch {
+    let ordered:Tile[]
+    try {ordered=await loadArea({x,y,width},radius,tiles)} catch {
       if (best && best.nodes.length>=8) break
       throw Error('Street data is unavailable. Try again or use the example map.')
     }
-    const ordered=[...tiles.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([,v])=>v)
     let town:Town
     try {
       town=extract(ordered,radius)

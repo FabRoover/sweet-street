@@ -33,7 +33,7 @@ On fresh map builds the server reads small parts of the [Overture Maps Foundatio
 
 For each neighbourhood the renderer checks for compatible parts on opposite sides of a tile seam. It joins only unambiguous multi-level matches. It uses measured walls, heights and roof tags first, then looks for patterns such as a round raised cap over a drum, or a tall shaft with a square chamber, dial panels and a series of narrower roofs. A clock face is decorative. A repeated oval ring can form an amphitheatre, while four matching piers supporting a raised stone block can form a triumphal arch. The renderer leaves uncertain features in their ordinary form. These decisions are made on the display geometry and leave street distances and steering intact.
 
-The dedicated models such as Rome's Pantheon take priority. Saved maps get the new shape rules whenever they are drawn and keep the original data. Rebuilding the same location can add new roof records. The lightweight Canvas view uses simpler buildings for complex arenas and arches.
+The dedicated models such as Rome's Pantheon take priority. Saved maps get the new shape rules whenever they are drawn. When opened online they also check for updated building data. The server verifies the saved course and reads the original map bounds. It replaces building parts and linked landmarks together, retaining missing roof details on matching parts. Roads, terrain and vegetation stay fixed. The browser records successful checks for 24 hours and retries failed checks on the next open. Increase `buildingVersion` in `src/extras.ts` when a new data release needs an earlier check. The lightweight Canvas view uses simpler buildings for complex arenas and arches.
 
 ## Services and privacy
 

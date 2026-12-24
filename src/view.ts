@@ -162,10 +162,10 @@ export class View{
     surface.addEventListener('webglcontextrestored',()=>this.dirty=true)
     document.fonts.ready.then(()=>this.dirty=true)
   }
-  setTown(town:Town){
+  setTown(town:Town,keepCamera=false){
     town=joinLandmarkParts(town)
     this.preview=true;this.dirty=true;this.streetActors.visible=this.tokens.visible=false
-    this.explore()
+    if(!keepCamera)this.explore()
     if(this.town===town)return
     this.town=town;this.roads=new Roads(town)
     this.ground=relief(town).height

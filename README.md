@@ -30,7 +30,7 @@ Choose **Explore 3D** to inspect the neighbourhood before racing. Drag to pan, p
 
 Golden roads show where you can run. Blue no-through-road signs mark turns leading into dead ends, including where the course stops at its outer edge. Zoom in for street names and landmarks. Tap **Back** to pick your runner. The buildings follow mapped footprints. Selected landmarks have distinctive architectural details. The source link along the bottom shows which layers loaded for this map.
 
-The server samples [open satellite, aerial and elevation data](public/imagery.html) for slopes, roof colours, gardens and trees. English laser surveys, French building records and Overture building parts can add heights, materials and roof details. The game also looks for recognisable shapes such as domes, spires, arches and stadiums. Details depend on local coverage and some are inferred. The race still works if a survey is missing. The offline Covent Garden example includes terrain. A saved map keeps its original survey data. Rebuild it from its location to get the latest layers.
+The server samples [open satellite, aerial and elevation data](public/imagery.html) for slopes, roof colours, gardens and trees. English laser surveys, French building records and Overture building parts can add heights, materials and roof details. The game also looks for recognisable shapes such as domes, spires, arches and stadiums. Details depend on local coverage and some are inferred. The race still works if a survey is missing. The offline Covent Garden example includes terrain. Saved maps keep their streets and terrain. Opening a map online automatically checks for updated buildings and roofs in the background, once a day after a successful check.
 
 ## Play solo
 
@@ -54,7 +54,7 @@ A small on-device text classifier learns from examples for 26 styles. It combine
 
 ## Save a map
 
-Choose **Save map** on a preview. **My maps** lists snapshots in this browser, including the precise centre. You can play, rename, favourite and delete them. A loaded snapshot supports solo races without rebuilding the map. To invite friends, the server checks the saved copy and shares the course. Clearing browser storage removes saved maps and runners.
+Choose **Save map** on a preview. **My maps** lists snapshots in this browser, including the precise centre. You can play, rename, favourite and delete them. You can race immediately, even when the data providers are offline. An update that arrives during a race is saved for the next time you open the map. To invite friends, the server checks the saved copy and shares the course. Clearing browser storage removes saved maps and runners.
 
 ## Scores and music
 

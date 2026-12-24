@@ -5,8 +5,9 @@ import {games} from './modes'
 import {guestImage} from './portrait'
 import './rankings.css'
 
-export type Board=SavedBoard & {key?:string;invite?:string;place?:Pick<Place,'lat'|'lon'|'via'>;refreshAt?:number;saved?:string}
-type Favourite=SavedBoard & {id:string;name:string;place?:Board['place'];added:number;star:boolean}
+type StoredMap=SavedBoard & {place?:Pick<Place,'lat'|'lon'|'via'>;buildingCheck?:{version:number;at:number}}
+export type Board=StoredMap & {key?:string;invite?:string;refreshAt?:number;saved?:string}
+type Favourite=StoredMap & {id:string;name:string;added:number;star:boolean}
 function storage(){
   return new Promise<IDBDatabase>((resolve,reject)=>{
     const request=indexedDB.open('sweet-street',1)
@@ -25,6 +26,43 @@ async function library<T>(fn:(store:IDBObjectStore)=>IDBRequest<T>){
       tx.onabort=()=>reject(tx.error)
     })
   }finally{db.close()}
+}
+// A second tab may rename, star, delete or refresh a map while the first
+// has an old dialog open. Patch the latest record in one transaction.
+async function updateMap(id:string,patch:(current:Favourite)=>Partial<Favourite>|undefined){
+  let updated:Favourite|undefined
+  await library(store=>{
+    const read=store.get(id)
+    read.onsuccess=()=>{
+      if(!read.result)return
+      const delta=patch(read.result)
+      if(!delta)return
+      updated={...read.result,...delta}
+      store.put(updated)
+    }
+    return read
+  })
+  return updated
+}
+const pending=new Map<string,Promise<Favourite|undefined>>()
+const buildingVersion=1
+export async function refreshMap(board:Board,fetchUpdate:()=>Promise<SavedBoard|undefined>){
+  const {saved:id,stamp,buildingCheck:check}=board
+  if(!id)return
+  const age=Date.now()-(check?.at??0)
+  if(check?.version===buildingVersion&&age>=0&&age<86400000)return
+  const key=id+':'+(stamp??'')
+  const waiting=pending.get(key)
+  if(waiting)return waiting
+  const request=fetchUpdate().then(next=>{
+    if(!next?.stamp)return
+    return updateMap(id,old=>{
+      if(old.stamp!==stamp||old.buildingCheck?.at!==check?.at)return
+      return {town:next.town,stamp:next.stamp,buildingCheck:{version:buildingVersion,at:Date.now()}}
+    })
+  }).finally(()=>pending.delete(key))
+  pending.set(key,request)
+  return request
 }
 function node<K extends keyof HTMLElementTagNameMap>(tag:K,text='',css=''){
   const n=document.createElement(tag)
@@ -67,11 +105,14 @@ function editName(heading:string,old:string,save:(value:string)=>Promise<void>){
 }
 export function saveMap(board:Board,label:string,onSave:(name:string)=>void){
   editName(board.saved?'Rename map':'Save map',label,async name=>{
-    const old=board.saved?await library<Favourite|undefined>(s=>s.get(board.saved!)):undefined
-    const data:Favourite={name,id:old?.id??Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'),
-      place:board.place,town:board.town,stamp:board.stamp,star:old?.star??false,added:Date.now()}
-    await library(s=>s.put(data))
-    board.saved=data.id
+    if(board.saved){
+      if(!await updateMap(board.saved,()=>({name})))throw Error('Map removed')
+    }else{
+      const data:Favourite={name,id:Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'),
+        place:board.place,town:board.town,stamp:board.stamp,star:false,added:Date.now()}
+      await library(s=>s.add(data))
+      board.saved=data.id
+    }
     onSave(name)
   })
 }
@@ -96,7 +137,7 @@ function miniature(town:Town){
 }
 export async function myMaps(open:(board:Board,name:string)=>void){
   const box=panel('My maps')
-  const info=node('p','Saved on this device. Favourites come first.','note')
+  const info=node('p','Saved on this device. Buildings and roofs update automatically when you open a map online.','note')
   const search=node('input')
   search.placeholder='Find a saved map';search.ariaLabel=search.placeholder
   const list=node('div','','mapList')
@@ -110,20 +151,31 @@ export async function myMaps(open:(board:Board,name:string)=>void){
     if(!found.length)list.append(node('p',records.length?'No matching map.':'Build a town, then tap Save map beside its name.','emptyNote'))
     for(const entry of found){
       const row=node('article'),description=node('div')
-      const launch=button('',()=>{
-        box.close()
-        open({town:entry.town,place:entry.place,stamp:entry.stamp,saved:entry.id},entry.name)
+      const launch=button('',async()=>{
+        try{
+          const row=await library<Favourite|undefined>(s=>s.get(entry.id))
+          if(!box.open)return
+          if(!row){records=records.filter(m=>m!==entry);draw();return}
+          box.close()
+          open({town:row.town,place:row.place,stamp:row.stamp,saved:row.id,buildingCheck:row.buildingCheck},row.name)
+        }catch{info.textContent=trouble}
       },'mapItem')
       launch.ariaLabel='Load '+entry.name
       description.append(node('strong',entry.name),node('small',2*entry.town.radius+' m · '+new Date(entry.added).toLocaleDateString()))
       launch.append(miniature(entry.town),description,node('b','Play ›'))
       const actions=node('div','','mapTools')
       const star=button(entry.star?'★ Favourite':'☆ Favourite',async()=>{
-        try{await library(s=>s.put({...entry,star:!entry.star}));entry.star=!entry.star;draw()}catch{info.textContent=trouble}
+        try{
+          const row=await updateMap(entry.id,()=>({star:!entry.star}))
+          if(row)Object.assign(entry,row)
+          draw()
+        }catch{info.textContent=trouble}
       })
       star.setAttribute('aria-pressed',String(entry.star))
       const rename=button('Rename',()=>editName('Rename map',entry.name,async name=>{
-        await library(s=>s.put({...entry,name}));entry.name=name;draw()
+        const row=await updateMap(entry.id,()=>({name}))
+        if(row)Object.assign(entry,row)
+        draw()
       }))
       const remove=button('Delete',()=>{
         const confirm=panel('Delete map?')

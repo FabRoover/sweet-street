@@ -70,6 +70,25 @@ async function exampleMap(http, saved) {
   return response.json()
 }
 
+test('a background map check rejects altered snapshots and never reserves a room key', async t => {
+  const { http } = await startServer(t)
+  const saved = await exampleMap(http)
+  const response = await fetch(http + '/api/restore', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ refresh: true, stamp: saved.stamp, town: { ...saved.town, radius: 100 } }),
+  })
+  assert.equal(response.status, 409)
+  assert.deepEqual(await response.json(), { refreshed: false })
+  const fallback = await fetch(http + '/api/build', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ refresh: true, example: true }),
+  })
+  const copy = await fallback.json()
+  assert.deepEqual(Object.keys(copy).sort(), ['stamp', 'town'])
+  assert.equal(copy.stamp, saved.stamp)
+  assert.ok((await exampleMap(http, copy)).key)
+})
+
 test('a lobby map change requires a valid server key and fresh ready messages on the same room', async t => {
   const { http, client } = await startServer(t)
   const original = await exampleMap(http)
