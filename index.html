@@ -7,15 +7,16 @@
   <meta name="referrer" content="no-referrer">
   <title>Sweet Street · Solo or two-player crown tag</title>
   <link rel="icon" href="./icons/crown.png"/>
-  <script type="module" crossorigin src="./assets/index-Bja4AwtP.js"></script>
+  <script type="module" crossorigin src="./assets/index-BJIwINcc.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/phaser-Dk_jDRwk.js">
-  <link rel="modulepreload" crossorigin href="./assets/three-ywBMvr9b.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-B26WhszQ.css">
+  <link rel="modulepreload" crossorigin href="./assets/three-SkkTKdzo.js">
+  <link rel="stylesheet" crossorigin href="./assets/index-CqgH-sti.css">
 </head>
 <body data-state="home">
 <svg aria-hidden="true" style="display:none" xmlns="http://www.w3.org/2000/svg">
   <symbol id="pin" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M12 23C9.6 20 3.5 14.5 3.5 9.5a8.5 8.5 0 1 1 17 0c0 5-6.1 10.5-8.5 13.5Zm0-10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 1 0 0 7Z"/></symbol>
   <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+  <symbol id="speedIcon" viewBox="0 0 28 28"><path d="M4 21a11.5 11.5 0 1 1 20 0Z" fill="#24134e" stroke-width="2.4"/><path d="M6 15h1m2-5 1 1m4-3v1m8 6h-1" stroke-width="2.3"/><path d="m14 17 5-7" stroke="#ffde50"/><circle cx="14" cy="17" r="2.1" stroke="none" fill="#ffd950"/></symbol>
   <symbol id="sound" viewBox="0 0 24 24"><path fill="currentColor" d="M3 9h4l5-4v14l-5-4H3z"/><path d="M16 8q4 4 0 8m3-11q6 7 0 14"/></symbol>
   <symbol id="muted" viewBox="0 0 24 24"><path fill="currentColor" d="M3 9h4l5-4v14l-5-4H3z"/><path d="m16 9 6 6m0-6-6 6"/></symbol>
   <symbol id="x" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
@@ -92,6 +93,7 @@
   <button id="help" class="round" aria-label="How to play">?</button>
   <button id="exit" class="round" aria-label="Leave game" hidden><svg><use href="#x"/></svg></button>
 </div>
+<button class="round" id="paceButton" aria-label="Game speed" title="Game speed"><svg><use href="#speedIcon"/></svg><span>Game speed</span><b id="paceBadge">1×</b></button>
 <div id="badge"><svg><use href="#users"/></svg>Solo or with a friend</div>
 <button id="credits" class="mini">Search &amp; credits</button>
 <div id="attribution" hidden><span id="sourceCredit" hidden></span><a href="https://openfreemap.org/" target="_blank">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap contributors</a></div>
@@ -144,14 +146,17 @@
     <span id="jumpLabel">Grab the crown!</span><b id="jumpTime" hidden></b>
     <div id="jumpTrack" hidden><i></i></div>
   </div>
-  <div id="shieldMeter" hidden>
+  <div id="powers">
+    <div class="clock" id="freezeMeter" hidden><img data-bonus="freeze" alt="Sweets frozen"><b></b></div>
+    <div class="clock" id="magnetMeter" hidden><img data-bonus="magnet" alt="Snack magnet"><b></b></div>
+    <div class="clock" id="shieldMeter" hidden>
     <svg viewBox="0 0 30 34" aria-hidden="true">
       <path d="M15 2 28 7v8c0 8-6 14-13 17C8 29 2 23 2 15V7Z" fill="currentColor" stroke="white" stroke-width="2"/>
       <path d="M15 6v21c6-3 9-8 9-13v-4Z" fill="#332459" opacity=".36" stroke="none"/>
       <path d="m8 16 5 5 9-10" fill="none" stroke="#25163f" stroke-width="3"/>
     </svg>
-    <span>Shield <b id="shieldTime"></b></span>
-    <div><i></i></div>
+      <b id="shieldTime" aria-label="Shield"></b><i></i>
+    </div>
   </div>
   <div id="street"></div>
   <div id="count"></div>
@@ -183,10 +188,21 @@
     <button class="action gold">Join game <svg><use href="#arrow"/></svg></button>
   </form>
   <div id="places" hidden></div>
+  <section id="pacePanel" hidden>
+    <label for="speed"><svg><use href="#speedIcon"/></svg> Game speed <output id="paceValue" for="speed">1×</output></label>
+    <input type="range" id="speed" min="0.5" max="1.5" step="0.1" value="1" aria-label="Game speed">
+    <div id="speedStops">
+      <button data-pace="0.5">Slow</button>
+      <button data-pace="1">Normal</button>
+      <button data-pace="1.5">Fast</button>
+    </div>
+    <p id="paceInfo"></p>
+  </section>
+  <button id="speedDone" class="action gold dismiss" hidden>Done <svg><use href="#check"/></svg></button>
   <section id="rules" hidden>
     <p class="winRule"><img src="./icons/crown.png" alt=""><span>Wear the crown for the most time in 2 minutes to win.</span></p>
     <p><svg><use href="#pad"/></svg><span><strong>Run</strong> on golden streets. Tap a road or the mini-map. Steer with swipes, arrows or WASD.</span></p>
-    <p><svg><use href="#targetIcon"/></svg><span><strong>Tag</strong> the other girl to steal her crown once the gold ring runs out.</span></p>
+    <p><svg><use href="#targetIcon"/></svg><span><strong>Tag</strong> the other girl when her gold ring fades. A shield blocks one tag.</span></p>
     <p><svg><use href="#bolt"/></svg><span>Tap <strong>Dash</strong> or press Space just before a sweet hits. Smash through sweets for <strong>1.5 seconds</strong>! They stay away for 4s. Dash recharges in 5s.</span></p>
     <div class="demoLane" id="dashTrial">
       <img src="./icons/curl-run.png" alt="">
@@ -195,10 +211,12 @@
       <button id="tryDash" class="action gold">Try Dash</button>
     </div>
     <p><img src="./icons/crown.png" alt=""><span>The <strong>crown jumps</strong> to the other girl after 30 seconds. A drop pauses the clock. Watch for the 5-second warning!</span></p>
-    <p><img src="./icons/candy.png" alt=""><span>Without protection, <strong>sweets stun you</strong> and knock your crown loose. Run over it to get it back.</span></p>
+    <p><img src="./icons/candy.png" alt=""><span>A <strong>sweet</strong> can stun you and knock the crown loose. Run over it to get it back.</span></p>
     <div class="snacks">
-      <div><img src="./icons/apple.png" alt="Fruit"><span>Faster for 4s</span></div>
-      <div><img src="./icons/broccoli.png" alt="Veg"><span>Shield for 12s or one hit</span></div>
+      <div><img src="./icons/apple.png" alt=""><span><strong>Fruit</strong>Run faster for 4s</span></div>
+      <div><img src="./icons/broccoli.png" alt=""><span><strong>Veg shield · 8s</strong>Blocks one sweet or tag</span></div>
+      <div><img data-bonus="freeze" alt=""><span><strong>Freeze · 5s</strong>Stops sweets for both girls</span></div>
+      <div><img data-bonus="magnet" alt=""><span><strong>Magnet · 8s</strong>Pulls in nearby fruit &amp; veg</span></div>
     </div>
     <p class="noExit"><i></i>Blue signs mark dead ends.</p>
     <button class="action gold dismiss">Got it!</button>
