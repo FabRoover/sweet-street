@@ -1,8 +1,18 @@
 export type Point = { x: number; y: number }
 export type Street = { a: number; b: number; name?: string; kind?: 'road' | 'path'; width?:number }
 export type ContextLine = {a:Point;b:Point;width:number;name?:string;kind?:string}
-export type BuildingInfo = {height?:number;base?:number;holes?:Point[][];name?:string;colour?:number}
-export type Landmark = Point & {name:string;kind:string}
+export type BuildingInfo = {
+  height?:number;base?:number;holes?:Point[][];colour?:number
+  name?:string;kind?:string;material?:string;levels?:number
+  roofShape?:string;roofColour?:number;roofMaterial?:string
+  group?:number // index of the main part of a multipart building
+  landmark?:number // index in Town.landmarks
+}
+export type Landmark = Point & {
+  name:string;kind:string
+  building?:number // main part in Town.buildings
+  footprint?:Point[] // complete mapped outline, when available
+}
 export type Town = {
   // Centre in fractional z14 Mercator tiles and local metres per tile.
   grid?: Point & {width:number}

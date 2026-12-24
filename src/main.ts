@@ -3,7 +3,7 @@ import QRCode from 'qrcode'
 import {Client,type Room} from '@colyseus/sdk'
 import type {Place,Town} from '../shared/types'
 import {lookup} from '../shared/places'
-import {DURATION,chargeLimit,names,type Seat,type Frame,type Lobby,type Move,type Notice} from '../shared/play'
+import {DURATION,names,type Seat,type Frame,type Lobby,type Move,type Notice} from '../shared/play'
 import {View} from './view'
 import {SoloRace} from './solo'
 import coventGarden from '../server/maps-example.json'
@@ -26,28 +26,13 @@ let solo:SoloRace|undefined
 let state:Mode='home',session=0,modal='',paused=false,turnAt=0
 let notice=0,invite='',toastTimer=0,silent=muted()
 let lastCount='',hideBanner=0
-let tracking=-1,guideAt=0,launched=false,collected=0
+let tracking=-1,guideAt=0,launched=false
 let engine:Phaser.Scene|undefined
 let abort:AbortController|undefined
 let keys=new Set<string>()
 const isTouch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0
 function fx(name:string,rate=1){
   if(!silent&&engine?.cache.audio.exists(name))engine.sound.play(name,{volume:.38,rate})
-}
-function chime(charge:number){
-  if(silent||!engine)return
-  const ctx=(engine.sound as Phaser.Sound.WebAudioSoundManager).context
-  if(!ctx?.createOscillator)return
-  const note=(frequency:number,delay:number)=>{
-    const osc=ctx.createOscillator(),gain=ctx.createGain(),at=ctx.currentTime+delay
-    osc.type='sine';osc.frequency.value=frequency
-    gain.gain.setValueAtTime(.0001,at)
-    gain.gain.exponentialRampToValueAtTime(.085,at+.008)
-    gain.gain.exponentialRampToValueAtTime(.0001,at+.22)
-    osc.connect(gain);gain.connect(ctx.destination);osc.start(at);osc.stop(at+.24)
-  }
-  note([523,659,784,880,1047][charge-1]||523,0)
-  if(charge===chargeLimit){note(1318,.08);note(1568,.15)}
 }
 function audio(){
   set('audio',icons(silent?'muted':'sound'))
@@ -281,14 +266,13 @@ async function connect(code?:string){
   }
 }
 function begin(f:Frame){
-  tracking=-1;guideAt=0;launched=false;collected=0
+  tracking=-1;guideAt=0;launched=false
   current=f;notice=0;keys.clear();start=undefined;lastCount='';hideBanner=0;turnAt=0
   set('exit',icons(solo?'pause':'x'))
   btn('exit').ariaLabel=solo?'Pause game':'Leave game'
   title('banner','');mode('play')
   ;(document.activeElement as HTMLElement)?.blur()
   view!.start(f,seat)
-  angleButton()
   hud(f)
 }
 function playSolo(){
@@ -313,8 +297,7 @@ function finish(f:Frame){
   popup('result',winner<0?'It’s a tie!':winner===seat?'You won!':names[winner]+' wins!','Time wearing the crown',false)
   for(let i=0;i<2;i++)title('result'+i,(scores[i]/100).toFixed(2)+'s')
   const me=f.players[seat]
-  const total=(n:number,s:string)=>n+' '+s+(n===1?'':'s')
-  title('stats',me.collected===undefined?'':total(me.collected,'star')+'  ·  '+total(me.tags,'tag')+'  ·  '+total(me.smashes,'sweet')+' smashed')
+  title('stats',me.tags===1?'You made one tag.':'You made '+me.tags+' tags.')
   show('leaveRoom',!solo)
   btn('again').disabled=false;title('again','Race again')
   fx(winner===seat||winner<0?'win':'loss')
@@ -324,12 +307,12 @@ function event(e:Notice,f:Frame){
   notice=e.id
   const self=e.who===seat
   const who=self?'You':names[e.who]
-  const text={grab:who+' got the crown!',steal:who+' stole it!',jump:'Crown jumped to '+(self?'you':who)+'!',drop:who+' dropped it!',hit:'Sugar stun!',save:'Shield saved you!',fruit:'Speed boost!',veg:'Shield up!',dash:'',super:'Super Dash!',smash:'Candy smash!'}[e.what]
+  const text={grab:who+' got the crown!',steal:who+' stole it!',jump:'Crown jumped to '+(self?'you':who)+'!',drop:who+' dropped it!',hit:'Sugar stun!',save:'Shield saved you!',fruit:'Speed boost!',veg:'Shield up!',dash:''}[e.what]
   const hit=e.what==='hit'||e.what==='drop'
   const big=['steal','grab','drop','jump'].includes(e.what)
   if((self||big)&&text){
     title('banner',text);hideBanner=f.time+1.15
-    fx(hit?'hit':'pickup',big?1:e.what==='smash'?1.7:1.25)
+    fx(hit?'hit':'pickup',big?1:1.25)
   }
   view?.burst(f.players[e.who],hit?'#ff684b':big?'#ffdf35':e.who?'#0cedef':'#ff63ae')
 }
@@ -343,19 +326,12 @@ function hud(f:Frame){
     if(a.querySelector('small')!.textContent!==name)a.querySelector('small')!.textContent=name
   }
   const me=f.players[seat]
-  if(me.collected>collected){
-    collected=me.collected
-    chime(me.charge);view?.burst(me,'#28dfff',true)
-    if(me.charge===chargeLimit){
-      title('banner','Super Dash ready!');hideBanner=f.time+1.35
-    }
-  }
   if(f.holder===seat)tracking=-1
   const following=tracking>0&&tracking>f.time
   const left=Math.ceil(DURATION-Math.max(0,f.time))
   el('timer').classList.toggle('final',left<=10)
   title('timer',Math.floor(left/60)+':'+String(left%60).padStart(2,'0'))
-  const role=f.starCrown?'Grab a gold star!':f.holder<0?'Grab the crown!':f.holder===seat?'Run!':(following?'Chasing ':'Chase ')+names[f.holder]+'!'
+  const role=f.holder<0?'Grab the crown!':f.holder===seat?'Run!':(following?'Chasing ':'Chase ')+names[f.holder]+'!'
   el('objective').classList.toggle('following',following)
   title('objective',role+(f.holder<0?'':' · Jump in '+Math.ceil(f.jump)+'s'))
   btn('objective').disabled=f.holder===seat
@@ -365,15 +341,11 @@ function hud(f:Frame){
   lastCount=count
   if(f.time>hideBanner)title('banner','')
   title('street',me.street)
-  title('hint',el('banner').textContent?'':f.starCrown?'Next star gets the crown!':f.time<=1.6?(isTouch?'Tap a street or swipe to turn':'Click or steer with arrows · Space to dash'):
-    f.time<6&&me.charge<chargeLimit?'5 blue stars = Super Dash!':'')
+  title('hint',el('banner').textContent?'':f.time<=1.6?(isTouch?'Tap a street or swipe to turn':'Click or steer with arrows · Space to dash'):
+    f.holder<0?'Tap the goal to chase the crown':'')
   btn('dash').disabled=me.cooldown>0||f.time<0||me.stun>0
   const dash=el('dash').querySelector('span')!
-  const charged=me.charge===chargeLimit
-  const label=charged?'Super Dash':me.cooldown>0?me.cooldown.toFixed(1)+'s':'Dash'
-  btn('dash').classList.toggle('charged',charged)
-  for(let j=0;j<chargeLimit;j++)el('charge').children[j].classList.toggle('on',me.charge>j)
-  btn('dash').ariaLabel=(charged?'Super Dash':'Dash')+', '+(me.charge||0)+' of 5 stars'
+  const label=me.cooldown>0?me.cooldown.toFixed(1)+'s':'Dash'
   if(dash.textContent!==label)dash.textContent=label
   for(const e of f.events)event(e,f)
 }
@@ -381,7 +353,6 @@ function turn(m:Move,guided=false){
   if(state!=='play'||paused||modal)return
   launched=true
   if(!guided&&m.type!=='dash')tracking=-1
-  if(m.type!=='dash')m={...m,north:view?.north===true}
   if(solo)solo.input(m)
   else if(room)room.send('move',m)
   else return
@@ -403,20 +374,15 @@ function editPin(edit:boolean){
   if(!view)return
   tapPin=undefined
   view.editingPin=edit
-  show('key',!edit)
   show('movePin',!edit&&!!board?.town.grid)
   for(const id of ['setPin','cancelPin','pinTip'])show(id,edit)
   view.invalidate()
 }
-function explore(which?:'plan'|'model'){
+function explore(open=false){
   touches.clear()
-  view?.explore(which)
+  view?.explore(open)
   editPin(false)
-  show('mapActions',which==='plan')
-  btn('key').setAttribute('aria-pressed','true')
-  title('routeLabel','Hide race routes')
-  for(const key of ['plan','model'])btn(key).setAttribute('aria-pressed',String(key===which))
-  mode(which?'atlas':'preview')
+  mode(open?'atlas':'preview')
 }
 btn('movePin').onclick=()=>editPin(true)
 btn('cancelPin').onclick=()=>{editPin(false);view?.magnify(0)}
@@ -425,27 +391,7 @@ btn('setPin').onclick=()=>{
   if(!next){toast('Move the map to pick a new spot.');return}
   void build({...next,label:'Dropped pin'})
 }
-function angleButton(){
-  const other=view?.north?'3D':'Map'
-  title('angle',other)
-  btn('angle').ariaLabel='Switch to '+other
-}
-btn('angle').onclick=()=>{
-  if(!view)return
-  view.north=!view.north
-  view.invalidate()
-  view.steering(0,0)
-  angleButton()
-}
-btn('key').onclick=()=>{
-  if(!view)return
-  view.routes=!view.routes
-  view.invalidate()
-  btn('key').setAttribute('aria-pressed',String(view.routes))
-  title('routeLabel',view.routes?'Hide race routes':'Show race routes')
-}
-btn('explore').onclick=btn('plan').onclick=()=>explore('plan')
-btn('model').onclick=()=>explore('model')
+btn('explore').onclick=()=>explore(true)
 btn('backToBoard').onclick=()=>explore()
 btn('inward').onclick=()=>view?.magnify(1.5)
 btn('outward').onclick=()=>view?.magnify(1/1.5)
@@ -601,4 +547,3 @@ function enterFromLink(){
 }
 window.addEventListener('hashchange',enterFromLink)
 enterFromLink()
-

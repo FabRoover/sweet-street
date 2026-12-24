@@ -15,4 +15,3 @@ export function position(grid:Grid, p:Point):[number,number] {
   const y=(grid.y+p.y/grid.width)/n
   return [x*360-180, Math.atan(Math.sinh(Math.PI*(1-2*y)))*180/Math.PI]
 }
-export const zoomAt=(grid:Grid, pixelsPerMetre:number)=>Math.log2(grid.width*n*pixelsPerMetre/512)

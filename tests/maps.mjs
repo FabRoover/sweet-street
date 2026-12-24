@@ -3,9 +3,9 @@ import {test} from 'node:test'
 import {example, makeTown, search,streetCoverage} from '../build/server/maps.js'
 import {network, clip, polygon} from '../build/server/maps-graph.js'
 import {extract} from '../build/server/map-data.js'
-import {gridFor,position,zoomAt} from '../build/shared/mercator.js'
+import {gridFor,position} from '../build/shared/mercator.js'
 
-test('a map pixel and a race metre agree across tile boundaries and latitudes',async()=>{
+test('moving the pin preserves street distances across tile boundaries and latitudes',async()=>{
   const demo=await example()
   assert.deepEqual(demo.grid,gridFor(51.5117363,-.1226769))
   for(const [lat,lon] of [[0,0],[51.5117363,-.1226769],[-33.86,151.21],[76,179.9999]]){
@@ -13,10 +13,7 @@ test('a map pixel and a race metre agree across tile boundaries and latitudes',a
     for(const p of [{x:0,y:0},{x:190,y:-173},{x:-490,y:421}]){
       const [lng,latitude]=position(grid,p)
       const reprojected=gridFor(latitude,lng)
-      for(const scale of [.6,3.7,12]){
-        const pixel=512*2**zoomAt(grid,scale)/2**14
-        for(const k of ['x','y'])assert.ok(Math.abs((reprojected[k]-grid[k])*pixel-p[k]*scale)<.0001)
-      }
+      for(const k of ['x','y'])assert.ok(Math.abs((reprojected[k]-grid[k])*grid.width-p[k])<.0001)
     }
   }
 })
@@ -91,6 +88,88 @@ test('separate footprints, a courtyard and their elevation survive a grouped til
     {base:3,height:14,colour:0xce8844,holes:[court.slice(0,-1)]},
     {base:3,height:14,colour:0xce8844}
   ])
+})
+
+test('real Covent Garden landmarks identify their full building complexes without replacing a parent with a shop',async()=>{
+  const town=await example()
+  for(const [name,kind,minParts] of [
+    ['Covent Garden Market','marketplace',30],['Royal Opera House','arts_centre',30],
+    ['London Transport Museum','museum',8],["St Paul's Church",'place_of_worship',4],
+    ['Jubilee Market Hall','marketplace',2]
+  ]){
+    const i=town.landmarks.findIndex(p=>p.name===name)
+    const mark=town.landmarks[i]
+    assert.equal(mark.kind,kind)
+    assert.ok(mark.footprint?.length>=4)
+    assert.equal(town.buildingInfo[mark.building].landmark,i)
+    const parts=town.buildingInfo.filter(b=>b.landmark===i)
+    assert.ok(parts.length>=minParts,name)
+    assert.ok(parts.every(b=>b.kind===kind&&b.name===name&&b.group===mark.building))
+  }
+  assert.ok(town.landmarks.some(p=>p.name==='Apple Market'))
+  assert.ok(!town.buildingInfo.some(b=>b.name==='Apple Market'))
+  assert.ok(town.landmarks.every(p=>!('id' in p)))
+})
+
+test('matching uses outlines, respects courtyards and keeps explicit architectural tags per part',()=>{
+  const ring=(x,y,w,h)=>[{x,y},{x:x+w,y},{x:x+w,y:y+h},{x,y:y+h},{x,y}]
+  const shape=(id,properties,...rings)=>({id,type:3,properties,bbox:()=>[0,0,100,100],loadGeometry:()=>rings})
+  const point=(id,name,x,y,kind)=>({id,type:1,properties:{name,class:kind},loadGeometry:()=>[[{x,y}]]})
+  const layer=items=>({length:items.length,extent:100,feature:i=>items[i]})
+  const building=layer([
+    shape(1,{hide_3d:true,colour:'#bbb',material:'stone'},ring(1,1,34,34),ring(10,10,12,12).toReversed(),ring(45,1,20,20)),
+    shape(2,{render_height:20,colour:'#C8A997','building:levels':'5','roof:colour':'#795349',
+      'roof:shape':'gabled','roof:material':'tile'},ring(1,1,34,9)),
+    shape(3,{render_height:14,building:'public'},ring(1,10,9,25)),
+    shape(4,{render_height:8,colour:'white'},ring(13,13,4,4)),
+    shape(5,{render_height:12,name:'Private name','addr:housenumber':'10'},ring(45,1,20,20))
+  ])
+  const poi=layer([point(1,'City Gallery',6,4,'museum'),point(8,'Hall Theatre',6,24,'theatre'),
+    point(9,'Courtyard Garden',16,15,'garden')])
+  const town=extract([{tile:{layers:{building,poi}},left:0,top:0,width:100}],100)
+  const [front,wing,inside,other]=town.buildingInfo
+  assert.equal(town.buildings.length,4)
+  assert.equal(front.name,'City Gallery')
+  assert.equal(wing.name,front.name)
+  assert.equal(front.group,wing.group)
+  assert.equal(wing.colour,0xbbbbbb)
+  assert.equal(front.colour,0xc8a997)
+  assert.equal(front.material,'stone')
+  assert.equal(front.roofColour,0x795349)
+  assert.equal(front.roofShape,'gabled')
+  assert.equal(front.roofMaterial,'tile')
+  assert.equal(front.levels,5)
+  assert.equal(wing.roofShape,undefined)
+  assert.equal(inside.group,undefined)
+  assert.equal(inside.landmark,undefined)
+  assert.notEqual(front.group,other.group)
+  assert.equal(other.name,undefined)
+  assert.doesNotMatch(JSON.stringify(town),/Private name|addr:housenumber/)
+})
+
+test('the Eiffel viewing platforms form one tower only with a tall structure and four mapped footings',()=>{
+  const box=(x,y,base,height,colour='#706550')=>({
+    type:3,properties:{colour,render_height:height,render_min_height:base},
+    bbox:()=>[x,y,x+4,y+4],
+    loadGeometry:()=>[[{x,y},{x:x+4,y},{x:x+4,y:y+4},{x,y:y+4},{x,y}]]
+  })
+  const decks=[2,3].map(n=>({
+    type:1,properties:{name:'Tour Eiffel '+n+'e étage',class:'attraction',subclass:'viewpoint'},
+    loadGeometry:()=>[[{x:90,y:90}]]
+  }))
+  const parts=[box(14,88,0,4),box(88,14,0,4),box(162,88,0,4),box(88,162,0,4),
+    box(88,88,300,330),box(90,100,0,8,'#abc')]
+  const layer=f=>({extent:180,length:f.length,feature:i=>f[i]})
+  const map=features=>extract([{tile:{layers:{building:layer(features),poi:layer(decks)}},
+    left:-90,top:-90,width:180}],90)
+  const town=map(parts)
+  assert.equal(town.landmarks.length,1)
+  assert.equal(town.landmarks[0].name,'Tour Eiffel')
+  assert.equal(town.landmarks[0].kind,'tower')
+  assert.equal(town.landmarks[0].footprint.length,4)
+  assert.equal(town.buildingInfo.filter(b=>b.kind==='tower').length,5)
+  assert.equal(town.buildingInfo[5].group,undefined)
+  assert.ok(!map(parts.slice(1)).landmarks.some(m=>m.kind==='tower'))
 })
 
 test('a straight road remains a straight road on a sparse map',()=>{

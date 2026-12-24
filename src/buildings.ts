@@ -1,11 +1,11 @@
 import * as T from 'three'
 import type { Point, Town } from '../shared/types'
 import { District, Frame } from './town-geometry'
+import { type Architecture, architecture } from './architecture'
+import { gable, pitchedRoof } from './roof'
+import { monument } from './landmark-models'
 
-const roofs=[0xde8268,0xce7473,0x6899b4,0x7486b3,0x8379a6]
-const walls=[0xffeabd,0xffd8bc,0xfff0cc,0xd4eed9,0xe2e1da]
 const ivory=0xfff7d5
-const elevation=(h:number)=>h<=25 ? h : 25+25*(1-Math.exp(-(h-25)/25))
 
 function area(ring:Point[]) {
   let result=0
@@ -26,9 +26,10 @@ function contour(points:Point[],hole=false) {
   return ring
 }
 
-function slab(f:Frame,rings:Point[][],y:number,ink:number) {
+function slab(f:Frame,rings:Point[][],y:number,ink:number,profile?:Architecture) {
   const list=rings.map(r=>r.map(p=>new T.Vector2(p.x,p.y)))
   const triangles=T.ShapeUtils.triangulateShape(list[0],list.slice(1))
+  if(profile&&profile.form!=='flat')return pitchedRoof(f,rings.flat(),triangles,profile)
   const start=f.batch.position.length/3
   let low=Infinity,high=-Infinity
   for(const p of list[0]){
@@ -54,14 +55,6 @@ function shadow(world:District,g:Frame,x:number,top:number) {
   f.batch.index.push(i,i+1,i+2,i,i+2,i+3)
 }
 
-// Neither tile order nor the search origin influences a building's finish.
-// A light stone tint subdues extreme mapped colours while preserving them.
-function facade(stone:number,colour:number|undefined) {
-  if(colour==null)return stone
-  const mix=(shift:number)=>Math.round(.25*((colour>>shift)&255)+.75*((stone>>shift)&255))
-  return (mix(16)<<16)|(mix(8)<<8)|mix(0)
-}
-
 // A small inward bevel follows the actual outline, including stepped roofs
 // and courtyards. Limit the mitre on acute turns and very short edges.
 function inset(ring:Point[],i:number,width:number) {
@@ -72,10 +65,80 @@ function inset(ring:Point[],i:number,width:number) {
   return {x:b.x-k*(v/l+h/r),y:b.y+k*(u/l+w/r)}
 }
 
-function windows(g:Frame,len:number,base:number,top:number,light:number,detail:boolean){
+function pilaster(g:Frame,x:number,z:number,w:number,y:number,h:number){
+  g.box(0xfbedd0,x,y+h*.5,z,w*.73,h,w*.73)
+  for(const k of [.04,.96])g.box(0xffefd4,x,y+h*k,z,w,h*.085,w)
+}
+
+function portico(f:Frame,{axis:{c,s,u0,u1,v0,v1},site,base}:Architecture) {
+  const u=(u0+u1)/2,v=(v0+v1)/2
+  const g=new Frame(f.batch,c*u-s*v,s*u+c*v,c,s)
+  const church=site==='paul'
+  const width=church?u1-u0:v1-v0,depth=church?v1-v0:u1-u0
+  const front=church?g:g.shift(0,0,Math.PI/2)
+  const count=church?4:6,y=church?.42:6
+  if(church)front.box(0xd9c3a1,0,y/2,0,width,y,depth)
+  for(let j=0;j<count;j++){
+    const x=(width-2.55)*(j/(count-1)-.5)
+    pilaster(front,x,1.17-depth*.5,church?2.04:1.81,y,base-y)
+  }
+}
+
+function arc(g:Frame,x:number,y:number,z:number,w:number,h:number,ink:number,light:number){
+  const r=Math.min(w*.5,h*.44),mid=y+h-r
+  g.front(ink,x,(y+mid)/2,z,w,mid-y,light)
+  const center=g.vertex(x,mid,z,ink,light)
+  for(let i=0;i<=8;i++){
+    const theta=Math.PI*i/8
+    const n=g.vertex(x+w*.5*Math.cos(theta),mid+r*Math.sin(theta),z,ink,light)
+    if(i)g.batch.index.push(center,n-1,n)
+  }
+}
+
+function windows(g:Frame,len:number,profile:Architecture,top:number,light:number,detail:boolean){
+  const {base,site,style,levels:floors}=profile
   const rise=top-base
-  if(len<2.65||rise<2.28)return
-  const floors=Math.max(1,Math.min(7,Math.round(rise/3.45)))
+  if(len<2.65||rise<2.28||style==='portico'||style==='vault'||site==='eiffel')return
+  if(style==='glass'){
+    const n=Math.max(1,Math.round(len/3.6)),dx=len/n
+    g.front(0x5086a0,0,base+rise/2,.041,len-.25,rise-.3,light)
+    for(let i=0;i<n;i++)g.front(0xd6eade,dx*(i+.5-n*.5),base+rise/2,.074,.19,rise,light)
+    for(let i=1;i<floors;i++)g.front(0xe1f4eb,0,base+i*rise/floors,.075,len,.21,light)
+    return
+  }
+  const market=site==='covent'
+  if(market&&base>=4){
+    if(profile.form==='gabled'&&len<=10){
+      arc(g,0,base,.05,len*.5,rise-.14,ivory,light)
+      arc(g,0,base+.06,.11,len*.41,rise-.48,0x325a61,light)
+      for(const side of [-1,1])g.front(ivory,side*len*.095,base+rise*.39,.16,.23,rise*.73)
+    }
+    return
+  }
+  if((market||site==='museum'||site==='paul'||style==='opera')&&len>4.2){
+    const church=site==='paul'
+    const n=Math.max(1,Math.round(len/(church?6:market?5.35:5)))
+    const dx=(len-.45)/n
+    const w=dx*(church?.45:market?.8:.62)
+    const levels=church?1:Math.max(1,Math.round(rise/6.3))
+    const dy=rise/levels
+    for(let i=0;i<n;i++){
+      const x=dx*(i+.5-n/2)
+      for(let j=0;j<levels;j++){
+        const h=dy*(market?.85:church?.62:.71),low=base+dy*j+(market?.1:church?.23*dy:.12*dy)
+        const glass=market?0x275a51:0x37617b
+        arc(g,x,low,.047,w+.46,h+.29,ivory,light*1.29)
+        arc(g,x,low+.05,.087,w,h-.05,glass,light)
+        g.front(market?0x77a691:0x91bdc9,x,low+h*.37,.11,w*.81,h*.56,light*1.25)
+        g.front(ivory,x,low+h*.43,.14,.115,h*.86,light)
+        g.front(ivory,x,low+h*.63,.15,w,.15,light)
+      }
+    }
+    if(market&&len>15&&rise<6){
+      for(let i=0;i<=n;i++)pilaster(g,dx*(i-n*.5),.25,.81,base,rise)
+    }
+    return
+  }
   const columns=Math.max(1,Math.min(26,Math.floor((len-.3)/(detail?3.72:4.61))))
   const dx=(len-.65)/columns,dy=(rise-.45)/floors
   const w=Math.min(2.06,dx*.53),h=Math.min(2.15,dy*.56)
@@ -109,15 +172,14 @@ export function buildings(world:District,town:Town) {
     const info=town.buildingInfo?.[i]
     const holes=(info?.holes??[]).map(h=>contour(h,true)).filter(h=>h.length>=3)
     const rings=[ring,...holes]
-    const raw=info?.height||2.5
-    const top=elevation(Math.max(raw,.5))
-    const base=Math.max(0,Math.min(top-.05,elevation(info?.base||0)))
-    const tone=raw<=6?0:raw<=12?1:raw<=18?2:raw<=25?3:4
-    const wall=facade(walls[tone],info?.colour), roof=roofs[tone]
+    const profile=architecture(town,i)
+    const {base,top,eave,wall,roof,form}=profile
+    if(monument(world,town,i,profile))continue
     const f=world.building(ring[0].x,ring[0].y)
-    const bevel=Math.min(.51,(top-base)*.15)
-    const cornice=top-bevel
-    slab(f,rings,cornice+.024,roof)
+    if(profile.style==='portico')portico(f,profile)
+    const bevel=form==='flat'?Math.min(.51,(top-base)*.15):0
+    const cornice=eave-bevel
+    slab(f,rings,cornice+.024,roof,profile)
     if(base>.05)slab(f,rings,base,wall)
     for(const boundary of rings)for(const [j,a] of boundary.entries()){
       const b=boundary[(j+1)%boundary.length]
@@ -128,18 +190,20 @@ export function buildings(world:District,town:Town) {
       const g=new Frame(f.batch,(a.x+b.x)/2,(a.y+b.y)/2,-dx/len,-dz/len)
       const x=len*.5, light=g.light(0,.24,1)
       g.quad(wall,[-x,base,0],[x,base,0],[x,cornice,0],[-x,cornice,0],light*.65,light*1.21)
-      const p=inset(boundary,j,.67),q=inset(boundary,(j+1)%boundary.length,.67)
-      f.quad(roof,[a.x,top,a.y],[b.x,top,b.y],[q.x,cornice+.03,q.y],[p.x,cornice+.03,p.y],
-        1.31,.62)
-      g.front(roof,0,top-.5*bevel,0,len,bevel,light)
+      if(form==='flat'){
+        const p=inset(boundary,j,.67),q=inset(boundary,(j+1)%boundary.length,.67)
+        f.quad(roof,[a.x,top,a.y],[b.x,top,b.y],[q.x,cornice+.03,q.y],[p.x,cornice+.03,p.y],
+          1.31,.62)
+        g.front(roof,0,top-.5*bevel,0,len,bevel,light)
+      }else gable(f,a,b,profile,light)
       if(.44*dz-.9*dx>.01*len){
         const h=Math.min(.36,(cornice-base)*.23)
-        g.front(ivory,0,cornice-h*.5,.034,len,h,light*1.4)
-        if(len>=6&&cornice-base>3){
+        g.front(profile.site==='eiffel'?0xd79e73:ivory,0,cornice-h*.5,.034,len,h,light*1.4)
+        if(len>=6&&cornice-base>3&&profile.site!=='eiffel'){
           g.front(ivory,0,base+.23,.024,len,.26,light*.84)
           for(const u of [-1,1])g.front(ivory,u*(x-.125),(base+cornice)*.5,.022,.24,cornice-base,light)
         }
-        windows(g,len,base,cornice,light,town.buildings.length<700)
+        windows(g,len,profile,cornice,light,town.buildings.length<700)
       }
       if(base<.55)shadow(world,g,x,top)
     }

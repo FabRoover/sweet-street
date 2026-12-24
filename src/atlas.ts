@@ -1,74 +1,25 @@
 import type {Town,Point} from '../shared/types'
+import {deadEnds, type DeadEnd} from '../shared/dead-ends'
+import {architecture,landmarkHeight} from './architecture'
 import {distance} from '../shared/roads'
 
 type Pen=CanvasRenderingContext2D
 type Project=(p:Point,h?:number)=>Point
+export function showSigns(scale:number){return scale>=3.25}
 type Box={x:number;y:number;w:number;h:number}
 type Candidate={name:string;a:Point;b:Point;weight:number;width:number;length:number}
 const ink='#35284f'
-
-// Clip the arcade markings to roofs, retaining the shapes of both the
-// buildings and the walkable passages underneath them.
-export function coveredRoutes(ctx:Pen,town:Town,project:Project,scale:number,roofs:Path2D){
-  ctx.save();ctx.clip(roofs,'evenodd')
-  ctx.beginPath()
-  for(const e of town.edges){
-    const a=project(town.nodes[e.a]),b=project(town.nodes[e.b])
-    ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y)
-  }
-  ctx.strokeStyle='#ffae65d9';ctx.lineWidth=2.4*scale;ctx.lineCap='round';ctx.stroke()
-  ctx.setLineDash([scale,2.6*scale]);ctx.strokeStyle='#fffbea';ctx.lineWidth=.45*scale;ctx.stroke()
-  ctx.restore()
-}
-
-// This layer is orthographic, north up and at the same horizontal and
-// vertical scale. Use the very same local coordinates as the chase.
-export function plan(ctx:Pen,town:Town,project:Project,scale:number,routes=true){
-  const o=project({x:0,y:0}),r=town.radius
-  ctx.save()
-  ctx.translate(o.x,o.y);ctx.scale(scale,scale)
-  ctx.beginPath();ctx.rect(-r,-r,r*2,r*2)
-  ctx.fillStyle='#ede8d9'
-  ctx.fill();ctx.clip()
-  function ring(points:Point[]){
-    for(const [i,p] of points.entries()){
-      if(i===0)ctx.moveTo(p.x,p.y)
-      else ctx.lineTo(p.x,p.y)
-    }
-    ctx.closePath()
-  }
-  for(const [regions,col] of [[town.parks,'#aedf9e'],[town.plazas||[],'#fcf6e4'],[town.water,'#78caeb']] as const){
-    ctx.fillStyle=col
-    for(const p of regions){ctx.beginPath();ring(p);ctx.fill()}
-  }
-  ctx.lineJoin='round';ctx.lineCap='round'
-  function line(a:Point,b:Point,width:number,col:string){
-    ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y)
-    ctx.lineWidth=width;ctx.strokeStyle=col;ctx.stroke()
-  }
-  for(const e of town.context||[])line(e.a,e.b,e.width,'#fffef9')
-  for(const e of town.edges){
-    const road=e.kind==='road'
-    line(town.nodes[e.a],town.nodes[e.b],e.width||(road?6:2.4),road?'#fffef9':'#fff9ec')
-  }
-  for(const [i,outer] of town.buildings.entries()){
-    const info=town.buildingInfo?.[i]
-    ctx.beginPath();ring(outer)
-    for(const h of info?.holes||[])ring(h)
-    ctx.fillStyle='#ded7d0'
-    ctx.fill('evenodd')
-    ctx.lineWidth=Math.min(.42,.84/scale);ctx.strokeStyle='#9d8983';ctx.stroke()
-  }
-  if(routes)for(const e of town.edges)
-    line(town.nodes[e.a],town.nodes[e.b],Math.max(1.5/scale,e.kind==='path'?1.2:1.85),'#f4a426')
-  ctx.restore()
-}
 
 // Prefer a long visible stretch of a named street over its first tile vertex.
 // Collision checks run in screen pixels so small screens simply get fewer labels.
 export class Atlas {
   private candidates:Candidate[]=[]
+  private signs:DeadEnd[]
+  private places
   constructor(private town:Town){
+    this.signs=deadEnds(town)
+    this.places=(town.landmarks||[]).map((p,i)=>({p,alt:landmarkHeight(town,p),
+      rank:i+Math.hypot(p.x,p.y)/town.radius*9+(p.building==null?12:architecture(town,p.building).site?-19:0)})).sort((a,b)=>a.rank-b.rank)
     const totals=new Map<string,number>()
     const add=(name:string|undefined,a:Point,b:Point,width:number)=>{
       if(!name||name.length>54)return
@@ -77,19 +28,55 @@ export class Atlas {
       totals.set(name,length+(totals.get(name)||0))
     }
     for(const e of town.edges)add(e.name,town.nodes[e.a],town.nodes[e.b],e.width||4)
-    for(const e of town.context||[])if(e.name&&e.width>=5)add(e.name,e.a,e.b,e.width)
     for(const c of this.candidates)c.weight=c.length+Math.min(180,totals.get(c.name)!)*.5+c.width*17
     this.candidates.sort((a,b)=>b.weight-a.weight)
   }
-  annotate(ctx:Pen,project:Project,scale:number,w:number,h:number,mode:'preview'|'race'|'plan'|'model',occupied:Box[]=[],mapped=false,pin?:Point){
-    const preview=mode==='preview',race=mode==='race',flat=mode==='plan'
+  private trafficSigns(ctx:Pen,project:Project,scale:number,w:number,h:number,race:boolean,occupied:Box[]){
+    // The foot of each post sits on the verge, a few metres after the fork.
+    // Face the player, even for a street running away from the camera.
+    const size=race?Math.max(19,Math.min(29,scale*5)):Math.min(23,scale*5)
+    const firstSign=occupied.length
+    for(const {from,point:p,direction:d,width} of this.signs){
+      const a=project(p)
+      const verge=Math.max(2.8,Math.min(5.1,(width+2.25)*.5))
+      const side=project({x:p.x+d.y*verge,y:p.y-d.x*verge})
+      const away=side.y<a.y?1:-1
+      // Choose a side away from the junction so adjacent warnings remain distinct.
+      const turn=project(this.town.nodes[from])
+      const other=away*(side.x-a.x)*(a.x-turn.x)<0&&Math.abs(side.y-a.y)<scale*1.65
+      const sign=other?-away:away
+      let x=a.x+sign*(side.x-a.x),y=a.y+sign*(side.y-a.y)-size*.87
+      if(x< -size||y< -size||x>w+size||y>h+size)continue
+      const clashes=(px:number,py:number)=>occupied.some((o,i)=>i>=firstSign&&Math.abs(o.x-px)<size*1.08&&Math.abs(o.y-py)<size*1.08)
+      if(clashes(x,y)){
+        const sx=2*a.x-x,sy=2*(a.y-size*.87)-y
+        if(!clashes(sx,sy)){x=sx;y=sy}
+      }
+      const nearby=occupied.some((o,i)=>i<firstSign&&Math.abs(o.x-x)<o.w+size*.5&&Math.abs(o.y-y)<o.h+size*.5)
+      ctx.save()
+      if(nearby)ctx.globalAlpha=.47
+      ctx.translate(x,y);ctx.scale(size/24,size/24)
+      ctx.fillStyle='#2b194a4d';ctx.beginPath();ctx.ellipse(0,21,5,2,0,0,Math.PI*2);ctx.fill()
+      ctx.fillStyle='#363748';ctx.fillRect(-2,10,4,11)
+      ctx.fillStyle='#d7e2ea';ctx.fillRect(-1.4,10,1.8,10)
+      ctx.beginPath();ctx.roundRect(-11.5,-11.5,23,23,3.5)
+      ctx.strokeStyle='#242340';ctx.lineWidth=4;ctx.stroke()
+      ctx.fillStyle='#1357b8';ctx.fill()
+      ctx.lineWidth=1.8;ctx.strokeStyle='white';ctx.stroke()
+      ctx.fillStyle='white';ctx.fillRect(-2.25,-2,4.5,10);ctx.fillRect(-8,-8,16,7.5)
+      ctx.fillStyle='#f1273c';ctx.fillRect(-6.8,-6.8,13.6,5.1)
+      ctx.restore()
+      occupied.push({x,y,w:size*.55,h:size*.67})
+    }
+  }
+  annotate(ctx:Pen,project:Project,scale:number,w:number,h:number,mode:'preview'|'race'|'model',occupied:Box[]=[],pin?:Point){
+    const preview=mode==='preview',race=mode==='race'
     const used=new Set<string>()
     const small=Math.min(w,h)<510
-    const top=race?132:preview?Math.min(73,h*.22):86,bottom=race?118:preview?28:75
-    const origin=project({x:0,y:0}),extent=this.town.radius*scale
+    const top=race?(h<470?101:132):preview?Math.min(73,h*.22):52,bottom=race?118:preview?28:75
+    const origin=project({x:0,y:0})
     const collision=(x:number,y:number,bw:number,bh:number)=>{
       if(x-bw<6||x+bw>w-6||y-bh<top||y+bh>h-bottom)return true
-      if(flat&&(Math.abs(x-origin.x)+bw>extent-2||Math.abs(y-origin.y)+bh>extent-2))return true
       if(occupied.some(o=>Math.abs(o.x-x)<o.w+bw+7&&Math.abs(o.y-y)<o.h+bh+6))return true
       occupied.push({x,y,w:bw,h:bh})
       return false
@@ -98,36 +85,49 @@ export class Atlas {
     const centre=pin||origin
     if(!race)occupied.push({x:centre.x,y:centre.y-16,w:14,h:19})
     ctx.textBaseline='middle';ctx.textAlign='center';ctx.lineJoin='round'
-    if(!race&&!mapped){
-      if(!preview)occupied.push({x:w-35,y:h-119,w:38,h:114})
-      const size=small?11.5:preview?12:14
+    if(race||!preview&&!pin&&showSigns(scale))this.trafficSigns(ctx,project,scale,w,h,race,occupied)
+    {
+      if(!preview&&!race)occupied.push({x:w-35,y:h-119,w:38,h:114},{x:68,y:46,w:70,h:40})
+      // Leave enough room to see a tall tower from the spire to its feet.
+      for(const {p,alt} of this.places)if(alt>65){
+        const peak=project(p,alt*(race?.7:1)),foot=project(p),span=foot.y-peak.y
+        occupied.push({x:peak.x,y:peak.y+span*.34,w:span*.21,h:span*.33},
+          {x:peak.x,y:peak.y+span*.96,w:span*.64,h:span*.33})
+      }
+      const size=small?11.5:preview||race?12:14
       ctx.font='900 '+size+'px Nunito, sans-serif'
       let count=0
-      // Give central landmarks priority over features at the clipped edge.
-      const priority=(p:Point)=>Math.hypot(p.x,p.y)/this.town.radius
-      const places=(this.town.landmarks||[]).map((p,i)=>({p,rank:i+priority(p)*13}))
-      for(const {p:m} of places.sort((a,b)=>a.rank-b.rank)){
-        const pt=project(m),width=ctx.measureText(m.name).width+18
+      for(const {p:m,alt} of this.places){
+        if(race&&m.building==null&&!alt)continue
+        const pt=project(m,alt*(race?.7:1)),width=ctx.measureText(m.name).width+18
         if(width>Math.min(w*.67,242)||pt.x<0||pt.x>w||pt.y<top||pt.y>h-bottom)continue
-        if(priority(m)>.93&&(preview||scale<3))continue
-        const offset=flat?19:Math.min(72,scale*10)+14
-        const y=Math.abs(pt.x-centre.x)<width/2+22&&Math.abs(pt.y-centre.y)<48?
+        if(preview&&m.building==null&&this.places.some(l=>l.alt>65))continue
+        if(alt<65&&occupied.some(o=>Math.abs(o.x-pt.x)<o.w&&Math.abs(o.y-pt.y)<o.h&&o.w>15))continue
+        const offset=race?22:27
+        const y=!race&&Math.abs(pt.x-centre.x)<width/2+22&&Math.abs(pt.y-centre.y)<48?
           Math.min(centre.y-54,pt.y-offset):pt.y-offset
-        const x=Math.min(w-width/2-10,Math.max(width/2+10,pt.x))
-        if(collision(x,y,width/2,11))continue
+        const cx=Math.min(w-width/2-10,Math.max(width/2+10,pt.x))
+        let x=cx
+        if(collision(x,y,width/2,11)){
+          if(race||!alt)continue
+          const sign=pt.x<w/2?-1:1
+          const fit=[.37,-.37].map(d=>cx+d*width*sign).find(px=>!collision(px,y,width/2,11))
+          if(fit===undefined)continue
+          x=fit
+        }
         ctx.lineWidth=2.4;ctx.strokeStyle='#ffffff';ctx.fillStyle='#493886'
-        ctx.beginPath();ctx.moveTo(x,y+8);ctx.lineTo(pt.x,pt.y);ctx.stroke()
+        ctx.beginPath();ctx.moveTo(Math.min(x+width/2-10,Math.max(x-width/2+10,pt.x)),y+8);ctx.lineTo(pt.x,pt.y);ctx.stroke()
         ctx.beginPath();ctx.arc(pt.x,pt.y,3,0,Math.PI*2);ctx.fill();ctx.stroke()
         ctx.beginPath();ctx.roundRect(x-width/2,y-11,width,22,9);ctx.fill();ctx.stroke()
         ctx.fillStyle='white';ctx.fillText(m.name,x,y+.7)
         used.add(m.name)
-        if(++count>=(preview?(small?1:3):Math.min(13,Math.ceil(scale*2))))break
+        if(++count>=(race?(small?1:3):preview?(small?2:4):Math.min(11,Math.ceil(scale*2)+1)))break
       }
     }
     const size=preview?(small?10.8:12):race?Math.min(13,Math.max(10,scale*2.4)):small?12:13.5
     ctx.font='900 '+size+'px Nunito, sans-serif'
     let count=0
-    if(!mapped)for(const c of this.candidates){
+    for(const c of this.candidates){
       if(used.has(c.name)||c.length<4)continue
       const a=project(c.a),b=project(c.b)
       const x=(a.x+b.x)/2,y=(a.y+b.y)/2
@@ -140,7 +140,7 @@ export class Atlas {
       const cs=Math.abs(Math.cos(angle)),sn=Math.abs(Math.sin(angle))
       if(collision(x,y,(width*cs+size*sn)/2+5,(width*sn+size*cs)/2+4))continue
       ctx.save();ctx.translate(x,y);ctx.rotate(angle)
-      ctx.strokeStyle=flat?'#fffcf5':'#fff9e8';ctx.lineWidth=3.4
+      ctx.strokeStyle='#fff9e8';ctx.lineWidth=3.4
       ctx.strokeText(c.name,0,0)
       ctx.fillStyle=ink;ctx.fillText(c.name,0,0);ctx.restore()
       used.add(c.name)
@@ -151,17 +151,6 @@ export class Atlas {
       ctx.strokeStyle=ink;ctx.fillStyle='#fb496b';ctx.lineWidth=2.2
       ctx.beginPath();ctx.arc(x,y-20,11,Math.PI*.81,Math.PI*2.19);ctx.lineTo(x,y);ctx.closePath();ctx.fill();ctx.stroke()
       ctx.beginPath();ctx.arc(x,y-20,4,0,Math.PI*2);ctx.fillStyle='white';ctx.fill()
-    }
-    if(flat){
-      const metres=[1,2,5,10,20,50,100,200,500].filter(m=>m*scale<=Math.min(126,w*.29)).pop()||1
-      const x=23,y=h-102
-      ctx.lineWidth=3
-      ctx.font='900 12px Nunito, sans-serif'
-      ctx.fillStyle=ink;ctx.strokeStyle='white'
-      ctx.strokeText(metres+' m',x+metres*scale/2,y-13)
-      ctx.fillText(metres+' m',x+metres*scale/2,y-13)
-      ctx.beginPath();ctx.moveTo(x,y-5);ctx.lineTo(x,y);ctx.lineTo(x+metres*scale,y);ctx.lineTo(x+metres*scale,y-5)
-      ctx.lineWidth=5;ctx.stroke();ctx.lineWidth=2.5;ctx.strokeStyle=ink;ctx.stroke()
     }
     ctx.restore()
   }

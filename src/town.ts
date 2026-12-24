@@ -56,6 +56,7 @@ function contains(x:number,y:number,ring:Point[]) {
 
 function parks(world:District,town:Town,paths:ReturnType<typeof lanes>){
   if(!town.parks.length&&!town.water.length)return
+  const monuments=town.landmarks?.filter(l=>l.kind==='monument'||l.kind==='tower')??[]
   const r=town.radius
   // Sample cells tied to map coordinates, rather than to the order of the
   // tile polygons. A repeated request keeps its trees in the same places.
@@ -75,6 +76,7 @@ function parks(world:District,town:Town,paths:ReturnType<typeof lanes>){
         continue
       }
       if(!town.parks.some(p=>contains(x,z,p)))continue
+      if(monuments.some(m=>Math.hypot(m.x-x,m.y-z)<13))continue
       if(paths.some(p=>{
         const u=x-p.a.x,v=z-p.a.y,t=Math.min(p.len,Math.max(0,u*p.c+v*p.s))
         return (u-p.c*t)**2+(v-p.s*t)**2<(p.width*.5+3.5)**2

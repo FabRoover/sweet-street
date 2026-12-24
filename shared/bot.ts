@@ -1,5 +1,5 @@
 import type { Chase } from '../server/simulation.js'
-import { chargeLimit, DURATION, type Seat } from './play.js'
+import { DURATION, type Seat } from './play.js'
 import { distance, sameRoad, type Track } from './roads.js'
 
 /** One local player. The only way it affects the match is through Chase.input. */
@@ -35,7 +35,7 @@ export class Bot {
     const nearby = pieces.filter(p => p.rest <= 0 && distance(p, me) <= horizon + 13)
     // When ahead, take more chances and get distracted by snacks. The
     // opponent still has to tag us, but can catch up without perfect steering.
-    const watchful = this.rand() > (leading ? .69 : .31) && me.superTime<=0 && me.charge<chargeLimit
+    const watchful = this.rand() > (leading ? .69 : .31)
     const playful = this.rand() < (leading ? .54 : .24)
     let best = -Infinity, aim: Track = target, danger = 0
     let branches = 0
@@ -101,9 +101,7 @@ export class Bot {
 
     const escapeDash = running && (start < 2.3 * speed || danger > .3)
     const chaseDash = !running && start > 9 && start < 3 * speed && game.grace < 1.1
-    const powered=me.charge===chargeLimit
-    const clearPath=powered&&danger>.3
-    if (game.time > 2 && me.cooldown <= 0 && (escapeDash || chaseDash || clearPath) &&
-        this.rand() < (powered ? leading ? .28 : .64 : leading ? .06 : .17)) game.input(this.seat, { type: 'dash' })
+    if (game.time > 2 && me.cooldown <= 0 && (escapeDash || chaseDash) &&
+        this.rand() < (leading ? .06 : .17)) game.input(this.seat, { type: 'dash' })
   }
 }

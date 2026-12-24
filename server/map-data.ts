@@ -1,26 +1,12 @@
 import {classifyRings,type VectorTile} from '@mapbox/vector-tile'
 import {clip,contextLines,distance,network,polygon,roundPoint,type Segment} from './maps-graph.js'
-import type {Point,Town,BuildingInfo,Landmark} from '../shared/types.js'
+import type {Point,Town,BuildingInfo} from '../shared/types.js'
+import {architecture,identifyBuildings,placeKind,type Outline,type SourcePlace} from './building-data.js'
 
 export type Tile = {tile:VectorTile; left:number; top:number; width:number}
 type Tags=Record<string,number|string|boolean>
 const attribution='OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors'
 const layers=['transportation','transportation_name','landcover','landuse','water','building','poi','place']
-const colours:Record<string,number>={
-  white:0xf8f5ed,black:0x363434,grey:0x999b9c,gray:0x999b9c,lightgrey:0xd6d7d7,lightgray:0xd6d7d7,
-  darkgrey:0x62666a,brown:0x97654b,lightbrown:0xc1916a,darkbrown:0x77513a,redbrown:0xa75439,
-  yellowbrown:0xcfa466,red:0xbc5d48,brick:0xbb674f,yellow:0xe5c477,cream:0xfff1ce,orange:0xe99152,
-  beige:0xe3cfaf,sandstone:0xdcc39a,blue:0x6097bc,green:0x6da482,silver:0xbec8cc
-}
-function facade(value:unknown){
-  const key=String(value).toLowerCase().replace(/[-_ ]/g,'')
-  if(/^#[a-f0-9]{6}$/.test(key))return parseInt(key.slice(1),16)
-  if(Object.hasOwn(colours,key))return colours[key]
-}
-const places=['attraction','castle','monument','museum','stadium','railway','town_hall','place_of_worship',
-  'arts_centre','theatre','university','library','park','garden','square','hospital','marketplace',
-  'fountain','viewpoint','zoo','courthouse','school','historic','gallery','art_gallery','memorial']
-const proximity=(q:Point)=>Math.hypot(q.x,q.y)
 
 // Widths are cartographic estimates in metres. The vector tiles give us road
 // classes and centre lines but no consistent survey of kerb positions.
@@ -40,7 +26,8 @@ function street(p:Tags){
 }
 export function extract(tiles:Tile[],radius:number):Town{
   const buildings:Point[][]=[],buildingInfo:BuildingInfo[]=[],parks:Point[][]=[],water:Point[][]=[],plazas:Point[][]=[]
-  const roads:Segment[]=[],labels:Segment[]=[],context:Segment[]=[],marks:Landmark[]=[]
+  const roads:Segment[]=[],labels:Segment[]=[],context:Segment[]=[],marks:SourcePlace[]=[]
+  const parts:Outline[]=[],shells:Outline[]=[]
   for(const {tile,left,top,width} of tiles){
     const box={left:Math.max(-radius,left),top:Math.max(-radius,top),
       right:Math.min(radius,left+width),bottom:Math.min(radius,top+width)}
@@ -54,13 +41,13 @@ export function extract(tiles:Tile[],radius:number):Town{
         const f=layer.feature(i),p=f.properties
         if(f.type===1){
           if(!p.name||p.indoor)continue
-          const kind=[p.subclass,p.class].map(String).find(k=>places.includes(k))
+          const kind=placeKind(p)
           if(!kind)continue
           const name=String(p.name).slice(0,64)
           for(const [pos] of f.loadGeometry()){
             const q=project(pos)
             if(q.x>=box.left&&q.x<box.right&&q.y>=box.top&&q.y<box.bottom)
-              marks.push({...roundPoint(q),name,kind})
+              marks.push({...roundPoint(q),name,kind,id:f.id})
           }
           continue
         }
@@ -68,7 +55,6 @@ export function extract(tiles:Tile[],radius:number):Town{
         if(p.indoor||p.brunnel==='tunnel'||(isLabel&&!p.name))continue
         if(key==='landcover'&&!['grass','wood','wetland'].includes(String(p.class)))continue
         if(key==='landuse'&&!['park','playground','pitch','recreation_ground','forest','grass','cemetery','garden'].includes(String(p.class)))continue
-        if(key==='building'&&p.hide_3d)continue
         const [x1,y1,x2,y2]=f.bbox()
         if(left+x2*unit<box.left||left+x1*unit>box.right||top+y2*unit<box.top||top+y1*unit>box.bottom)continue
         if(f.type===2&&(isLabel||key==='transportation')){
@@ -101,13 +87,11 @@ export function extract(tiles:Tile[],radius:number):Town{
             const ring=polygon(outer.map(project),box,building?280:520,building?2.5:6)
             if(!ring.length)continue
             if(building){
-              const info:BuildingInfo={}
-              const height=Number(p.render_height),base=Number(p.render_min_height)
-              if(height>0&&height<=1200)info.height=height
-              if(base>0&&base<height)info.base=base
-              const colour=facade(p.colour)
-              if(colour!==undefined)info.colour=colour
               const holes=inner.map(h=>polygon(h.map(project).reverse(),box,240,2)).filter(h=>h.length)
+              const outline={ring,holes,id:f.id}
+              const info=architecture(p)
+              if(p.hide_3d){shells.push({...outline,facade:info});continue}
+              parts.push(outline)
               if(holes.length)info.holes=holes
               buildings.push(ring);buildingInfo.push(info)
             }else if(paved)plazas.push(ring)
@@ -121,12 +105,7 @@ export function extract(tiles:Tile[],radius:number):Town{
   // Keep the links to a park or a lane until the graph can tell which
   // crossings serve them and which merely duplicate a street.
   const graph=network(roads,labels)
-  const seen=new Set<string>()
-  const rank=(p:Landmark)=>places.indexOf(p.kind)+proximity(p)/radius*6
-  const landmarks=marks.sort((a,b)=>rank(a)-rank(b)).filter(p=>{
-    if(seen.has(p.name))return false
-    seen.add(p.name);return true
-  }).slice(0,60)
+  const landmarks=identifyBuildings(parts,shells,buildingInfo,marks,radius)
   // Detached staircases, doorways and pavement fragments do not describe
   // the surrounding road layout. Keep real detached streets for coverage.
   const background=graph.context.filter(e=>e.width>=4||e.kind==='road'&&e.name)

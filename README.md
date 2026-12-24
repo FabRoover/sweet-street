@@ -6,9 +6,9 @@ A crown chase through real neighbourhoods for one or two players. Choose a publi
 
 ## Explore your neighbourhood
 
-The race starts in a 3D version of the neighbourhood. **Explore map** opens the north-up map for checking the location. Drag to pan, pinch or scroll to zoom, and use the target button to return to your pin. On a keyboard, use the arrows, +, −, 0 and Escape. To correct an approximate search result, choose **Move pin**, tap the building or junction, then choose **Use this pin**. This builds a fresh race around that spot.
+Choose **Explore 3D** to inspect the neighbourhood before racing. Drag to pan, pinch or scroll to zoom, and use the target button to return to your pin. On a keyboard, use the arrows, +, −, 0 and Escape. To correct an approximate search result, choose **Move pin**, tap the building or junction, then choose **Use this pin**. This builds a fresh race around that spot.
 
-Golden roads show where you can run. The course favours connected streets, squares and park paths, skipping small entrance stubs and duplicate pavements. In **Explore map**, tap **Hide race routes** to inspect the underlying street map. Zoom in for landmarks, businesses and house numbers where mapped. Tap **Back** to pick your runner. During a race the **3D** and **Map** buttons let each player change views independently. The buildings follow mapped footprints. Heights, windows, colours, trees and road widths are illustrative.
+Golden roads show where you can run. Blue no-through-road signs mark turns leading into dead ends, including where the course stops at its outer edge. Zoom in for street names and landmarks. Tap **Back** to pick your runner. The buildings follow mapped footprints. Selected landmarks have distinctive architectural details. Heights, windows, colours, trees and road widths are illustrative.
 
 ## Play solo
 
@@ -30,9 +30,9 @@ Open **Play Sweet Street.cmd** in the Windows game folder. Keep the PC awake. Ch
 
 * Hold the crown for the most time in 60 seconds. Tag the wearer when the gold ring fades to steal it. Each new owner gets a short head start and a few seconds of protection from tags. After 12 seconds of possession the crown jumps to the rival. Reclaiming your own dropped crown keeps that countdown.
 * Fruit gives four seconds of speed. A carrot or broccoli protects you from one sweet. A hit stuns you and knocks the crown loose. Chocolates follow and wrapped sweets try to intercept you.
-* Tap a street or the small map to run there. Swipe or use the arrow keys or WASD to steer. Tap the crown or the goal under the clock to follow it for four seconds. Steer to take over. You get a little extra speed when running towards a distant rival with the crown.
-* Press **Dash** or Space for a burst every five seconds. Collect five blue stars to recharge immediately. Your next dash is a **Super Dash** that smashes through sweets. Stars come back after seven seconds.
-* If the crown lies untouched for three seconds, stars turn gold. Grab one to claim the crown from anywhere on the course.
+* Tap a street or the small map at the upper left to run there. Swipe or use the arrow keys or WASD to steer. Tap the crown or the goal under the clock to follow it for four seconds. Steer to take over. You get a little extra speed when running towards a distant rival with the crown.
+* Press **Dash** or Space for a burst every five seconds.
+* Run to the crown to pick it up after a drop. Tap the goal under the timer to follow it.
 
 ## Run from source
 
@@ -54,5 +54,4 @@ After building, `npm test` checks map generation, the computer opponent, crown t
 
 ## Map privacy
 
-Only submitted text searches go to Photon. The game server and browser request area tiles from OpenFreeMap. An invitation contains a random six-character room code. Players in the room receive the exact map centre and see the neighbourhood. Choose a public landmark if you prefer. Use a trusted home network as local play uses HTTP. Very sparse places may need a nearby town. The public search endpoint is for occasional use. For a larger deployment, configure an appropriate Photon provider and review the [map notes](server/maps-notes.md).
-
+Only submitted text searches go to Photon. The game server requests area tiles from OpenFreeMap. An invitation contains a random six-character room code. Players in the room receive the exact map centre and see the neighbourhood. Choose a public landmark if you prefer. Use a trusted home network as local play uses HTTP. Very sparse places may need a nearby town. The public search endpoint is for occasional use. For a larger deployment, configure an appropriate Photon provider and review the [map notes](server/maps-notes.md).
