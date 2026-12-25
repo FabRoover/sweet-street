@@ -7,10 +7,10 @@
   <meta name="referrer" content="no-referrer">
   <title>Sweet Street · Crown races and co-op for 1–4 players</title>
   <link rel="icon" href="./icons/crown.png"/>
-  <script type="module" crossorigin src="./assets/index-C3KJQjWv.js"></script>
+  <script type="module" crossorigin src="./assets/index-CPYcO1pP.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/phaser-Dk_jDRwk.js">
   <link rel="modulepreload" crossorigin href="./assets/three-CYrCc1SL.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-BFpaD_5g.css">
+  <link rel="stylesheet" crossorigin href="./assets/index-DzdQRUxy.css">
 </head>
 <body data-state="home">
 <svg aria-hidden="true" style="display:none" xmlns="http://www.w3.org/2000/svg">
@@ -169,7 +169,7 @@
       <button data-game="chaos" aria-pressed="false"><img alt="">Chaos</button>
       <button data-game="apocalypse" aria-pressed="false"><img alt=""><span>Sweet Apocalypse</span></button>
     </div>
-    <p id="objective" aria-live="polite"><span></span><button id="teamPractice" hidden><svg><use href="#pad"/></svg>Team practice</button></p>
+    <p id="objective" aria-live="polite"><span></span><button id="teamPractice" hidden><svg><use href="#pad"/></svg><span id="practiceMode">Team practice</span></button></p>
   </section>
   <section class="setupParty">
     <div class="setupLine"><h3 id="partyHeading">Players</h3><span id="opponent"></span></div>
@@ -371,10 +371,10 @@
     <button id="practice" class="action gold"><svg><use href="#pad"/></svg><span>Learn to play · 30s</span></button>
     <p class="winRule"><img src="./icons/crown.png" alt=""><span></span><small>2 min</small></p>
     <p><svg><use href="#pad"/></svg><span class="touchRule"><strong>Swipe</strong> to steer or tap a street or the mini‑map.</span><span class="keyRule"><strong>Steer</strong> with arrows or WASD, or click a street or the mini‑map.</span></p>
-    <p class="crownRule"><img src="./icons/crown.png" alt=""><span><strong>Run over the crown</strong> to grab it. It jumps every 30s. Tap the gold target when it appears 5s early.</span></p>
+    <p class="crownRule"><img src="./icons/crown.png" alt=""><span><strong>Run over the crown.</strong> It jumps every 30s. Tap the gold target 5s early to run there and wait. Swipe or Dash to leave.</span></p>
     <p><img src="./icons/candy.png" alt=""><span><strong>Sweets</strong> <span id="sweetHit"></span></span></p>
     <p><svg><use href="#bolt"/></svg><span><strong class="touchRule">Tap Dash</strong><strong class="keyRule">Press Space</strong> to smash sweets for 1.5s. Ready again in 5s. Three hits without a smash earn a free Revenge Dash.</span></p>
-    <p class="crownRule"><img src="./icons/bob-run.png" alt=""><span><strong>Dash into the crown holder</strong> to steal it. A shield blocks one steal. The lock protects a new thief for 3s.</span></p>
+    <p class="crownRule"><img src="./icons/bob-run.png" alt=""><span><strong>Dash into the wearer.</strong> Look for “Steal!” or “Break shield!” A new thief gets a 3s lock. The ① ribbon marks the leader.</span></p>
     <p id="healRule" hidden><svg><use href="#heart"/></svg><span><strong>Fill the mint heart</strong> to heal. Food +1, smashes +2. It takes 8 points at first, more after wave 5.</span></p>
     <div id="teamRules" hidden>
       <h3>Teamwork &amp; bosses</h3>
