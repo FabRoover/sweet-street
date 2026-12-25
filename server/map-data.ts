@@ -32,6 +32,7 @@ function surface(p:Tags):Street['surface']{
 }
 export function extract(tiles:Tile[],radius:number):Town{
   const buildings:Point[][]=[],buildingInfo:BuildingInfo[]=[],parks:Point[][]=[],water:Point[][]=[],plazas:Point[][]=[]
+  const waterHoles:NonNullable<Town['waterHoles']>={}
   const roads:Segment[]=[],labels:Segment[]=[],context:Segment[]=[],marks:SourcePlace[]=[]
   const parts:Outline[]=[],shells:Outline[]=[]
   for(const {tile,left,top,width} of tiles){
@@ -104,7 +105,13 @@ export function extract(tiles:Tile[],radius:number):Town{
               if(holes.length)info.holes=holes
               buildings.push(ring);buildingInfo.push(info)
             }else if(paved)plazas.push(ring)
-            else if(key==='water')water.push(ring)
+            else if(key==='water'){
+              // Oceans often span the whole tile. Their inner contours
+              // are the only geometry separating an island from the sea.
+              const islands=inner.map(h=>polygon(h.map(project).reverse(),box,520,2)).filter(h=>h.length)
+              if(islands.length)waterHoles[water.length]=islands
+              water.push(ring)
+            }
             else parks.push(ring)
           }
         }
@@ -119,5 +126,5 @@ export function extract(tiles:Tile[],radius:number):Town{
   // the surrounding road layout. Keep real detached streets for coverage.
   const background=graph.context.filter(e=>e.width>=4||e.kind==='road'&&e.name)
   return {...graph,context:[...contextLines(context,labels),...background],parks,plazas,water,buildings,buildingInfo,
-    landmarks,radius,attribution}
+    ...(Object.keys(waterHoles).length?{waterHoles}:{}),landmarks,radius,attribution}
 }

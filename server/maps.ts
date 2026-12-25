@@ -115,7 +115,11 @@ export async function refreshBuildings(saved:Town){
     return scenery?updateTerrain(saved,{...saved,scenery}):saved
   }
   fresh.grid=grid
-  await enhance(fresh,undefined,true)
+  // Only regenerate trees if an older water mask hid the whole canopy.
+  // Keep any new trees clear of the player's saved streets.
+  const restoreCanopy=!!fresh.waterHoles&&!saved.waterHoles&&!saved.scenery?.trees.length
+  if(restoreCanopy){fresh.nodes=saved.nodes;fresh.edges=saved.edges}
+  await enhance(fresh,undefined,!restoreCanopy)
   return updateBuildings(saved,fresh)
 }
 

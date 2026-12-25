@@ -2,7 +2,7 @@ import type { Point, Town } from '../shared/types'
 import { planting } from './planting'
 import { revealLanes } from './lane-window'
 import { streetLayout } from './streets'
-import { bankPlan, plazaPlan, roadPlan, squares } from './paving'
+import { bankPlan, plazaPlan, roadPlan, squares, waterTest } from './paving'
 import { fromScreen, toScreen, TILT, type Frame } from '../shared/play'
 import { level, relief, type Ground } from './relief'
 import { hillside, padFor, sunlight } from './hillside'
@@ -178,7 +178,8 @@ function lanes(town: Town){
   })
   return {
     edge:single([{x:-r,y:-r},{x:r,y:-r},{x:r,y:r},{x:-r,y:r}]),
-    squares:squares(town).map(single),parks:town.parks.map(single),water:town.water.map(single),
+    squares:squares(town).map(single),parks:town.parks.map(single),
+    water:town.water.map((ring,i)=>shape([ring,...town.waterHoles?.[i]??[]])),
     lawns:town.scenery?.lawns?.map(shape)??[],groves:town.scenery?.groves?.map(shape)??[],
     plazas:traces(plazaPlan(town),height),banks:traces(bankPlan(town),height),roads:traces(plan.layers,height),
     land,shadows,walls:banks,decks,cast,upper:traces(plan.layers,height,true),slabs:plan.slabs
@@ -712,6 +713,7 @@ function parkTrees(town: Town) {
   const measured=planting(town)
   if(measured)return measured.map(({x,y,size,ink})=>({x,y,radius:size*.4,colour:paint(ink)}))
   const result: Tree[] = []
+  const wet=waterTest(town)
   let seed = 711
   const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296)
   function contains(p: Point, ring: Point[]) {
@@ -729,7 +731,7 @@ function parkTrees(town: Town) {
     for (let i = 0; i < count && result.length < 220; i++) {
       const p = { x: x0 + rnd() * (x1 - x0), y: y0 + rnd() * (y1 - y0) }
       if (!contains(p, ring) || result.some(q => Math.hypot(p.x - q.x, p.y - q.y) < 6)) continue
-      if (town.water.some(r => contains(p, r)) || town.buildings.some(r => contains(p, r))) continue
+      if (wet(p) || town.buildings.some(r => contains(p, r))) continue
       if (town.edges.some(e => {
         const a = town.nodes[e.a], b = town.nodes[e.b], dx = b.x - a.x, dy = b.y - a.y
         const t = Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)))

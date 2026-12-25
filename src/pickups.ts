@@ -29,7 +29,7 @@ export function pickupLayout(f:Frame,project:Project,scale:number,
     let x=centre,y=Math.max(half+2,pin.y-half-gap-bob)
     const occupied=[...hud,...out]
     const clashes=(a:number,b:number)=>occupied.some(o=>Math.abs(a-o.x)<half+o.w&&Math.abs(b-o.y)<half+o.h)
-    // Only move a badge for a control, another pickup or the screen edge.
+    // Reserve faces, boss health, turn markers and controls before advertising a pickup.
     if(clashes(x,y)||pin.y-y<half){
       place:for(const dy of [-half-18,-half-gap,-size*1.45,0,half+18]){
         for(const a of [centre,centre-size,centre+size]){
@@ -40,8 +40,23 @@ export function pickupLayout(f:Frame,project:Project,scale:number,
         }
       }
     }
-    const leader=Math.abs(pin.y-y-size*.56)>6||Math.abs(x-pin.x)>5
-    out.push({x,y,w:half,h:half,pin,target,leader})
+    let radius=half
+    if(clashes(x,y)){
+      // A crowded junction may have no full-size slot. Move a compact
+      // callout to a clear shoulder, never back on top of a player's face.
+      radius=18
+      let best=Infinity
+      for(const dx of [0,-42,42,-78,78])for(const dy of [-24,-54,0,34,68,-86]){
+        const a=Math.max(radius+3,Math.min(width-radius-3,pin.x+dx)),b=pin.y+dy
+        const cost=Math.hypot(a-pin.x,dy)+Math.max(0,dy)*.3
+        if(cost>=best||b<radius+2||b>height-radius-2||
+          occupied.some(o=>Math.abs(a-o.x)<radius+o.w+2&&Math.abs(b-o.y)<radius+o.h+2))continue
+        best=cost;x=a;y=b
+      }
+      if(best===Infinity)continue
+    }
+    const leader=Math.abs(pin.y-y-radius*1.12)>6||Math.abs(x-pin.x)>5
+    out.push({x,y,w:radius,h:radius,pin,target,leader})
   }
   return out
 }

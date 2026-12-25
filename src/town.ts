@@ -8,7 +8,7 @@ import { insideArena } from './arenas'
 import { tree, shrub } from './town-details'
 import { planting } from './planting'
 import { streetLayout } from './streets'
-import { at, bankPlan, plazaPlan, roadPlan, squares, type Strip } from './paving'
+import { at, bankPlan, plazaPlan, roadPlan, squares, waterTest, type Strip } from './paving'
 import { drapeTown } from './terrain-mesh'
 import { relief } from './relief'
 import { hillside, type Face } from './hillside'
@@ -179,6 +179,7 @@ function parks(world:District,town:Town,paths:ReturnType<typeof roadPlan>['paths
     if(!insideArena(world,x,y))tree(world,world.at(x,y),size,rnd,ink)
   }
   if(!town.water.length&&(measured||!town.parks.length))return
+  const wet=waterTest(town)
   const monuments=town.landmarks?.filter(l=>l.kind==='monument'||l.kind==='tower')??[]
   const r=town.radius
   // Sample cells tied to map coordinates, rather than to the order of the
@@ -193,7 +194,7 @@ function parks(world:District,town:Town,paths:ReturnType<typeof roadPlan>['paths
       const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
       const x=(i+.15+.7*rnd())*step-gx, z=(j+.15+.7*rnd())*step-gy
       if(Math.max(Math.abs(x),Math.abs(z))>r-5)continue
-      if(town.water.some(p=>contains(x,z,p))){
+      if(wet({x,y:z})){
         world.ground.floor(0xabf5ef,x,.067,z,2.2+rnd()*1.7,.31)
         world.ground.floor(0xabf5ef,x+1.24,.067,z+.94,1.56,.31)
         continue
@@ -241,7 +242,7 @@ export function makeTownView(town:Town):T.Group {
   for(const shape of town.parks)polygon(ground,shape,photo?0xe5daae:0x94dc89,.032)
   for(const [shape,...holes] of aerial?.lawns??[])polygon(ground,shape,0x76da87,.037,holes)
   for(const [shape,...holes] of aerial?.groves??[])polygon(ground,shape,0x61c486,.042,holes)
-  for (const shape of town.water) polygon(ground,shape,0x5ccbdf,.05)
+  town.water.forEach((ring,i)=>polygon(ground,ring,0x5ccbdf,.05,town.waterHoles?.[i]))
   ribbons(ground,bankPlan(town),r)
   const plan=roadPlan(town),{paths,layers,sections}=plan
   const deck=bridges(world,town,plan)

@@ -1,4 +1,6 @@
 import {crownCue} from '../shared/cues'
+import {waveSeconds} from '../shared/survival'
+import './race-hud.css'
 import {survivalHint} from './survival'
 import {powerHint,queueButton} from './modes'
 import {hearts} from './hearts'
@@ -9,10 +11,26 @@ const touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0&&
 const write=(node:Element,s:string)=>{if(node.textContent!==s)node.textContent=s}
 const countdown=(value:number)=>(Math.ceil(value*10)/10).toFixed(1)+'s'
 const dash=element('dash') as HTMLButtonElement
-const dashKey=dash.querySelector('small')!
+const dashTitle=dash.querySelector('span')!,dashKey=dash.querySelector('small')!
+const advice=document.createElement('em')
+advice.className='dashAdvice';advice.hidden=true
+dash.append(advice)
 const shield=element('shieldMeter'),shieldTime=element('shieldTime'),energy=shield.querySelector('i')!
 const chip=element('transfer'),clock=element('jumpTime'),bar=element('jumpTrack')
 const jumper=element('jumpLabel'),fill=bar.querySelector('i')!
+
+// The tutorial, lock timer and other messages never disable Dash. Only offer
+// an action on this button when a tap will actually work.
+export function dashAction(action:string,tip='team'){
+  if(dash.disabled||dash.classList.contains('sprinting'))action=''
+  if(advice.textContent!==action){
+    advice.textContent=action
+    advice.hidden=!action
+  }
+  const label=action?'Dash · '+action:[dashTitle.textContent,dashKey.textContent].filter(Boolean).join(' ')
+  if(dash.ariaLabel!==label)dash.ariaLabel=label
+  if(dash.dataset.tip!==(action?tip:''))dash.dataset.tip=action?tip:''
+}
 
 function power(button:HTMLButtonElement,disabled:boolean,fraction:number){
   if(button.disabled!==disabled)button.disabled=disabled
@@ -24,11 +42,13 @@ export function guide(f:Frame,seat:Seat,landing:boolean,labels:readonly string[]
   const team=f.team
   chip.querySelector('img')!.hidden=!!team
   hearts(f)
+  const left=team?Math.max(0,team.wave*waveSeconds-Math.max(0,f.time)):0
   const cue=team?
-    {label:'Wave '+team.wave,seconds:0,progress:0,warning:team.lives<=2}:landing&&f.holder<0?
+    {label:'Wave '+team.wave,seconds:Math.ceil(left),progress:Math.min(1,left/waveSeconds),warning:team.lives<=2}:
+    f.time>=0&&landing&&f.holder<0?
     {label:'Crown landed!',seconds:0,progress:0,warning:true}:
     crownCue(f,seat,labels)
-  write(jumper,f.holder<0&&!f.landing&&cue.seconds?'Grab it! · Jumps in':cue.label)
+  write(jumper,!team&&f.holder<0&&!f.landing&&cue.seconds?'Grab it! Jumps in':cue.label)
   clock.hidden=!cue.seconds
   bar.hidden=!cue.seconds
   if(cue.seconds){
@@ -44,12 +64,18 @@ export function guide(f:Frame,seat:Seat,landing:boolean,labels:readonly string[]
   if(ready&&dash.disabled&&f.time>0&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
     dash.animate([{filter:'brightness(1.85)',scale:'1.14'},{filter:'brightness(1)',scale:'1'}],{duration:440,easing:'ease-out'})
   }
-  power(dash,!ready,running?me.burst/dashDuration:ready?1:1-wait/dashDelay)
-  dash.classList.toggle('cooling',!ready&&!running)
+  const start=f.time<0
+  const level=running?me.burst/dashDuration:ready?1:Math.max(0,1-wait/(dashDelay-dashDuration))
+  power(dash,!ready,start?0:level)
+  dash.classList.toggle('cooling',!ready&&!running&&!start)
   dash.classList.toggle('sprinting',running)
-  const status=running?countdown(me.burst):ready?(me.revenge?'Revenge!':touch?'Tap':'Space'):me.stun>me.cooldown?'Stunned':countdown(wait)
-  dash.classList.toggle('revenge',!!me.revenge)
+  dash.classList.toggle('revenge',!!me.revenge&&ready)
+  const label=start?'Dash':running?'Dashing!':!ready?me.stun>me.cooldown?'Stunned':'Ready in':me.revenge?'Free Dash!':'Dash!'
+  const status=start||running?'':!ready?countdown(wait):touch?'':'Space'
+  write(dashTitle,label)
   write(dashKey,status)
+  const tip=!team&&!start&&ready&&!running&&!me.stun&&!me.revenge?me.dashTip:''
+  if(!team)dashAction(tip==='steal'?'Steal!':tip==='shield'?'Break shield':tip==='smash'?'Smash!':'',tip)
 
   queueButton(f,seat,touch,labels)
   const remaining=me.shield||0
@@ -61,41 +87,32 @@ export function guide(f:Frame,seat:Seat,landing:boolean,labels:readonly string[]
   }
 }
 
-export function hint(f:Frame,seat:Seat,dashed:boolean,labels:readonly string[]=names){
-  const me=f.players[seat],own=f.holder===seat
+export function hint(f:Frame,seat:Seat,dashed:boolean){
+  // Give the goal and the start signal room. Later, use one short cue at
+  // a time and let the buttons, first-use demos and route do the teaching.
+  if(f.time<0)return ''
+  const me=f.players[seat]
   const warning=survivalHint(f)
   if(warning)return warning
-  if(f.time-(me.blocked??-5)<1)return 'Crown locked! Wait for the lock to open'
-  if(me.revenge&&!me.stun)return 'Free Revenge Dash! Smash through the sweets'
-  if(f.landing)return 'Tap the gold target to race there!'
-  if(!own&&f.crownLock)return 'Catch up! Steal when the lock opens'
+  if(me.stun>0)return 'Stunned!'
+  if(f.time-(me.blocked??-5)<1)return 'Steals locked! You can still Dash'
+  if(f.crownLock&&f.holder!==seat)return ''
+  if(me.revenge)return 'Free Dash! Go again straight away'
+  if(f.time<1.5)return touch?'Swipe to steer · Tap a street':'Steer with arrows · Click a street'
+  if(me.burst>0)return ''
+  if(me.shield>0&&me.shield<=2)return 'Shield fading! Grab veg'
+  if(me.shield>shieldDuration-2)return f.team?'Shield blocks a sweet':'Shield blocks a hit or steal'
   if(f.mode&&f.mode!=='classic'){
     const extra=powerHint(f,seat)
     if(extra)return extra
+    if(f.event||document.getElementById('powerIntro'))return ''
   }
-  if(me.stun>0)return 'A sweet got you! Wait for the stun to wear off.'
-  if(me.burst>0)return 'Smash through sweets!'
-  if(me.shield>0&&me.shield<=2)return 'Shield fading! Grab more veg'
-  if(f.time<1.5)return touch?'Swipe to steer · Tap a street to run':'Click a street or steer with arrows'
-  if(me.shield>shieldDuration-3)return f.team?'Shield blocks one sweet':'Shield blocks one steal or sweet'
-  if(f.holder>=0&&!own&&me.cooldown<=dashBuffer){
-    if(me.dashTip==='smash')return 'Dash through the sweet!'
-    if(f.players[f.holder].effects?.bubble)return 'Get close to the bubble!'
-    return f.time%9<3?'Tap the wearer to run to their spot!':''
-  }
-  if(!dashed&&f.time<12)return touch?'Tap Dash to smash sweets!':'Press Space to smash sweets!'
+  if(!dashed&&f.time<7)return touch?'Dash through sweets!':'Space to smash sweets!'
   if(f.team){
-    if(f.team.lives<f.team.max)return f.time%10<5?'Heal together · Snacks +1 · Smashes +2':'Rescue a teammate for +2 extra!'
-    return f.time%15<6?'Dash to smash sweets · Veg shields you':'Shared hearts · Survive as long as you can!'
+    if(f.time>=7&&f.time<11)return 'Heal together · Snacks +1 · Smashes +2'
+    return ''
   }
-  if(f.holder<0)return 'Run over the crown to grab it'
-  if(own&&!me.guard&&f.time%12<3)return 'Grab veg to block a Dash Steal!'
-  if(own&&f.mode==='chaos'&&f.royal){
-    const stage=Math.floor(f.royal/5)
-    if(stage>0&&stage<6&&f.royal%5<2)return ['','Crown sparkle!','Royal cape unlocked!','Glorious royal moustache!','Your royal guards have arrived!','Make way for the parade!'][stage]
-  }
-  if(f.time>=12&&f.time<16&&f.mode==='chaos')return 'Collect powers and tap above Dash to use one'
-  if(f.time>=20&&f.time<24)return 'Fruit speeds you up · Veg blocks one hit'
-  if(f.time>=28&&f.time<32)return 'Dash through sweets or dodge them!'
+  if(f.time>=7&&f.time<10&&f.holder>=0&&f.holder!==seat)return 'Dash into the wearer to steal!'
+  if(f.time>=18&&f.time<21)return 'Fruit speeds you up · Veg shields you'
   return ''
 }

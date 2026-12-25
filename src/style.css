@@ -227,10 +227,6 @@ body[data-state=play] #tools{--round:43px}
 #banner[data-call=steal],#banner[data-call=block]{border-radius:1.05em;border-color:#ffe760;
   background:linear-gradient(#62389b,#35165a);box-shadow:0 3px 0 var(--ink),inset 0 2px #ffffff47}
 #banner[data-call=block]{background:linear-gradient(#164f84,#28205a);border-color:#80ffff;color:#adffff}
-#crownLock{display:flex;align-items:center;justify-content:center;gap:.36em;
-  color:#fff;font:900 .8em/1.2 Nunito;white-space:nowrap}
-#raceCall:not(:empty)+#crownLock{margin-top:.24em}
-#crownLock svg,#crownLock b{color:#ffeb70}
 #rules{gap:.62em;line-height:1.24}
 .popup:has(#rules:not([hidden])){width:min(485px,94vw);max-height:95dvh;font-size:clamp(15px,1.98vmin,17px);gap:.65em;padding:1.15em}
 #rules>p{gap:.65em}

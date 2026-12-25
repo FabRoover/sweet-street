@@ -1,6 +1,7 @@
 import type {Frame, Seat} from '../shared/play'
 import type {Point} from '../shared/types'
-import {bossNames,waveSeconds,doubleTroubleWindow,defeatLife,type BossKind,type Boss,type Team} from '../shared/survival'
+import type {Box} from './landing'
+import {bossNames,doubleTroubleWindow,defeatLife,type BossKind,type Boss} from '../shared/survival'
 
 type Pen=CanvasRenderingContext2D
 const ink='#391639', cream='#fff9e6', tau=Math.PI*2
@@ -8,17 +9,57 @@ const ink='#391639', cream='#fff9e6', tau=Math.PI*2
 export function survivalHint(f:Frame):string{
   if(f.done||f.time<0)return ''
   const t=f.team
-  const boss=f.bosses?.find(b=>!b.mini&&b.warning)
+  const boss=!t&&f.bosses?.find(b=>!b.mini&&b.warning)
   if(boss)return bossNames[boss.kind]+' · Dodge the red lane!'
-  if(t){
-    const left=t.wave*waveSeconds-f.time
-    if(left<=3)return 'Wave '+(t.wave+1)+' in '+Math.ceil(left)+'…'
-  }
   if(f.bosses?.length&&f.time%7<3){
     if(f.bosses.some(b=>b.kind==='ice'))return 'Dash across ice to avoid slowing down!'
-    return t?'Dash into the same boss within 1.5s!':'Dash into the boss to smash it!'
+    return t?'Dash at the boss together!':'Dash into the boss to smash it!'
   }
   return ''
+}
+
+// Return a 58 × 64 tap target so the same go-to-street input works on
+// the portrait. Keep the left side free of persistent controls.
+export function drawRescueArrow(c:Pen,f:Frame,seat:Seat,project:(p:Point)=>Point,w:number,h:number,used:Box[]):Box|undefined{
+  const trapped=f.team?.jelly
+  if(!trapped||trapped.seat===seat||trapped.until<=f.time)return
+  const at=project(f.players[trapped.seat])
+  const clear=(x:number,y:number,rx:number,ry:number)=>
+    x>=rx&&x<=w-rx&&y>=ry&&y<=h-ry&&!used.some(b=>Math.abs(x-b.x)<b.w+rx&&Math.abs(y-b.y)<b.h+ry)
+  if(clear(at.x,at.y-20,14,18))return
+  const origin=project(f.players[seat])
+  const direction=Math.atan2(at.y-origin.y,at.x-origin.x)
+  // Sample around all four edges. A blocked corner should push the
+  // indicator along the edge rather than onto the player.
+  let x=0,y=0,best=Infinity
+  function consider(px:number,py:number){
+    if(!clear(px,py,36,42))return
+    const angle=Math.atan2(py-origin.y,px-origin.x)
+    const cost=(1-Math.cos(direction-angle))*w+Math.hypot(at.x-px,at.y-py)
+    if(cost<best){x=px;y=py;best=cost}
+  }
+  for(let dy=46;dy<h-44;dy+=10){consider(40,dy);consider(w-40,dy)}
+  for(let dx=40;dx<w-39;dx+=10){consider(dx,48);consider(dx,h-54)}
+  if(!Number.isFinite(best))return
+  const img=document.querySelector<HTMLImageElement>('#p'+trapped.seat+' img')
+  const left=trapped.until-f.time
+  c.save()
+  c.translate(x,y-5)
+  c.lineJoin='round'
+  c.save()
+  c.rotate(Math.atan2(at.y-y+5,at.x-x))
+  path(c,'M18 -12 L35 0 L18 12Z','#ffeb4a',ink,4)
+  c.restore()
+  oval(c,0,0,23,23,'#9b1b85',ink,4)
+  c.beginPath();c.arc(0,0,21,-tau/4,tau*(left/4-.25))
+  c.strokeStyle='#fff06b';c.lineWidth=4;c.stroke()
+  if(img?.naturalWidth)c.drawImage(img,-17,-18,34,34)
+  box(c,-22,14,44,21,10,left<1?'#ba1248':'#531059',cream,1.8)
+  c.textAlign='center';c.textBaseline='middle';c.fillStyle=cream
+  c.font='15px "Lilita One",sans-serif'
+  c.fillText((Math.ceil(left*10-1e-8)/10).toFixed(1)+'s',0,25)
+  c.restore()
+  return {x,y,w:29,h:32}
 }
 
 function fill(c:Pen,paint:string|CanvasGradient,line=ink,width=3){
@@ -202,17 +243,17 @@ function trapped(c:Pen,p:Point,r:number,left:number,t:number){
   box(c,-21,3,Math.max(0,Math.min(42,42*left/4)),4,2,'#fd90fa')
   c.restore()
 }
-function cheer(c:Pen,p:Point,event:NonNullable<Team['cheer']>,left:number,r:number,t:number){
-  c.save();c.translate(p.x,p.y-r*2.8)
-  if(t)c.translate(0,-15*(1-left/1.8))
-  c.globalAlpha*=Math.min(1,Math.max(0,left*3))
-  c.font='16px "Lilita One",sans-serif'
-  const w=c.measureText(event.kind).width/2+9
-  box(c,-w,-12,w*2,24,11,'#4c1764',cream,2)
-  c.fillStyle='#ffe359';c.fillText(event.kind,0,1)
-  for(let i=0;i<7;i++){
-    const x=Math.cos(tau*i/7),y=Math.sin(tau*i/7)
-    oval(c,x*(w+10),y*19,3,3,['#fb50ac','#37f1cc','#ffe761'][i%3],cream,1)
+// The team hint already names the play. Celebrate on the street without
+// covering either runner's name, the boss bar or the next turn.
+function cheer(c:Pen,p:Point,age:number,r:number){
+  if(age<0||age>=.8)return
+  const phase=age/.8,radius=r*(.65+phase*.88)
+  c.save();c.translate(p.x,p.y-r*.84)
+  c.globalAlpha*=Math.min(1,(1-phase)*2.5)
+  for(let i=0;i<12;i++){
+    const angle=tau*i/12+phase*.4
+    oval(c,Math.cos(angle)*radius,Math.sin(angle)*radius-phase*r*.35,
+      3.4-phase,3.4-phase,['#fb50ac','#37f1cc','#ffe761'][i%3],cream,1)
   }
   c.restore()
 }
@@ -255,9 +296,13 @@ export function drawSurvival(c:Pen,f:Frame,project:(p:Point)=>Point,scale:number
       const left=(b.assist.until-f.time)/doubleTroubleWindow
       c.beginPath();c.arc(p.x,p.y-r*.91,r*1.26,-tau/4,tau*(left-.25))
       c.strokeStyle=ink;c.lineWidth=7;c.stroke()
-      c.strokeStyle='#fff34f';c.lineWidth=4;c.stroke()
-      oval(c,p.x+r,p.y,14,12,'#ffeb4a',ink,2)
-      c.fillStyle=ink;c.font='15px "Lilita One",sans-serif';c.fillText('×2',p.x+r,p.y+1)
+      const pulse=t?(1+Math.sin(t*13))*.5:0
+      c.strokeStyle='#fff34f';c.lineWidth=4+2*pulse;c.stroke()
+      c.save()
+      c.translate(p.x+r,p.y);c.scale(1+pulse*.16,1+pulse*.16)
+      oval(c,0,0,16,13,'#ffeb4a',ink,2)
+      c.fillStyle=ink;c.font='17px "Lilita One",sans-serif';c.fillText('×2',0,1)
+      c.restore()
     }
   }
   if(t&&f.chaosWin){
@@ -272,6 +317,6 @@ export function drawSurvival(c:Pen,f:Frame,project:(p:Point)=>Point,scale:number
   }
   if(t)for(const d of team?.defeats??[])fireworks(c,project(d),f.time-d.until+defeatLife,r)
   if(team?.jelly)trapped(c,project(f.players[team.jelly.seat]),r,team.jelly.until-f.time,t)
-  if(team?.cheer)cheer(c,project(team.cheer),team.cheer,team.cheer.until-f.time,r,t)
+  if(t&&team?.cheer&&team.cheer.kind!=='Boss Down')cheer(c,project(team.cheer),1.8+f.time-team.cheer.until,r)
   c.restore()
 }

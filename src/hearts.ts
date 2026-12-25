@@ -7,6 +7,33 @@ const meter=el('healMeter'),points=el('heartPoints'),next=el('heartNext'),fill=e
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 let lastTime=Infinity,lastLives=0,lastGain=-1,bonusUntil=-1,stamp=''
 
+// Keep the individual counts available in either game menu. During a
+// wave the clock, shared lives and next heal take precedence.
+const smashes=document.createElement('section')
+smashes.id='teamSmashes'
+const title=document.createElement('h3')
+title.textContent='Sweets smashed'
+smashes.append(title)
+el('message').after(smashes)
+const names=Array.from({length:4},(_,i)=>el('p'+i).querySelector('small')!)
+const rows=names.map(()=>{
+  const row=document.createElement('div')
+  const name=document.createElement('span'),count=document.createElement('b')
+  row.append(name,count);smashes.append(row)
+  return {row,name,count}
+})
+function teamStats(f:Frame){
+  for(const [i,{row,name,count}] of rows.entries()){
+    const runner=f.players[i]
+    if(row.hidden===!!runner)row.hidden=!runner
+    if(!runner)continue
+    const label=names[i].ariaLabel||names[i].textContent||''
+    if(name.textContent!==label)name.textContent=label
+    const value=String(runner.smashes??0)
+    if(count.textContent!==value)count.textContent=value
+  }
+}
+
 function pop(node:Element){
   if(reduced.matches)return
   node.getAnimations().forEach(a=>a.cancel())
@@ -20,7 +47,8 @@ export function hearts(f:Frame){
     if(!lives.hidden){lives.hidden=meter.hidden=true;lastTime=Infinity}
     return
   }
-  if(lives.hidden)lives.hidden=meter.hidden=false
+  teamStats(f)
+  if(lives.hidden)lives.hidden=false
   if(f.time<lastTime){
     lastLives=t.lives;bonusUntil=-Infinity;lastGain=-1;stamp=''
   }
@@ -35,10 +63,12 @@ export function hearts(f:Frame){
     stamp=state
     count.textContent=t.lives+'/'+t.max
     lives.setAttribute('aria-label',t.lives+' of '+t.max+' team hearts')
-    points.textContent=full?'Full':value+'/'+t.goal
+    const need=t.goal-value
+    points.textContent=full?'Full':need+(need===1?' pt':' pts')+' to heal'
+    meter.hidden=full
     meter.setAttribute('aria-valuemax',String(t.goal))
     meter.setAttribute('aria-valuenow',String(value))
-    meter.setAttribute('aria-valuetext',full?'All team hearts full':value+' of '+t.goal+' points')
+    meter.setAttribute('aria-valuetext',full?'All team hearts full':need+(need===1?' point':' points')+' until the next team heart')
     // The reusable heart symbol occupies y=3 to y=21 of its 24-unit viewBox.
     fill.style.setProperty('--empty',value===0?'100%':full?'0%':(87.5-75*value/t.goal)+'%')
   }
@@ -47,6 +77,10 @@ export function hearts(f:Frame){
     bonusUntil=f.time+1
     bonus.hidden=false
     pop(lives.querySelector('svg')!)
+    if(!reduced.matches)lives.parentElement!.animate([
+      {boxShadow:'0 0 0 0 #79ffe3'},{boxShadow:'0 0 0 5px #79ffe3',offset:.25},
+      {boxShadow:'0 0 0 15px #79ffe300'}
+    ],{duration:720,easing:'ease-out'})
   }
   lastLives=t.lives
   if(!bonus.hidden&&f.time>=bonusUntil)bonus.hidden=true
@@ -63,10 +97,8 @@ export function hearts(f:Frame){
       next.hidden=false
       pop(next)
     }
-  }else if(lastGain!==-1||next.textContent!=='Next'){
-    next.classList.remove('gained')
-    next.textContent='Next';lastGain=-1
+  }else if(!next.hidden){
+    next.hidden=true
+    lastGain=-1
   }
-  const hide=full&&lastGain===-1
-  if(next.hidden!==hide)next.hidden=hide
 }

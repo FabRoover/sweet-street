@@ -1,5 +1,6 @@
 import type { Point, Street, Town } from '../shared/types'
 import { laneBorder, laneWidth } from './streets'
+import {contains,measure} from '../shared/outlines'
 
 // Both renderers paint these layers in the same order. Nothing in this
 // drawing plan changes a graph node, steering width or travel distance.
@@ -105,28 +106,24 @@ function parapets(p:Strip,draw:Draw){
   }
 }
 
-// Saved maps predate the bridge flag. Infer a deck only where the running
-// lane actually spans water, not where one kerb overlaps a riverbank.
-function spans(water:Town['water'],paths:Strip[]){
-  const decks=paths.filter(p=>p.e.bridge)
-  if(!water.length)return decks
-  const shapes=water.map(ring=>{
-    const x=ring.map(p=>p.x),y=ring.map(p=>p.y)
-    return {ring,x0:Math.min(...x),x1:Math.max(...x),y0:Math.min(...y),y1:Math.max(...y)}
-  })
-  function wet({x,y}:Point){
+// Use the same coastline for road decks, wave marks and tree placement.
+export function waterTest(town:Town){
+  const shapes=town.water.map((ring,i)=>({ring,holes:town.waterHoles?.[i],...measure(ring)}))
+  return (p:Point)=>{
     for(const area of shapes){
-      if(x<area.x0||x>area.x1||y<area.y0||y>area.y1)continue
-      let inside=false
-      const ring=area.ring
-      for(let i=0,j=ring.length-1;i<ring.length;j=i++){
-        const a=ring[i],b=ring[j]
-        if((a.y>y)!==(b.y>y)&&x<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x)inside=!inside
-      }
-      if(inside)return true
+      if(p.x<area.minX||p.x>area.maxX||p.y<area.minY||p.y>area.maxY)continue
+      if(contains(area,p,0))return true
     }
     return false
   }
+}
+
+// Saved maps predate the bridge flag. Infer a deck only where the running
+// lane actually spans water, not where one kerb overlaps a riverbank.
+function spans(town:Town,paths:Strip[]){
+  const decks=paths.filter(p=>p.e.bridge)
+  if(!town.water.length)return decks
+  const wet=waterTest(town)
   for(const p of paths){
     if(p.e.bridge||p.len<7)continue
     const parts=Math.ceil(p.len/3),step=p.len/parts
@@ -243,7 +240,7 @@ export function roadPlan(town:Town){
     surface(p,onStrip(p,line))
   }
   const slabs=bridgeSlabs(town,paths,line)
-  const decks=iena(spans(town.water,paths),degree,line)
+  const decks=iena(spans(town,paths),degree,line)
   const sections=decks.flatMap(d=>d.sections??[d])
   for(const p of sections)parapets(p,onStrip(p,line))
   for(const p of paths)markings(p,onStrip(p,line),degree)
@@ -322,7 +319,8 @@ export function plazaPlan(town:Town){
 
 export function bankPlan(town:Town){
   const {line,sorted}=plan()
-  for(const ring of town.water)for(const [i,a] of ring.entries()){
+  const banks=[...town.water,...Object.values(town.waterHoles??{}).flat()]
+  for(const ring of banks)for(const [i,a] of ring.entries()){
     const b=ring[(i+1)%ring.length]
     if(cut(town,a,b))continue
     line(.059,0x5aa6ae,a,b,2.28,true)

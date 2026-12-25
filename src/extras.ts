@@ -47,7 +47,7 @@ async function updateMap(id:string,patch:(current:Favourite)=>Partial<Favourite>
   return updated
 }
 const pending=new Map<string,Promise<Favourite|undefined>>()
-const buildingVersion=1+terrainVersion
+const buildingVersion=2+terrainVersion // include island contours in older saved maps
 export async function refreshMap(board:Board,fetchUpdate:()=>Promise<SavedBoard|undefined>){
   const {saved:id,stamp,buildingCheck:check}=board
   if(!id)return
@@ -127,7 +127,14 @@ function miniature(town:Town){
   ctx.fillStyle='#9de39e';ctx.fillRect(0,0,144,144)
   ctx.translate(72,72);ctx.scale(72/town.radius,72/town.radius)
   ctx.fillStyle='#87dbff'
-  for(const area of town.water){ctx.beginPath();area.forEach(p=>ctx.lineTo(p.x,p.y));ctx.fill()}
+  for(const [i,area] of town.water.entries()){
+    ctx.beginPath()
+    for(const ring of [area,...town.waterHoles?.[i]??[]]){
+      ring.forEach((p,j)=>j?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y))
+      ctx.closePath()
+    }
+    ctx.fill('evenodd')
+  }
   ctx.beginPath()
   for(const road of town.edges){
     const a=town.nodes[road.a],b=town.nodes[road.b]

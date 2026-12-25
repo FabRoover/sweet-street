@@ -115,7 +115,9 @@ function animate(kind:Power,team:boolean,bob:boolean,preview:boolean){
   canvas.width=256;canvas.height=116
   const c=canvas.getContext('2d')!
   c.scale(2,2)
-  box.append(canvas,kind==='vacuum'&&!team?'Pull in snacks & loose crowns!':captions[kind])
+  const label=document.createElement('span')
+  label.textContent=kind==='vacuum'&&!team?'Pull in snacks & loose crowns!':captions[kind]
+  box.append(canvas,label)
   const start=performance.now()
   const still=matchMedia('(prefers-reduced-motion: reduce)').matches
   function frame(now:number){
@@ -138,7 +140,7 @@ const shown=new Set<Power>()
 let current:{box:HTMLElement;kind:Power;notice:number}|undefined
 export function introducePower(f:Frame,seat:Seat,button:HTMLElement){
   const p=f.players[seat],kind=p.queue?.[0]
-  const waiting=f.time<0||p.stun>0||button.hidden||f.done
+  const waiting=f.time<1||p.stun>0||button.hidden||f.done
   // Two consecutive copies of one power look identical on the button.
   // Use the activation notice to dismiss even in that case.
   if(current&&(button.hidden||f.done||kind!==current.kind||!current.box.isConnected||
@@ -153,6 +155,7 @@ export function introducePower(f:Frame,seat:Seat,button:HTMLElement){
     localStorage.setItem(key,'seen')
   }catch{/* Private browsing can still remember the demos in this page. */}
   const box=animate(kind,!!f.team,p.kind==='bob',false)
+  box.id='powerIntro'
   current={box,kind,notice:f.events.at(-1)?.id??0}
   button.after(box)
 }

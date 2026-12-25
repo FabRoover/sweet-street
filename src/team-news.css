@@ -25,6 +25,9 @@
   box-shadow:inset 0 2px #ffffff50,0 3px #281448,0 4px 9px #2b184b4a
 }
 #teamNews div{min-width:0;display:grid;gap:.12em}
+#teamNews.goal{padding:.38em .82em .46em}
+#teamNews.goal div{display:block}
+#teamNews.goal :is(b,span){display:none}
 #teamNews canvas{width:4.6em;min-width:0;flex:none;height:auto;filter:drop-shadow(0 2px 1px #2817476b)}
 #teamNews b{font-size:.94em;letter-spacing:.02em;color:#bafffe}
 #teamNews strong{font:400 1.45em/1.02 var(--head);color:#ffec74;text-shadow:0 2px #331349;text-wrap:balance}

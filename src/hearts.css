@@ -1,13 +1,38 @@
-/* Let events follow the height of the scoreboard, even on short phones. */
+/* An uninterrupted team clock. In tight spaces keep the portraits and
+   names, and move the individual tally into the pause/room menu. */
 body[data-game=apocalypse] #play{
   display:flex;flex-direction:column;align-items:center;gap:clamp(7px,1.1vh,12px);padding-top:var(--safe)
 }
 body[data-game=apocalypse] #play :is(#scores,#transfer,#eventFlag){
   position:relative;inset:auto;transform:none;flex:none;width:max-content
 }
+body[data-game=apocalypse] #play #scores[data-total]{
+  width:min(95vw,540px);max-width:95vw;justify-content:center;gap:clamp(4px,1vw,10px);
+  font-size:clamp(14px,2.5vmin,20px)
+}
+body[data-game=apocalypse] #play #scores .score{
+  flex:0 1 auto;align-self:center;justify-content:center;padding:.2em .62em .28em .25em;
+  border:2px solid #251543;min-width:0;gap:.18em
+}
+body[data-game=apocalypse] #play #scores .score b{display:none}
+body[data-game=apocalypse] #play #scores .score div{min-width:0;max-width:100%}
+body[data-game=apocalypse] #play #scores .score small{
+  font:400 clamp(13px,2vmin,16px)/1.1 var(--head);overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;display:block
+}
+body[data-game=apocalypse] #play #scores .score img{width:1.8em;height:1.8em}
+body[data-game=apocalypse] #play #scores #timer{
+  font-size:clamp(21px,3.6vmin,31px);min-width:3.2em;flex:none;padding:.21em .3em;
+  font-variant-numeric:tabular-nums
+}
+body[data-game=apocalypse] #play #scores .score[data-self=true]{outline:2px solid #fff595}
+body[data-game=apocalypse].partyRace #play #scores .score[data-self=true]::before{
+  content:'YOU';position:absolute;top:-.73em;right:.15em;font-size:10px;line-height:1.1;
+  border-radius:1em;color:#2c1a68;background:#ffef88;padding:.16em .51em;font-weight:900;text-shadow:none
+}
 #play #transfer:has(#lives:not([hidden])){
-  padding:.13em .16em .13em .48em;gap:.44em;line-height:1;
-  border-radius:2em;white-space:nowrap
+  font-size:clamp(14px,3.9vw,18px);padding:.24em .54em .63em;gap:.44em;line-height:1;
+  border-radius:1.35em;white-space:nowrap;max-width:96vw;min-height:2.64em;
 }
 #transfer #lives,#healMeter{display:flex;align-items:center;gap:.16em}
 #transfer #lives{position:relative;color:#ffadc9}
@@ -15,22 +40,58 @@ body[data-game=apocalypse] #play :is(#scores,#transfer,#eventFlag){
 #lives svg{width:1.23em;height:1.23em;stroke-width:1.45;stroke:#ffe2f0;fill:#ff4e8f}
 #lives svg path{stroke-width:1.9;stroke-linecap:round;fill:none}
 #heartBonus{
-  position:absolute;width:1.42em;line-height:1.42;text-align:center;right:calc(100% + .2em);border-radius:50%;
-  background:#ffa9cd;box-shadow:0 0 0 2px #281747;color:#441742;font-size:.95em;font-style:normal
+  position:absolute;width:1.65em;line-height:1.65;text-align:center;right:95%;border-radius:50%;
+  background:#ffa9cd;box-shadow:0 0 0 2px #281747;color:#441742;font-size:1em;font-style:normal
 }
-#transfer #lives:not([hidden])+#jumpLabel{white-space:nowrap;border-left:1px solid #ffffff65;padding-left:.42em}
+#transfer #lives:not([hidden])+#jumpLabel{white-space:nowrap;border-left:1px solid #ffffff65;padding-left:.42em;font-size:1em}
+#transfer:has(#lives:not([hidden])) #jumpTime{
+  background:#ffeb74;color:#321749;border-radius:.5em;padding:.15em .25em;min-width:2.26em;animation:none
+}
+#transfer:has(#lives:not([hidden])) #jumpTrack{height:.28em;bottom:.23em}
 #healMeter{
-  justify-content:center;min-width:6.1em;padding:0 .41em 0 .23em;height:1.62em;
+  justify-content:center;padding:0 .45em 0 .2em;height:1.62em;
   border-radius:2em;background:#193047;box-shadow:inset 0 0 0 1px #78ffdd78;color:#74ffe1
 }
 #healMeter svg{height:1.44em;width:1.44em;stroke-width:1.6}
 #heartFill{clip-path:inset(var(--empty,0%) 0 0)}
-#heartNext{display:block;min-width:2.14em;text-align:center;font-size:.85em;color:#d5f8ff}
-#heartNext.gained{background:#74ffe1;color:#15354a;border-radius:1em;line-height:1.36;font-size:.88em}
+#heartNext.gained{display:block;background:#74ffe1;color:#15354a;width:1.6em;
+  border-radius:1em;line-height:1.36;text-align:center;font-size:.9em}
+#healMeter:has(#heartNext.gained:not([hidden])) svg{display:none}
 #heartPoints{font-weight:400}
 @media(prefers-reduced-motion:no-preference){
   #heartFill{transition:clip-path .28s ease-out}
 }
-@media(max-width:360px){
-  #play #transfer:has(#lives:not([hidden])){gap:.32em}
+@media(max-width:540px){
+  body[data-state=play][data-game=apocalypse] #tools{top:calc(var(--safe) + 96px)}
 }
+@media(orientation:landscape) and (min-width:520px){
+  body[data-state=play][data-game=apocalypse] #tools{top:var(--safe)}
+}
+@media(max-width:380px){
+  #play #transfer:has(#lives:not([hidden])){gap:.3em;padding-inline:.38em}
+  #transfer #heartPoints{font-size:13px}
+  #heartBonus{right:88%;top:-25%}
+}
+@media(max-height:500px){
+  #play #transfer:has(#lives:not([hidden])){gap:.31em;font-size:14px}
+}
+@media(orientation:landscape) {
+  body[data-game=apocalypse] #play #scores[data-total]{max-width:calc(100% - clamp(184px,36vw,248px))}
+}
+@media(max-width:740px){
+  body[data-game=apocalypse].partyRace #play #scores .score{
+    flex:1;flex-direction:column;gap:1px;border-radius:1em;padding:.07em .16em .24em
+  }
+  body[data-game=apocalypse].partyRace #play #scores .score img{width:1.5em;height:1.5em}
+  body[data-game=apocalypse].partyRace #play #scores .score[data-self=true]::before{right:-.32em;top:-.66em}
+}
+#teamSmashes{display:none}
+body[data-state=play][data-game=apocalypse] .popup:is([data-popup=resume],[data-popup=roomMenu]) #teamSmashes{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.46em;padding:.7em;
+  border-radius:1em;background:#2c175fc9
+}
+#teamSmashes h3{font-size:1.1em;color:#ffe571;grid-column:1/-1}
+#teamSmashes div{display:flex;gap:.42em;align-items:center;justify-content:space-between;
+  text-align:left;font-size:14px;overflow-wrap:anywhere;line-height:1.15;
+  background:#3e2781;padding:.32em .44em;border-radius:.65em}
+#teamSmashes b{font:400 1.16em var(--head);color:#8dffe4}

@@ -10,10 +10,11 @@ import { active, dress, floatOf, guest, Parade, reducedMotion, royal, scaleOf } 
 import { drawWeather, powerColour, updateWorld } from './mayhem-world'
 import { drawPickups,pickupLayout,tappedPickup,type Pickup } from './pickups'
 import { drawFlat } from './flat'
-import { drawSurvival } from './survival'
+import { drawSurvival,drawRescueArrow } from './survival'
 import { footsteps, raceEffects, defenceBadge } from './feedback'
 import { actorWindows,hazardWindows } from './actor-windows'
 import { position } from '../shared/mercator'
+import { contains } from '../shared/outlines'
 import { Atlas } from './atlas'
 import { joinLandmarkParts } from './join-landmarks'
 import { architecture,landmarkHeight } from './architecture'
@@ -62,11 +63,19 @@ function label(x:number,y:number,text:string,size:number,bg:string,used:Box[],lo
       const offset=r+size*2.5
       const sides=[anchor-offset,anchor+offset,...used.flatMap(p=>[p.x-p.w-r-5,p.x+p.w+r+5])]
         .sort((a,b)=>Math.abs(a-x)-Math.abs(b-x))
-      for(const top of [...rows,y+h+5,y+2*(h+5)]){
+      for(const top of [...rows,y+h+5,y+2*(h+5),y+3*(h+5),y+4*(h+5)]){
         const side=sides.find(a=>Math.abs(a-x)<width+32&&(top<=y||Math.abs(a-anchor)>=offset)&&fits(a,top))
         if(side!==undefined){x=side;y=top;break}
       }
     }
+  }
+  if(!fits(x,y)){
+    // No detached tags under the scoreboard. Keep a crown visible even if
+    // the runner has moved right up against the edge of the viewport.
+    if(!local&&!crowned)return
+    const clear=[1,2,3,4,5].map(i=>y+i*(h+4)).find(top=>fits(x,top))
+    if(clear!==undefined)y=clear
+    else if(!local)return
   }
   const box={x,y,w:r,h:h/2}
   used.push(box)
@@ -117,6 +126,9 @@ export class View{
   private units:Token[]=[]
   private looks=names.map((_,i)=>defaultLook(i))
   private runnerNames:readonly string[]=names
+  get teamRoads(){return this.roads}
+  refreshHud(){this.hudState=-1}
+  private rescue?:Box
   private marker?:Point
   private holderTag?:Box & {seat:number}
   private pickups:Pickup[]=[]
@@ -148,6 +160,7 @@ export class View{
   editingPin=false
   private exploring=false
   private zoom=1
+  private island?:{x:number;y:number}
   private pointer={x:0,y:0}
   private touched=false
   constructor(){
@@ -175,6 +188,19 @@ export class View{
     if(this.town===town)return
     this.town=town;this.roads=new Roads(town)
     this.ground=relief(town).height
+    this.island=undefined
+    // Frame a small island around the pin instead of fitting mostly empty
+    // ocean. Retain the full original bounds for panning and zooming out.
+    for(const ring of Object.values(town.waterHoles??{}).flat()){
+      if(!contains({ring},{x:0,y:0})||ring.some(p=>Math.max(Math.abs(p.x),Math.abs(p.y))>=town.radius-1))continue
+      let x=0,y=0
+      for(const p of ring){
+        const at=groundPoint(p,this.ground)
+        x=Math.max(x,Math.abs(at.x));y=Math.max(y,Math.abs(at.y))
+      }
+      if(x>10&&y>10&&x<town.radius*.87)this.island={x,y}
+      break
+    }
     // Fit real spires into the overview without globally shrinking a
     // landmark or changing the camera scale during the race.
     this.skyline=0
@@ -201,7 +227,16 @@ export class View{
   }
   explore(open=false){
     this.exploring=open;this.zoom=1;this.target={x:0,y:0}
+    if(open&&this.island&&this.town){
+      const span=(this.town.radius+2)*2*(angles[0]+angles[1])
+      const fit=Math.min(innerWidth*.96/span,Math.max(innerHeight*.66,innerHeight-133)/(span*Math.sin(TILT)+34))
+      this.zoom=Math.min(4,Math.max(1,this.islandScale(innerWidth,innerHeight-92)/fit))
+    }
     this.editingPin=false;this.dirty=true
+  }
+  private islandScale(w:number,h:number){
+    if(!this.island)return 0
+    return Math.min(w*.46/this.island.x,h*.43/Math.max(this.island.y,this.skyline))
   }
   pinLocation(){
     if(!this.town?.grid||Math.hypot(this.target.x,this.target.y)<1)return
@@ -318,7 +353,8 @@ export class View{
         // Show the neighbourhood around the pin. Explore 3D still fits the whole map.
         this.previewSlot=slot
         const across=slot.width/bound,high=slot.height/(bound*Math.sin(TILT))
-        this.scale=Math.max(1.58*Math.min(across,high),1.32*across)
+        this.scale=Math.max(1.58*Math.min(across,high),1.32*across,
+          Math.min(3.7*across,this.islandScale(slot.width,slot.height)))
         this.cx=slot.left+slot.width/2
         this.cy=slot.top+slot.height*.55+Math.min(slot.height*.19,extra*this.scale*.5)
       }else{
@@ -331,10 +367,10 @@ export class View{
     }else{
       this.scale=(this.replay?1.04:.82)*Math.max(3.45,Math.min(w/92,h/93,Math.sqrt(w*h)/113,9))
       this.raceScale=this.scale
-      this.mapSize=Math.min(158,Math.max(74,Math.min(w,h)*.212))
+      this.mapSize=Math.min(158,w<=h?Math.max(84,w*.24):Math.max(76,h*.22))
       const left=12,half=this.mapSize/2
       let top=12
-      for(const id of ["scores","audio","transfer"]){
+      for(const id of ["scores","exit","transfer"]){
         const rect=document.getElementById(id)!.getBoundingClientRect()
         // Reserve the full crown warning width, even during the shorter countdown.
         if(rect.left<left+this.mapSize+10 || (id==='transfer'&&w<560))top=Math.max(top,rect.bottom+12)
@@ -379,8 +415,14 @@ export class View{
     // countdown or arrow, or directly on the overview.
     const tap={x,y}
     const target=streetTarget(frame)
-    if(target&&(
-      mini&&distance(tap,this.miniPoint(target))<10||
+    const trapped=frame.team?.jelly
+    const friend=trapped&&trapped.seat!==this.seat?frame.players[trapped.seat]:undefined
+    const arrow=this.rescue
+    if(friend&&(mini?distance(tap,this.miniPoint(friend))<14:
+        (arrow&&Math.abs(x-arrow.x)<=arrow.w&&Math.abs(y-arrow.y)<=arrow.h)||
+        distance(tap,this.screen(friend,5))<Math.max(30,this.scale*6)))q=friend
+    else if(target&&(
+      mini&&distance(tap,this.miniPoint(target))<16||
       !mini&&this.marker&&Math.abs(x-this.marker.x)<34&&Math.abs(y-this.marker.y)<23||
       !mini&&distance(tap,this.screen(target))<21
     ))q=target
@@ -388,8 +430,9 @@ export class View{
       const hits=[...(frame.team?.jelly?[frame.players[frame.team.jelly.seat]]:[]),...(frame.bosses??[]),...(frame.holder<0&&!frame.team?[frame.crown]:[]),...frame.pieces.filter(f=>!f.hidden&&f.kind!=='choco'&&f.kind!=='candy')]
       const close=hits.find(h=>distance(tap,this.screen(h,5))<Math.max(18,this.scale*5))
       const power=tappedPickup(this.pickups,frame,tap)
-      if(power)q=power
-      else if(this.tappedHolder(tap,frame))q=frame.players[frame.holder]
+      if(this.tappedHolder(tap,frame))q=frame.players[frame.holder]
+      else if(close===frame.crown||close&&frame.bosses?.some(b=>b===close))q=close
+      else if(power)q=power
       else if(close)q=close
       else if(this.roads?.hasBridges)q=streetAt(this.town!,tap,q,this.screen,this.scale)
     }
@@ -495,6 +538,17 @@ export class View{
       ctx.lineWidth=4.5;ctx.strokeStyle='#22173c';ctx.stroke()
       ctx.lineWidth=1.9;ctx.strokeStyle='#9efaff';ctx.stroke()
     }
+    if(this.destination){
+      const start=local(f.players[this.seat])
+      ctx.beginPath();ctx.moveTo(start.x,start.y)
+      for(const pt of [...this.route,this.destination]){
+        const at=local(pt);ctx.lineTo(at.x,at.y)
+      }
+      ctx.lineWidth=4;ctx.strokeStyle=edge;ctx.stroke()
+      ctx.lineWidth=2.4;ctx.strokeStyle=gold;ctx.stroke()
+      const end=local(this.destination)
+      circle(end.x,end.y,4.5,gold,edge,1.5)
+    }
     for(const p of f.pieces)if(!p.hidden&&(p.kind==='choco'||p.kind==='candy')){
       const m=local(p);circle(m.x,m.y,2.4,p.panic?'#b6faff':'#ff722e',edge,1)
     }
@@ -533,9 +587,19 @@ export class View{
       })
       ctx.stroke();ctx.restore()
       const pt=this.screen(goal)
-      circle(pt.x,pt.y,8,colours[this.seat],'white',3)
+      circle(pt.x,pt.y,7,colours[this.seat],'white',3)
+      if(this.destinationAge<1.2){
+        const x=pt.x,y=pt.y
+        ctx.save()
+        ctx.globalAlpha=Math.min(1,(1.2-this.destinationAge)*4)
+        ctx.strokeStyle=edge;ctx.lineWidth=2.5;ctx.lineJoin='round'
+        ctx.fillStyle=gold
+        ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y-31);ctx.lineTo(x+20,y-25);ctx.lineTo(x,y-18)
+        ctx.fill();ctx.stroke();ctx.restore()
+      }
     }else if(p.turn)footsteps(ctx,this.screen,p,p.turn,colours[this.seat],f.time,this.scale)
-    if(!this.touched&&Math.hypot(this.pointer.x,this.pointer.y)>0){
+    // The buffered turn path already ends in an arrow on the chosen street.
+    if(!p.turn?.length&&!this.touched&&Math.hypot(this.pointer.x,this.pointer.y)>0){
       const here=this.screen(p)
       ctx.save();ctx.translate(here.x,here.y);ctx.rotate(Math.atan2(this.pointer.y,this.pointer.x));ctx.translate(8*this.scale,0)
       ctx.fillStyle='white';ctx.strokeStyle=edge;ctx.lineWidth=2
@@ -548,28 +612,41 @@ export class View{
   private getHud(f:Frame){
     const me=f.players[this.seat]
     // Remeasure at layout changes, not every animation frame.
-    const state=Number(!!f.landing)+2*Number(!!f.event)+4*Number(me.shield>0)+8*(me.effects?Object.keys(me.effects).length:0)+128*Number(!document.getElementById('teamNews')?.hidden)
+    const state=Number(!!f.landing)+2*Number(!!f.event)+4*Number(me.shield>0)+
+      8*(me.effects?Object.keys(me.effects).length:0)+128*Number(!document.getElementById('teamNews')?.hidden)+
+      256*Number(!!document.getElementById('powerIntro'))+512*Number(!!me.queue?.length)
     if(state===this.hudState)return
     this.hudState=state
     const r=this.mapSize/2
     this.hudBottom=0
     this.hud=[{x:this.mx,y:this.my,w:r,h:r}]
-    for(const id of ['scores','transfer','tools','dash','usePower','powers','street','hint','banner','eventFlag','teamNews']){
+    for(const id of ['scores','transfer','tools','dash','usePower','powers','street','hint','banner','eventFlag','teamNews','powerIntro','attribution']){
       const box=document.getElementById(id)?.getBoundingClientRect()
       if(!box?.width||!box.height)continue
       if(id==='eventFlag'||id==='transfer'||id==='teamNews')this.hudBottom=Math.max(this.hudBottom,box.bottom)
       this.hud.push({x:box.left+box.width/2,y:box.top+box.height/2,w:box.width/2,h:box.height/2})
     }
   }
-  private heads(f:Frame,t:number){
-    const used:Box[]=this.replay?[]:this.hud.slice()
+  private heads(f:Frame,t:number,used:Box[]){
+    this.rescue=!this.replay&&f.team?drawRescueArrow(ctx,f,this.seat,this.screen,this.w,this.h,used):undefined
+    if(this.rescue)used.push(this.rescue)
     this.holderTag=undefined
     if(!this.replay&&!f.team){
       const goal=streetTarget(f)
       this.marker=goal?crownGuide(ctx,img,this.screen(goal),this.w,this.h,this.hud,
-        f.players.map(p=>this.screen(p)),this.pickups.map(p=>({x:p.x,y:p.y+p.h})),
+        f.players.map(p=>this.screen(p)),[],
         this.scale,f.landing?f.jump:0):undefined
       if(this.marker)used.push({...this.marker,w:34,h:18})
+    }
+    for(const [i,p] of f.players.entries()){
+      if(p.hidden)continue
+      const zoom=this.actorScale()*scaleOf(p,f)
+      const at=this.screen(this.renderer?this.units[i].at:p,6*zoom+floatOf(p,f))
+      used.push({...at,w:Math.max(18,4*zoom*this.scale),h:Math.max(19,4.5*zoom*this.scale)})
+      if(i===f.holder){
+        const crown=this.screen(this.renderer?this.units[i].at:p,15*zoom+floatOf(p,f))
+        used.push({...crown,w:Math.max(21,5*zoom*this.scale),h:Math.max(13,3.6*zoom*this.scale)})
+      }
     }
     const priority=(i:number)=>i===this.seat?0:i===f.holder?1:2
     for(const [i,g] of [...f.players.entries()].sort(([a],[b])=>priority(a)-priority(b))){
@@ -578,7 +655,7 @@ export class View{
       const h=(f.holder===i?20:14)*zoom+lift+
         (f.mode==='chaos'||f.mode==='apocalypse'?2.9*zoom:0)
       const at=this.renderer?this.units[i].at:g
-      if(this.screen(at).y<0)continue
+      if(this.screen(at).y<0||this.screen(at).y>this.h+h*this.scale)continue
       const a=this.screen(at,h)
       const size=this.scale*zoom
       let top=a.y-9+(reducedMotion.matches?0:Math.sin(t*3)*1.5)
@@ -675,27 +752,41 @@ export class View{
       return
     }
     if(!f)return
-    const occupied=[...f.players,...f.pieces.filter(p=>!p.hidden),f.crown].map(p=>{
-      const a=this.screen(p,5)
-      return {x:a.x,y:a.y,w:5*this.scale,h:8*this.scale}
-    })
-    this.pickups=pickupLayout(f,this.screen,this.scale,this.w,this.h,this.replay?[]:this.hud,reducedMotion.matches)
-    occupied.push(...this.pickups)
-    if(f.landing)occupied.push({...this.screen(f.landing),w:58,h:65})
+    const occupied:Box[]=this.replay?[]:this.hud.slice()
+    // Give the centre of play, warnings and nameplates first choice of space.
+    for(const boss of f.bosses??[]){
+      const at=this.screen(boss,7)
+      occupied.push({...at,w:38,h:49})
+      if(boss.warning)for(const point of boss.lane??[])occupied.push({...this.screen(point),w:21,h:17})
+    }
     drawWeather(ctx,f,this.screen,this.scale,this.w,this.h)
     drawSurvival(ctx,f,this.screen,this.scale,this.seat)
     this.motion.trails(ctx,this.screen,f,this.scale,colours,this.seat)
     this.motion.party(ctx,this.screen,f,this.scale,this.actorScale())
     chaosEffects(ctx,this.screen,f,this.seat,this.scale,this.actorScale(),!!this.replay)
     if(!this.replay)this.waypoints(f,dt)
-    occupied.push({x:this.mx,y:this.my,w:this.mapSize/2,h:this.mapSize/2})
-    occupied.push({x:this.w*.5,y:80,w:Math.min(this.w*.34,196),h:this.h<480?18:66})
-    this.atlas!.annotate(ctx,this.screen,this.scale,this.w,this.h,'race',occupied)
-    drawPickups(ctx,this.pickups)
     this.impacts.draw(ctx,this.screen,f,this.scale*this.actorScale())
     if(!this.replay)this.minimap(f)
     raceEffects(ctx,this.screen,f,this.scale*this.actorScale(),this.seat)
-    this.heads(f,t)
+    this.heads(f,t,occupied)
+    for(const [i,p] of f.players.entries()){
+      if(p.hidden)continue
+      const zoom=this.actorScale()*scaleOf(p,f)
+      const at=this.screen(this.renderer?this.units[i].at:p,6*zoom+floatOf(p,f))
+      occupied.push({...at,w:Math.max(22,6*zoom*this.scale),h:Math.max(30,8*zoom*this.scale)})
+    }
+    if(f.landing)occupied.push({...this.screen(f.landing),w:47,h:56})
+    if(!f.team&&f.holder<0)occupied.push({...this.screen(f.crown,5),w:26,h:28})
+    const me=f.players[this.seat]
+    for(const point of me.turn??[])occupied.push({...this.screen(point),w:15,h:16})
+    this.pickups=pickupLayout(f,this.screen,this.scale,this.w,this.h,occupied,reducedMotion.matches)
+    drawPickups(ctx,this.pickups)
+    const urgent=!!(f.landing||f.event||f.team?.jelly||f.bosses?.length||me.burst||me.stun||f.time<.65)
+    if(!urgent){
+      occupied.push(...this.pickups)
+      for(const p of f.pieces)if(!p.hidden)occupied.push({...this.screen(p,5),w:5*this.scale,h:8*this.scale})
+      this.atlas!.annotate(ctx,this.screen,this.scale,this.w,this.h,'race',occupied)
+    }
     if(flight)this.motion.crown(ctx,this.screen,f,img,this.actorScale(),this.w,this.h)
     for(const p of this.particles){
       p.life-=dt;p.x+=p.dx*dt;p.y+=p.dy*dt;p.dy+=275*dt

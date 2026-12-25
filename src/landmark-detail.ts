@@ -65,6 +65,11 @@ export function landmarkRoof(f:Frame,ring:Point[],p:Architecture):boolean{
   if(max>1.9*min||min<.18)return false
   const pointed=detail.pointed
   const sections=spire?1:8
+  // A narrow bell-tower pinnacle needs a visible finial even at map scale.
+  if(spire&&detail.use==='sanctuary'&&detail.shaft&&h>max*5&&min<3){
+    f.oval(0xffd961,x,top-.94,y,.91,1.02,.91)
+    f.box(0xffd961,x,top-1.8,y,.44,3.5,.44)
+  }
   const pos=(a:Point,j:number,lift=0):XYZ=>{
     const k=j/sections,t=k*PI/2
     const r=spire?1-k:detail.onion?(1-k**1.22)*(1+.93*sin(k*PI)):pointed?1-k**1.5:cos(t)

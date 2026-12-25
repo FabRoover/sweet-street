@@ -80,7 +80,17 @@ export function updateTerrain(saved:Town,fresh:Town):Town{
 // building and landmark index space as a unit, leaving saved routes intact.
 export function updateBuildings(saved:Town,fresh:Town):Town{
   if(!sameCrop(saved,fresh))return saved
-  const upgraded=updateTerrain(saved,fresh)
+  // Legacy water omitted island contours. The indices refer to the
+  // freshly extracted polygons, so copy them together even when there
+  // are no buildings on the island or the roof survey is unavailable.
+  const land=updateTerrain(saved,fresh)
+  const upgraded=fresh.waterHoles?{...land,water:fresh.water,waterHoles:fresh.waterHoles}:land
+  if(fresh.waterHoles&&!saved.waterHoles&&!saved.scenery?.trees.length&&fresh.scenery?.trees.length){
+    const old=upgraded.scenery??{date:fresh.scenery.date,lawns:[],groves:[],sources:[]}
+    const sources=new Set<Scenery['sources'][number]>(old.sources)
+    sources.add('canopy')
+    upgraded.scenery={...old,sources:[...sources],trees:fresh.scenery.trees}
+  }
   const {buildings,buildingInfo,landmarks}=fresh
   if(!buildings.length||buildings.length*2<saved.buildings.length||
      buildingInfo?.length!==buildings.length||buildings.some(r=>r.length<3)||
@@ -102,5 +112,5 @@ export function updateBuildings(saved:Town,fresh:Town):Town{
     const sources=new Set([...(scenery?.sources??[]),...layers])
     scenery={...(scenery??{lawns:[],groves:[],trees:[]}),sources:[...sources],date:fresh.scenery.date}
   }
-  return {...saved,buildings,buildingInfo:info,landmarks,scenery}
+  return {...upgraded,buildings,buildingInfo:info,landmarks,scenery}
 }

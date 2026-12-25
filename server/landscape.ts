@@ -127,7 +127,7 @@ export function landscape(town:Town,images:Imagery,scenery:Scenery){
       if(inside(coord(i),coord(j),ring)&&!holes?.some(h=>inside(coord(i),coord(j),h)))mask[j*n+i]=1
     }
   }
-  town.water.forEach(ring=>block(ring))
+  town.water.forEach((ring,i)=>block(ring,town.waterHoles?.[i]))
   town.buildings.forEach((ring,i)=>block(ring,town.buildingInfo?.[i]?.holes))
   // Exclude the running lanes. Keep trees on verges and private gardens.
   for(const edge of town.edges){

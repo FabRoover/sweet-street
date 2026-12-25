@@ -9,7 +9,7 @@ import {View} from './view'
 import {DEFAULT_PACE,pace} from '../shared/pace'
 import {guide,hint} from './guide'
 import {teamNews} from './team-news'
-import {crownRace} from './crown-race'
+import {crownRace,fitScoreName} from './crown-race'
 import {SoloRace} from './solo'
 import {myMaps,rankings,saveMap,refreshMap,type Board} from './extras'
 import {latestBuildings} from './saved-refresh'
@@ -31,6 +31,8 @@ import './setup.css'
 import './holder.css'
 import './room-map.css'
 import './menu-touch.css'
+import './play-controls.css'
+import {dragOrigin,dragDirection} from './touch-steering'
 
 type Mode='home'|'pin'|'preview'|'atlas'|'waiting'|'play'|'result'
 type MapReply={town:Town;key:string;invite:string;stamp:string}
@@ -201,6 +203,12 @@ function popup(what:string,heading:string,message='',canClose=true){
   el('pinBoard').inert=true
   el('home').inert=true
   modal=what;playing();title('heading',heading);title('message',message)
+  document.querySelector<HTMLElement>('.popup')!.dataset.popup=what
+  if(state==='play')resetSteering()
+  show('endRoom',what==='roomMenu')
+  show('pauseSettings',what==='resume'||what==='roomMenu')
+  if(what==='resume'||what==='roomMenu')set('pauseSettings',icons('gear')+(what==='resume'?'Speed & sound':'Sound settings'))
+  btn('pauseSettings').setAttribute('aria-expanded','false')
   show('options',false)
   show('askMap',false)
   for(const id of ['loader','alternatives','places','enter','rules','about','result','cancel','confirm'])show(id,id===what)
@@ -208,7 +216,7 @@ function popup(what:string,heading:string,message='',canClose=true){
   show('pick',soloMenu);show('quitSolo',soloMenu)
   if(soloMenu)title('quitSolo',what==='resume'?'End race & exit':'Main menu')
   show('resume',what==='resume');show('pauseGuide',what==='resume')
-  show('pacePanel',what==='speed'||what==='resume')
+  show('pacePanel',what==='speed')
   show('speedDone',what==='speed')
   if(what==='speed'||what==='resume')setSpeed(raceSpeed)
   show('close',canClose)
@@ -223,7 +231,7 @@ function error(message:string){
 }
 function mode(next:Mode){
   if(state==='pin'&&next!=='pin'){releaseMap?.();releaseMap=undefined}
-  if(next!=='play'){window.clearTimeout(swipeTimer);start=undefined}
+  if(next!=='play')resetSteering()
   state=next;document.body.dataset.state=state
   show('pinBoard',next==='pin')
   for(const id of ['preview','atlas','waiting','play'])show(id,id===next)
@@ -661,7 +669,7 @@ function presentChoice(choice:NonNullable<Lobby['mapChoice']>){
   show('voteMap',voting&&!choice.votes[seat])
   title('keepMap',choice.live?'Keep racing':'Keep current map')
   if(!mapVote.open){
-    if(choice.live){keys.clear();start=undefined;window.clearTimeout(swipeTimer);close();quiet()}
+    if(choice.live){keys.clear();resetSteering();close();quiet()}
     mapVote.showModal()
   }
 }
@@ -858,7 +866,7 @@ function begin(f:Frame){
   loadVoice(engine)
   document.body.dataset.game=game
   document.body.dataset.replay='false'
-  dashed=false;landing=-1;posted=undefined;ticket=''
+  dashed=false;landing=-Infinity;posted=undefined;ticket=''
   playerTotal=f.players.length
   if(solo)roster([],playerTotal)
   else roster(lastLobby?.looks??[],playerTotal,lastLobby?.nicknames)
@@ -876,7 +884,8 @@ function begin(f:Frame){
     const tag=p.querySelector('small')!
     const long=Array.from(labels[i]).length>6
     const fullName=labels[i]+(i===seat?' · YOU':solo?' · CPU':'')
-    tag.textContent=long?labels[i]:fullName
+    tag.textContent=long||f.team&&playerTotal>2?labels[i]:fullName
+    if(long&&!f.team)fitScoreName(tag,labels[i])
     tag.setAttribute('aria-label',fullName)
     tag.dataset.length=long?'long':'short'
     p.dataset.self=String(i===seat)
@@ -906,7 +915,7 @@ function pickAgain(){
   refreshSetup()
 }
 function pauseSolo(){
-  keys.clear();start=undefined;view?.steering(0,0)
+  keys.clear();resetSteering();view?.steering(0,0)
   popup('resume','Race paused','You’re '+labels[seat]+'. The computer is '+names[1-seat]+'.')
 }
 async function loadBoard(mode:number,kind:GameMode,endless=false){
@@ -1089,12 +1098,9 @@ function hud(f:Frame){
   trophies?.track(f,seat)
   guide(f,seat,f.time<landing,labels)
   const crownCueNow=crownRace(f,seat,labels)
-  const lock=Math.ceil(f.crownLock??0)
-  show('crownLock',lock>0)
-  if(lock)el('crownLock').querySelector('b')!.textContent=lock+'s'
-  const priority=teamNews(f,seat,labels)||crownCueNow
-  show('banner',!priority&&(!!lock||!!el('raceCall').textContent))
-  title('hint',priority||(el('banner').hidden?hint(f,seat,dashed,labels):''))
+  const priority=teamNews(f,seat,labels,view?.teamRoads,solo?raceSpeed:lastLobby?.speed)||crownCueNow
+  show('banner',!priority&&!!el('raceCall').textContent)
+  title('hint',priority||(el('banner').hidden?hint(f,seat,dashed):''))
 }
 function turn(m:Move){
   if(m.type==='turn')m={...m,relief:true}
@@ -1113,7 +1119,13 @@ function steer(){
   else view?.steering(0,0)
   turnAt=performance.now()+130
 }
-let start:{x:number;y:number;id:number;dragged:boolean}|undefined
+let start:ReturnType<typeof dragOrigin>|undefined
+function resetSteering(){
+  window.clearTimeout(swipeTimer)
+  if(start?.dragged)view?.steering(0,0)
+  start=undefined
+  show('stick',false)
+}
 const field=el('world')
 const touches=new Map<number,{x:number;y:number}>()
 let tapPin:{x:number;y:number}|undefined
@@ -1167,6 +1179,11 @@ jumpSetup.onclick=()=>{
   optionsPanel.scrollTo({top,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
 }
 optionsPanel.addEventListener('scroll',updateSetupJump)
+// Menus, demos and hints change size during a round. Keep canvas labels out of their way.
+const hudLayout=new ResizeObserver(()=>view?.refreshHud())
+for(const id of ['scores','transfer','hint','banner','powers','eventFlag','teamNews','street','usePower','attribution']){
+  hudLayout.observe(el(id))
+}
 const setupLayout=new ResizeObserver(()=>{
   if(state==='preview'){updateSetupJump();view?.invalidate()}
 })
@@ -1189,7 +1206,7 @@ field.onpointerdown=e=>{
   // A thumb on a power button can already own the primary pointer.
   if(state!=='play'||modal||paused||start||e.button!==0)return
   window.clearTimeout(swipeTimer)
-  start={x:e.clientX,y:e.clientY,id:e.pointerId,dragged:false}
+  start=dragOrigin(e.clientX,e.clientY,e.pointerId)
   field.setPointerCapture(e.pointerId)
 }
 field.onpointermove=e=>{
@@ -1206,11 +1223,16 @@ field.onpointermove=e=>{
     touches.set(e.pointerId,{x,y});return
   }
   if(!start||e.pointerId!==start.id)return
-  const x=e.clientX-start.x,y=e.clientY-start.y
-  if(Math.hypot(x,y)<=12)return
+  if(!dragDirection(start,e.clientX,e.clientY))return
+  if(e.pointerType==='touch'){
+    const ring=el('stick')
+    ring.hidden=false
+    ring.style.transform='translate('+start.x+'px,'+start.y+'px)'
+    ring.firstElementChild!.setAttribute('style','transform: translate('+start.dx+'px,'+start.dy+'px)')
+  }
   if(!start.dragged||performance.now()>=turnAt){
     start.dragged=true
-    turn({type:'turn',x,y});turnAt=performance.now()+95
+    turn({type:'turn',x:start.dx,y:start.dy});turnAt=performance.now()+70
   }
 }
 field.onpointerup=e=>{
@@ -1218,26 +1240,22 @@ field.onpointerup=e=>{
   if(tapPin&&view?.editingPin&&state==='atlas'&&!modal)view.centreOn(e.clientX,e.clientY)
   tapPin=undefined
   if(!start||start.id!==e.pointerId||!current||!view)return
-  const x=e.clientX-start.x,y=e.clientY-start.y,dragged=start.dragged
-  start=undefined
-  const far=Math.hypot(x,y)>12
-  if(dragged||far){
-    if(far)turn({type:'turn',x,y})
+  const drag=start
+  start=undefined;show('stick',false)
+  if(dragDirection(drag,e.clientX,e.clientY)||drag.dragged){
+    turn({type:'turn',x:drag.dx,y:drag.dy})
     swipeTimer=window.setTimeout(()=>view?.steering(0,0),400)
   }else{
     turn({type:'go',...view.aim(e.clientX,e.clientY,current)})
   }
 }
 function cancelPointer(e:PointerEvent){
-  if(start?.id===e.pointerId){
-    if(start.dragged)view?.steering(0,0)
-    start=undefined
-  }
+  if(start?.id===e.pointerId)resetSteering()
   if(touches.delete(e.pointerId))tapPin=undefined
 }
 field.onpointercancel=cancelPointer
 field.onlostpointercapture=cancelPointer
-window.addEventListener('blur',()=>{keys.clear();start=undefined;touches.clear();tapPin=undefined})
+window.addEventListener('blur',()=>{keys.clear();resetSteering();touches.clear();tapPin=undefined})
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden&&solo&&state==='play'&&!modal)pauseSolo()
 })
@@ -1285,9 +1303,31 @@ bindPower('dash',()=>turn({type:'dash'}))
 bindPower('usePower',()=>turn({type:'power'}))
 btn('exit').onclick=()=>{
   if(solo){pauseSolo();return}
-  keys.clear();popup('confirm','Room menu','A map vote pauses the race. Everyone must agree to switch maps.')
-  show('askMap')
-  title('confirm','End race for everyone');btn('confirm').onclick=leave;show('cancel')
+  keys.clear();popup('roomMenu','Room menu','The race is still running. A map vote pauses it.')
+  show('askMap');show('cancel')
+  if(current&&!current.team&&current.players.length>2){
+    const scores=document.createElement('div')
+    scores.className='roomTimes'
+    for(const [i,p] of current.players.entries()){
+      const score=document.createElement('span')
+      score.textContent=labels[i]+' · '+p.score.toFixed(1)+'s'
+      scores.append(score)
+    }
+    el('message').append(scores)
+  }
+}
+btn('pauseSettings').onclick=()=>{
+  const open=el('pacePanel').hidden
+  show('pacePanel',open)
+  btn('pauseSettings').setAttribute('aria-expanded',String(open))
+}
+btn('endRoom').onclick=()=>{
+  if(!room||state!=='play')return
+  popup('endRoom','End this game?','All '+playerTotal+' players will leave the room. The race is still running.')
+  show('cancel');show('confirm')
+  title('confirm','Yes, end for everyone')
+  btn('confirm').onclick=leave
+  btn('cancel').focus({preventScroll:true})
 }
 function rules(){
   explain(game)

@@ -28,11 +28,7 @@
   background:linear-gradient(170deg,#b6f6ff,#6ad5fc)
 }
 #newRules .powerDemo{justify-self:center;width:min(100%,184px);font-size:1em}
-#play>.powerDemo{
-  position:absolute;right:calc(var(--inset) - 5px);
-  bottom:calc(var(--low) + var(--power) + clamp(66px, var(--power)*.94,86px) + 34px);
-  width:clamp(102px,min(32vw,20vmin),154px)
-}
+#play>.powerDemo {position:absolute}
 #play>.powerDemo::after{
   content:'';position:absolute;right:calc(var(--power)*.5);bottom:-.64em;
   border:.4em solid transparent;border-top:.66em solid #462881;border-bottom:none
@@ -41,22 +37,12 @@
   #play>.powerDemo{animation:demoPop .21s ease-out;transform-origin:66% bottom}
   @keyframes demoPop{from{transform:scale(.78);opacity:.42}to{transform:scale(1);opacity:1}}
 }
-@media(min-height:511px){
-  #play:has(>.powerDemo) #powers{transform:translateY(calc(-3.3em - clamp(46px,9vmin,75px)))}
-}
-@media(max-height:349px), (max-height:430px) and (max-width:600px){
-  #play>.powerDemo{bottom:calc(var(--low) + var(--power) + 17px);right:calc(var(--inset) + var(--power) + 17px);width:104px}
-  #play>.powerDemo::after{right:-.62em;bottom:32%;transform:rotate(-90deg)}
-  #play:has(>.powerDemo) :is(#hint,#banner){left:calc(50% - 80px);max-width:calc(100% - 265px)}
-}
 #rules>*{flex-shrink:0}
 #talkLine small{display:block;font:800 .65em Nunito;color:var(--lilac);margin-top:.16em}
 
 /* The oldest pickup is always on the big button, with the second in miniature. */
 #usePower {
-  --size:clamp(66px,calc(var(--power)*.94),86px);
-  position:absolute; right:calc(var(--inset) - 5px); bottom:calc(var(--low) + var(--power) + 17px);
-  width:calc(var(--power) + 10px); height:var(--size); border-radius:22px;
+  position:absolute; border-radius:22px;
   display:flex; flex-direction:column; justify-content:center; align-items:center;
   background:#382767dc; border:3px solid #2c1a52; box-shadow:inset 0 2px #ffffff50,0 3px #291750;
   font:400 clamp(13px,calc(var(--power)*.19),19px)/1.05 var(--head);
@@ -67,30 +53,13 @@
 #usePower.loaded:disabled { filter:saturate(.6) }
 #usePower.loaded svg { display:none }
 #usePower svg { width:1.4em; height:1.4em; color:#d9baff }
-#usePower small { font:900 max(.67em,10px)/1.2 Nunito,sans-serif; margin-top:1px }
-#usePower.loaded small { color:#fff27e;overflow:hidden;max-width:100%;white-space:nowrap;text-overflow:ellipsis;flex:none }
 #usePower.hotkey:after{content:"E";position:absolute;right:-.42em;bottom:0;padding:.12em .28em;background:#fff9cd;color:#401957;text-shadow:none;font-size:.81em;border:2px solid var(--ink);border-radius:.41em}
 #eventFlag.victory{background:#075357;outline:2px solid #59ffe3}
 #eventFlag.warning:has(.eventStrip:not([hidden])){padding-left:.25em;padding-right:.64em;column-gap:.25em;grid-template-columns:auto 1fr;max-width:min(69vw,374px)}
-@media(max-width:545px) and (min-height:511px){
-  #play #eventFlag,#play #eventFlag.warning:has(.eventStrip:not([hidden])){
-    left:calc(50% + 6.5vw);max-width:calc(100vw - max(74px,21.2vmin) - 81px);
-    padding-inline:.28em;font-size:clamp(11px,3.24vw,14px)
-  }
-  #eventFlag .eventStrip{width:clamp(50px,16vw,78px)}
-}
 .eventStrip{grid-row:1/3;grid-column:1;width:clamp(73px,16vmin,118px);align-self:center;aspect-ratio:128/58}
 @media(max-height:510px){#eventFlag.warning:has(.eventStrip:not([hidden])){max-width:58vw}}
 
-#powerPicture { width:calc(var(--size)*.49); height:calc(var(--size)*.49); object-fit:contain; filter:drop-shadow(0 2px 1px #43207a) }
-#powerCount,#powerNext { position:absolute; top:-.6em; width:1.62em; height:1.62em; border:2px solid var(--ink); background:#ffe864; border-radius:50%; text-shadow:none }
-#powerCount { display:grid;place-items:center;right:-.4em;color:var(--ink);font-weight:400 }
-#powerNext { left:-.4em; background:#f2eaff }
-#play:has(#usePower:not([hidden])) #powers { bottom:calc(var(--low) + var(--power) + clamp(66px, var(--power)*.94,86px) + 34px) }
-@media(max-height:510px) {
-  #play:has(#usePower:not([hidden])) #powers {bottom:var(--low);right:calc(var(--inset) + var(--power) + 16px);width:auto;align-items:flex-end}
-  #play:has(#usePower:not([hidden])) #specials { width:120px }
-}
+#powerPicture { object-fit:contain; filter:drop-shadow(0 2px 1px #43207a) }
 #lives{color:#ff9bbc;font-weight:400}
 #lives:not([hidden])+#jumpLabel{font-size:.91em}
 body[data-game=apocalypse] .score b{display:flex;align-items:center;gap:.14em;white-space:nowrap}

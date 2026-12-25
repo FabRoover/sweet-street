@@ -44,6 +44,9 @@ export type Town = {
   grid?: Point & {width:number}
   nodes: Point[]; edges: Street[]
   parks: Point[][]; water: Point[][]; buildings: Point[][]
+  // Dry islands belong only to their enclosing water polygon. A lake
+  // inside an island is a separate water polygon with its own holes.
+  waterHoles?: Record<number,Point[][]>
   buildingInfo?: BuildingInfo[]
   plazas?: Point[][]
   context?: ContextLine[]

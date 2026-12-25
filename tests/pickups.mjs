@@ -66,6 +66,15 @@ test('near a screen edge the badge clears the scoreboard without moving its pin'
   assert.equal(tappedPickup([icon],frame,icon),prize)
 })
 
+test('a busy intersection never places a pickup label over a protected boss or runner',()=>{
+  const boss={x:pin.x,y:pin.y-15,w:47,h:55}
+  const icon=layout(pin,[boss])
+  assert.ok(icon)
+  assert.ok(Math.abs(icon.x-boss.x)>=boss.w+icon.w||Math.abs(icon.y-boss.y)>=boss.h+icon.h)
+  assert.equal(tappedPickup([icon],frame,icon),prize)
+  assert.equal(layout(pin,[{x:195,y:422,w:195,h:422}]),undefined)
+})
+
 test('moving openings follow interpolated faces, skip hidden pieces and cull outside the viewport',()=>{
   const apple={x:0,y:0,kind:'apple',hidden:false}
   const candy={...apple,kind:'candy'}

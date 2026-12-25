@@ -23,6 +23,7 @@ export function assemble(town:Town):Town{
   const info=town.buildingInfo
   if(!info?.some(b=>b&&masonry(b.kind??'')))return town
   const owners=new Map<number,number[]>(),claims=new Map<number,number>()
+  const halls=new Map<number,{height:number;peak:number;support:number}>()
   const exempt=pantheonPlan(town)?.parts
   const boxes=town.buildings.map(r=>r.length>=3?measure(r):undefined)
   const candidates:number[]=[]
@@ -36,10 +37,16 @@ export function assemble(town:Town):Town{
     if(!box||box.area<90||box.area>150000||ring.length>1000||skipBoundary(ring,town.radius))continue
     const parent={ring,holes:b.holes}
     const matches:number[]=[]
+    // A survey can give the entire church the maximum height of its spire.
+    // Only split it if the map also supplies a matching peak and an
+    // intermediate pitched volume at the same crossing.
+    const inspectPeak=worship.test(b.kind??'')&&b.height>35&&box.area>400&&
+      !b.levels&&!b.roofShape&&!b.holes?.length&&b.group==null
     let distinct=0
     for(const j of candidates){
       const child=info[j],q=boxes[j]!
-      if(child.height!<=b.height+1||q.area>box.area*.75||q.area<.4||
+      if((child.height!<=b.height+1&&(!inspectPeak||!child.roofShape||child.height!<b.height*.26))||
+        q.area>box.area*.75||q.area<.4||
         q.minX<box.minX-1||q.maxX>box.maxX+1||q.minY<box.minY-1||q.maxY>box.maxY+1)continue
       const shape=town.buildings[j]
       const width=q.maxX-q.minX,depth=q.maxY-q.minY,span=Math.max(width,depth)
@@ -62,9 +69,31 @@ export function assemble(town:Town):Town{
       matches.push(j)
       if(compact||cap||raised)distinct++
     }
-    if(!distinct||matches.length<2&&!info[matches[0]].roofShape)continue
-    owners.set(i,matches)
-    for(const j of matches)claims.set(j,claims.has(j)?-1:i)
+    let hall=b.height
+    if(inspectPeak){
+      const peak=matches.find(j=>{
+        const p=info[j],a=boxes[j]!,width=Math.max(a.maxX-a.minX,a.maxY-a.minY)
+        return /^(pyramidal|pyramid|cone|conical)$/.test(p.roofShape??'')&&
+          Math.abs(p.height!-b.height!)<=1&&width>1&&width*4<b.height!&&a.area<box.area*.06
+      })
+      if(peak!=null){
+        const a=boxes[peak]!,tip={x:(a.minX+a.maxX)/2,y:(a.minY+a.maxY)/2}
+        const support=matches.find(j=>j!==peak&&boxes[j]!.area>a.area*2&&
+          info[j].height!<b.height!*.92&&info[j].height!>b.height!*.4&&
+          /^(gabled|hipped|pyramidal)$/.test(info[j].roofShape??'')&&
+          contains({ring:town.buildings[j]},tip,0))
+        if(support!=null){
+          const roof=info[support]
+          const spring=roof.height!-(roof.roofRise??roof.height!*.2)
+          hall=Math.max(9,Math.min(spring*.8,b.height*.4,Math.sqrt(box.area)*.78))
+          halls.set(i,{height:hall,peak,support})
+        }
+      }
+    }
+    const above=matches.filter(j=>info[j].height!>hall+1)
+    if(!distinct||!above.length||above.length===1&&!info[above[0]].roofShape)continue
+    owners.set(i,above)
+    for(const j of above)claims.set(j,claims.has(j)?-1:i)
   }
   let result:BuildingInfo[]|undefined
   for(const [i,set] of owners){
@@ -72,7 +101,10 @@ export function assemble(town:Town):Town{
     if(!usable.length||usable.length===1&&!info[usable[0]].roofShape)continue
     result??=info.slice()
     const parent=info[i]
-    result[i]={...parent,group:i}
+    const hall=halls.get(i)
+    if(hall&&(!usable.includes(hall.peak)||!usable.includes(hall.support)))continue
+    result[i]=hall?{...parent,group:i,height:hall.height,roofShape:'gabled',roofRise:hall.height*.29}
+      :{...parent,group:i}
     for(const j of usable){
       const child=info[j]
       result[j]={...child,group:i,kind:parent.kind,name:parent.name,landmark:parent.landmark,

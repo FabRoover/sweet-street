@@ -1,5 +1,8 @@
-import {dashBuffer,type Frame,type Seat} from '../shared/play'
-import {bossNames,bossHealth,wavePopulation,waveSeconds,waveBosses,defeatLife,doubleTroubleWindow,type BossKind} from '../shared/survival'
+import type {Frame,Seat} from '../shared/play'
+import type {Roads} from '../shared/roads'
+import {dashAction} from './guide'
+import {dangerLane,dashReach} from './team-actions'
+import {bossNames,bossHealth,wavePopulation,waveSeconds,waveBosses,defeatLife,type BossKind} from '../shared/survival'
 import {portraitScene} from './survival'
 import {nextBoss} from './team-timing'
 import './team-news.css'
@@ -7,6 +10,7 @@ import './team-news.css'
 const stage=document.getElementById('teamNews')!
 const hint=document.getElementById('hint')!
 const dash=document.getElementById('dash')!
+const touch=matchMedia('(pointer:coarse)').matches
 const still=matchMedia('(prefers-reduced-motion: reduce)')
 const set=(node:Element,text:string)=>{if(node.textContent!==text)node.textContent=text}
 const ability:Record<BossKind,string>={
@@ -69,62 +73,58 @@ function waveNews(f:Frame){
   }else hide()
 }
 
-// One urgent action at a time. This sits in the normal hint slot, leaving
-// the street, direction controls and both action buttons available.
-export function teamNews(f:Frame,seat:Seat,labels:readonly string[]){
-  if(!f.team||f.done||f.time<0){hide();return deleteTip()}
-  waveNews(f)
-  const team=f.team,me=f.players[seat],trapped=team.jelly
-  const wait=Math.max(me.cooldown,me.stun)
-  if(trapped&&trapped.until>f.time){
-    const rescue=trapped.seat!==seat
-    const left=trapped.until-f.time
-    const action=me.burst?'Run through ':wait>=left?'Stay clear of sweets near ':wait>dashBuffer?'Get close to ':'Dash through '
-    return tip(rescue?action+labels[trapped.seat]+'!':'In jelly! A friend can Dash you free',left,4,'jelly',rescue&&wait<=dashBuffer)
+// Prioritise danger on this runner's street. A teammate on the other
+// side of town may need a very different instruction in the same frame.
+export function teamNews(f:Frame,seat:Seat,labels:readonly string[],roads?:Roads,speed?:number){
+  if(!f.team||f.done){hide();return deleteTip()}
+  if(f.time<0){
+    card('goal','goal','','Survive together!','',0)
+    return deleteTip()
   }
-  const cheer=team.cheer
-  if(cheer?.kind==='Double Trouble'&&cheer.until>f.time&&(cheer.who===seat||cheer.other===seat)){
-    return tip('Double Trouble! Double damage!',0,0,'good')
+  const team=f.team,me=f.players[seat],trapped=team.jelly
+  const warning=dangerLane(me,f.bosses)
+  if(warning&&trapped?.seat!==seat){
+    hide()
+    return tip('Dodge the red lane!',warning.warning!,2,'danger')
+  }
+  if(trapped&&trapped.until>f.time){
+    hide()
+    const left=trapped.until-f.time
+    if(trapped.seat===seat)return tip('Friends can Dash you free!',left,4,'jelly')
+    const name=labels[trapped.seat]
+    const action=dashReach(me,f.players[trapped.seat],'rescue',left,roads,speed)
+    const prompt=action?'Dash through ':me.burst?'Run through ':touch?'Tap ':'Click '
+    return tip(prompt+name+(action||me.burst?'!':' to run there'),left,4,'jelly',action?'Rescue!':'')
   }
   const assists=f.bosses?.filter(b=>b.assist&&b.assist.until>f.time&&!b.mini)??[]
-  const other=assists.find(b=>b.assist!.seat!==seat)
-  if(other){
-    const left=other.assist!.until-f.time
-    const target=bossNames[other.kind]
-    const runner=labels[seat]
-    const message=me.burst?runner+', hit '+target+'!':
-      wait<=dashBuffer?runner+', Dash now! ×2 vs '+target:'Get ready to Dash into '+target
-    if(wait<left||me.burst)return tip(message,left,doubleTroubleWindow,'assist',wait<=dashBuffer)
+  const follow=assists.find(b=>b.assist!.seat!==seat&&dashReach(me,b,'assist',b.assist!.until-f.time,roads,speed))
+  if(follow){
+    hide()
+    return tip('Hit the glowing boss!',0,0,'assist','Hit ×2!')
   }
-  const warning=f.bosses?.find(b=>b.warning)
-  if(warning)return tip(bossNames[warning.kind]+' · Dodge the red lane!',warning.warning!,2,'danger')
-  if(assists.length){
-    const target=assists[0]
-    if(target.assist!.seat===seat){
-      const buddy=f.players.length===2?labels[1-seat]:'Teammates'
-      return tip(buddy+' can follow up on '+bossNames[target.kind]+'!',target.assist!.until-f.time,doubleTroubleWindow,'assist')
-    }
-  }
+  waveNews(f)
   if(team.cheer&&team.cheer.until>f.time){
     const {kind,who,other}=team.cheer
-    if(kind==='Double Trouble')return tip('Double Trouble! Double damage!',0,0,'good')
+    if(kind==='Double Trouble')return tip('Double damage!',0,0,'good')
     if(kind==='Heroic Rescue'||kind==='Jelly Rescue')return tip(labels[who]+' saved '+labels[other!]+'!',0,0,'good')
-    if(kind==='High Five')return tip('High Five! Speed boost for both!',0,0,'good')
+    if(kind==='High Five')return tip('High Five! Both faster!',0,0,'good')
   }
-  if(team.defeats?.some(d=>d.until>f.time))return tip(f.bosses?.some(b=>b.mini)?'Dash through the minis!':'Boss down! Keep moving!',0,0,'good')
-  if(stage.className==='warning'&&!stage.hidden)return tip('Dash into the same boss within 1.5s!',0,0,'assist')
+  if(assists.length&&assists.every(b=>b.assist!.seat===seat)){
+    return tip('A teammate can hit for ×2!',0,0,'assist')
+  }
+  if(team.defeats?.some(d=>d.until>f.time)&&f.bosses?.some(b=>b.mini))return tip('Dash through the minis!',0,0,'good')
   return deleteTip()
 }
 function deleteTip(){
-  if(hint.dataset.team){
-    delete hint.dataset.team
-    dash.classList.remove('helpNow')
-  }
+  if(hint.dataset.team)delete hint.dataset.team
+  dash.classList.remove('helpNow')
+  if(document.body.dataset.game==='apocalypse')dashAction('')
   return ''
 }
-function tip(message:string,left:number,total:number,tone:string,action=false){
+function tip(message:string,left:number,total:number,tone:string,action=''){
   if(hint.dataset.team!==tone)hint.dataset.team=tone
   hint.style.setProperty('--timeLeft',(total?Math.min(1,left/total):0).toFixed(3))
-  dash.classList.toggle('helpNow',action)
+  dash.classList.toggle('helpNow',!!action)
+  dashAction(action)
   return message+(total?' · '+(Math.ceil(left*10-1e-8)/10).toFixed(1)+'s':'')
 }

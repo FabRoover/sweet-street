@@ -34,9 +34,14 @@ function powerDescription(kind:Power,team:boolean){
   return team&&kind==='vacuum'?'Pull in nearby snacks for 7s.':powers[kind]
 }
 function action(kind:Power,target:string,crown:boolean){
-  return {banana:'Drop peels',chicken:'Cluck all!',bubble:target||'Float rival',vacuum:crown?'Pull crown!':'Pull food',
-    clones:'Send copies',toot:'Blast away!',giant:'Stomp!'}[kind]
+  return {banana:'Drop peels',chicken:'Slow rivals!',bubble:target&&target.length<=8?'Bubble '+target:'Float rival!',
+    vacuum:crown?'Pull crown!':'Pull snacks',clones:'Send decoys',toot:'Blast sweets',giant:'Stomp sweets'}[kind]
 }
+// A count means saved powers, not extra uses of the pictured one.
+const queueLine=document.createElement('span')
+queueLine.id='powerQueue'
+queueLine.append(el('powerPrompt'),el('powerNext'),el('powerCount'))
+el('usePower').append(queueLine)
 export function queueButton(f:Frame,seat:Seat,touch:boolean,labels:readonly string[]){
   const button=el('usePower') as HTMLButtonElement
   const enabled=f.mode==='chaos'||f.mode==='apocalypse'
@@ -47,7 +52,7 @@ export function queueButton(f:Frame,seat:Seat,touch:boolean,labels:readonly stri
   const [kind,next]=queue
   const waiting=f.time<0||me.stun>0
   const target=me.bubbleTarget===undefined?'':labels[me.bubbleTarget]
-  const prompt=!kind?'Find one':waiting?'Wait…':f.mode==='chaos'?action(kind,target,!!me.vacuumCrown):touch?'Tap to use':'Press E'
+  const prompt=!kind?'Power':waiting?'Stunned':action(kind,target,!!me.vacuumCrown)
   const stamp=[kind,next,queue.length,waiting,f.mode,touch,prompt].join()
   if(button.dataset.stamp===stamp)return
   button.dataset.stamp=stamp
@@ -61,13 +66,14 @@ export function queueButton(f:Frame,seat:Seat,touch:boolean,labels:readonly stri
   second.hidden=!next
   if(next)second.src=powerIcon(next)
   total.hidden=queue.length<2
-  write(total,String(queue.length))
+  write(total,queue.length+' saved')
+  queueLine.hidden=!next
   const description=kind?('Use '+powerName(kind)+'. '+powerDescription(kind,!!f.team)):'Collect a power to use it here'
   button.title=(kind&&!waiting?prompt+'. ':'')+description+(next?' Next up, '+powerName(next)+'.':'')
   button.setAttribute('aria-label',button.title+' '+queue.length+' saved.')
-  write(el('powerName'),kind?powerName(kind):'Power')
-  write(el('powerPrompt'),prompt)
-  button.classList.toggle('hotkey',!!kind&&!waiting&&f.mode==='chaos'&&!touch)
+  write(el('powerName'),prompt)
+  write(el('powerPrompt'),'Next')
+  button.classList.toggle('hotkey',!!kind&&!waiting&&!touch)
 }
 const villains:[Enemy,string,string][]=[
   ['baron','Baron von Bonbon','Gets faster as time passes.'],
@@ -188,7 +194,8 @@ export function powerHint(f:Frame,seat:Seat){
   if(me.effects?.bubble)return 'Bubble ride! Wait for the pop'
   if(me.effects?.chicken)return 'Tiny chicken legs! Dash still works'
   if(me.effects?.giant)return 'Run over sweets to squash them!'
-  const near=f.powers?.find(q=>!q.hidden&&Math.hypot(q.x-me.x,q.y-me.y)<19)
-  if(near)return 'Pick up '+powerName(near.kind)+' to use later'
+  if(!me.queue?.length&&f.time<10&&f.powers?.some(q=>!q.hidden&&Math.hypot(q.x-me.x,q.y-me.y)<19)){
+    return 'Collect a power to save it'
+  }
   return ''
 }
