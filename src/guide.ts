@@ -1,6 +1,7 @@
 import {crownCue} from '../shared/cues'
 import {survivalHint} from './survival'
 import {powerHint,queueButton} from './modes'
+import {hearts} from './hearts'
 import {dashBuffer,dashDelay,dashDuration,shieldDuration,names,type Frame,type Seat} from '../shared/play'
 
 const element=(id:string)=>document.getElementById(id)!
@@ -21,24 +22,21 @@ function power(button:HTMLButtonElement,disabled:boolean,fraction:number){
 export function guide(f:Frame,seat:Seat,landing:boolean,labels:readonly string[]=names){
   const me=f.players[seat]
   const team=f.team
-  const lives=element('lives')
-  lives.hidden=!team
   chip.querySelector('img')!.hidden=!!team
-  if(team)write(lives,'♥ '+team.lives+'/'+team.max)
+  hearts(f)
   const cue=team?
     {label:'Wave '+team.wave,seconds:0,progress:0,warning:team.lives<=2}:landing&&f.holder<0?
     {label:'Crown landed!',seconds:0,progress:0,warning:true}:
     crownCue(f,seat,labels)
   write(jumper,f.holder<0&&!f.landing&&cue.seconds?'Grab it! · Jumps in':cue.label)
   clock.hidden=!cue.seconds
-  bar.hidden=!team&&!cue.seconds
-  if(team)fill.style.transform='scaleX('+(team.lives===team.max?1:team.snacks/team.goal)+')'
+  bar.hidden=!cue.seconds
   if(cue.seconds){
     write(clock,cue.seconds+'s')
     fill.style.transform='scaleX('+cue.progress.toFixed(3)+')'
   }
   chip.classList.toggle('warning',cue.warning)
-  chip.classList.toggle('ticking',!!cue.seconds||!!team)
+  chip.classList.toggle('ticking',!!cue.seconds)
 
   const wait=Math.max(-f.time,me.cooldown,me.stun)
   const running=me.burst>0
@@ -65,7 +63,7 @@ export function guide(f:Frame,seat:Seat,landing:boolean,labels:readonly string[]
 
 export function hint(f:Frame,seat:Seat,dashed:boolean,labels:readonly string[]=names){
   const me=f.players[seat],own=f.holder===seat
-  const warning=survivalHint(f,seat,labels)
+  const warning=survivalHint(f)
   if(warning)return warning
   if(f.time-(me.blocked??-5)<1)return 'Crown locked! Wait for the lock to open'
   if(me.revenge&&!me.stun)return 'Free Revenge Dash! Smash through the sweets'
@@ -87,7 +85,7 @@ export function hint(f:Frame,seat:Seat,dashed:boolean,labels:readonly string[]=n
   }
   if(!dashed&&f.time<12)return touch?'Tap Dash to smash sweets!':'Press Space to smash sweets!'
   if(f.team){
-    if(f.team.lives<f.team.max)return 'Heal together · '+f.team.snacks+'/'+f.team.goal+' points · Snacks +1, smashes +2'
+    if(f.team.lives<f.team.max)return f.time%10<5?'Heal together · Snacks +1 · Smashes +2':'Rescue a teammate for +2 extra!'
     return f.time%15<6?'Dash to smash sweets · Veg shields you':'Shared hearts · Survive as long as you can!'
   }
   if(f.holder<0)return 'Run over the crown to grab it'

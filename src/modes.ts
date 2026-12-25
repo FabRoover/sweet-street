@@ -59,10 +59,10 @@ export function queueButton(f:Frame,seat:Seat,touch:boolean){
   write(el('powerPrompt'),!kind?'Find one':waiting?'Wait…':touch?'Tap to use':'Press E')
 }
 const villains:[Enemy,string,string][]=[
-  ['baron','Baron von Bonbon','Gets faster as the clock ticks down.'],
+  ['baron','Baron von Bonbon','Gets faster as time passes.'],
   ['mallow','Madame Marshmallow','Smash her and watch for the little ones!'],
   ['lol','Sir Licks-a-Lot','Charges down straight streets. Turn a corner!'],
-  ['donut','The Donut of Doom','Rolls faster and faster. Dodge or dash!']
+  ['donut','Roller Glaze','Rolls faster and faster. Dodge or dash!']
 ]
 const events:Record<Happening,[string,string]>={
   rain:['Chocolate rain','Dodge the red targets!'],duck:['Giant duck','Dash past its beak!'],
@@ -81,15 +81,19 @@ export function chooseMode(m:GameMode){
     const icon=b.querySelector('img')!
     if(!icon.hasAttribute('src'))icon.src=guest(b.dataset.game==='chaos'?'chicken':'donut')
   }
-  write(el('objective'),brief[m])
+  write(el('objective').querySelector('span')!,m==='apocalypse'?'Survive together!':brief[m])
+  el('teamPractice').hidden=m!=='apocalypse'
 }
 export function explain(m:GameMode){
   const team=m==='apocalypse'
+  write(el('practice').querySelector('span')!,team?'Team practice · Try a boss':'Learn to play · 30s')
+  el('teamRules').hidden=!team
+  el('dashTrial').hidden=team
   const goal=document.querySelector('.winRule')!
   goal.querySelector('img')!.src=team?guest('donut'):'./icons/crown.png'
   write(goal.querySelector('small')!,team?'Endless':'2 min')
-  write(goal.querySelector('span')!,team?'Survive endless waves together!':brief.classic)
-  write(el('sweetHit'),team?'cost a shared heart. A friend stuck in jelly? Dash through to free them!':'stun you. You drop the crown.')
+  write(goal.querySelector('span')!,team?'Survive together! Each wave lasts 30s.':brief.classic)
+  write(el('sweetHit'),team?'cost a shared heart. Lose the last one and the run ends.':'stun you. You drop the crown.')
   write(el('shieldRule'),team?'Stops one sweet':'Stops 1 hit or steal')
   el('healRule').hidden=!team
   el('powerRule').hidden=m==='classic'
@@ -118,10 +122,9 @@ export function explain(m:GameMode){
     p.append(power?demoButton(image,power,team):image,span);panel.append(p)
   }
   if(team){
-    line('h3','Stay alive together')
-    line('p','Each wave lasts 30 seconds. The longest time wins. Team smashes break ties.')
-    line('p','Cross paths for a High Five speed boost. Dash through a sweet about to hit a friend for a Heroic Rescue and extra heart energy.')
-    line('p','Bosses arrive every fifth wave. Dodge red lanes and dash into the boss. Hit it together for Double Trouble damage!')
+    line('h3','Survival tips')
+    line('p','The longest time wins. Team smashes break ties. Sweets speed up and come back faster. Watch for disasters from wave 6!')
+    line('p','Count Cocoa and the Jelly Queen split into two minis. The Doughnut of Doom charges faster. Dash across Captain Cone’s ice.')
   }else line('p','Watch for four surprises. Each warning gives you a tip. Keep the crown to unlock a cape, a moustache and a parade!')
   line('h3','Power-ups')
   for(const k of Object.keys(powers) as Power[]){

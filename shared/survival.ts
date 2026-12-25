@@ -2,8 +2,14 @@ import type {Seat} from './play.js'
 import type {Point} from './types.js'
 
 export const waveSeconds=30
+export const doubleTroubleWindow=1.5
+export const energyLife=1.1
+export const defeatLife=3
 export const waveAt=(time:number)=>1+Math.floor(Math.max(0,time)/waveSeconds)
 export const waveGoal=(wave:number,count:number)=>8+Math.max(0,wave-5)*(count>2?2:1)
+export const maxPopulation=(count:number)=>10+2*(count-2)
+export const wavePopulation=(wave:number,count:number)=>wave===1?4:Math.min(2*wave+count,maxPopulation(count))
+export const bossHealth=(wave:number,count:number)=>3+Math.min(3,Math.floor(wave/15))+(count>2?1:0)
 // The on-screen population plateaus so phones and multiplayer frames stay
 // small. Pace, enemy recovery and the cost of hearts keep changing.
 export const wavePace=(wave:number)=>.84+.9*(wave-1)/(wave+9)
@@ -15,13 +21,17 @@ export type BossKind=keyof typeof bossNames
 export type Boss=Point & {
   kind:BossKind;hp:number;max:number;mini?:boolean
   warning?:number; lane?:Point[]; charge?:boolean; blink?:boolean
+  assist?:{seat:Seat;until:number}
 }
 export type Cheer='High Five'|'Heroic Rescue'|'Double Trouble'|'Jelly Rescue'|'Boss Down'
+type Gain=Point & {id:number;who:Seat;until:number}
 export type Team={
   lives:number;max:number;wave:number;snacks:number;goal:number
   rescues?:number[];bossesBeaten?:number
   jelly?:{seat:Seat;until:number}
   cheer?:Point & {kind:Cheer;until:number;who:Seat;other?:Seat}
+  energy?:(Gain & {amount:1|2})[]
+  defeats?:(Gain & {kind:BossKind;healed:boolean})[]
 }
 export function waveBosses(wave:number):BossKind[]{
   if(wave%5)return []

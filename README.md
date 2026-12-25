@@ -14,7 +14,11 @@ If you join by link, QR code or room code, enter your name in the lobby before t
 - **Chaos** · The same crown race adds seven powers, four special sweets and four different surprise events per game.
 - **Sweet Apocalypse** · Survive endless 30-second waves together. Every fifth wave brings a boss, and from wave 10 the bosses arrive in pairs. Dodge the marked lanes and Dash into the bosses. The run ends when the last shared heart is gone. In solo, the computer is your teammate.
 
-Team survival time comes first, then total sweets smashed. Healing has its own meter. Eight points restore a heart at first, rising after wave five. Each fruit or vegetable adds one point and each smashed sweet adds two. Cross paths to give each other a speed boost. Dash through a sweet threatening a friend or free a trapped teammate from jelly to earn extra healing. Hit the same boss within 1.5 seconds of your friend for extra damage.
+Choose **Sweet Apocalypse → Team practice** to try healing, a High Five, a jelly rescue and a boss fight with a practice partner. You can retry a missed Dash as often as you like.
+
+Team survival time comes first, then total sweets smashed. The mint heart shows how close you are to healing. Eight points restore a heart at first, rising after wave five. Each fruit or vegetable adds one point and each smashed sweet adds two. Cross paths to give each other a speed boost. Dash through a sweet threatening a friend or free a trapped teammate from jelly to earn two extra points.
+
+Look for the boss portrait before the wave starts. Dodge the red lane, then Dash into the boss. When a friend lands a Dash, follow the gold ring and Dash into that same boss within 1.5 seconds. **Double Trouble** makes the second hit count twice. Beating each big boss restores one extra shared heart, up to full health. The little ones give healing points only.
 
 Choose **Learn to play** to practise steering, food, Dash, powers and stealing. In Chaos and Sweet Apocalypse, expand **Power-ups & special sweets** to replay the short demonstrations. Open **My trophies** to see eight challenges and wear a pin and a matching Dash trail. These cosmetics and country progress are local to this browser.
 

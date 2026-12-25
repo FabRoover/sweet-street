@@ -68,3 +68,40 @@
   #streetLesson header{gap:7px;padding-inline:9px}
   .lessonSkip{font-size:12px}
 }
+.teamLesson .lessonCoach p{min-height:2.25em;max-width:31em}
+.teamLesson .lessonGoal:is(.partner,.safe) img{visibility:hidden}
+.teamLesson .lessonGoal.partner::before{display:none}
+.teamLesson .lessonGoal.partner::after{bottom:105%}
+.teamLesson .lessonGoal.safe::before{content:'Dodge!';display:grid;place-items:center;inset:auto -11px 0;height:58%;min-height:32px;background:#087e61;border:2px solid #fff;border-radius:30px;box-shadow:0 0 0 3px #124f42,0 4px 10px #0c4b3e99;color:white;font:400 clamp(16px,3vmin,21px)/1 var(--head)}
+.teamLesson .lessonGoal.safe::after{background:#087e61;bottom:68%;width:65%;height:55%}
+.teamMeter,.teamAssist{
+  position:absolute;display:flex;align-items:center;gap:.32em;left:50%;top:7px;translate:-50% 0;
+  border-radius:99px;border:2px solid #281747;padding:.32em .75em;
+  color:white;background:#40216f;box-shadow:0 2px #29134b,inset 0 2px #fff4;
+  font:400 clamp(15px,2.5vmin,18px)/1 var(--head);white-space:nowrap;pointer-events:none
+}
+.teamMeter span{color:#ff84af;border-right:1px solid #fff6;padding-right:.5em;margin-right:.13em}
+.teamMeter b,.teamMeter strong{font-weight:400}
+.teamMeter i{font:normal 1.2em/1 sans-serif;color:transparent;background:linear-gradient(to top,#74ffe1 var(--charge),#8268a8 var(--charge));background-clip:text}
+.teamMeter em{position:absolute;left:104%;font-style:normal;opacity:0;background:#40216f;padding:.28em .44em;border-radius:99px;color:#fff475}
+.teamAssist{left:auto;right:12px;top:auto;bottom:calc(24px + var(--action-size));translate:none;gap:.2em;flex-direction:column;width:calc(var(--action-size) + 8px);padding:.3em .38em;color:#fff175;font-size:20px}
+.teamAssist i{width:90%;height:6px;border-radius:4px;background:#8bfddd;transform-origin:left;transform:scaleX(var(--left,1))}
+.teamLesson:not(.sideHud) .teamAssist{right:calc(30px + var(--action-size));bottom:23px}
+.teamLesson.sideHud .teamMeter{left:9px;translate:none}
+.teamLesson.sideHud .teamMeter em{top:115%;left:0}
+.teamLesson.sideHud .lessonGoal:not(.partner,.safe)::after{bottom:92%;height:30%}
+@media(max-height:585px){
+  .teamLesson .lessonCoach p{font-size:13px}
+  .teamMeter{top:4px;font-size:13px;padding:.23em .6em}
+  .teamAssist{font-size:15px}
+}
+@media(max-height:415px) and (min-width:480px){
+  .teamLesson .lessonCoach p{min-height:0;max-width:none}
+}
+@media(max-width:600px) and (max-height:585px){
+  #streetLesson.teamLesson .lessonSteps{left:47%;gap:5px}
+}
+@media(max-width:475px) and (max-height:585px){
+  #streetLesson.teamLesson .lessonSteps{left:auto}
+}
+@media(prefers-reduced-motion:reduce){#streetLesson *{animation:none!important}}

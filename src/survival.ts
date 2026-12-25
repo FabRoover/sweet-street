@@ -1,37 +1,22 @@
 import type {Frame, Seat} from '../shared/play'
 import type {Point} from '../shared/types'
-import {bossNames,waveBosses,waveSeconds,type Boss,type Team} from '../shared/survival'
+import {bossNames,waveSeconds,doubleTroubleWindow,defeatLife,type BossKind,type Boss,type Team} from '../shared/survival'
 
 type Pen=CanvasRenderingContext2D
 const ink='#391639', cream='#fff9e6', tau=Math.PI*2
 
-export function survivalHint(f:Frame,seat:Seat,labels:readonly string[]):string{
+export function survivalHint(f:Frame):string{
   if(f.done||f.time<0)return ''
   const t=f.team
-  if(t?.jelly){
-    const {seat:stuck,until}=t.jelly
-    return (stuck===seat?'In jelly! A friend can Dash you free':'Dash to free '+labels[stuck])+' · '+Math.ceil(until-f.time)+'s'
-  }
   const boss=f.bosses?.find(b=>!b.mini&&b.warning)
   if(boss)return bossNames[boss.kind]+' · Dodge the red lane!'
-  if(t?.cheer){
-    const {kind,who,other}=t.cheer
-    if(kind==='Double Trouble')return 'Double Trouble! Extra damage!'
-    if(kind==='High Five')return 'High Five! Speed boost for both!'
-    if(kind==='Boss Down')return 'Boss down! '+labels[who]+' did it!'
-    return labels[who]+' saved '+labels[other!]+'!'
-  }
   if(t){
     const left=t.wave*waveSeconds-f.time
-    if(left<=3){
-      const next=waveBosses(t.wave+1)
-      return (next.length===2?'Two bosses':next.length?bossNames[next[0]]:'Wave '+(t.wave+1))+' in '+Math.ceil(left)+'…'
-    }
-    if(t.wave>1&&left>waveSeconds-2)return 'Catch your breath! Wave '+t.wave
+    if(left<=3)return 'Wave '+(t.wave+1)+' in '+Math.ceil(left)+'…'
   }
   if(f.bosses?.length&&f.time%7<3){
     if(f.bosses.some(b=>b.kind==='ice'))return 'Dash across ice to avoid slowing down!'
-    return t?'Dash into a boss together for extra damage!':'Dash into the boss to smash it!'
+    return t?'Dash into the same boss within 1.5s!':'Dash into the boss to smash it!'
   }
   return ''
 }
@@ -65,7 +50,7 @@ function sprinkles(c:Pen){
 }
 // Every boss is drawn in a local 80px square with the same expressive
 // eyes and fangs. Only the doughnut rim rolls, so its face stays readable.
-function villain(c:Pen,b:Boss,clock:number){
+function villain(c:Pen,b:Pick<Boss,'kind'|'charge'>,clock:number){
   if(b.kind==='count'){
     path(c,'M-20 -9 L-39 -19 Q-33 -5 -39 29 Q-18 21 0 33 Q18 21 39 29 Q33 -5 39 -19 L20 -9Z','#ba104c')
     box(c,-23,-32,46,61,6,tint(c,'#f8bc72','#ab503a','#52223a'),ink,3.5)
@@ -116,6 +101,55 @@ function villain(c:Pen,b:Boss,clock:number){
   }
   path(c,'M-12 9 Q0 5 12 9 Q0 25 -12 9Z',ink)
   path(c,'M-11 9 L-5 9 L-7 15Z M11 9 L5 9 L7 15Z',cream,'')
+}
+// The same four villains perform their signature move in the warning card.
+export function portraitScene(c:Pen,kind:BossKind,t:number,victory=false){
+  c.clearRect(0,0,c.canvas.width,c.canvas.height)
+  c.save();c.scale(c.canvas.width/110,c.canvas.height/94);c.translate(55,47)
+  c.lineCap='round';c.lineJoin='round'
+  const u=t%2.6/2.6,move=Math.sin(Math.PI*u)**2
+  const face=(x:number,y:number,s:number)=>{
+    c.save();c.translate(x,y);c.scale(s,s);villain(c,{kind,charge:true},t);c.restore()
+  }
+  if(victory){
+    c.save();c.rotate(t*.25)
+    for(let i=0;i<12;i++){
+      c.rotate(tau/12)
+      path(c,'M-5 -22 L0 -45 L5 -22Z',i%2?'#fff176':'#ffbf23','')
+    }
+    c.restore()
+    c.rotate(-.2*Math.cos(8*t));face(0,0,.78)
+  }else if(t>2.3){
+    // Show the first Dash, then a different runner hitting the same target.
+    const hit=t-2.3
+    face(0,-3,.86-.17*Math.max(0,1-6*Math.min(Math.abs(hit-.35),Math.abs(hit-.88))))
+    for(const side of [-1,1]){
+      const phase=hit-(side===1?.53:0)
+      if(phase<0||phase>.54)continue
+      c.save();c.translate(side*(64-107*phase),0);c.scale(-side,1)
+      path(c,'M-16 -18 L20 0 L-16 18 L-9 0Z',side===1?'#6bf7ff':'#ff68a0',cream,4)
+      c.restore()
+    }
+    if(hit>.88){
+      oval(c,12,22,30,22,'#ffdf4e',ink,4)
+      c.fillStyle=ink;c.font='38px "Lilita One",sans-serif';c.textAlign='center';c.textBaseline='middle'
+      c.fillText('×2',12,24)
+    }
+  }else if(kind==='count'||kind==='jelly'){
+    const k=Math.min(1,Math.max(0,(move-.6)*4))
+    face(0,1,.94*(1-k)+.02)
+    if(k>0)for(const d of [-1,1])face(d*28*k,d*6*k,.61*k)
+  }else{
+    const ice=kind==='ice',x=t?72*move-36:0
+    if(ice){
+      for(let i=0;i<4;i++)oval(c,x-16-i*12,30-i%2*4,15,6,'#5ee0ff','#e0ffff',2)
+    }else{
+      box(c,-53,-10,106,23,8,'#ff496a','#fff6cd',2)
+      for(let i=-48;i<50;i+=17)box(c,i,-1,8,3,1,cream)
+    }
+    face(x*.7,Math.sin(t*7)*3,ice?.85:.81)
+  }
+  c.restore()
 }
 function drawBoss(c:Pen,b:Boss,p:Point,r:number,t:number,crowded:boolean){
   c.save();c.translate(p.x,p.y)
@@ -183,9 +217,20 @@ function cheer(c:Pen,p:Point,event:NonNullable<Team['cheer']>,left:number,r:numb
   c.restore()
 }
 
-export function drawSurvival(c:Pen,f:Frame,project:(p:Point)=>Point,scale:number){
+function fireworks(c:Pen,p:Point,age:number,r:number){
+  const u=Math.min(1,age/1.45)
+  if(u<=0||u>=1)return
+  c.save();c.translate(p.x,p.y-r);c.globalAlpha=Math.min(1,(1-u)*3)
+  for(let i=0;i<30;i++){
+    const a=i*2.4,d=r*(.9+(i%5)*.7)*(1-(1-u)**3)
+    c.save();c.translate(d*Math.cos(a),d*Math.sin(a)+r*(2.9*u*u-2*u));c.rotate(a+u*4)
+    box(c,-2,-4,4,8,1,['#ff4578','#ffd93d','#64fddd','#ffffff'][i%4]);c.restore()
+  }
+  c.restore()
+}
+export function drawSurvival(c:Pen,f:Frame,project:(p:Point)=>Point,scale:number,seat?:Seat){
   const team=f.team
-  if(!team?.jelly&&!team?.cheer&&!f.bosses?.length&&!f.ice?.length)return
+  if(!team?.jelly&&!team?.cheer&&!team?.defeats?.length&&!f.bosses?.length&&!f.ice?.length)return
   const t=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches?0:f.time
   const r=Math.min(43,Math.max(24,scale*7.6))
   c.save()
@@ -205,7 +250,17 @@ export function drawSurvival(c:Pen,f:Frame,project:(p:Point)=>Point,scale:number
       return Math.abs(v.x-p.x)<1.55*r&&Math.abs(v.y-p.y)<1.7*r
     })
     drawBoss(c,b,p,b.mini?r*.57:r,t,close)
+    if(b.assist&&b.assist.seat!==seat&&b.assist.until>f.time){
+      // Circle the exact boss the teammate hit, even when the pair crosses.
+      const left=(b.assist.until-f.time)/doubleTroubleWindow
+      c.beginPath();c.arc(p.x,p.y-r*.91,r*1.26,-tau/4,tau*(left-.25))
+      c.strokeStyle=ink;c.lineWidth=7;c.stroke()
+      c.strokeStyle='#fff34f';c.lineWidth=4;c.stroke()
+      oval(c,p.x+r,p.y,14,12,'#ffeb4a',ink,2)
+      c.fillStyle=ink;c.font='15px "Lilita One",sans-serif';c.fillText('×2',p.x+r,p.y+1)
+    }
   }
+  if(t)for(const d of team?.defeats??[])fireworks(c,project(d),f.time-d.until+defeatLife,r)
   if(team?.jelly)trapped(c,project(f.players[team.jelly.seat]),r,team.jelly.until-f.time,t)
   if(team?.cheer)cheer(c,project(team.cheer),team.cheer,team.cheer.until-f.time,r,t)
   c.restore()

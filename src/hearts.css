@@ -1,0 +1,36 @@
+/* Let events follow the height of the scoreboard, even on short phones. */
+body[data-game=apocalypse] #play{
+  display:flex;flex-direction:column;align-items:center;gap:clamp(7px,1.1vh,12px);padding-top:var(--safe)
+}
+body[data-game=apocalypse] #play :is(#scores,#transfer,#eventFlag){
+  position:relative;inset:auto;transform:none;flex:none;width:max-content
+}
+#play #transfer:has(#lives:not([hidden])){
+  padding:.13em .16em .13em .48em;gap:.44em;line-height:1;
+  border-radius:2em;white-space:nowrap
+}
+#transfer #lives,#healMeter{display:flex;align-items:center;gap:.16em}
+#transfer #lives{position:relative;color:#ffadc9}
+#transfer.warning #lives{color:white}
+#lives svg{width:1.23em;height:1.23em;stroke-width:1.45;stroke:#ffe2f0;fill:#ff4e8f}
+#lives svg path{stroke-width:1.9;stroke-linecap:round;fill:none}
+#heartBonus{
+  position:absolute;width:1.42em;line-height:1.42;text-align:center;right:calc(100% + .2em);border-radius:50%;
+  background:#ffa9cd;box-shadow:0 0 0 2px #281747;color:#441742;font-size:.95em;font-style:normal
+}
+#transfer #lives:not([hidden])+#jumpLabel{white-space:nowrap;border-left:1px solid #ffffff65;padding-left:.42em}
+#healMeter{
+  justify-content:center;min-width:6.1em;padding:0 .41em 0 .23em;height:1.62em;
+  border-radius:2em;background:#193047;box-shadow:inset 0 0 0 1px #78ffdd78;color:#74ffe1
+}
+#healMeter svg{height:1.44em;width:1.44em;stroke-width:1.6}
+#heartFill{clip-path:inset(var(--empty,0%) 0 0)}
+#heartNext{display:block;min-width:2.14em;text-align:center;font-size:.85em;color:#d5f8ff}
+#heartNext.gained{background:#74ffe1;color:#15354a;border-radius:1em;line-height:1.36;font-size:.88em}
+#heartPoints{font-weight:400}
+@media(prefers-reduced-motion:no-preference){
+  #heartFill{transition:clip-path .28s ease-out}
+}
+@media(max-width:360px){
+  #play #transfer:has(#lives:not([hidden])){gap:.32em}
+}

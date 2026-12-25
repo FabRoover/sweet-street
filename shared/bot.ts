@@ -1,5 +1,5 @@
 import type { Chase } from '../server/simulation.js'
-import type { Seat } from './play.js'
+import { dashDuration,type Seat } from './play.js'
 import { distance, sameRoad, type Track } from './roads.js'
 
 /** One local player. The only way it affects the match is through Chase.input. */
@@ -23,6 +23,12 @@ export class Bot {
       this.delay=Math.min(this.delay,.32)
     }
     this.delay -= dt
+    // A partner's Dash is a brief invitation. Prioritise that boss even
+    // when another one is closer and an ordinary turn would take too long.
+    const assist=game.team&&!me.stun&&game.bosses.find(b=>
+      b.assist&&b.assist.seat!==this.seat&&b.assist.until>=game.time+(me.burst?0:me.cooldown)&&
+      game.time-b.hits[this.seat]>dashDuration&&game.roads.within(me,b,game.speed*2.45))
+    if(assist)this.delay=Math.min(this.delay,.15)
     if (me.stun > 0 || this.delay > 0) return
     const coop=!!game.team
     const leading = me.score > rival.score + 3
@@ -62,6 +68,7 @@ export class Bot {
         help(game.girls[jelly.seat])
         return
       }
+      if(assist){help(assist);return}
       if(!me.cooldown){
         const boss=game.bosses.find(p=>roads.within(me,p,speed*2.3))
         if(boss){help(boss);return}

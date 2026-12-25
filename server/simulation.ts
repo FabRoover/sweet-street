@@ -1,6 +1,7 @@
 import { Roads, distance, sameRoad, type Track } from '../shared/roads.js'
 import { pace } from '../shared/pace.js'
-import { waveSeconds, waveAt, waveGoal, wavePace, waveBosses, hurtDelay, type Cheer, type BossKind } from '../shared/survival.js'
+import { waveSeconds, waveAt, waveGoal, wavePace, waveBosses, hurtDelay, doubleTroubleWindow,
+  energyLife, defeatLife, bossHealth, wavePopulation, maxPopulation, type Cheer, type Boss, type BossKind } from '../shared/survival.js'
 import { Highlights, raceAwards } from '../shared/awards.js'
 import { COUNTDOWN, DURATION, JUMP, JUMP_WARNING, dashBuffer, dashDelay, dashDuration, shieldDuration, stealProtection, playerCount,
   toScreen, type Seat, type Frame, type Notice, type Actor,
@@ -14,7 +15,7 @@ type Prize=Track & {kind:Power;rest:number;age:number}
 type Clone=Mover & {seat:Seat}
 type Shower=Track & {impact:number}
 type Monster=Mover & {boss:BossKind;hp:number;max:number;target:Seat;mini:boolean;nextTurn:number
-  strike:number;end:number;lane?:Point[];blink:number;hits:number[];last?:Seat;nextIce:number}
+  strike:number;end:number;lane?:Point[];blink:number;hits:number[];assist?:Boss['assist'];nextIce:number}
 const villains:Enemy[]=['baron','mallow','lol','donut']
 const coopPowers:Power[]=['toot','giant','vacuum','clones']
 const partyPowers:Power[]=[...coopPowers,'banana','bubble','chicken']
@@ -186,6 +187,7 @@ export class Chase {
   private nextQuack=0
   private royal=0
   private nextDamage=0
+  private gainId=0
   private highFives=new Map<number,number>()
   private closePairs=new Set<number>()
   private trappedWave=0
@@ -261,13 +263,14 @@ export class Chase {
         this.schedule.push(surprise(kind,starts))
       }
     }
-    this.maxEnemies=coop?10+2*(this.girls.length-2):villains.length
+    const initial=coop?wavePopulation(1,this.girls.length):villains.length
+    this.maxEnemies=coop?maxPopulation(this.girls.length):villains.length
     this.enemyCount=this.maxEnemies+2
     for(let i=0;i<this.enemyCount;i++){
       const enemy=i>=this.maxEnemies?'mini':villains[i%villains.length]
       const p=mover(this.spawn(i),enemy==='baron'||enemy==='donut'?'choco':'candy')
       p.enemy=enemy
-      if(i>=villains.length)p.rest=Infinity
+      if(i>=initial)p.rest=Infinity
       this.pieces.push(p)
     }
     for(const kind of others.slice(4))this.pieces.push(mover(this.spawn(this.pieces.length),kind))
@@ -405,7 +408,7 @@ export class Chase {
   }
   private huge(p:Girl){return p.effects.giant||this.active==='tiny'}
   private monster(boss:BossKind,start:Track,target:Seat,mini=false):Monster{
-    const hp=mini?1:this.team?3+Math.min(3,Math.floor(this.team.wave/15))+(this.seats.length>2?1:0):2
+    const hp=mini?1:this.team?bossHealth(this.team.wave,this.seats.length):2
     return {...mover({a:start.a,b:start.b,...pos(start)},boss==='count'?'choco':'candy'),
       boss,target,mini,hp,max:hp,nextTurn:0,strike:this.time,end:this.time,blink:0,
       hits:this.seats.map(()=>-Infinity),nextIce:this.time}
@@ -452,6 +455,7 @@ export class Chase {
     if(!key)return
     this.ice=this.ice.filter(o=>o.until>this.time)
     for(const b of this.bosses){
+      if(b.assist&&b.assist.until<this.time)delete b.assist
       if(b.lane&&b.strike>this.time)continue
       b.lane=undefined
       const charging=b.end>this.time
@@ -475,17 +479,31 @@ export class Chase {
     const p=this.girls[i],children:Monster[]=[]
     for(const b of this.bosses){
       if(this.time-b.hits[i]<=dashDuration||!this.roads.within(p,b,this.huge(p)?13:b.mini?7:10))continue
-      const last=b.last
-      const both=last!==undefined&&i!==last&&p.burst>0&&this.time-b.hits[last]<=1.5
+      const last=b.assist?.seat
+      const both=b.assist&&i!==last&&p.burst>0&&this.time<=b.assist.until
       b.hp-=both?2:1
-      b.hits[i]=this.time;b.last=p.burst?i:undefined
+      b.hits[i]=this.time
+      // Only a Dash opens a window. A teammate using Giant or Toot can
+      // still do normal damage, without using up the other runner's chance.
+      if(p.burst>0)b.assist={seat:i,until:seconds(this.time+doubleTroubleWindow)}
+      else if(!this.team)delete b.assist
       b.blink=this.time+.45
       this.notice(i,'smash',{at:pos(b),sweet:b.boss==='count'?'choco':'candy'})
-      this.restore(i,2)
+      this.restore(i,2,b)
       if(both)this.cheer('Double Trouble',i,b,last)
       if(b.hp>0||b.mini)continue
       if(this.team){
-        this.team.bossesBeaten=(this.team.bossesBeaten??0)+1
+        const t=this.team
+        t.bossesBeaten=(t.bossesBeaten??0)+1
+        // The boss heart is extra, even if the finishing hit just filled
+        // the meter. Retain partial energy until the last missing heart.
+        const healed=t.lives>0&&t.lives<t.max
+        if(healed){
+          t.lives++
+          if(t.lives===t.max)t.snacks=0
+        }
+        t.defeats=[...(t.defeats??[]),{...pos(b),id:++this.gainId,who:i,kind:b.boss,healed,
+          until:seconds(this.time+defeatLife)}]
         if(!both)this.cheer('Boss Down',i,b)
       }
       if(b.boss==='count'||b.boss==='jelly'){
@@ -505,7 +523,7 @@ export class Chase {
     if(wave===team.wave)return
     team.wave=wave;team.goal=waveGoal(wave,this.seats.length)
     this.nextHunt=0
-    const active=Math.min(this.maxEnemies,2+wave*2+this.seats.length-2)
+    const active=wavePopulation(wave,this.seats.length)
     for(let i=0;i<this.enemyCount;i++){
       // Clear the streets for a breather. Redistribute the pack around
       // all runners, with a short stagger so they don't arrive in a pile.
@@ -520,7 +538,7 @@ export class Chase {
     this.team.cheer={kind,who,other,...pos(at),until:seconds(this.time+1.8)}
     if(kind==='Heroic Rescue'||kind==='Jelly Rescue'){
       this.team.rescues![who]++
-      this.restore(who,2)
+      this.restore(who,2,at)
     }
   }
   private heroicRescue(i:Seat,sweet:Mover){
@@ -535,6 +553,15 @@ export class Chase {
     const team=this.team!
     if(team.cheer&&team.cheer.until<=this.time)delete team.cheer
     if(team.jelly&&team.jelly.until<=this.time)delete team.jelly
+    // Replace, never mutate, the short-lived lists shared with replay frames.
+    if(team.energy&&team.energy[0].until<=this.time){
+      team.energy=team.energy.filter(e=>e.until>this.time)
+      if(!team.energy.length)delete team.energy
+    }
+    if(team.defeats&&team.defeats[0].until<=this.time){
+      team.defeats=team.defeats.filter(e=>e.until>this.time)
+      if(!team.defeats.length)delete team.defeats
+    }
     for(const i of this.seats)for(const j of this.seats){
       if(i>=j)continue
       const p=this.girls[i],q=this.girls[j],pair=i*4+j
@@ -559,9 +586,10 @@ export class Chase {
     q.stun=0;q.immune=1.5
     this.cheer('Jelly Rescue',i,q,jelly.seat)
   }
-  private restore(i:Seat,amount:number){
+  private restore(i:Seat,amount:1|2,at:Point){
     const t=this.team
     if(!t||!t.lives||t.lives===t.max)return
+    t.energy=[...(t.energy??[]),{...pos(at),id:++this.gainId,who:i,amount,until:seconds(this.time+energyLife)}]
     t.snacks+=amount
     if(t.snacks>=t.goal){
       t.snacks-=t.goal;t.lives++
@@ -684,7 +712,7 @@ export class Chase {
         }
       }
       this.notice(i,'smash',{at:pos(o),sweet:o.kind})
-      this.restore(i,2)
+      this.restore(i,2,o)
     }
   }
   private releaseDashes(){
@@ -981,7 +1009,7 @@ export class Chase {
     if(fruit)p.boost=4
     else {p.guard=true;p.shield=shieldDuration}
     this.notice(i,fruit?'fruit':'veg',p.effects.vacuum?{at:pos(o),snack}:undefined)
-    this.restore(i,1)
+    this.restore(i,1,o)
     o.rest=fruit&&this.active==='frenzy'?1.6:4
   }
   private attract(i:Seat){
@@ -1177,6 +1205,7 @@ export class Chase {
       extra.mode=this.mode;extra.done=this.done;extra.royal=this.royal
       if(this.team)extra.team={...this.team,rescues:this.team.rescues?.slice()}
       if(this.bosses.length)extra.bosses=this.bosses.map(b=>({...pos(b),kind:b.boss,hp:b.hp,max:b.max,
+        ...(this.team&&b.assist?{assist:b.assist}:{}),
         ...(b.mini?{mini:true}:{}),...(b.blink>this.time?{blink:true}:{}),
         ...(b.lane?{warning:seconds(b.strike-this.time),lane:b.lane}:{}),
         ...(b.end>this.time&&!b.lane?{charge:true}:{})}))

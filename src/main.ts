@@ -8,6 +8,7 @@ import {DURATION,names,shieldDuration,type Seat,type Frame,type Lobby,type Move,
 import {View} from './view'
 import {DEFAULT_PACE,pace} from '../shared/pace'
 import {guide,hint} from './guide'
+import {teamNews} from './team-news'
 import {SoloRace} from './solo'
 import {myMaps,rankings,saveMap,refreshMap,type Board} from './extras'
 import {latestBuildings} from './saved-refresh'
@@ -842,6 +843,7 @@ async function connect(code?:string){
   }
 }
 function begin(f:Frame){
+  document.getElementById('streetLesson')?.closest('dialog')?.close()
   finale?.stop();finale=undefined
   replay?.stop();replay=undefined;lastFinish=undefined
   game=gameMode(f.mode);resetVoice()
@@ -1042,7 +1044,7 @@ function event(e:Notice,f:Frame){
   if(e.what==='dash'&&self)dashed=true
   if(e.what==='smash'||e.snack)view?.impact(e,f)
   // Royal Vacuum can gather several snacks in one tick.
-  if(e.snack)return
+  if(e.snack||f.team&&e.what==='wave')return
   const hit=e.what==='hit'||e.what==='drop'
   const duel=e.what==='steal'||e.what==='block'
   const big=duel||['grab','drop','jump','heal','wave'].includes(e.what)
@@ -1082,8 +1084,9 @@ function hud(f:Frame){
   const lock=Math.ceil(f.crownLock??0)
   show('crownLock',lock>0)
   if(lock)el('crownLock').querySelector('b')!.textContent=lock+'s'
-  show('banner',!!lock||!!el('raceCall').textContent)
-  title('hint',el('banner').hidden?hint(f,seat,dashed,labels):'')
+  const priority=teamNews(f,seat,labels)
+  show('banner',!priority&&(!!lock||!!el('raceCall').textContent))
+  title('hint',priority||(el('banner').hidden?hint(f,seat,dashed,labels):''))
 }
 function turn(m:Move){
   if(state!=='play'||paused||modal||lastLobby?.mapChoice)return
@@ -1255,9 +1258,11 @@ function rules(){
 }
 btn('help').onclick=rules
 showTrophies()
-btn('learn').onclick=btn('practice').onclick=async()=>{
+btn('learn').onclick=btn('practice').onclick=btn('teamPractice').onclick=async(event)=>{
+  const team=event.currentTarget===btn('practice')?
+    !!document.querySelector('[data-rule="apocalypse"][aria-pressed="true"]'):game==='apocalypse'
   const {learn}=await import('./practice')
-  if(state==='home'||modal==='rules')learn()
+  if(state==='home'||state==='preview'||modal==='rules')learn(team)
 }
 document.querySelectorAll<HTMLButtonElement>('.guide').forEach(b=>b.onclick=rules)
 btn('tryDash').onclick=()=>{

@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Chase} from '../build/server/simulation.js'
 import {Bot} from '../build/shared/bot.js'
-import {waveAt,wavePace,hurtDelay,waveBosses,waveGoal} from '../build/shared/survival.js'
+import {waveAt,wavePace,hurtDelay,waveBosses,waveGoal,wavePopulation,bossHealth} from '../build/shared/survival.js'
 
 const street={nodes:[{x:-300,y:0},{x:300,y:0}],edges:[{a:0,b:1}],radius:225}
 const seed=n=>()=>((n=Math.imul(n,1664525)+1013904223>>>0)/4294967296)
@@ -82,6 +82,8 @@ test('a High Five boosts both runners once per crossing, then Heroic Rescue give
   assert.equal(g.team.cheer.kind,'Heroic Rescue')
   assert.deepEqual(g.team.rescues,[1,0])
   assert.deepEqual(before.team.rescues,[0,0])
+  assert.equal(before.team.energy,undefined)
+  assert.deepEqual(g.frame().team.energy.map(e=>[e.who,e.amount]),[[0,2],[0,2]])
   assert.equal(g.team.snacks,4)
   assert.equal(g.team.lives,g.team.max-1)
   assert.equal(g.frame().players[0].smashes,1)
@@ -108,6 +110,7 @@ test('a friend can Dash through jelly, the CPU helps, and the trap never lasts o
   assert.equal(g.girls[0].stun,0)
   assert.ok(g.girls[0].immune>0)
   assert.equal(g.team.snacks,2)
+  assert.deepEqual(g.frame().team.energy.map(e=>[e.who,e.amount]),[[1,2]])
   assert.equal(old.team.jelly.seat,0)
   const alone=trapped()
   run(alone,4)
@@ -192,7 +195,147 @@ test('an occasional Chaos boss uses its own event window and never creates team 
   assert.equal(g.team,undefined)
   assert.equal(g.frame().bosses[0].warning,1.5)
   assert.equal(g.frame().bosses[0].hp,2)
+  const b=g.bosses[0]
+  place(g.girls[0],b.x)
+  g.input(0,{type:'dash'})
+  assert.equal(g.frame().bosses[0].assist,undefined)
+  place(g.girls[1],b.x)
+  g.input(1,{type:'dash'})
+  assert.equal(g.team,undefined)
   run(g,12)
   assert.equal(g.frame().bosses,undefined)
   assert.equal(g.done,false)
+})
+
+test('wave previews match population and boss health for every team size',()=>{
+  for(const count of [2,3,4]){
+    const g=new Chase(street,seed(50),count,'apocalypse')
+    // Count slots in the coming pack before a rolling doughnut can hit one.
+    const active=()=>g.pieces.filter(p=>p.enemy&&Number.isFinite(p.rest)).length
+    assert.equal(active(),wavePopulation(1,count))
+    assert.equal(active(),4)
+    for(const wave of [2,3,4,5,10,15,30,60]){
+      jump(g,wave)
+      for(const b of g.bosses)assert.equal(b.max,bossHealth(wave,count))
+      assert.equal(active(),wavePopulation(wave,count))
+    }
+  }
+})
+
+test('a defeated boss grants a full heart on top of meter healing, with no bonus for minis',()=>{
+  const g=game()
+  jump(g,5)
+  g.team.lives=4;g.team.snacks=5
+  const boss=g.bosses[0]
+  for(const p of g.girls)place(p,boss.x)
+  g.input(0,{type:'dash'})
+  const before=g.frame()
+  assert.deepEqual(before.bosses[0].assist,{seat:0,until:121.5})
+  g.input(1,{type:'dash'})
+  const frame=g.frame()
+  assert.equal(frame.team.lives,6)
+  assert.equal(frame.team.snacks,1)
+  assert.deepEqual(frame.team.energy.map(e=>[e.who,e.amount,e.until]),[[0,2,121.1],[1,2,121.1]])
+  assert.deepEqual(frame.team.defeats.map(e=>[e.kind,e.who,e.healed,e.x,e.y,e.until]),
+    [['count',1,true,boss.x,boss.y,123]])
+  assert.equal(before.team.defeats,undefined)
+  assert.equal(before.team.energy.length,1)
+  assert.equal(g.bosses.length,2)
+  for(const [i,b] of g.bosses.entries())place(g.girls[i],b.x)
+  run(g,.025)
+  assert.equal(g.bosses.length,0)
+  assert.equal(g.team.bossesBeaten,1)
+  assert.equal(g.team.defeats.length,1)
+  assert.equal(g.team.lives,6)
+  assert.equal(g.team.snacks,5)
+  run(g,1.2)
+  assert.equal(g.frame().team.energy,undefined)
+  assert.equal(g.frame().team.defeats.length,1)
+  run(g,1.8)
+  assert.equal(g.frame().team.defeats,undefined)
+  assert.equal(frame.team.defeats.length,1)
+  assert.equal(frame.team.energy.length,2)
+})
+
+test('simultaneous defeats grant one bonus each up to the cap and report only actual gains',()=>{
+  for(const missing of [0,1,2,4]){
+    const g=game()
+    jump(g,10)
+    g.team.lives-=missing
+    for(const b of g.bosses)place(b,0)
+    for(const [i,p] of g.girls.entries()){
+      place(p,0)
+      g.input(i,{type:'dash'})
+    }
+    const t=g.frame().team
+    assert.equal(t.bossesBeaten,2)
+    assert.equal(t.lives,Math.min(t.max,t.max-missing+2))
+    assert.equal(t.snacks,missing>2?8:0)
+    assert.deepEqual(t.defeats.map(e=>[e.kind,e.healed]),[['donut',missing>=1],['jelly',missing>=2]])
+    const ids=[...(t.energy??[]),...t.defeats].map(e=>e.id)
+    assert.equal(new Set(ids).size,ids.length)
+    if(!missing)assert.equal(t.energy,undefined)
+  }
+})
+
+test('food gains stay distinct on the same tick and expire without changing earlier frames',()=>{
+  const g=game()
+  g.team.lives--
+  const food=g.pieces.filter(p=>!p.enemy)
+  place(food[0],g.girls[0].x)
+  place(food[1],g.girls[1].x)
+  run(g,.025)
+  const snapshot=g.frame().team
+  assert.deepEqual(snapshot.energy.map(q=>[q.who,q.amount,q.until]),[[0,1,1.125],[1,1,1.125]])
+  assert.ok(snapshot.energy[0].id<snapshot.energy[1].id)
+  run(g,1.1)
+  assert.equal(g.frame().team.energy,undefined)
+  assert.equal(snapshot.energy.length,2)
+})
+
+test('Double Trouble lasts exactly 1.5 seconds and only a different runner’s Dash qualifies',()=>{
+  for(const elapsed of [1.5,1.525]){
+    const g=game()
+    jump(g,5)
+    const b=g.bosses[0]
+    place(g.girls[0],b.x)
+    g.input(0,{type:'dash'})
+    const old=g.frame()
+    run(g,elapsed)
+    assert.equal(b.hp,2)
+    assert.equal(!!g.frame().bosses[0].assist,elapsed===1.5)
+    place(g.girls[1],b.x)
+    g.input(1,{type:'dash'})
+    assert.equal(g.team.bossesBeaten,elapsed===1.5?1:0)
+    assert.equal(old.bosses[0].assist.seat,0)
+    assert.equal(old.bosses[0].hp,2)
+  }
+  const g=game(3)
+  jump(g,5)
+  const b=g.bosses[0]
+  place(g.girls[0],b.x)
+  g.input(0,{type:'dash'})
+  place(g.girls[1],b.x).effects.giant=3
+  run(g,.025)
+  assert.equal(b.hp,2)
+  assert.equal(g.frame().bosses[0].assist.seat,0)
+  place(g.girls[2],b.x)
+  g.input(2,{type:'dash'})
+  assert.equal(g.team.bossesBeaten,1)
+  assert.equal(g.team.cheer.kind,'Double Trouble')
+})
+
+test('CPU joins Double Trouble against the right boss of a pair',()=>{
+  const g=game()
+  jump(g,10)
+  const [donut,jelly]=g.bosses
+  place(donut,-15);place(jelly,24)
+  place(g.girls[0],24);place(g.girls[1],0)
+  const bot=new Bot(g,1,seed(30))
+  g.input(0,{type:'dash'})
+  for(let i=0;i<40;i++){bot.update(.025);g.step(.025)}
+  assert.equal(g.team.cheer.kind,'Double Trouble')
+  assert.equal(g.team.bossesBeaten,1)
+  assert.equal(g.team.defeats[0].kind,'jelly')
+  assert.equal(donut.hp,donut.max)
 })

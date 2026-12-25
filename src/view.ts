@@ -477,7 +477,9 @@ export class View{
       const q=local(b);circle(q.x,q.y,3.4,powerColour[b.kind],'#fff',1)
     }
     for(const boss of f.bosses??[]){
-      const m=local(boss);circle(m.x,m.y,boss.mini?4:6,'#d91b53','white',1.8)
+      const m=local(boss)
+      if(boss.assist&&boss.assist.seat!==this.seat&&boss.assist.until>f.time)circle(m.x,m.y,10,gold,edge,1.6)
+      circle(m.x,m.y,boss.mini?4:6,'#d91b53','white',1.8)
     }
     if(f.team?.jelly){
       const m=local(f.players[f.team.jelly.seat]);circle(m.x,m.y,9,'#cf5bfb','white',1.6)
@@ -521,16 +523,16 @@ export class View{
   private getHud(f:Frame){
     const me=f.players[this.seat]
     // Remeasure at layout changes, not every animation frame.
-    const state=Number(!!f.landing)+2*Number(!!f.event)+4*Number(me.shield>0)+8*(me.effects?Object.keys(me.effects).length:0)
+    const state=Number(!!f.landing)+2*Number(!!f.event)+4*Number(me.shield>0)+8*(me.effects?Object.keys(me.effects).length:0)+128*Number(!document.getElementById('teamNews')?.hidden)
     if(state===this.hudState)return
     this.hudState=state
     const r=this.mapSize/2
     this.hudBottom=0
     this.hud=[{x:this.mx,y:this.my,w:r,h:r}]
-    for(const id of ['scores','transfer','tools','dash','usePower','powers','street','hint','banner','eventFlag']){
+    for(const id of ['scores','transfer','tools','dash','usePower','powers','street','hint','banner','eventFlag','teamNews']){
       const box=document.getElementById(id)?.getBoundingClientRect()
       if(!box?.width||!box.height)continue
-      if(id==='eventFlag'||id==='transfer')this.hudBottom=Math.max(this.hudBottom,box.bottom)
+      if(id==='eventFlag'||id==='transfer'||id==='teamNews')this.hudBottom=Math.max(this.hudBottom,box.bottom)
       this.hud.push({x:box.left+box.width/2,y:box.top+box.height/2,w:box.width/2,h:box.height/2})
     }
   }
@@ -655,7 +657,7 @@ export class View{
     occupied.push(...this.pickups)
     if(f.landing)occupied.push({...this.screen(f.landing),w:58,h:65})
     drawWeather(ctx,f,this.screen,this.scale,this.w,this.h)
-    drawSurvival(ctx,f,this.screen,this.scale)
+    drawSurvival(ctx,f,this.screen,this.scale,this.seat)
     this.motion.trails(ctx,this.screen,f,this.scale,colours,this.seat)
     this.motion.party(ctx,this.screen,f,this.scale,this.actorScale())
     if(!this.replay)this.waypoints(f,dt)

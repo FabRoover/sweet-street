@@ -1,6 +1,8 @@
 import type Phaser from 'phaser'
 import type {Frame,Notice} from '../shared/play'
 import {duckMusic} from './music'
+import {nextBoss} from './team-timing'
+import {waveSeconds} from '../shared/survival'
 import {DURATION,JUMP_WARNING} from '../shared/play'
 
 // Each four-second slot contains one call and its own breath of silence.
@@ -12,6 +14,10 @@ const extras=['photo','tie','bow','whistle','lastGasp','oneHeart','bananas','pud
   'legs','target','springs','tuesday','bacon','loose','ten','glove','banana','rewind']
 const stadiumCalls=['coach0','coach1','coach2','coach3','coach4','coach5','double','triple','four','five','revenge','boss','pair','bossDown','jellyHelp','rescue','highFive','trophy','tenWaves','swap']
 let stadium:Phaser.Sound.BaseSound|undefined
+const teamCalls=['coach6','coach7','coach8','coach9','coach10','meetcount','meetdonut','meetjelly','meetice',
+  'duo','bossHeart','moreHearts','fullHearts','teamHit','faster','disasters','crowded','bothDown']
+let teammates:Phaser.Sound.BaseSound|undefined
+let introduction='',defeat=0,announcedWave=0
 let prizeCall='',prizeAt=0,cheerAt=-1,jellyAt=-1,bossWave=-1
 let smashRun:number[]=[],dashTime:number[]=[],nextQuip='',playQuipAt=Infinity
 let coachStep=-1
@@ -40,9 +46,16 @@ export function loadVoice(scene?:Phaser.Scene){
     stadium=scene.sound.add('stadium')
     stadiumCalls.forEach((name,i)=>stadium!.addMarker({name,start:4*i,duration:3.78}))
     stadium.on('complete',restoreMusic)
-    if(coachStep>=0)coach(coachStep)
+    if(coachStep>=0&&coachStep<6)coach(coachStep)
   })
   scene.load.audio('stadium','./stadium.mp3')
+  scene.load.once('filecomplete-audio-teammates',()=>{
+    teammates=scene.sound.add('teammates')
+    teamCalls.forEach((name,i)=>teammates!.addMarker({name,start:4*i,duration:3.78}))
+    teammates.on('complete',restoreMusic)
+    if(coachStep>=6)coach(coachStep)
+  })
+  scene.load.audio('teammates','./teammates.mp3')
   scene.load.once('filecomplete-audio-heist',()=>{
     heist=scene.sound.add('heist')
     for(let i=0;i<12;i++)heist.addMarker({name:'duel'+i,start:4*i,duration:3.52})
@@ -72,7 +85,7 @@ export function loadVoice(scene?:Phaser.Scene){
   scene.load.audio('mischief','./mischief.mp3')
   scene.load.start()
 }
-const speaking=()=>stadium?.isPlaying||voice?.isPlaying||pressbox?.isPlaying||heist?.isPlaying
+const speaking=()=>teammates?.isPlaying||stadium?.isPlaying||voice?.isPlaying||pressbox?.isPlaying||heist?.isPlaying
 function restoreMusic(){
   if(speaking())return
   duckMusic(false)
@@ -80,7 +93,7 @@ function restoreMusic(){
 }
 function stopSpeaking(){
   pending=undefined
-  stadium?.stop();voice?.stop();pressbox?.stop();heist?.stop();restoreMusic()
+  teammates?.stop();stadium?.stop();voice?.stop();pressbox?.stop();heist?.stop();restoreMusic()
 }
 export function quiet(){fanfare?.stop();effects?.stop();stopSpeaking()}
 export function celebrate(){
@@ -95,11 +108,13 @@ export function silence(mute:boolean){
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)quiet()})
 export function resetVoice(){
+  introduction='';defeat=announcedWave=0
   smashRun=[];dashTime=[];prizeCall=nextQuip='';cheerAt=jellyAt=bossWave=-1;playQuipAt=Infinity
   quiet();last=-10;heard.clear();started=false;soundAt=-5;duckAt=-1
 }
 function speak(name:string){
-  const mic=name.startsWith('duel')?heist:stadiumCalls.includes(name)?stadium:extras.includes(name)?pressbox:calls.includes(name)?voice:undefined
+  const mic=name.startsWith('duel')?heist:teamCalls.includes(name)?teammates:stadiumCalls.includes(name)?stadium:
+    extras.includes(name)?pressbox:calls.includes(name)?voice:undefined
   if(!mic||off||!toggle.checked||document.hidden||speaking())return false
   if(!mic.play(name,{volume:1}))return false
   duckMusic(true)
@@ -132,15 +147,33 @@ function stadiumCue(f:Frame,e?:Notice){
     if((e.what==='hit'||e.what==='drop')&&f.players[e.who].revenge)return 'revenge'
     return ''
   }
+  if(team){
+    const win=team.defeats?.at(-1)
+    if(win&&win.id!==defeat){
+      defeat=win.id;nextQuip=''
+      if(c)cheerAt=c.until
+      if((team.defeats?.length??0)>1)return 'bothDown'
+      if(!win.healed)return 'fullHearts'
+      return (team.bossesBeaten??0)%2?'bossHeart':'moreHearts'
+    }
+    if(team.wave!==announcedWave){
+      announcedWave=team.wave
+      if(team.wave>=10&&team.wave%5===0)return 'duo'
+      if(team.wave===6)return 'disasters'
+      if(team.wave===2)return 'crowded'
+      if(team.wave===4||team.wave%10===7)return 'faster'
+    }
+  }
   if(c&&c.until!==cheerAt){
     cheerAt=c.until
+    if(c.kind==='Double Trouble')return 'teamHit'
     if(c.kind==='Boss Down')return 'bossDown'
     if(c.kind==='Heroic Rescue'||c.kind==='Jelly Rescue')return 'rescue'
     if(c.kind==='High Five'&&team!.wave===1)return 'highFive'
   }
   if(trap&&trap.until!==jellyAt){jellyAt=trap.until;return 'jellyHelp'}
-  if(f.bosses?.length&&bossWave!==(team?.wave??0)){
-    bossWave=team?.wave??0
+  if(!team&&f.bosses?.length&&bossWave!==0){
+    bossWave=0
     return f.bosses.length>1?'pair':'boss'
   }
   if(team?.wave===11&&f.time%30<.35&&!heard.has('tenWaves'))return 'tenWaves'
@@ -184,6 +217,21 @@ export function antics(f:Frame,seat:number,e?:Notice){
 }
 export function comment(f:Frame,e?:Notice){
   if(f.time<0||f.done||!f.team&&f.time>=DURATION)return
+  if(f.team){
+    const wave=f.team.wave,lead=wave*waveSeconds-f.time
+    const preview=nextBoss(wave,f.time)
+    if(preview){
+      const key=wave+'-'+preview.index
+      if(!e&&key!==introduction&&preview.age<.9&&speak('meet'+preview.kind)){
+        introduction=key;last=f.time
+      }
+      prizeCall=nextQuip=''
+      return
+    }
+    // Don't let a routine smash joke run over a boss introduction.
+    if(wave%5===4&&lead<(wave===4?5:8)+3.85)return
+    if(e?.what==='wave'&&[2,4,6].includes(wave))return
+  }
   // A steal can coincide with a smash or a snack. Give the latest duel
   // the next gap in the commentary, without cutting a sentence in half.
   if(!off&&toggle.checked&&!document.hidden&&(e?.what==='steal'||e?.what==='block'))
@@ -196,11 +244,12 @@ export function comment(f:Frame,e?:Notice){
     }
   }
   const stadiumCueNow=stadiumCue(f,e)
-  if(stadiumCueNow&&!off&&toggle.checked&&!document.hidden){
+  const celebrating=['bossHeart','moreHearts','fullHearts','bothDown'].includes(prizeCall)
+  if(stadiumCueNow&&(!celebrating||stadiumCueNow==='bothDown')&&!off&&toggle.checked&&!document.hidden){
     prizeAt=f.time;prizeCall=stadiumCueNow
   }
   if(prizeCall){
-    if(f.time-prizeAt>2.1)prizeCall=''
+    if(f.time-prizeAt>(celebrating?3.9:2.1))prizeCall=''
     else if(f.time-last>=3.8&&speak(prizeCall)){
       last=f.time;heard.add(prizeCall);prizeCall='';return
     }else return
