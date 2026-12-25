@@ -59,12 +59,13 @@ async function scores(game:GameMode,mode:number,endless:boolean,score?:Score,pla
     return [...rows.values()].sort(compareRanks).slice(0,25)
   }
   const classic=game==='classic'
-  const rpc=endless?'street_survival_ranks':classic?'street_ranks':'street_party_ranks'
+  const rpc=game==='ducks'?'street_duck_ranks':endless?'street_survival_ranks':classic?'street_ranks':'street_party_ranks'
   const response=await fetch(database+'/rest/v1/rpc/'+rpc,{
     method:'POST',signal:AbortSignal.timeout(9500),
     headers:{apikey:key,'Content-Type':'application/json'},
     body:JSON.stringify({passcode:secret,category:mode,run_id:score?.id??null,
       ...(endless?{roster:players??null,elapsed_ms:score?.survival?.millis??null,wave_no:score?.survival?.wave??null,smashes:score?.points??null}:
+        game==='ducks'?{nickname:players?.[0]??null,amount:score?.points??null}:
         classic?{nickname:players?.[0]??null,centis:score?.points??null}:
         {game_kind:game,roster:players??null,amount:score?.points??null})})
   })

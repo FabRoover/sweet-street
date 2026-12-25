@@ -2,7 +2,7 @@
 
 [**Play Sweet Street**](https://fabroover.github.io/sweet-street/)
 
-Race for the crown or team up against the sweets in real neighbourhoods. Choose a public landmark, postcode, address or coordinates, or try the built-in Covent Garden map.
+Herd ducklings, race for the crown or team up against the sweets in real neighbourhoods. Choose a public landmark, postcode, address or coordinates, or try the built-in Covent Garden map.
 
 ## Choose a game
 
@@ -12,9 +12,11 @@ The home screen remembers up to six maps you played on this device, excluding ma
 
 If you join by link, QR code or room code, enter your name in the lobby before tapping **I’m ready**. Tap **Undo** before everyone is ready to change your name or character. Use one nickname of up to 14 characters. The game remembers it on this device. Friends see your nickname during the game and in replays. Posting it to the global leaderboard is optional.
 
-- **Classic** · Wear the crown for the most time in two minutes to win.
-- **Chaos** · The same crown race adds seven powers, four special sweets and four different surprise events per game. Open **Chaos playground** to practise using two powers in a row. Bubble names its target. Fake crowns wink. Dash into a boss twice for a four-second speed boost and a moustache.
+- **Duck Duck Dash** · Score the most points in two minutes. Run near ducklings to form a line. Lead them into any paddling pool for 1 point each or 5 for a golden duckling. Grab veg to protect the flock!
+- **Chaos** · Wear the crown longest in two minutes. Race with seven powers, four special sweets and four different surprise events per game. Open **Chaos playground** to practise using two powers in a row. Bubble names its target. Fake crowns wink. Dash into a boss twice for a four-second speed boost and a moustache.
 - **Sweet Apocalypse** · Survive endless 30-second waves together. Every fifth wave brings a boss, and from wave 10 the bosses arrive in pairs. Dodge the marked lanes and Dash into the bosses. The run ends when the last shared heart is gone. In solo, the computer is your teammate.
+
+Choose **Duck practice** to try collecting, shielding, smashing sweets, stealing and scoring. A carrot or broccoli shields your whole line for up to eight seconds. The shield stops one sweet or steal, then pops. Dash through a rival’s line to take the duckling you touch and all those behind it. Tap a **Pool** sign to run there. You can steer to change course. Once you reach the pool, your points are safe. Ducks still following you at the whistle score nothing.
 
 Choose **Sweet Apocalypse → Team practice** to try healing, a High Five, a jelly rescue and a boss fight with a practice partner. You can retry a missed Dash as often as you like.
 
@@ -22,7 +24,7 @@ Team survival time comes first, then total sweets smashed. The mint heart shows 
 
 Look for the boss portrait before the wave starts. Dodge the red lane, then Dash into the boss. When a friend lands a Dash, follow the gold ring and Dash into that same boss within 1.5 seconds. **Double Trouble** makes the second hit count twice. Beating each big boss restores one extra shared heart, up to full health. The little ones give healing points only.
 
-Choose **Learn to play** in Classic to practise turns, smashing sweets, shielding, stealing and racing to the next crown. Tap the gold landing spot to run there and wait. Steer or Dash to take control again. The crown shows who has it now. The number-one medal marks the most crown time. In Chaos and Sweet Apocalypse, expand **Power-ups & special sweets** to replay the short demonstrations. Open **My trophies** to see eight challenges and wear a pin and a matching Dash trail. These cosmetics and country progress are local to this browser.
+In Chaos, tap the gold landing spot to run there and wait. Steer or Dash to take control again. The crown shows who has it now. The number-one medal marks the most crown time. In Chaos and Sweet Apocalypse, open **More details** to replay the short power-up demonstrations. Open **My trophies** to see eight challenges and wear a pin and a matching Dash trail. These cosmetics and country progress are local to this browser.
 
 Every round closes with a short celebration, a comment about the finish and a half-speed replay. Choose **Results** at either stage to skip straight to the scores or **Watch replay** to see the highlight again. With reduced motion enabled the celebration stays still and the replay waits for you to start it. Use **Settings** to switch the commentator on or off independently of the music and fanfare. The speaker button mutes all game audio.
 
@@ -40,7 +42,7 @@ The server samples [open satellite, aerial and elevation data](public/imagery.ht
 
 ## Play solo
 
-Tap **Play solo** and the computer takes the other runner. It plays for the crown in competitive games and helps you recover hearts in Sweet Apocalypse. You can steer during the countdown to get a head start. Pause with the pause button or Escape. Choose **Set up a new game** to return to the same map and choose the mode, player count, character and name. If you do this while paused, the current race ends. After a race, **Race again** starts immediately with the same choices.
+Tap **Play solo** and the computer takes the other runner. It rounds up ducklings in Duck Duck Dash, competes for the crown in Chaos and helps you recover hearts in Sweet Apocalypse. You can steer during the countdown to get a head start. Pause with the pause button or Escape. Choose **Change game** to return to the same map and choose the mode, player count, character and name. If you do this while paused, the current race ends. After a race, **Play again** starts immediately with the same choices.
 
 Solo races run entirely in the browser once the map is ready. Covent Garden is included with the game. Custom maps and multiplayer use the free server, which can take a minute to wake up.
 
@@ -52,7 +54,7 @@ After a race, tap **Play again** and wait for everyone to join the rematch. **Ch
 
 A dropped connection pauses play for up to 18 seconds. When someone leaves a live round and at least two people remain, a computer takes over their character until the finish. That round has results and a replay but cannot be posted to the leaderboard. The remaining players can rematch together. If only one person would be left in a race or at results, leaving closes the room.
 
-Tap **Choose a character** before tapping **I’m ready**. Each character is available once per room. In larger rooms Pip the cat and Sunny the fox join Clara, Eloise and your saved characters. Where the street layout allows, starting positions are equally far from the crown. Narrow networks can use staggered starts with random assignment.
+Tap **Choose a character** before tapping **I’m ready**. Each character is available once per room. In larger rooms Pip the cat and Sunny the fox join Clara, Eloise and your saved characters. In Chaos, starting positions are equally far from the crown where the street layout allows. Narrow networks can use staggered starts with random assignment.
 
 Tap **Change map** in the lobby or on the results screen. During a race, open the room menu and tap **Vote to change map**. The race pauses and everyone has 15 seconds to agree. Anyone can tap **Keep racing** to carry on. If everyone agrees, the player who asked has 2½ minutes to choose. **End race & switch map** returns everyone to the lobby with their names, characters, game mode and speed. **Vote to change game** also pauses the race. If everyone agrees, the round ends and the room returns to setup.
 
@@ -70,15 +72,15 @@ Choose **Save map** on a preview. **My maps** lists snapshots in this browser, i
 
 Each race ends with a different title for every runner, including the computer in solo play. The results show everyone's title and what earned it. Smash several sweets in one dash or scoop up a loose crown in the final five seconds. Titles stay in the race and reset for a rematch.
 
-Open **Leaderboard** from home. Choose Classic, Chaos or Sweet Apocalypse and the number of human players. Each board shows the top 25 results in each category. Equal scores share a rank.
+Open **Leaderboard** from home. Choose Duck Duck Dash, Chaos or Sweet Apocalypse and the number of human players. Each board shows the top 25 results in each category. Equal scores share a rank.
 
-**Classic** and **Chaos** rank individual crown times to the hundredth of a second. Tap **Post score** at the finish to share the score under your game nickname.
+**Duck Duck Dash** ranks points scored at pools. **Chaos** ranks individual crown times to the hundredth of a second. Tap **Post score** at the finish to share your score under your game nickname.
 
 **Sweet Apocalypse** ranks teams by survival time, with total smashes as the tiebreaker. The **4-wave archive** preserves earlier scores separately. Each player can tap **Approve team score**. The counter shows how many have agreed. The leaderboard displays one score and all player names only when everyone agrees. In solo play, **Post score** includes the computer's smashes and labels its name with **CPU**. Solo leaderboard verification supports up to one hour or 40,000 actions. The game itself keeps going until your team runs out of hearts.
 
 Posting is optional. The server checks solo moves and movement settings against the map, simulation and computer runner. Multiplayer scores come from the shared simulation. Incomplete team entries stay on the game server for up to an hour. Supabase stores the public nicknames, score, game, player count, submission date and an opaque run ID. No map coordinates, room codes, prompts or contact details are needed in the ranking database.
 
-Classic, Chaos and Sweet Apocalypse each have an original OpenAI Sound score. In **Settings**, use **Race music** for the score and musical cues, **Map sounds** for water, hills, parks or city streets, and **Commentator** for spoken calls. Music, scenery and effects dip automatically under the voice. The main **Sound** switch mutes everything without changing your choices.
+Duck Duck Dash, Chaos and Sweet Apocalypse each have an original OpenAI Sound score. In **Settings**, use **Race music** for the score and musical cues, **Map sounds** for water, hills, parks or city streets, and **Commentator** for spoken calls. Music, scenery and effects dip automatically under the voice. The main **Sound** switch mutes everything without changing your choices.
 
 GitHub Pages serves the browser game. A separate Render Free web service in Frankfurt runs map lookup, multiplayer and score verification. The online leaderboard uses a separate free Supabase project. No player sign-in is required. Free services can sleep or become unavailable if their allowance runs out.
 
@@ -91,11 +93,13 @@ Open **Play Sweet Street.cmd** in the Windows game folder. Keep the PC awake. Ch
 | Action | How it works |
 | --- | --- |
 | Steer | Swipe, use the arrow keys or WASD, or tap a street or the mini-map. |
-| Grab the crown | Run over it. It jumps at 30, 60 and 90 seconds. Tap the gold target when it appears five seconds early. |
+| Score in Duck Duck Dash | Run near ducklings and lead them into a pool. Each scores 1 point, gold scores 5. |
+| Steal ducklings | Dash through a rival’s line. Aim near the front to take more ducks. |
+| Grab the crown in Chaos | Run over it. It jumps at 30, 60 and 90 seconds. Tap the gold target when it appears five seconds early. |
 | Dash | Tap **Dash** or press **Space**. Smash through sweets for 1.5 seconds. Dash is ready again five seconds after you start it. |
-| Steal the crown | Look for the crown beside the player’s name and the gold score card. Dash into the wearer, even in a bubble. A shield blocks one steal. After a steal the crown is safe from rivals for three seconds. |
+| Steal the crown in Chaos | Look for the crown beside the player’s name and the gold score card. Dash into the wearer, even in a bubble. A shield blocks one steal. After a steal the crown is safe from rivals for three seconds. |
 | Clear banana peels | Dash through one peel to clear that rival’s whole trail and stop any more drops from that use. |
-| Dodge sweets | A hit stuns you and knocks the crown loose. |
+| Dodge sweets | A hit can scatter ducklings in Duck Duck Dash, knock the crown loose in Chaos or cost a shared heart in Sweet Apocalypse. |
 | Eat fruit or veg | Fruit speeds you up for four seconds. Veg gives you an eight-second shield that breaks to stop one sweet or steal. |
 | Use a power | In Chaos and Sweet Apocalypse, tap the picture above **Dash** or press **E**. The oldest saved power goes first. The smaller picture shows what’s next. |
 

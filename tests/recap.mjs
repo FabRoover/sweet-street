@@ -4,6 +4,20 @@ import {recap} from '../build/shared/recap.js'
 import {Director} from '../build/shared/reel.js'
 
 const race=(...scores)=>({players:scores.map(score=>({score}))})
+test('Duck Duck Dash counts whole points and replays a finish-line delivery',()=>{
+  const round={...race(12,13),mode:'ducks',holder:-1}
+  const director=new Director()
+  director.capture({...round,time:7,events:[{id:1,what:'snatch',count:2,who:0,target:1}]})
+  assert.equal(director.clip.moment,'snatch')
+  director.capture({...round,time:119,events:[{id:2,what:'deliver',points:6,who:1}]})
+  assert.equal(director.clip.moment,'deliver')
+  const result=recap({...round,reel:director.clip})
+  assert.equal(result.stat,'13 points banked')
+  assert.equal(result.cue,'duckWin')
+  assert.match(result.line,/final five/)
+  assert.deepEqual(result.featured,[1])
+  assert.equal(recap({...race(0,0),mode:'ducks'}).cue,'duckTie')
+})
 test('the podium and commentator use the same hundredths as the results',()=>{
   const tied=recap(race(10.001,8,10.004,9))
   assert.deepEqual(tied.featured,[0,2])

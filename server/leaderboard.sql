@@ -133,3 +133,41 @@ revoke all on function street_private.survival_record(text,integer,text,text[],b
 revoke all on function public.street_survival_ranks(text,integer,text,text[],bigint,integer,integer) from public,authenticated,anon;
 grant execute on function street_private.survival_record(text,integer,text,text[],bigint,integer,integer) to anon;
 grant execute on function public.street_survival_ranks(text,integer,text,text[],bigint,integer,integer) to anon;
+
+-- Duck Duck Dash. Apply just this block to an existing game.
+-- Whole duck points use their own table, never the Classic centisecond records.
+create table street_private.duck_runs(
+ id text primary key check(length(id) between 32 and 64),
+ name text not null check(char_length(name) between 1 and 14),
+ points integer not null check(points between 0 and 12000),
+ mode integer not null check(mode between 1 and 4),
+ created_at timestamptz not null default now()
+);
+alter table street_private.duck_runs enable row level security;
+revoke all on street_private.duck_runs from public,anon,authenticated;
+create index duck_by_score on street_private.duck_runs(mode,points desc,created_at,id);
+create function street_private.duck_record(passcode text,category integer,run_id text,nickname text,amount integer)
+returns table(name text, points integer, mode integer)
+language plpgsql security definer set search_path='' as $$
+begin
+  if not exists(select from street_private.settings where key_hash=pg_catalog.sha256(pg_catalog.convert_to(passcode,'UTF8'))) then
+    raise insufficient_privilege using message='Game server only';
+  end if;
+  if run_id is not null then
+    insert into street_private.duck_runs(id,name,points,mode)
+    values(run_id,nickname,amount,category) on conflict(id) do nothing;
+    delete from street_private.duck_runs where id in
+      (select r.id from street_private.duck_runs r where r.mode=category order by r.points desc,r.created_at,r.id offset 500 limit 50);
+  end if;
+  return query select r.name,r.points,r.mode from street_private.duck_runs r where r.mode=category order by r.points desc,r.created_at,r.id limit 25;
+end;
+$$;
+create function public.street_duck_ranks(passcode text,category integer,run_id text,nickname text,amount integer)
+returns table(name text,points integer,mode integer)
+language sql security invoker set search_path='' as $$
+  select * from street_private.duck_record(passcode,category,run_id,nickname,amount);
+$$;
+revoke all on function street_private.duck_record(text,integer,text,text,integer) from public,authenticated,anon;
+revoke all on function public.street_duck_ranks(text,integer,text,text,integer) from public,authenticated,anon;
+grant execute on function street_private.duck_record(text,integer,text,text,integer) to anon;
+grant execute on function public.street_duck_ranks(text,integer,text,text,integer) to anon;

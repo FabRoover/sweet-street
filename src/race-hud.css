@@ -1,9 +1,9 @@
 /* On a phone the two most useful cards are you and your closest
    competitor for first place. Keep the comparison below the timer. */
-body:is([data-game=classic],[data-game=chaos]) #play {
+body:is([data-game=ducks],[data-game=classic],[data-game=chaos]) #play {
   display:flex;flex-direction:column;align-items:center;gap:10px;padding-top:var(--safe)
 }
-body:is([data-game=classic],[data-game=chaos]) #play :is(#scores,#transfer,#eventFlag) {
+body:is([data-game=ducks],[data-game=classic],[data-game=chaos]) #play :is(#scores,#transfer,#eventFlag) {
   position:relative;inset:auto;transform:none;flex:none;width:max-content
 }
 #timer[data-gap]:not([data-gap=""])::after {
@@ -12,37 +12,37 @@ body:is([data-game=classic],[data-game=chaos]) #play :is(#scores,#transfer,#even
 }
 #play #otherHolder {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#ffeb85;min-width:2.9em}
 @media(max-width:940px), (max-height:610px){
-  body:is([data-game=classic],[data-game=chaos]) #play #transfer {margin-top:4px}
-  body:is([data-game=classic],[data-game=chaos]) #play #scores .leaderPin {right:.1em;bottom:0}
-  body:is([data-game=classic],[data-game=chaos]) #play #scores .score small[data-length=long] {
+  body:is([data-game=ducks],[data-game=classic],[data-game=chaos]) #play #transfer {margin-top:4px}
+  body:is([data-game=ducks],[data-game=classic],[data-game=chaos]) #play #scores .leaderPin {right:.1em;bottom:0}
+  body:is([data-game=ducks],[data-game=classic],[data-game=chaos]) #play #scores .score small[data-length=long] {
     word-break:normal;overflow-wrap:anywhere;line-height:1.17
   }
-  body:is([data-game=classic],[data-game=chaos]) #play #transfer:has(#otherHolder:not([hidden])) #jumpLabel {
+  body:is([data-game=ducks],[data-game=classic],[data-game=chaos]) #play #transfer:has(#otherHolder:not([hidden])) #jumpLabel {
     white-space:nowrap;flex:none
   }
-  body:is([data-game=classic],[data-game=chaos]) #play #scores[data-total] {
+  body:is([data-game=ducks],[data-game=classic],[data-game=chaos]) #play #scores[data-total] {
     font-size:clamp(14px,3.94vw,17px);width:min(94%,440px);gap:8px;align-items:stretch
   }
-  body:is([data-game=classic],[data-game=chaos]) #play #scores .score {
+  body:is([data-game=ducks],[data-game=classic],[data-game=chaos]) #play #scores .score {
     min-width:0;flex:1;justify-content:center;flex-direction:row;align-items:center;
     padding:.2em .3em .33em;gap:.21em;border-width:2px;border-radius:1.42em;
   }
-  body:is([data-game=classic],[data-game=chaos]) #play #scores .score[data-self=true] {order:0}
-  body:is([data-game=classic],[data-game=chaos]) #play #scores .score.rival {order:2}
-  body:is([data-game=classic],[data-game=chaos]) #play #scores .score:not([data-self=true],.rival) {display:none}
-  body:is([data-game=classic],[data-game=chaos]) #play #scores .score>div {min-width:0;text-align:center}
-  body:is([data-game=classic],[data-game=chaos]) #play #scores .score img {width:1.78em;height:1.78em}
-  body:is([data-game=classic],[data-game=chaos]) #play #scores .score b {font-size:1.2em;line-height:1}
-  body:is([data-game=classic],[data-game=chaos]) #play #scores .score small {
+  body:is([data-game=ducks],[data-game=classic],[data-game=chaos]) #play #scores .score[data-self=true] {order:0}
+  body:is([data-game=ducks],[data-game=classic],[data-game=chaos]) #play #scores .score.rival {order:2}
+  body:is([data-game=ducks],[data-game=classic],[data-game=chaos]) #play #scores .score:not([data-self=true],.rival) {display:none}
+  body:is([data-game=ducks],[data-game=classic],[data-game=chaos]) #play #scores .score>div {min-width:0;text-align:center}
+  body:is([data-game=ducks],[data-game=classic],[data-game=chaos]) #play #scores .score img {width:1.78em;height:1.78em}
+  body:is([data-game=ducks],[data-game=classic],[data-game=chaos]) #play #scores .score b {font-size:1.2em;line-height:1}
+  body:is([data-game=ducks],[data-game=classic],[data-game=chaos]) #play #scores .score small {
     font-size:clamp(12px,3.28vw,14px);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
     overflow:hidden;overflow-wrap:anywhere;line-height:1.07;text-wrap:balance
   }
-  body:is([data-game=classic],[data-game=chaos]) #play #scores #timer {
+  body:is([data-game=ducks],[data-game=classic],[data-game=chaos]) #play #scores #timer {
     order:1;display:flex;flex-direction:column;justify-content:center;align-items:center;
     font-size:clamp(19px,5.3vw,23px);width:clamp(84px,23vw,100px);padding:.18em .12em;border-radius:1em
   }
-  body:is([data-game=classic],[data-game=chaos]) #play #transfer {padding-block:.27em .4em}
-  body:is([data-game=classic],[data-game=chaos]) #play #transfer.ticking {padding-bottom:.56em}
+  body:is([data-game=ducks],[data-game=classic],[data-game=chaos]) #play #transfer {padding-block:.27em .4em}
+  body:is([data-game=ducks],[data-game=classic],[data-game=chaos]) #play #transfer.ticking {padding-bottom:.56em}
   #scores .score.holder::after {width:1.28em;height:1.28em;left:-.18em;top:-.34em}
 }
 @media(max-width:600px){
@@ -54,13 +54,13 @@ body:is([data-game=classic],[data-game=chaos]) #play :is(#scores,#transfer,#even
   #play #eventFlag .eventStrip {width:clamp(44px,14vw,74px)}
 }
 @media(orientation:landscape) and (max-height:510px){
-  body:is([data-game=classic],[data-game=chaos]) #play {gap:8px;padding-top:max(8px,env(safe-area-inset-top))}
-  body:is([data-game=classic],[data-game=chaos]) #play #scores[data-total] {
+  body:is([data-game=ducks],[data-game=classic],[data-game=chaos]) #play {gap:8px;padding-top:max(8px,env(safe-area-inset-top))}
+  body:is([data-game=ducks],[data-game=classic],[data-game=chaos]) #play #scores[data-total] {
     width:min(420px,calc(100% - 186px));font-size:14px
   }
-  body:is([data-game=classic],[data-game=chaos]) #play #scores .score small{font-size:12px}
-  body:is([data-game=classic],[data-game=chaos]) #play #scores #timer {font-size:19px;width:86px}
-  body:is([data-game=classic],[data-game=chaos]) #play #transfer {margin-top:0}
+  body:is([data-game=ducks],[data-game=classic],[data-game=chaos]) #play #scores .score small{font-size:12px}
+  body:is([data-game=ducks],[data-game=classic],[data-game=chaos]) #play #scores #timer {font-size:19px;width:86px}
+  body:is([data-game=ducks],[data-game=classic],[data-game=chaos]) #play #transfer {margin-top:0}
   #play #eventFlag .eventStrip {display:none}
   #play #eventFlag,#play #eventFlag.warning:has(.eventStrip:not([hidden])){
     margin:0;max-width:calc(100vw - 230px);padding:.28em .55em;font-size:12px;

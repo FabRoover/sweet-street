@@ -27,6 +27,43 @@ try{
 let engine:Phaser.Scene|undefined
 let announcer:Phaser.Sound.BaseSound|undefined
 let streetVoice:Phaser.Sound.BaseSound|undefined
+let pond:AudioBuffer|undefined,duckVoice:Phaser.Sound.BaseSound|undefined
+let loadingPond=false,quacked=-1
+const calls:Record<string,number[]>={
+  start:[6,7],follow:[8,9],golden:[10,11],deliver:[12,13,14,15],snatch:[16,17,18,19],
+  protect:[20,21],scatter:[22,23],last:[24],duckWin:[25],duckTie:[26],parade:[27]
+}
+function loadPond(){
+  const scene=engine
+  if(!scene||loadingPond)return
+  loadingPond=true
+  scene.load.once('filecomplete-audio-duck-booth',()=>{
+    const mic=duckVoice=scene.sound.add('duck-booth')
+    for(let i=0;i<28;i++)mic.addMarker({name:'pond'+i,start:i*4,duration:3.92})
+    mic.on('complete',restoreMusic)
+    if(coachStep>=22&&coachStep<=27)coach(coachStep)
+  })
+  scene.load.audio('duck-booth','./sound/duck-booth.mp3')
+  if(audio){
+    scene.load.once('filecomplete-audio-pond',()=>{pond=scene.cache.audio.get('pond')})
+    scene.load.audio('pond','./sound/pond.mp3')
+  }
+  scene.load.start()
+}
+function sayDuck(cue:string){
+  if(!canTalk()||!duckVoice||speaking())return false
+  const tag='pond-'+cue
+  let bag=takes.get(tag)
+  if(!bag?.length){
+    bag=calls[cue].slice()
+    takes.set(tag,bag)
+  }
+  const options=bag.length>1?bag.filter(i=>i!==previous.get(tag)):bag
+  const take=options[Math.floor(Math.random()*options.length)]
+  if(!duckVoice.play('pond'+take,{volume:1}))return false
+  bag.splice(bag.indexOf(take),1);previous.set(tag,take);duckMusic(true)
+  return true
+}
 let lesson:Phaser.Sound.BaseSound|undefined
 let front=-1
 let introduction='',defeat=0,announcedWave=0
@@ -92,7 +129,7 @@ export function loadVoice(scene?:Phaser.Scene){
   scene.load.start()
   if(coachStep>=0)coach(coachStep)
 }
-const speaking=()=>announcer?.isPlaying||lesson?.isPlaying||streetVoice?.isPlaying
+const speaking=()=>announcer?.isPlaying||lesson?.isPlaying||streetVoice?.isPlaying||duckVoice?.isPlaying
 export function loadingLine(index:number){
   if(canTalk()&&!speaking()&&streetVoice?.play('street'+index,{volume:1}))duckMusic(true)
 }
@@ -104,11 +141,11 @@ function restoreMusic(){
 }
 function stopSpeaking(){
   pending=undefined;prizeCall=nextQuip=''
-  announcer?.stop();lesson?.stop();streetVoice?.stop();restoreMusic()
+  announcer?.stop();lesson?.stop();streetVoice?.stop();duckVoice?.stop();restoreMusic()
 }
 export function quiet(){stopEffects();stopSpeaking()}
 export function celebrate(){if(!off)accent('victory')}
-export function verdict(cue:string){speak(cue)}
+export function verdict(cue:string){if(cue in calls)sayDuck(cue);else speak(cue)}
 export function silence(mute:boolean){
   off=mute
   if(mute)quiet()
@@ -117,6 +154,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)quiet()})
 export function resetVoice(){
   introduction='';defeat=announcedWave=0;front=-1
   smashRun=[];dashTime=[];prizeCall=nextQuip='';cheerAt=jellyAt=bossWave=-1;playQuipAt=Infinity;nextDouble=0
+  coachStep=-1;quacked=-1;pendingDuck=undefined
   quiet();last=-10;heard.clear();started=false;soundAt=-5;duckAt=-1
 }
 function speak(name:string){
@@ -155,6 +193,11 @@ const loadingLessons=new Set<string>()
 export function coach(step:number){
   coachStep=step
   stopSpeaking()
+  if(step>=22&&step<28){
+    loadPond()
+    if(canTalk()&&duckVoice?.play('pond'+(step-22),{volume:1}))duckMusic(true)
+    return
+  }
   const scene=engine,pack=lessons.find(([,a,b])=>step>=a&&step<b)
   if(!pack||!scene||!canTalk())return
   const [key,first]=pack
@@ -238,6 +281,7 @@ function stadiumCue(f:Frame,e?:Notice){
 }
 export function describeReplay(which:number,moment:string){
   quiet()
+  if(['deliver','snatch','scatter','protect','golden','follow'].includes(moment))return sayDuck(moment)
   if(moment==='chaosBoss')return speak('moustache')
   if(moment==='pop'&&speak('steal'))return true
   if((moment==='steal'||moment==='block')&&speak(moment))return true
@@ -260,7 +304,48 @@ export function antics(f:Frame,seat:number,e?:Notice){
     soundAt=f.time
   }
 }
+// Rapidly joining ducks get short local quacks. Save the commentary
+// for deliveries, golden ducklings and steals, with room between calls.
+let pendingDuck:{cue:string;at:number;priority:number}|undefined
+let previousDuck=''
+function duckComment(f:Frame,e?:Notice){
+  if(f.time<0||f.done||f.time>=DURATION-4)return
+  if(f.time>=DURATION-14){
+    if(!e&&f.time>=DURATION-10&&!heard.has('last')&&sayDuck('last'))heard.add('last')
+    return
+  }
+  if(!started&&f.time<3){
+    if(!e&&sayDuck('start')){started=true;last=f.time}
+    return
+  }
+  if(e){
+    const count=f.flock!.lines[e.who].length
+    const cue=e.what==='follow'?e.gold?'golden':count>=7?'parade':'follow':e.what
+    const priority=cue==='snatch'?6:cue==='protect'?5:cue==='deliver'?4:cue==='golden'?3:
+      cue==='scatter'?2:cue==='parade'?1:cue==='follow'?0:-1
+    if(priority<0||priority<2&&heard.has(cue)||priority<(pendingDuck?.priority??0))return
+    if(cue===previousDuck&&f.time-last<12||f.time-last<(priority>=5?2.2:4.5))return
+    pendingDuck={cue,at:f.time,priority}
+  }
+  if(!pendingDuck)return
+  if(f.time-pendingDuck.at>2.3){pendingDuck=undefined;return}
+  if(f.time-last<(pendingDuck.priority>=5?4.2:6.4))return
+  if(sayDuck(pendingDuck.cue)){
+    previousDuck=pendingDuck.cue
+    heard.add(previousDuck);last=f.time;pendingDuck=undefined
+  }
+}
+export function pondEffect(e:Notice,seat:number,time:number){
+  if(!pond||off||document.hidden||e.who!==seat&&e.target!==seat)return false
+  const index=e.what==='follow'?(e.gold?1:0):e.what==='snatch'?2:e.what==='deliver'?3:
+    e.what==='scatter'?4:e.what==='protect'?5:-1
+  if(index<0)return false
+  if(index<2&&time-quacked<.28)return true
+  quacked=time
+  return effect(pond,index===0?.58:.84,index===0?1+(e.id%5)*.045:1,index*2,1.45)
+}
 export function comment(f:Frame,e?:Notice){
+  if(f.flock){loadPond();duckComment(f,e);return}
   if(f.time<0||f.done||!f.team&&f.time>=DURATION-3.5)return
   // Leave the end of each sentence clear of the whistle. Reserve the
   // ten-second call even if a steal and a smash happen together.

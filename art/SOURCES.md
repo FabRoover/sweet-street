@@ -6,7 +6,7 @@ The four bosses are original animated models in `src/boss-figures.ts` and `src/b
 
 ## Audio
 
-The recordings in `public/sound` were made for Sweet Street with OpenAI Sound. They include three original race scores, four outdoor ambiences, an arcade effects and musical cue reel, and the original Sweet Street announcer with eight new loading lines alongside earlier catalogue voice recordings. The files play locally in the browser. No game data, names or locations go to a sound generation service.
+The recordings in `public/sound` were made for Sweet Street with OpenAI Sound. They include three original race scores, four outdoor ambiences, an arcade effects and musical cue reel, and the original Sweet Street announcer with eight loading lines, twenty-eight Duck Duck Dash voice lines, six pond effects and earlier catalogue voice recordings. The files play locally in the browser. No game data, names or locations go to a sound generation service.
 
 The commentary combines a continuation of the original Sweet Street session, reactions from the game's earlier recordings and remastered performances of the newer scripts. The double-splat calls draw on complete reactions and stand-alone phrases from the archive. The game stores the remaining double-splat choices and last choice on the device.
 

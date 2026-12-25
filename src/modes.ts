@@ -10,8 +10,9 @@ import './quick-guide.css'
 
 const el=(id:string)=>document.getElementById(id)!
 const write=(node:Element,text:string)=>{if(node.textContent!==text)node.textContent=text}
-export const games={classic:'Classic',chaos:'Chaos',apocalypse:'Sweet Apocalypse'}
+export const games={ducks:'Duck Duck Dash',chaos:'Chaos',apocalypse:'Sweet Apocalypse',classic:'Classic'}
 export const roomRules={
+  ducks:'Lead ducklings to pools. Gold scores 5! Grab veg to shield your flock from sweets and steals.',
   classic:'Most crown time wins. Dash into the crown holder to steal it!',
   chaos:'Most crown time wins. Dash to steal and tap saved powers above Dash.',
   apocalypse:'Survive endless waves together. Smash sweets and collect snacks to refill shared hearts!'
@@ -87,18 +88,21 @@ export const events:Record<Happening,[string,string]>={
   boss:['Boss attack','Dodge red lanes. Dash into the boss!']
 }
 const guest=(kind:Enemy|'chicken')=>guestImage(kind).toDataURL()
+const lessonName=(m:GameMode)=>m==='chaos'?'Chaos playground':m==='apocalypse'?'Team practice':'Duck practice'
 export function chooseMode(m:GameMode){
+  if(m==='classic')m='ducks'
   for(const b of document.querySelectorAll<HTMLButtonElement>('#games [data-game]')){
     b.setAttribute('aria-pressed',String(b.dataset.game===m))
     const icon=b.querySelector('img')!
     if(!icon.hasAttribute('src'))icon.src=guest(b.dataset.game==='chaos'?'chicken':'donut')
   }
   el('teamPractice').hidden=false
-  write(el('practiceMode'),m==='classic'?'Classic practice':m==='chaos'?'Chaos playground':'Team practice')
+  write(el('practiceMode'),lessonName(m))
 }
 export function explain(m:GameMode){
+  if(m==='classic')m='ducks'
   const team=m==='apocalypse'
-  write(el('practice').querySelector('span')!,team?'Team practice':m==='classic'?'Classic practice':'Chaos playground')
+  write(el('practice').querySelector('span')!,lessonName(m))
   for(const b of document.querySelectorAll<HTMLButtonElement>('[data-rule]')){
     b.setAttribute('aria-pressed',String(b.dataset.rule===m))
     b.onclick=()=>explain(gameMode(b.dataset.rule))
@@ -106,7 +110,7 @@ export function explain(m:GameMode){
   quickGuide(m)
   const panel=el('newRules')
   panel.replaceChildren()
-  if(m==='classic')return
+  if(m==='ducks')return
   function line(tag:string,text:string){
     const item=document.createElement(tag)
     item.textContent=text;panel.append(item)

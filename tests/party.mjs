@@ -129,7 +129,7 @@ test('a room reserves each character once, handles contested picks and releases 
 })
 
 async function race({key,client,api},mode,count){
-  const coop=mode==='apocalypse'
+  const coop=mode==='apocalypse',ducks=mode==='ducks'
   const labels=['Clover','Éloïse','Pear','Sunny'].slice(0,count)
   const group=[]
   for(let seat=0;seat<count;seat++){
@@ -160,12 +160,17 @@ async function race({key,client,api},mode,count){
   assert.equal(first.time,-COUNTDOWN)
   assert.equal(first.done,false)
   assert.equal(first.team?.lives,coop?6+count:undefined)
-  assert.ok(first.powers.length>0)
+  if(ducks){
+    assert.equal(first.flock.lines.length,count)
+    assert.ok(first.flock.loose.some(d=>d.gold))
+    assert.ok(first.flock.pools.length>0)
+    assert.equal(first.holder,-1)
+  }else assert.ok(first.powers.length>0)
   for(const p of group){
     assert.deepEqual(await until(()=>p.starts[0]),first)
     assert.deepEqual(p.lobby.nicknames,labels)
     // Leave the cooperative team idle to exercise a loss of all shared hearts.
-    if(!coop)p.room.send('move',{type:'go',...first.crown})
+    if(!coop)p.room.send('move',{type:'go',...(ducks?first.flock.pools[0]:first.crown)})
   }
   for(const p of group)await until(()=>p.frames.length>=5)
   for(const p of group)assert.deepEqual(p.frames.slice(0,5),group[0].frames.slice(0,5))
@@ -182,7 +187,11 @@ async function race({key,client,api},mode,count){
       assert.equal(result.holder,-1)
     }else{
       assert.equal(result.time,DURATION)
-      assert.equal(group[0].events.size,4)
+      assert.equal(group[0].events.size,ducks?0:4)
+      if(ducks){
+        assert.ok(result.players.every(p=>Number.isInteger(p.score)&&p.score>0))
+        assert.ok(result.reel.frames.every(f=>f.flock&&f.holder===-1))
+      }
     }
     const {ticket:_,...shared}=result
     const combined=result.players.reduce((s,p)=>s+p.smashes,0)
@@ -191,7 +200,7 @@ async function race({key,client,api},mode,count){
       const {ticket,...frame}=await until(()=>p.end)
       tickets.add(ticket)
       assert.deepEqual(frame,shared)
-      const points=coop?combined:Math.round(frame.players[i].score*100)
+      const points=coop?combined:ducks?frame.players[i].score:Math.round(frame.players[i].score*100)
       if(i===0){
         const wrong=await fetch(api+'score',{method:'POST',headers:{'content-type':'application/json'},
           body:JSON.stringify({name:labels[1],points,ticket,game:mode})})
@@ -205,6 +214,12 @@ async function race({key,client,api},mode,count){
       else assert.equal(reply.entries.length,coop?1:i+1)
     }
     assert.equal(tickets.size,count)
+    if(ducks){
+      for(const game of ['ducks','classic','chaos']){
+        const {entries}=await (await fetch(api+'ranks?game='+game+'&mode='+count)).json()
+        assert.equal(entries.length,game==='ducks'?count:0)
+      }
+    }
     if(coop){
       const {entries}=await (await fetch(api+'ranks?game=apocalypse&endless=1&mode='+count)).json()
       assert.equal(entries.length,1)
@@ -240,7 +255,8 @@ async function race({key,client,api},mode,count){
     assert.equal(next.mode,mode)
     assert.equal(next.team?.lives,coop?6+count:undefined)
     assert.equal(next.awards,undefined)
-    assert.ok(next.players.every(p=>p.smashes===0))
+    if(ducks)assert.ok(next.players.every(p=>p.score===0)&&next.flock.lines.every(line=>!line.length))
+    else assert.ok(next.players.every(p=>p.smashes===0))
     for(const p of group){
       assert.deepEqual(await until(()=>p.starts[1]),next)
       assert.deepEqual(p.lobby.nicknames,labels)
@@ -348,6 +364,7 @@ test('full parties and departures',{concurrency:true,timeout:165000},async t=>{
   // In FULL mode these all run to the finish. Race them concurrently so
   // one complete two-minute round suffices to check every path.
   const scenarios=[
+    t.test('four players can deliver ducklings, post duck points and rematch',async check=>race(await service(check),'ducks',4)),
     t.test('Chaos and cooperative parties share frames, results, replay and rematch',async t=>{
       const local=await service(t)
       await Promise.all([race(local,'apocalypse',4),race(local,'chaos',4)])

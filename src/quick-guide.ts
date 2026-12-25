@@ -6,6 +6,7 @@ import {guestImage} from './portrait'
 const el=(id:string)=>document.getElementById(id)!
 const image=(src:string)=>'<img alt="" src="'+src+'">'
 const icon=(name:string)=>image('./icons/'+name+'.png')
+const duckIcon=(name:string)=>image('./icons/'+name+'.svg')
 const symbol=(name:string)=>'<svg aria-hidden="true"><use href="#'+name+'"/></svg>'
 
 // All copy and illustrations below are local. Keep the picture beside the
@@ -14,6 +15,10 @@ function picture(kind:string){
   const hero=icon('curl-run'),friend=icon('bob-run')
   switch(kind){
     case 'steer':return hero+symbol('arrow')
+    case 'flock':return hero+duckIcon('duck')
+    case 'cut':return duckIcon('duck')+symbol('bolt')
+    case 'pool':return duckIcon('pool')+duckIcon('duck')
+    case 'gold':return duckIcon('gold-duck')
     case 'steal':return friend+icon('crown')
     case 'dash':return icon('candy')+symbol('bolt')
     case 'lock':return icon('crown')+'<b>'+stealProtection+'s</b>'
@@ -34,7 +39,7 @@ function picture(kind:string){
 }
 
 export function quickGuide(mode:GameMode){
-  const team=mode==='apocalypse',chaos=mode==='chaos'
+  const team=mode==='apocalypse',chaos=mode==='chaos',ducks=mode==='ducks'
   const touch=matchMedia('(pointer:coarse)').matches
   const tap=touch?'Tap':'Click',dash=touch?'Tap Dash':'Press Space',power=touch?'Tap the power':'Press E'
   const rules=el('rules'),quick=el('quickGuide'),book=el('guideBook'),basics=el('guideBasics')
@@ -45,8 +50,8 @@ export function quickGuide(mode:GameMode){
   book.scrollTop=0
   el('dashTrial').classList.remove('sprint')
   el('tryDash').textContent='Try Dash'
-  const goal=team?'Survive together!':'Wear the crown longest!'
-  quick.innerHTML='<div class="winRule">'+(team?symbol('heart'):icon('crown'))+
+  const goal=ducks?'Score the most points!':team?'Survive together!':'Wear the crown longest!'
+  quick.innerHTML='<div class="winRule">'+(ducks?duckIcon('duck'):team?symbol('heart'):icon('crown'))+
     '<span>'+goal+'</span><small>'+(team?'Endless':'2 min')+'</small></div>'
   basics.replaceChildren()
   function row(root:HTMLElement,kind:string,copy:string,id?:string){
@@ -63,7 +68,13 @@ export function quickGuide(mode:GameMode){
   }
 
   tip('steer',touch?'<strong>Swipe</strong> or tap a street.':'<strong>Steer with arrows</strong> or WASD, or click a street.')
-  if(team){
+  if(ducks){
+    tip('flock','<strong>Run near ducklings.</strong> They follow you!')
+    tip('pool','<strong>'+tap+' Pool to lead them home.</strong> Score 1 per duck, 5 for gold!')
+    tip('cut','<strong>Dash through a rival’s line.</strong> Steal that duck and all those behind it!')
+    tip('dash','<strong>'+dash+'</strong> to smash sweets before they scare ducks away.')
+    tip('food','<strong>Veg</strong> shields your flock from one hit or steal. <strong>Fruit</strong> speeds you up.')
+  }else if(team){
     tip('dash','<strong>'+dash+'</strong> to smash sweets. Hits cost shared hearts.')
     tip('five','<strong>High Five!</strong> Run past each other for speed.')
     tip('rescue','<strong>Rescue!</strong> Dash through a friend’s jelly.')
@@ -87,7 +98,14 @@ export function quickGuide(mode:GameMode){
   detail('dash','<strong>Aim first.</strong> '+dash+' to smash sweets for '+dashDuration+'s. Dash recharges in '+dashDelay+'s.')
   detail('revenge','<strong>Revenge Dash.</strong> Take three hits without smashing a sweet and your next Dash is free. No recharge! Dash again as soon as it ends.')
   detail('food','<strong>Fruit</strong> gives 4s of speed. <strong>Veg</strong> shields you for up to '+shieldDuration+'s. Both work right away.')
-  if(team){
+  if(ducks){
+    heading('Get your ducks home')
+    detail('pool','<strong>'+tap+' a Pool sign</strong> to run there. Steer to change course. Enter any pool to score your whole line. Ducks still following you at the whistle score nothing.')
+    detail('gold','<strong>Look for the sparkling 5.</strong> One golden duckling scores as much as five ordinary ones.')
+    detail('cut','<strong>Cut in near the front.</strong> Dash through the first duckling to take the whole line!')
+    detail('candy','<strong>Watch out for sweets!</strong> A hit scares off the back half of your flock. Run back to round them up.')
+    detail('shield','<strong>Carrots and broccoli</strong> protect the whole line. One hit or steal pops the shield. Grab more veg to refresh it.')
+  }else if(team){
     heading('Keep your team alive')
     detail('heal','<strong>Share hearts.</strong> A sweet costs one heart unless your shield blocks it. Lose the last heart and the run ends.')
     detail('apple','<strong>Heal together.</strong> Fill the mint heart. Fruit or veg adds 1 point, a smash adds 2. You need 8 points at first, more after wave 5.')
@@ -112,7 +130,7 @@ export function quickGuide(mode:GameMode){
       detail('mix','<strong>Mix powers.</strong> Try Chicken then Bubble for a flying chicken. Combine Banana and Toot to blast peels, or Giant and Clones for giant helpers.')
     }
   }
-  if(mode!=='classic'){
+  if(team||chaos){
     heading('Save powers for later')
     detail('powers','<strong>First saved, first used.</strong> '+power+(touch?' above Dash':'')+' to use the first one. The small picture shows what’s next.',team?'powerRule':undefined)
   }

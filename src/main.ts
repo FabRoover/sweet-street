@@ -20,7 +20,7 @@ import {Replay} from './replay'
 import {Finale} from './finale'
 import {recap} from '../shared/recap'
 import {TrophyRun,showTrophies,announcePrize} from './trophies'
-import {antics,comment,dashCount,loadVoice,quiet,resetVoice,silence} from './commentary'
+import {antics,comment,pondEffect,dashCount,loadVoice,quiet,resetVoice,silence} from './commentary'
 import {games,explain,roomRules,specials,chooseMode,extraMessage} from './modes'
 import {cleanLook,defaultLook,seatColors,lookKey,presetIndex,type Look} from '../shared/look'
 import {face,characterCard,choicesFor,privateLook,takenInRoom} from './characters'
@@ -65,7 +65,7 @@ let swipeTimer=0
 let keys=new Set<string>()
 let dashed=false,landing=-1
 let raceSpeed=DEFAULT_PACE
-let game:GameMode='classic'
+let game:GameMode='ducks'
 let replay:Replay|undefined
 let finale:Finale|undefined
 let lastFinish:Finish|undefined
@@ -1008,7 +1008,7 @@ function begin(f:Frame){
   set('exit',icons(solo?'pause':'roomMenu'))
   btn('exit').ariaLabel=btn('exit').title=solo?'Pause game':'Room menu'
   title('raceCall','');duelUntil=0;show('banner',false);mode('play')
-  btn('dash').title=game==='apocalypse'?'Dash through sweets (Space)':'Dash through sweets or into a rival to steal the crown (Space)'
+  btn('dash').title=game==='ducks'?'Dash through a rival’s duck line to steal the tail or smash sweets (Space)':game==='apocalypse'?'Dash through sweets (Space)':'Dash through sweets or into a rival to steal the crown (Space)'
   ;(document.activeElement as HTMLElement)?.blur()
   view!.start(f,seat)
   hud(f)
@@ -1116,12 +1116,13 @@ function finish(f:Finish){
   const won=coop?coop.lives>0:winners.includes(seat)
   const heading=coop?'Wave '+coop.wave+' reached!':winners.length>1?'It’s a tie!':won?'You won!':labels[winners[0]]+' wins!'
   const smashes=coop?boardPoints(f,seat):0
-  const summary=coop?'Survived '+survivalTime(Math.round(f.time*1000))+' · '+smashes+' sweets smashed together':game==='chaos'?'Chaos · Time wearing the crown':''
+  const summary=coop?'Survived '+survivalTime(Math.round(f.time*1000))+' · '+smashes+' sweets smashed together':game==='chaos'?'Chaos · Time wearing the crown':game==='ducks'?'Duck Duck Dash · Points banked at pools':''
   popup('result',heading,summary,false)
   show('sendScore',!!solo||!!ticket);show('seeRanks')
   show('watchReel',!!f.reel?.frames.length)
   el('result').classList.toggle('coop',!!coop)
   const template=(el('awardCard') as HTMLTemplateElement).content.firstElementChild!
+  el('resultCards').ariaLabel=f.flock?'Duck points and titles':coop?'Smashes and titles':'Race titles and crown times'
   const cards=scores.map((t,i)=>{
     const card=template.cloneNode(true) as HTMLElement
     card.id='resultCard'+i
@@ -1132,8 +1133,12 @@ function finish(f:Finish){
     card.querySelector('span')!.textContent=labels[i]+(i===seat?' · YOU':solo?' · CPU':'')
     card.querySelector('em')!.textContent=coop||!f.players[i].smashes?'':f.players[i].smashes+' smashed'
     const time=card.querySelector('b')!
+    if(f.flock){
+      const badge=card.querySelector('.awardScore img')! as HTMLImageElement
+      badge.src='./icons/duck.svg';badge.alt='Duck points'
+    }
     time.id='result'+i
-    time.textContent=coop?(f.players[i].smashes??0)+' smashed':(t/100).toFixed(2)+'s'
+    time.textContent=coop?(f.players[i].smashes??0)+' smashed':f.flock?t+' pt'+(t===1?'':'s'):(t/100).toFixed(2)+'s'
     const award=f.awards?.[i]
     card.querySelector('.awardTitle')!.textContent=award?.title??''
     card.querySelector('.awardReason')!.textContent=award?.reason??''
@@ -1160,11 +1165,17 @@ function event(e:Notice,f:Frame){
   const count=dashCount(e,f)
   if(count&&e.who===seat)trophies?.track(f,seat,count)
   comment(f,e)
-  const sounded=playNotice(e,seat)
+  const sounded=!!f.flock&&pondEffect(e,seat,f.time)||playNotice(e,seat)
   antics(f,seat,e)
   const self=e.who===seat
   const who=self?'You':labels[e.who]
+  const number=e.count??1, ducks=number+' duck'+(number===1?'':'s')
   const text={
+    follow:e.gold?'Golden duck! Worth 5 at the pool!':'',
+    deliver:(self?'Splash! ':who+' banked ')+(e.points??number)+' pt'+((e.points??number)===1?'':'s')+'!',
+    snatch:who+' stole '+ducks+(e.target===seat?' from you!':'!'),
+    scatter:ducks+' scattered! Get them back!',
+    protect:e.target===seat?'Veg shield stopped your steal!':'Veg saved the flock!',
     fake:'Pffft! A cheeky fake!',power:extraMessage(e,f,seat,labels),slip:'Banana spin!',splat:extraMessage(e,f,seat,labels),
     heal:'Team heart restored!',wave:'Wave '+f.team?.wave+'!',
     grab:self?'You have it! Run!':who+' has the crown!',
@@ -1173,15 +1184,16 @@ function event(e:Notice,f:Frame){
     collect:extraMessage(e,f,seat,labels),
     jump:'Crown landed! Race for it!',
     drop:e.at?'Boing! Crown on the loose!':who+' dropped the crown!',hit:f.team?.jelly?.seat===e.who?'Stuck in jelly!':f.players[e.who].revenge?'Free Revenge Dash!':'Stunned by a sweet!',save:'Shield blocked a hit!',
-    fruit:'Fruit! Faster for 4s',veg:'Shield up! '+shieldDuration+'s',dash:'',smash:count?['','POW!','Double crunch!','Sugar stampede!','Four in one Dash!','Dentist’s delight!'][Math.min(count,5)]:e.sweet==='choco'?'Chocolate smashed!':'Candy smashed!'
+    fruit:'Fruit! Faster for 4s',veg:f.flock?'Flock shield! '+shieldDuration+'s':'Shield up! '+shieldDuration+'s',dash:'',smash:count?['','POW!','Double crunch!','Sugar stampede!','Four in one Dash!','Dentist’s delight!'][Math.min(count,5)]:e.sweet==='choco'?'Chocolate smashed!':'Candy smashed!'
   }[e.what]
   if(e.what==='jump'){landing=f.time+1.1;view?.crownJump(e.who,f.time,e.at)}
   if(e.what==='dash'&&self)dashed=true
   if(e.what==='smash'||e.snack)view?.impact(e,f)
   // Royal Vacuum can gather several snacks in one tick.
   if(e.snack||f.team&&e.what==='wave')return
-  const hit=e.what==='hit'||e.what==='drop'
-  const duel=e.what==='steal'||e.what==='block'
+  if(e.what==='follow'&&!e.gold)return
+  const hit=e.what==='hit'||e.what==='drop'||e.what==='scatter'
+  const duel=e.what==='steal'||e.what==='block'||e.what==='snatch'
   const big=duel||['grab','drop','jump','heal','wave'].includes(e.what)
   if((self||big||e.target===seat||(e.what==='power'&&e.power==='chicken'))&&text&&
       (big||hit||f.time>=duelUntil)){
@@ -1191,7 +1203,7 @@ function event(e:Notice,f:Frame){
     if(!sounded)fx(hit?'hit':'pickup',big?1:1.25)
   }
   const tint=e.what==='block'?'#63edff':hit?'#ff684b':big?'#ffdf35':seatColors[e.who]
-  if(e.what!=='smash'&&e.what!=='veg')view?.burst(e.at??f.players[e.who],tint)
+  if(!['follow','snatch','deliver','scatter','protect','smash','veg'].includes(e.what))view?.burst(e.at??f.players[e.who],tint)
 }
 function hud(f:Frame){
   specials(f,seat,labels)
@@ -1201,7 +1213,7 @@ function hud(f:Frame){
   for(let i=0;i<f.players.length;i++){
     const a=el('p'+i)
     a.classList.toggle('holder',f.holder===i)
-    const score=f.team?'×'+(f.players[i].smashes??0):f.players[i].score.toFixed(1)+'s'
+    const score=f.team?'×'+(f.players[i].smashes??0):f.flock?f.players[i].score+(f.players[i].score===1?' pt':' pts'):f.players[i].score.toFixed(1)+'s'
     if(a.querySelector('b')!.textContent!==score)a.querySelector('b')!.textContent=score
   }
   const me=f.players[seat]
@@ -1419,7 +1431,7 @@ btn('exit').onclick=()=>{
     scores.className='roomTimes'
     for(const [i,p] of current.players.entries()){
       const score=document.createElement('span')
-      score.textContent=labels[i]+' · '+p.score.toFixed(1)+'s'
+      score.textContent=labels[i]+' · '+(current.flock?p.score+(p.score===1?' pt':' pts'):p.score.toFixed(1)+'s')
       scores.append(score)
     }
     el('message').append(scores)

@@ -12,7 +12,7 @@ export class SoloRace {
   private get match(){return this.run.match}
   private clock = new RaceClock()
   private director=new Director()
-  constructor(town:Town, private seat:Seat, speed:number=DEFAULT_PACE,mode:GameMode='classic') {
+  constructor(town:Town, private seat:Seat, speed:number=DEFAULT_PACE,mode:GameMode='ducks') {
     const seed=crypto.getRandomValues(new Uint32Array(1))[0]
     this.run=recordedRace(town,seat,seed,mode)
     this.recording={game:mode,seat,seed,moves:[],paces:[],ticks:0}

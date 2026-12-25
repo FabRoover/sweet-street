@@ -2,8 +2,9 @@ import type {Piece,Frame} from '../shared/play'
 import type {Point} from '../shared/types'
 import {bossBounds} from './boss-layout'
 
-// The most crowded scene is Fruit Frenzy: six sweets and 12 + 20 snacks.
-export const maxActorWindows=38
+// The largest flock adds 36 ducklings and five pools to the sweets and
+// snacks. Only actors actually on screen contribute to the shader loop.
+export const maxActorWindows=64
 export type ActorWindow=Point & {at:Point; radius:number; lift:number}
 
 // Centre each local cutout on the hazard above the street.

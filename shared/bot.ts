@@ -1,5 +1,5 @@
 import type { Chase } from '../server/simulation.js'
-import { dashDuration,type Seat } from './play.js'
+import { dashDuration,DURATION,type Seat } from './play.js'
 import { distance, sameRoad, type Track } from './roads.js'
 
 /** One computer runner. The only way it affects the match is through Chase.input. */
@@ -12,6 +12,51 @@ export class Bot {
   constructor(private chase: Chase, private seat: Seat, private rand = Math.random) {
     // A human who steers during the countdown gets the first shot at the crown.
     this.delay = .29 + rand() * .28
+  }
+
+  // Use only visible objects. A full parade wants the nearest pool, a
+  // shorter one will take a detour for a golden duck or a vegetable.
+  private duckRun(ducks:NonNullable<Chase['ducks']>,go:(p:Track)=>void){
+    const game=this.chase,me=game.girls[this.seat],line=ducks.lines[this.seat]
+    const leading=game.girls.every(p=>p===me||me.score>p.score+4)
+    this.delay=.48+this.rand()*.43+(leading?.36:0)
+    const {roads,speed}=game,{nodes}=roads
+    const field=roads.distances(me)
+    const gap=(p:Track)=>sameRoad(me,p)?distance(me,p):
+      Math.min(distance(nodes[p.a],p)+field[p.a],distance(nodes[p.b],p)+field[p.b])
+    const available=!me.cooldown&&!me.burst
+    const pool=ducks.pools.reduce((a,b)=>gap(a)<gap(b)?a:b)
+    // A leader gets greedy and carries a longer, stealable parade.
+    const banking=!!line.length&&(line.length>=(leading?7:4)||!leading&&line.some(b=>b.gold)||gap(pool)<21||
+      DURATION-game.time<Math.max(8,gap(pool)/speed+3))
+    if(available&&!banking&&game.time>2&&this.rand()<(leading?.14:.54)){
+      for(const [i,tail] of ducks.lines.entries()){
+        if(i===this.seat||game.girls[i].guard)continue
+        const intercept=tail.find(b=>gap(b)<speed*1.45)
+        if(intercept){
+          go(intercept)
+          game.input(this.seat,{type:'dash'})
+          return
+        }
+      }
+    }
+    let target:Track=pool,cost=line.length?gap(pool)*(banking?.33:leading?2:1.19):Infinity
+    if(!banking)for(const bird of ducks.loose){
+      const value=gap(bird)*(bird.gold&&!leading?.65:1)
+      if(value<cost){cost=value;target=bird}
+    }
+    const sweet=game.pieces.some(p=>!p.rest&&(p.kind==='candy'||p.kind==='choco')&&gap(p)<speed*1.13)
+    if(!me.guard&&line.length&&DURATION-game.time>4){
+      for(const veg of game.pieces){
+        if(veg.rest||veg.kind!=='broccoli'&&veg.kind!=='carrot')continue
+        const value=gap(veg)
+        if(value<Math.min(sweet?30:17,cost)){target=veg;cost=value}
+      }
+    }
+    go(target)
+    if(available&&this.rand()<(sweet&&!me.guard?(leading?.3:.68):banking?.28:.08)){
+      game.input(this.seat,{type:'dash'})
+    }
   }
 
   update(dt: number) {
@@ -40,6 +85,7 @@ export class Bot {
     const { nodes, exits } = roads
     const go=(p:Track)=>game.input(this.seat,{type:'go',x:p.x,y:p.y,
       ...(roads.hasBridges?{road:roads.index(p.a,p.b)}:{})})
+    if(game.ducks)return this.duckRun(game.ducks,go)
     const running = game.holder === this.seat
     // Commit to the opening approach instead of reversing back to the
     // start as soon as the human grabs the crown. Respect a marker tap,

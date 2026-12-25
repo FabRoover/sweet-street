@@ -2,6 +2,7 @@ import { Roads, distance, sameRoad, type Track, type Direction } from '../shared
 import { pace } from '../shared/pace.js'
 import { waveSeconds, waveAt, waveGoal, wavePace, waveBosses, hurtDelay, doubleTroubleWindow,
   energyLife, defeatLife, bossHealth, wavePopulation, maxPopulation, type Cheer, type Boss, type BossKind } from '../shared/survival.js'
+import { DuckRace } from '../shared/ducks.js'
 import { Highlights, raceAwards } from '../shared/awards.js'
 import { COUNTDOWN, DURATION, JUMP, JUMP_WARNING, dashBuffer, dashDelay, dashDuration, shieldDuration, stealProtection, playerCount,
   toScreen, validRoad, type Seat, type Frame, type Notice, type Actor,
@@ -188,6 +189,7 @@ export class Chase {
   private nextRoll=0
   private rain:Shower[]=[]
   private nextDrop=0
+  readonly ducks?:DuckRace
   private duck?:Mover
   private duckTarget=0
   private nextQuack=0
@@ -226,7 +228,7 @@ export class Chase {
   get jump(){
     const now=Math.max(0,this.time)
     const next=(Math.floor(now/JUMP)+1)*JUMP
-    return this.team||next>=DURATION?0:seconds(next-now)
+    return this.team||this.ducks||next>=DURATION?0:seconds(next-now)
   }
   setSpeed(value:unknown){
     this.rate=pace(value)
@@ -248,8 +250,17 @@ export class Chase {
     }
     this.girls=starts.map((start,i)=>girl(start,i%2?'bob':'curl'))
     for(const p of this.girls)this.street(p)
-    if(mode==='classic'){
-      for(let i=0;i<others.length;i++)this.pieces.push(mover(this.spawn(i),others[i]))
+    if(mode==='classic'||mode==='ducks'){
+      if(mode==='ducks'){
+        this.ducks=new DuckRace(this.roads,this.girls,crown,this.rand,
+          picks=>this.winner(picks),(i,what,info)=>this.notice(i,what,info),this.pos)
+      }
+      for(let i=0;i<others.length;i++){
+        const p=mover(this.spawn(i),others[i])
+        // A first invitation to the pool before the sweets join the race.
+        if(this.ducks&&i<this.enemyCount)p.rest=3.75
+        this.pieces.push(p)
+      }
     }else this.setupParty()
     this.hunt()
   }
@@ -662,8 +673,13 @@ export class Chase {
     return winner
   }
   private spawn(i:number){
-    const focus=this.girls[i%this.girls.length], enemy=i<this.enemyCount
-    const desired=(enemy?3.7+(i%5)*.66:1.8+(i%6)*1.05)*this.baseSpeed
+    const enemy=i<this.enemyCount
+    // Alternate fruit AND veg between runners. Otherwise the same seats
+    // get every nearby shield in a two- or four-player flock.
+    const snack=this.ducks&&!enemy
+    const focus=this.girls[(snack?Math.floor((i-this.enemyCount)/2):i)%this.girls.length]
+    const desired=(enemy?3.7+(i%5)*.66:snack?1.8+((i-this.enemyCount)%2?0:1.7)+(i>=12?2:0):
+      1.8+(i%6)*1.05)*this.baseSpeed
     const {nodes,edges}=this.roads.town
     const field=this.roads.distances(focus)
     let best=Infinity,selected!:Track
@@ -674,7 +690,8 @@ export class Chase {
       const gap=Math.min(100,...this.pieces.filter(o=>o.rest<=0).map(o=>distance(p,o)))
       // A sweet across a block may be hundreds of metres away on foot.
       // Stage encounters by running distance along the actual lanes.
-      const run=Math.min(field[a]+distance(p,nodes[a]),field[b]+distance(p,nodes[b]))
+      const run=this.ducks&&sameRoad(focus,p)?distance(focus,p):
+        Math.min(field[a]+distance(p,nodes[a]),field[b]+distance(p,nodes[b]))
       const cost=Math.abs(run-desired)+Math.max(0,(enemy?45:14)-close)*9+
         Math.max(0,24-gap)*3+
         (distance(nodes[a],nodes[b])<5?10:0)
@@ -682,10 +699,10 @@ export class Chase {
     }
     return selected
   }
-  private notice(who:Seat,what:Notice['what'],impact?:Pick<Notice,'at'|'sweet'|'snack'|'power'|'target'|'combo'>){
+  private notice(who:Seat,what:Notice['what'],impact?:Pick<Notice,'at'|'sweet'|'snack'|'power'|'target'|'combo'|'count'|'points'|'gold'>){
     const runner=this.girls[who]
     if(what==='smash')runner.hits=0
-    if((what==='hit'||what==='drop')&&!runner.revenge){
+    if((what==='hit'||what==='drop'||what==='scatter')&&!runner.revenge){
       runner.hits=(runner.hits??0)+1
       if(runner.hits>=3){
         runner.revenge=true;runner.hits=0;runner.cooldown=0
@@ -817,7 +834,8 @@ export class Chase {
       // without edge ids keep their centimetre-rounded marker behaviour.
       const hit=(q:Track)=>distance(m,q)<.01&&
         (m.road===undefined||m.road===this.roads.index(q.a,q.b))
-      const marker=this.landing&&hit(this.landing)?this.landing:
+      const marker=this.ducks?this.ducks.pools.find(hit):
+        this.landing&&hit(this.landing)?this.landing:
         this.holder>=0&&i!==this.holder&&hit(this.girls[this.holder])?this.girls[this.holder]:
         this.holder<0&&hit(this.crown)?this.crown:undefined
       this.follow(p,marker??this.roads.nearest(m))
@@ -1027,7 +1045,11 @@ export class Chase {
         p.x=stop.x;p.y=stop.y
         return
       }
-      if(player)player.metres+=Math.min(amount,left)
+      if(player){
+        const step=Math.min(amount,left)
+        player.metres+=step
+        this.ducks?.trails[this.girls.indexOf(p as Girl)].record(p,step)
+      }
       p.facing=Math.atan2(b.x-a.x,b.y-a.y)
       if(left>amount){p.x+=(b.x-p.x)*amount/left;p.y+=(b.y-p.y)*amount/left;break}
       p.x=b.x;p.y=b.y;amount-=left
@@ -1097,7 +1119,12 @@ export class Chase {
     const p=this.girls[i]
     if(p.stun>0||p.immune>0||this.time<this.nextDamage||this.team?.lives===0)return false
     p.immune=this.team?2.4:2.2
-    if(p.guard){p.guard=false;p.shield=0;this.notice(i,'save');return true}
+    if(p.guard){
+      p.guard=false;p.shield=0
+      if(this.ducks)this.ducks.shield(i,p)
+      else this.notice(i,'save')
+      return true
+    }
     if(this.team){
       this.team.lives--
       const delay=hurtDelay(this.team.wave)
@@ -1115,7 +1142,7 @@ export class Chase {
     }
     if(this.holder===i){
       this.dropCrown(i)
-    }else this.notice(i,'hit')
+    }else if(!this.ducks?.scare(i,this.time))this.notice(i,'hit')
     return true
   }
   private collision(i:Seat){
@@ -1172,18 +1199,21 @@ export class Chase {
     const target=rival&&{...rival,path:rival.path.slice()}
     const threats=[...this.pieces.slice(0,this.enemyCount),...this.bosses].filter(p=>
       !p.rest&&distance(p,me)<=Math.max(16,this.speed*1.65))
-    if(!target&&!threats.length)return
+    const tails=this.ducks?.lines.flatMap((line,index)=>index===i||this.girls[index].guard?[]:
+      line.filter(p=>distance(p,me)<=this.speed*1.4+5))
+    if(!target&&!threats.length&&!tails?.length)return
     const end=Math.min(dashDuration,this.jump||Infinity,DURATION-this.time)
     // At the fastest pace a small timestep still catches a head-on pass.
     const dt=this.speed>26?.025:.05
     let smash=false
     for(let t=0;t<end;t=seconds(t+dt)){
+      if(tails?.some(p=>this.roads.within(runner,p,5)))return 'snatch'
       if(target&&this.roads.within(runner,target,(target.effects.bubble??0)>t?9:6.5)){
         if(this.crownLock>t)return 'lock'
         return target.shield>t?'shield':'steal'
       }
       if(!smash&&t<=.5&&threats.some(p=>this.roads.within(runner,p,7.5)))smash=true
-      if(!target&&(smash||t>=.5))break
+      if(!target&&(smash&&!tails?.length||t>=.5))break
       this.move(runner,dt*this.runSpeed(i,runner,t),null)
       if(target&&target.stun<=t)this.move(target,dt*this.runSpeed(this.holder,target,t),null)
     }
@@ -1258,7 +1288,7 @@ export class Chase {
       if(this.time===0)this.releaseDashes()
       return
     }
-    if(this.mode!=='classic')this.chaosClock(dt)
+    if(this.mode!=='classic'&&!this.ducks)this.chaosClock(dt)
     if(this.team||this.active==='boss'||this.encounter)this.bossStep(dt)
     const attempts:Seat[]=[]
     this.dashContacts(attempts)
@@ -1297,7 +1327,7 @@ export class Chase {
       this.notice(seat,'fake',{at:this.pos(q)})
       return false
     })
-    if(this.mode!=='classic')this.tricks(dt)
+    if(this.mode!=='classic'&&!this.ducks)this.tricks(dt)
     if(this.time>=this.nextHunt)this.hunt()
     for(const [i,p] of this.pieces.entries()){
       if(p.rest>0){
@@ -1311,6 +1341,7 @@ export class Chase {
       else this.enemyMove(p,dt)
     }
     this.dashContacts(attempts)
+    this.ducks?.advance(this.time,dt,this.speed)
     // Resolve all runners' smashes before ordinary hits. This includes
     // the final sprint tick and a buffered dash starting at this instant.
     for(const i of this.seats){
@@ -1335,6 +1366,7 @@ export class Chase {
     for(const i of this.seats)this.collision(i)
     for(const i of this.seats)this.attract(i)
     if(this.team)return
+    if(this.ducks)return this.ducks.resolve(this.time)
     if(this.holder<0&&this.time>=this.looseAt){
       const picks=this.seats.filter(i=>this.girls[i].stun<=0&&this.roads.within(this.girls[i],this.crown,this.girls[i].effects.vacuum?52:this.active==='shrink'?10:6))
       if(picks.length){
@@ -1370,7 +1402,7 @@ export class Chase {
   }
   frame():Frame{
     // Reuse the same honours for every seat and any reconnects.
-    if(this.done)this.awards??=raceAwards(this.highlights,this.girls,this.mode)
+    if(this.done)this.awards??=this.ducks?.awards(this.highlights)??raceAwards(this.highlights,this.girls,this.mode)
     const players=this.girls.map(this.detail)
     players.forEach((v,i)=>{
       const p=this.girls[i],turn=this.nextTurn(p)
@@ -1385,7 +1417,9 @@ export class Chase {
     const extra:Partial<Frame>={}
     if(this.bounce&&this.time<this.bounce.ends)extra.bounce=this.bounce
     if(this.crownLock>0)extra.crownLock=this.crownLock
-    if(this.mode!=='classic'){
+    if(this.ducks){
+      extra.mode=this.mode;extra.done=this.done;extra.flock=this.ducks.frame()
+    }else if(this.mode!=='classic'){
       players.forEach((p,i)=>{
         p.effects={...this.girls[i].effects}
         p.smashes=this.highlights[i].count.smash

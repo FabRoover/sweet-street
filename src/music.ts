@@ -128,7 +128,7 @@ export function duckMusic(value:boolean){
 export function beginSound(mode:GameMode,town?:Town){
   bosses=new BossCues()
   recent.clear()
-  score.select(mode)
+  score.select(mode==='ducks'?'classic':mode)
   scenery.select(soundscape(town))
 }
 export function music(racing:boolean,silent:boolean){

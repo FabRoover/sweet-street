@@ -24,7 +24,7 @@ const names=['Clara','Eloise']
 async function freshRound(){
   await stage('play')
   assert.equal(await p.locator('#timer').textContent(),'2:00')
-  assert.deepEqual(await p.locator('#scores .score b').allTextContents(),['0.0s','0.0s'])
+  assert.deepEqual(await p.locator('#scores .score b').allTextContents(),['0 pts','0 pts'])
   assert.equal(await p.locator('#transfer').count(),1)
   assert.equal(await p.locator('#jumpTime').isVisible(),false)
   assert.equal(await p.locator('#dash span').textContent(),'Dash')
@@ -51,11 +51,11 @@ try{
   await stage('preview')
   await shot('preview')
   await runner(0)
-  // The retired C shortcut must leave Clara idle. The CPU takes the crown.
+  // The retired C shortcut must leave Clara idle. The CPU delivers ducks.
   await p.keyboard.press('c')
   await p.waitForFunction(()=>parseFloat(document.querySelector('#p1 b').textContent)>0,{},{timeout:16000})
-  await p.locator('#jumpTime').waitFor({state:'visible',timeout:5000})
-  assert.equal(await p.locator('#p0 b').textContent(),'0.0s')
+  assert.equal(await p.locator('#jumpTime').isVisible(),false)
+  assert.equal(await p.locator('#p0 b').textContent(),'0 pts')
   console.log('Eloise scored while Clara waited')
   await shot('cpu')
   await hit('#exit')
@@ -71,7 +71,7 @@ try{
   await hit('#goHome')
   await stage('preview')
   await runner(1)
-  // At the Covent Garden starting line the crown is just right of centre.
+  // Run towards the shared pool at Covent Garden.
   if(phone)await p.touchscreen.tap(248,430)
   else await p.keyboard.press('ArrowRight')
   await p.locator('#dash:enabled').waitFor({timeout:15000})
@@ -81,7 +81,7 @@ try{
   await p.locator('#dash.cooling').waitFor({timeout:6000})
   assert.ok(parseFloat(await p.locator('#dash small').textContent())>0)
   assert.equal(await p.locator('#dash').isEnabled(),false)
-  assert.equal(await p.locator('#dash span').textContent(),'Dash')
+  assert.equal(await p.locator('#dash span').textContent(),'Ready in')
   await p.waitForFunction(()=>parseFloat(document.querySelector('#p1 b').textContent)>0)
   await shot('run')
   console.log('Eloise dashed and scored under human control')

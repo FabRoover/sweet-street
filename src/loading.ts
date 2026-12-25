@@ -15,11 +15,13 @@ const hints=[
   'Steer with your left thumb. Tap Dash on the right.',
   'Dash straight through sweets to smash them.',
   'Fruit speeds you up. Veg gives you a shield.',
-  'In Classic, dash into the crown holder to steal it.',
+  'In Duck Duck Dash, lead ducklings to a pool. Gold scores 5!',
+  'Grab veg to shield your ducklings from one hit or steal.',
+  'Dash through a rival’s duck line to steal the tail!',
   'In Chaos, tap the power above Dash to use it.',
   'In Sweet Apocalypse, dash into bosses to hurt them.',
-  'Look for the crown’s landing spot five seconds before it jumps.',
-  'A shield stops one crown steal. Try again after it pops!'
+  'In Chaos, watch for the landing spot 5 seconds before the crown jumps.',
+  'Dash into a shielded rival to pop the shield. Dash again to steal!'
 ]
 const get=(id:string)=>document.getElementById(id)!
 const steps=get('mapProgress')

@@ -26,6 +26,7 @@ export class Finale{
     const team=mode==='Sweet Apocalypse'
     const title=heading||names[featured[0]]+' wins!'
     screen.dataset.outcome=cue==='pudding'?'retry':team?'team':'crown'
+    ;(get('finalCrown') as HTMLImageElement).src=mode==='Duck Duck Dash'?'./icons/gold-duck.svg':'./icons/crown.png'
     get('finalMode').textContent=mode
     get('finalTitle').textContent=title
     get('finalTitle').classList.toggle('long',title.length>13)

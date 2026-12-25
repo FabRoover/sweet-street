@@ -89,9 +89,11 @@ test('solo keeps the countdown, two minutes, dash duration and cooldown at every
   }
 })
 
-test('real solo scores replay with the initial speed and even mid-round changes', async () => {
-  const town=await example(),race=new SoloRace(town,0)
-  race.input({type:'go',...race.frame().crown})
+for(const game of ['classic','ducks'])test(game+' solo scores replay with the initial speed and even mid-round changes', async () => {
+  const town=await example(),race=new SoloRace(town,0,DEFAULT_PACE,game)
+  const start=race.frame()
+  const {x,y}=game==='ducks'?start.flock.pools[0]:start.crown
+  race.input({type:'go',x,y})
   for(let i=0;i<(COUNTDOWN+DURATION)*4;i++){
     if(i===78){race.setSpeed(.5);race.setSpeed(1.5)}
     if(i===108)race.setSpeed(.6)
@@ -99,7 +101,8 @@ test('real solo scores replay with the initial speed and even mid-round changes'
     race.advance(250)
   }
   assert.deepEqual(race.recording.paces,[[0,.8],[780,1.5],[1080,.6]])
-  const points=Math.round(race.frame().players[0].score*100)
+  const score=race.frame().players[0].score
+  const points=game==='ducks'?score:Math.round(score*100)
   assert.ok(points>0)
   assert.equal(await replay(town,JSON.parse(JSON.stringify(race.recording))),points)
 })

@@ -40,7 +40,7 @@ async function check(width,height,online){
     await page.locator('#ready').tap()
   }else await page.locator('#solo').tap()
   await page.locator('#play').waitFor()
-  assert.equal(await page.locator('body').getAttribute('data-game'),online?'apocalypse':'classic')
+  assert.equal(await page.locator('body').getAttribute('data-game'),online?'apocalypse':'ducks')
   const d=await centre('dash',2)
   const left={x:Math.round(width*.15),y:Math.round(height*.69),id:1}
   const moved={...left,x:left.x+50,y:left.y-43}

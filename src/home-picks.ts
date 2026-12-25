@@ -98,7 +98,7 @@ export function homePicks(open:PickMap,play:Replay){
         if(!row)continue
         choice={board:asBoard(row),label:row.name}
       }else choice={board:record.board,label:record.label}
-      if(!again.onclick)shortcut(choice,record.setup)
+      if(!again.onclick)shortcut(choice,record.setup.game==='classic'?{...record.setup,game:'ducks'}:record.setup)
       if(!choices.has(record.id))choices.set(record.id,choice)
     }
     get('picksSteps').hidden=!choices.size

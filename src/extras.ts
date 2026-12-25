@@ -226,7 +226,7 @@ export async function myMaps(open:(board:Board,name:string)=>void){
   try{records=await savedMaps();draw()}catch{search.hidden=true;info.textContent=trouble}
 }
 let openBoard:{box:HTMLDialogElement;update:(game:GameMode,mode:number,entries:Entry[])=>void}|undefined
-export function rankings(load:(mode:number,game:GameMode,endless:boolean)=>Promise<Entry[]>,mode=1,posted?:Entry[],initialGame:GameMode='classic'){
+export function rankings(load:(mode:number,game:GameMode,endless:boolean)=>Promise<Entry[]>,mode=1,posted?:Entry[],initialGame:GameMode='ducks'){
   // A teammate can finish posting while this player is already browsing.
   if(openBoard?.box.open){
     if(posted)openBoard.update(initialGame,mode,posted)
@@ -250,10 +250,11 @@ export function rankings(load:(mode:number,game:GameMode,endless:boolean)=>Promi
     selected=game;count=category
     seasons.hidden=!team
     Array.from(seasons.children).forEach((t,i)=>t.setAttribute('aria-pressed',String(archive===(i===1))))
-    desc.textContent=endless?'Longest survival · Team smashes break ties':team?'Four waves · Most sweets smashed together':'Top 25 · Most time wearing the crown'
+    const ducks=game==='ducks'
+    desc.textContent=ducks?'Most points banked · Gold ducklings score 5':endless?'Longest survival · Team smashes break ties':team?'Four waves · Most sweets smashed together':'Top 25 · Most time wearing the crown'
     list.classList.toggle('teamRanks',team)
     list.classList.toggle('survivalRanks',endless)
-    list.ariaLabel=games[game]+(endless?' · Survival time':team?' · Four-wave archive':' · Crown time')
+    list.ariaLabel=games[game]+(ducks?' · Points':endless?' · Survival time':team?' · Four-wave archive':' · Crown time')
     for(const option of boards.querySelectorAll('button'))option.setAttribute('aria-pressed',String(option.dataset.board===game))
     Array.from(tabs.children).forEach((t,i)=>t.setAttribute('aria-pressed',String(category===i+1)))
     list.replaceChildren(node('li','Loading scores…','emptyNote'))
@@ -264,10 +265,10 @@ export function rankings(load:(mode:number,game:GameMode,endless:boolean)=>Promi
       if(!entries.length){
         const empty=node('li','','emptyNote')
         const image=node('img')
-        image.src=team?'./icons/candy.png':'./icons/crown.png';image.alt=''
+        image.src=ducks?'./icons/duck.svg':team?'./icons/candy.png':'./icons/crown.png';image.alt=''
         if(team&&archive)empty.append(image,node('h3','No four-wave scores here'),'Try another player count or switch to Endless.')
         else empty.append(image,node('h3',team?'Your team could be first!':'You could be first!'),
-          team?'Post your survival time after a round of Sweet Apocalypse.':'Finish a '+games[game]+' race and post your time.')
+          ducks?'Bank ducklings at pools and post your points after the race.':team?'Post your survival time after a round of Sweet Apocalypse.':'Finish a '+games[game]+' race and post your time.')
         list.append(empty)
       }
       let rank=1
@@ -281,7 +282,7 @@ export function rankings(load:(mode:number,game:GameMode,endless:boolean)=>Promi
           label.dir='auto'
           players.append(label)
         }
-        const score=node('span',team?String(entry.points):(entry.points/100).toFixed(2)+'s')
+        const score=node('span',ducks?entry.points+' pts':team?String(entry.points):(entry.points/100).toFixed(2)+'s')
         if(endless&&entry.millis!==undefined){
           score.textContent=survivalTime(entry.millis)
           const detail=node('small','Wave '+entry.wave+' ')
@@ -299,11 +300,11 @@ export function rankings(load:(mode:number,game:GameMode,endless:boolean)=>Promi
       list.replaceChildren(error)
     }
   }
-  for(const game of Object.keys(games) as GameMode[]){
+  for(const game of ['ducks','chaos','apocalypse'] as const){
     const option=button(games[game],()=>choose(game,count))
     option.dataset.board=game
     const icon=node('img')
-    icon.src=game==='classic'?'./icons/crown.png':guestImage(game==='chaos'?'chicken':'donut').toDataURL()
+    icon.src=game==='ducks'?'./icons/duck.svg':guestImage(game==='chaos'?'chicken':'donut').toDataURL()
     icon.alt=''
     option.prepend(icon)
     boards.append(option)

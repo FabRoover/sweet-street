@@ -14,10 +14,11 @@ export function survivalTime(millis:number){
   return Math.floor(millis/60000)+':'+seconds+'.'+String(millis%1000).padStart(3,'0')
 }
 export function boardPoints(f:Frame,seat:number){
+  if(f.mode==='ducks')return f.players[seat].score
   return f.team?f.players.reduce((total,p)=>total+(p.smashes??0),0):Math.round(f.players[seat].score*100)
 }
 export function validGame(game:unknown):game is GameMode{
-  return game==='classic'||game==='chaos'||game==='apocalypse'
+  return game==='ducks'||game==='classic'||game==='chaos'||game==='apocalypse'
 }
 export type SavedBoard={town:import('./types.js').Town;stamp?:string}
 export function displayName(raw:unknown){

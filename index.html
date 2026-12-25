@@ -172,14 +172,14 @@
       </div>
       <section class="setupGame">
         <button id="chooseMode" class="setupToggle" aria-expanded="false" aria-controls="modePanel">
-          <img id="modeIcon" src="./icons/crown.png" alt="">
+          <img id="modeIcon" src="./icons/duck.svg" alt="">
           <span class="setupValue"><span id="modeHeading">Mode</span><strong id="selectedMode"></strong><small id="modeHint"></small></span>
           <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 7l6 6 6-6"/></svg>
         </button>
         <div id="modePanel" hidden>
           <div id="games" role="group" aria-labelledby="modeHeading">
-            <button data-game="classic" data-hint="Most crown time wins · 2 min" aria-pressed="true">
-              <img src="./icons/crown.png" alt=""><span>Classic<small>Most crown time wins</small></span><b>2 min</b>
+            <button data-game="ducks" data-hint="Lead ducks to pools · 2 min" aria-pressed="true">
+              <img src="./icons/duck.svg" alt=""><span>Duck Duck Dash<small>Lead ducks to pools</small></span><b>2 min</b>
             </button>
             <button data-game="chaos" data-hint="Crown &amp; powers · 2 min" aria-pressed="false">
               <img alt=""><span>Chaos<small><span class="setupWide">Crown race with </span>powers &amp; surprises</small></span><b>2 min</b>
@@ -438,7 +438,7 @@
   <button id="speedDone" class="action gold dismiss" hidden>Done <svg><use href="#check"/></svg></button>
   <section id="rules" hidden>
     <div id="ruleModes" role="group" aria-label="Read rules for">
-      <button data-rule="classic">Classic</button><button data-rule="chaos">Chaos</button><button data-rule="apocalypse">Sweet Apocalypse</button>
+      <button data-rule="ducks">Duck Duck Dash</button><button data-rule="chaos">Chaos</button><button data-rule="apocalypse">Sweet Apocalypse</button>
     </div>
     <div id="quickGuide" aria-label="Quick guide" role="region" aria-live="polite"></div>
     <details id="ruleGuide">
@@ -455,7 +455,7 @@
         <p class="noExit"><i></i>Blue signs mark dead ends.</p>
       </div>
     </details>
-    <button id="practice" class="action gold"><svg aria-hidden="true"><use href="#pad"/></svg><span>Classic practice</span></button>
+    <button id="practice" class="action gold"><svg aria-hidden="true"><use href="#pad"/></svg><span>Duck practice</span></button>
     <button class="action ice dismiss">Got it!</button>
   </section>
   <section id="about" hidden>

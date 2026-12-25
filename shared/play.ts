@@ -13,8 +13,8 @@ export const shieldDuration = 8
 export const stealProtection = 3
 export const names = ['Clara','Eloise','Pip','Sunny']
 export type Seat = 0 | 1 | 2 | 3
-export type GameMode='classic'|'chaos'|'apocalypse'
-export const gameMode=(m:unknown):GameMode=>m==='chaos'||m==='apocalypse'?m:'classic'
+export type GameMode='ducks'|'classic'|'chaos'|'apocalypse'
+export const gameMode=(m:unknown):GameMode=>m==='ducks'||m==='chaos'||m==='apocalypse'?m:'classic'
 export type Power='banana'|'chicken'|'toot'|'giant'|'bubble'|'vacuum'|'clones'
 export type Combo='hen'|'blast'|'guards'|'pop'|'rooster'
 export type Happening='rain'|'frenzy'|'jelly'|'duck'|'tiny'|'disco'
@@ -24,11 +24,14 @@ export const playerCount=(value:unknown):2|3|4=>value===4||value===3?value:2
 export type Actor = 'curl'|'bob'|'candy'|'choco'|'carrot'|'apple'|'broccoli'|'berry'
 export type Piece = Point & {kind:Actor; facing:number; hidden:boolean; enemy?:Enemy; panic?:boolean; charging?:boolean}
 export type Player = Piece & {score:number; boost:number; guard:boolean; shield:number; stun:number; immune:number; burst:number; cooldown:number; street:string; queue:Power[];effects?:Partial<Record<Power|'spin',number>>;smashes?:number
-  dashTip?:'steal'|'shield'|'smash'|'close'|'lock'; ready?:boolean
+  dashTip?:'snatch'|'steal'|'shield'|'smash'|'close'|'lock'; ready?:boolean
   bubbleTarget?:Seat; vacuumCrown?:boolean
   turn?:Point[]; revenge?:boolean; blocked?:number; peelsCleared?:number}
+export type Duckling=Point & {id:number;facing:number;gold?:boolean}
+export type Flock={loose:Duckling[];lines:Duckling[][];pools:Point[]}
 export type Notice = {
-  id:number; who:Seat; what:'grab'|'steal'|'block'|'jump'|'drop'|'hit'|'save'|'fruit'|'veg'|'dash'|'smash'|'collect'|'power'|'slip'|'wave'|'heal'|'splat'|'fake'
+  id:number; who:Seat; what:'follow'|'deliver'|'snatch'|'scatter'|'protect'|'grab'|'steal'|'block'|'jump'|'drop'|'hit'|'save'|'fruit'|'veg'|'dash'|'smash'|'collect'|'power'|'slip'|'wave'|'heal'|'splat'|'fake'
+  count?:number; points?:number; gold?:boolean
   combo?:Combo; when?:number
   power?:Power;target?:Seat
   at?:Point; sweet?:'candy'|'choco'; snack?:'apple'|'berry'|'carrot'|'broccoli'
@@ -38,6 +41,7 @@ export type Frame = {
   time:number; holder:number; jump:number; crown:Point; landing?:Point; crownLock?:number
   bounce?:{path:Point[];starts:number;ends:number}
   players:Player[]; pieces:Piece[]; events:Notice[]
+  flock?:Flock
   awards?:Award[]
   mode?:GameMode; powers?:(Point & {kind:Power;hidden:boolean})[]; peels?:Point[]
   doubles?:(Point & {seat:Seat;facing:number;giant?:boolean})[]

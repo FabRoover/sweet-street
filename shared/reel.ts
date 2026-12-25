@@ -23,6 +23,11 @@ export class Director{
     if(e.combo)shot(e.combo,e.combo==='pop'?110:98,
       e.combo==='hen'||e.combo==='rooster'?e.target??e.who:e.who)
     switch(e.what){
+      case 'deliver':shot('deliver',83+Math.min(28,(e.points??1)*3)+(f.time>115?17:0));break
+      case 'snatch':shot('snatch',98+Math.min(20,(e.count??1)*3));break
+      case 'protect':shot('protect',e.target===undefined?65:98);break
+      case 'follow':shot(e.gold?'golden':'follow',e.gold?81:32);break
+      case 'scatter':shot('scatter',63);break
       case 'fake':shot('fake',89);break
       case 'steal':shot('steal',f.time>115?106:99);break
       case 'block':shot('block',f.time>115?104:95);break
