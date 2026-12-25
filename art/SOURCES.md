@@ -4,7 +4,9 @@ Three new backgrounds for portrait, unfolded and wide displays were made with Ch
 
 ## Audio
 
-The recordings in `public/sound` were made for Sweet Street with OpenAI Sound. They include three original race scores, four outdoor ambiences, an arcade effects and musical cue reel, and commentary performed by a catalogue voice. The files play locally in the browser. No game data, names or locations go to a sound generation service.
+The recordings in `public/sound` were made for Sweet Street with OpenAI Sound. They include three original race scores, four outdoor ambiences, an arcade effects and musical cue reel, and the original Sweet Street announcer alongside earlier catalogue voice recordings. The files play locally in the browser. No game data, names or locations go to a sound generation service.
+
+The commentary combines a continuation of the original Sweet Street session, reactions from the game's earlier recordings and remastered performances of the newer scripts. The double-splat calls draw on complete reactions and stand-alone phrases from the archive. The game stores the remaining double-splat choices and last choice on the device.
 
 The offsets in `src/booth.ts` and `src/arcade.ts` refer to the edited MP3s in seconds. Speech is levelled to about −15 LUFS. Gameplay, scenery and music use separate gain controls that automatically dip under speech. Practice retains the instructional recordings in `stadium.mp3`, `teammates.mp3` and `royal-mic.mp3`. The eight comedy effects in `mischief.mp3` were also created with Sound.
 

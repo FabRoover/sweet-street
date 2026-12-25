@@ -1,7 +1,7 @@
 import type Phaser from 'phaser'
 import type {Frame,Notice} from '../shared/play'
 import {accent,duckMusic,effect,routeEffect,setArcade,stopEffects} from './music'
-import {booth} from './booth'
+import {booth,originalEnd} from './booth'
 import {nextBoss} from './team-timing'
 import {waveSeconds} from '../shared/survival'
 import {DURATION,JUMP_WARNING} from '../shared/play'
@@ -12,6 +12,18 @@ const aliases:Record<string,string>={pair:'duo',bananas:'dentists',carrots:'dent
 // Keep alternate takes in rotation across rematches and replays.
 const takes=new Map<string,number[]>()
 const previous=new Map<string,number>()
+// Remember only the double-splat rotation on this device. Rematches and
+// reloads should not make a family hear the same two lines all evening.
+const doubleKey='street.doubleCalls.v2'
+try{
+  const saved=JSON.parse(localStorage.getItem(doubleKey)??'null')
+  const valid=(i:number)=>Number.isInteger(i)&&i>=0&&i<booth.double.length
+  if(saved&&valid(saved.last)&&Array.isArray(saved.left)&&saved.left.every(valid)&&
+    !saved.left.includes(saved.last)&&new Set(saved.left).size===saved.left.length){
+    takes.set('double',saved.left)
+    previous.set('double',saved.last)
+  }
+}catch{}
 let engine:Phaser.Scene|undefined
 let announcer:Phaser.Sound.BaseSound|undefined
 let lesson:Phaser.Sound.BaseSound|undefined
@@ -19,6 +31,7 @@ let front=-1
 let introduction='',defeat=0,announcedWave=0
 let prizeCall='',prizeAt=0,cheerAt=-1,jellyAt=-1,bossWave=-1
 let smashRun:number[]=[],dashTime:number[]=[],nextQuip='',playQuipAt=Infinity
+let nextDouble=0
 let coachStep=-1
 type Duel='steal'|'block'
 let pending:{kind:Duel;time:number}|undefined
@@ -44,6 +57,7 @@ function raspberry(){
 let soundAt=-5
 let duckAt=-1
 let off=false,started=false,last=-10
+const canTalk=()=>!off&&toggle.checked&&!document.hidden
 const heard=new Set<string>()
 try{toggle.checked=localStorage.getItem('street.talk')!=='off'}catch{}
 toggle.onchange=()=>{
@@ -61,7 +75,7 @@ export function loadVoice(scene?:Phaser.Scene){
     }
     mic.on('complete',restoreMusic)
   })
-  scene.load.audio('booth','./sound/booth.mp3')
+  scene.load.audio('booth','./sound/booth.mp3?v=2')
   if(audio){
     scene.load.once('filecomplete-audio-arcade',()=>setArcade(scene.cache.audio.get('arcade')))
     scene.load.audio('arcade','./sound/arcade.mp3')
@@ -89,22 +103,35 @@ export function silence(mute:boolean){
 document.addEventListener('visibilitychange',()=>{if(document.hidden)quiet()})
 export function resetVoice(){
   introduction='';defeat=announcedWave=0;front=-1
-  smashRun=[];dashTime=[];prizeCall=nextQuip='';cheerAt=jellyAt=bossWave=-1;playQuipAt=Infinity
+  smashRun=[];dashTime=[];prizeCall=nextQuip='';cheerAt=jellyAt=bossWave=-1;playQuipAt=Infinity;nextDouble=0
   quiet();last=-10;heard.clear();started=false;soundAt=-5;duckAt=-1
 }
 function speak(name:string){
   const key=aliases[name]??name,clips=booth[key]
-  if(!clips||!announcer||off||!toggle.checked||document.hidden||speaking())return false
+  if(!clips||!announcer||!canTalk()||speaking())return false
   let bag=takes.get(key)
   if(!bag?.length){
     bag=clips.map((_,i)=>i)
     takes.set(key,bag)
   }
   const options=bag.length>1?bag.filter(i=>i!==previous.get(key)):bag
-  const take=options[Math.floor(Math.random()*options.length)]
+  // Lead each event with the original commentator where available.
+  let pool=options
+  if(key==='double'){
+    // Space the two familiar "two in one" lines half a rotation apart.
+    const familiar=bag.length===Math.floor(clips.length*.75)||bag.length===Math.floor(clips.length*.25)
+    pool=options.filter(i=>(clips[i][0]>=originalEnd)===familiar)
+  }else if(!previous.has(key)){
+    pool=options.filter(i=>clips[i][0]<originalEnd)
+  }
+  if(!pool.length)pool=options
+  const take=pool[Math.floor(Math.random()*pool.length)]
   if(!announcer.play(key+'-'+take,{volume:1}))return false
   previous.set(key,take)
   bag.splice(bag.indexOf(take),1)
+  if(key==='double'){
+    try{localStorage.setItem(doubleKey,JSON.stringify({last:take,left:bag}))}catch{}
+  }
   duckMusic(true)
   return true
 }
@@ -116,7 +143,7 @@ export function coach(step:number){
   coachStep=step
   stopSpeaking()
   const scene=engine,pack=lessons.find(([,a,b])=>step>=a&&step<b)
-  if(!pack||!scene||off||!toggle.checked||document.hidden)return
+  if(!pack||!scene||!canTalk())return
   const [key,first]=pack
   if(!scene.cache.audio.exists(key)){
     if(loadingLessons.has(key))return
@@ -144,9 +171,10 @@ export function dashCount(e:Notice,f:Frame){
     dashTime[i]=f.time;smashRun[i]=0
   }
   if(e.what!=='smash'||f.time-(dashTime[i]??-10)>1.6)return 0
-  const run=++smashRun[i]
-  if(run>=2&&run<=5){
-    nextQuip=smashCalls[run-2]
+  const run=++smashRun[i],cue=smashCalls[run-2]
+  // Overlapping dashes share one microphone. Keep the biggest chain.
+  if(cue&&canTalk()&&run-2>smashCalls.indexOf(nextQuip)){
+    nextQuip=cue
     playQuipAt=run>=5?f.time:dashTime[i]+1.56
   }
   return run
@@ -190,6 +218,7 @@ function stadiumCue(f:Frame,e?:Notice){
   if(team?.wave===11&&f.time%30<.35&&!heard.has('tenWaves'))return 'tenWaves'
   if(nextQuip&&f.time>=playQuipAt){
     const quip=nextQuip;nextQuip=''
+    if(quip==='double'&&(f.time<nextDouble||prizeCall))return ''
     if(f.time-playQuipAt<1)return quip
   }
   return ''
@@ -245,7 +274,7 @@ export function comment(f:Frame,e?:Notice){
   }
   // A steal can coincide with a smash or a snack. Give the latest duel
   // the next gap in the commentary, without cutting a sentence in half.
-  if(!off&&toggle.checked&&!document.hidden&&(e?.what==='steal'||e?.what==='block'))
+  if(canTalk()&&(e?.what==='steal'||e?.what==='block'))
     pending={kind:e.what,time:f.time}
   if(f.mode==='chaos'&&!e){
     const event=f.event
@@ -271,12 +300,14 @@ export function comment(f:Frame,e?:Notice){
   // Rescue and boss warnings still take priority whenever they happen.
   const repeated=heard.has(stadiumCueNow)&&['revenge','highFive','smash','triple','four','five'].includes(stadiumCueNow)
   const celebrating=['bossHeart','moreHearts','fullHearts','bothDown'].includes(prizeCall)
-  if(stadiumCueNow&&!repeated&&(!celebrating||stadiumCueNow==='bothDown')&&!off&&toggle.checked&&!document.hidden){
+  if(stadiumCueNow&&!repeated&&(!celebrating||stadiumCueNow==='bothDown')&&canTalk()){
     prizeAt=f.time;prizeCall=stadiumCueNow
   }
   if(prizeCall){
     if(f.time-prizeAt>(celebrating?3.9:2.1))prizeCall=''
     else if(f.time-last>=3.8&&speak(prizeCall)){
+      // All players share this cooldown. Only a take that actually played counts.
+      if(prizeCall==='double')nextDouble=f.time+22
       last=f.time;heard.add(prizeCall);prizeCall='';return
     }else return
   }
@@ -295,7 +326,7 @@ export function comment(f:Frame,e?:Notice){
   else if(e.what==='drop'&&f.holder<0)cue=e.at?(heard.has('looseBounce')?'legsBounce':'looseBounce'):'loose'
   else if(e.what==='grab'&&e.who===f.holder)cue='glove'
   else if(e.what==='smash'&&!f.players[e.who].burst)cue=heard.has('smash')?'tuesday':'smash'
-  else if(e.what==='smash'&&!nextQuip&&smashRun[e.who]===1&&!heard.has('smash')){
+  else if(e.what==='smash'&&!nextQuip&&smashRun[e.who]===1&&!heard.has('smash')&&canTalk()){
     nextQuip='smash';playQuipAt=dashTime[e.who]+1.56
   }
   else if(e.what==='jump')cue=heard.has('jump')?'springs':'jump'
@@ -306,7 +337,8 @@ export function comment(f:Frame,e?:Notice){
     front=f.holder
   }
   if(f.team&&e?.what==='wave'&&f.team.wave%3===1)heard.clear()
-  if(!cue||heard.has(cue)&&(booth[cue]?.length??0)<2)return
+  // More recordings should not make ordinary events speak more often.
+  if(!cue||heard.has(cue)&&cue!=='wave'&&cue!=='glove')return
   // Leave space for a world event or the next wave. Avoid talking over every
   // pickup or repeating a line when two players trigger the same joke.
   const priority=cue==='wave'||cue===f.event?.kind||['target','lastJump','closeRun','parachute','newLeader','looseBounce','legsBounce'].includes(cue)
