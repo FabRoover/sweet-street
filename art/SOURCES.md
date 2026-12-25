@@ -2,6 +2,8 @@
 
 Three new backgrounds for portrait, unfolded and wide displays were made with ChatGPT Image Generation using the original Sweet Street scenes and the supplied character illustrations as references. The illustrations are excluded from the game files. The town, characters and icons are original Three.js models. The title adapts the Star Scoop lettering script. Some short interface sounds also come from that game.
 
+The four bosses are original animated models in `src/boss-figures.ts` and `src/boss-treats.ts`. After changing them, run `node art/boss-portraits.mjs` from the game root with Chrome installed to refresh `public/icons/bosses.webp`. The game uses these frames for the instructional cards, alerts and canvas renderer.
+
 ## Audio
 
 The recordings in `public/sound` were made for Sweet Street with OpenAI Sound. They include three original race scores, four outdoor ambiences, an arcade effects and musical cue reel, and the original Sweet Street announcer alongside earlier catalogue voice recordings. The files play locally in the browser. No game data, names or locations go to a sound generation service.

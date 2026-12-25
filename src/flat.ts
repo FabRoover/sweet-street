@@ -15,6 +15,7 @@ import { architecture, roofHeight } from './architecture'
 import { pantheonPlan, type Pantheon } from './pantheon'
 import { drawPantheon } from './flat-pantheon'
 import { drawPulls } from './bonuses'
+import {drawFlatBosses} from './survival'
 import { streetTarget } from './landing'
 import { pickupWindow } from './pickups'
 import { actorWindows,hazardWindows,pieceSize,type ActorWindow } from './actor-windows'
@@ -956,6 +957,7 @@ export function drawFlat(ctx: Brush, town: Town, frame: Frame | undefined, proje
   landscape(ctx, streetLayout(town), frame, project, scale, actorZoom,seat)
   ctx.restore()
   if (!frame) return
+  drawFlatBosses(ctx,frame,project,scale)
   for(const q of frame.doubles??[]){
     const p=frame.players[q.seat],{x,y}=project(q)
     const size=Math.max(32,scale*actorZoom*12)*(q.giant?1.69:scaleOf(p,frame))

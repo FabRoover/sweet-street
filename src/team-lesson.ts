@@ -29,9 +29,9 @@ function badge(ally:HTMLCanvasElement,jelly:boolean){
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=96
   const c=canvas.getContext('2d')!
-  const p={x:48,y:82}
+  const p={x:48,y:jelly?82:86}
   if(jelly)c.drawImage(ally,8,6,80,80)
-  overlay(c,0,jelly?80:66,jelly?[p,p]:[],jelly?[]:[count(p)],jelly)
+  overlay(c,0,jelly?80:55,jelly?[p,p]:[],jelly?[]:[count(p)],jelly)
   return canvas.toDataURL()
 }
 

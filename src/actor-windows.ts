@@ -1,5 +1,6 @@
 import type {Piece,Frame} from '../shared/play'
 import type {Point} from '../shared/types'
+import {bossBounds} from './boss-layout'
 
 // The most crowded scene is Fruit Frenzy: six sweets and 12 + 20 snacks.
 export const maxActorWindows=38
@@ -8,7 +9,11 @@ export type ActorWindow=Point & {at:Point; radius:number; lift:number}
 // Centre each local cutout on the hazard above the street.
 export function hazardWindows(f:Frame,project:(p:Point,h?:number)=>Point,s:number){
   const out:ActorWindow[]=[]
-  for(const [items,h,r] of [[f.rolling,10,14],[f.fakes,5,8],[f.custard,1,7],[f.bosses,8,13]] as const){
+  for(const at of f.bosses??[]){
+    const p=project(at),box=bossBounds(at,p,s)
+    out.push({x:box.x,y:box.y,at,radius:box.w*1.25,lift:p.y-box.y})
+  }
+  for(const [items,h,r] of [[f.rolling,10,14],[f.fakes,5,8],[f.custard,1,7]] as const){
     for(const at of items??[]){
       const q=project(at,h)
       out.push({...q,at,radius:Math.max(16,r*s),lift:project(at).y-q.y})

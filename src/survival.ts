@@ -1,6 +1,7 @@
 import type {Frame, Seat} from '../shared/play'
 import type {Point} from '../shared/types'
 import type {Box} from './landing'
+import {bossBar,bossLift,bossRadius,bossScale} from './boss-layout'
 import {bossNames,doubleTroubleWindow,defeatLife,type BossKind,type Boss} from '../shared/survival'
 
 type Pen=CanvasRenderingContext2D
@@ -89,9 +90,18 @@ function sprinkles(c:Pen){
     c.restore()
   }
 }
-// Every boss is drawn in a local 80px square with the same expressive
-// eyes and fangs. Only the doughnut rim rolls, so its face stays readable.
+// Rendered from the live rigs by art/boss-portraits.mjs. The vector
+// fallback keeps a threat visible even during a slow or failed download.
+const sheet=typeof Image!=='undefined'?new Image():undefined
+if(sheet)sheet.src='./icons/bosses.webp'
+const rows={count:0,donut:1,jelly:2,ice:3}
 function villain(c:Pen,b:Pick<Boss,'kind'|'charge'>,clock:number){
+  if(sheet?.naturalWidth){
+    const frame=Math.floor(clock*(b.charge?15:9))%12
+    const side=34*1.7*bossScale
+    c.drawImage(sheet,frame*160,rows[b.kind]*160,160,160,-side/2,-side/2,side,side)
+    return
+  }
   if(b.kind==='count'){
     path(c,'M-20 -9 L-39 -19 Q-33 -5 -39 29 Q-18 21 0 33 Q18 21 39 29 Q33 -5 39 -19 L20 -9Z','#ba104c')
     box(c,-23,-32,46,61,6,tint(c,'#f8bc72','#ab503a','#52223a'),ink,3.5)
@@ -192,31 +202,52 @@ export function portraitScene(c:Pen,kind:BossKind,t:number,victory=false){
   }
   c.restore()
 }
-function drawBoss(c:Pen,b:Boss,p:Point,r:number,t:number,crowded:boolean){
+function stampBoss(c:Pen,b:Boss,p:Point,r:number,t:number,crowded=false){
   c.save();c.translate(p.x,p.y)
-  oval(c,0,0,r*.9,r*.33,'#51213855')
-  if(b.charge||b.warning)oval(c,0,0,r,r*.4,'#ff355033','#fff4be',2)
-  if(crowded)c.globalAlpha*=.57
-  c.translate(0,-r*.91-r*.045*Math.sin(t*6))
-  c.save()
+  oval(c,0,0,r*.8,r*.32,'#51213855')
+  c.translate(0,-r*bossLift)
   c.scale(r/34,r/34)
+  if(crowded)c.globalAlpha*=.57
   if(b.blink)c.globalAlpha*=.55
-  if(b.kind==='jelly')c.scale(1+.07*Math.sin(t*7),1-.07*Math.sin(t*7))
   c.rotate((b.warning?.07:.035)*Math.sin(t*(b.warning?24:4)))
   villain(c,b,t)
   c.restore()
-  if(!b.mini){
-    const width=Math.max(42,r*1.6),y=-r*1.36-6
-    box(c,-width/2-2,y-2,width+4,10,5,'#411431',cream,1.5)
-    const segment=(width+1)/b.max
-    for(let i=0;i<b.hp;i++)box(c,-width/2+i*segment,y,segment-1,6,2,'#ff4e67')
-    if(b.warning){
-      oval(c,width/2+5,y+3,10,10,'#f12b46',cream,2)
-      c.font='16px "Lilita One",sans-serif';c.fillStyle=cream;c.fillText('!',width/2+5,y+4)
-    }
+}
+
+// In the non-WebGL renderer, paint these before the runners and crown.
+export function drawFlatBosses(c:Pen,f:Frame,project:(p:Point)=>Point,scale:number){
+  if(!f.bosses?.length)return
+  const t=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches?0:f.time
+  for(const b of f.bosses)stampBoss(c,b,project(b),bossRadius(scale,b.mini),t)
+}
+
+type StreetOverlay={avoid:Box[];occupied:Box[]}
+function clearFaces(c:Pen,street?:StreetOverlay){
+  for(const q of street?.avoid??[]){
+    c.beginPath()
+    c.rect(-200,-200,c.canvas.width+400,c.canvas.height+400)
+    c.moveTo(q.x+q.w,q.y)
+    c.ellipse(q.x,q.y,q.w,q.h,0,0,tau)
+    c.clip('evenodd')
+  }
+}
+
+function drawHealth(c:Pen,b:Boss,p:Point,r:number,assisted:boolean,street?:StreetOverlay){
+  if(b.mini)return
+  const bar=bossBar(b,p,r,assisted,street?.avoid??[])
+  street?.occupied.push(bar)
+  const width=bar.width
+  c.save();c.translate(bar.x,bar.y)
+  box(c,-width/2-2,-5,width+4,10,5,'#411431',cream,1.5)
+  const segment=(width+1)/b.max
+  for(let i=0;i<b.hp;i++)box(c,-width/2+i*segment,-3,segment-1,6,2,'#ff4e67')
+  if(b.warning){
+    oval(c,width/2+5,0,10,10,'#f12b46',cream,2)
+    c.font='16px "Lilita One",sans-serif';c.fillStyle=cream;c.fillText('!',width/2+5,1)
   }
   c.restore()
 }
+
 function lane(c:Pen,points:Point[],scale:number,t:number){
   c.save()
   c.beginPath()
@@ -269,11 +300,13 @@ function fireworks(c:Pen,p:Point,age:number,r:number){
   }
   c.restore()
 }
-export function drawSurvival(c:Pen,f:Frame,project:(p:Point)=>Point,scale:number,seat?:Seat){
+export function drawSurvival(c:Pen,f:Frame,project:(p:Point)=>Point,scale:number,seat?:Seat,
+    street?:StreetOverlay){
   const team=f.team
   if(!f.chaosWin&&!team?.jelly&&!team?.cheer&&!team?.defeats?.length&&!f.bosses?.length&&!f.ice?.length)return
   const t=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches?0:f.time
   const r=Math.min(43,Math.max(24,scale*7.6))
+  const size=street?bossRadius(scale):Math.min(r,34)
   c.save()
   c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';c.lineCap='round'
   for(const spot of f.ice??[]){
@@ -283,23 +316,45 @@ export function drawSurvival(c:Pen,f:Frame,project:(p:Point)=>Point,scale:number
     path(c,'M-4 3 L1 -3 M1 3 L4 -1','','#fffdff',2)
     c.restore()
   }
-  for(const b of f.bosses??[])if(b.lane)lane(c,b.lane.map(q=>project(q)),scale,t)
+  if(f.bosses?.length){
+    c.save()
+    clearFaces(c,street)
+    for(const b of f.bosses){
+      if(b.lane)lane(c,b.lane.map(q=>project(q)),scale,t)
+      if(b.charge||b.warning){
+        const p=project(b)
+        oval(c,p.x,p.y,size,size*.4,'#ff355033','#fff4be',2)
+      }
+    }
+    c.restore()
+  }
   for(const b of f.bosses??[]){
-    const p=project(b)
-    const close=f.players.some(q=>{
-      const v=project(q)
-      return Math.abs(v.x-p.x)<1.55*r&&Math.abs(v.y-p.y)<1.7*r
-    })
-    drawBoss(c,b,p,b.mini?r*.57:r,t,close)
-    if(b.assist&&b.assist.seat!==seat&&b.assist.until>f.time){
+    const p=project(b),r=b.mini?size*.57:size
+    if(!street){
+      const close=f.players.some(q=>{
+        const v=project(q)
+        return Math.abs(v.x-p.x)<1.55*r&&Math.abs(v.y-p.y)<1.7*r
+      })
+      stampBoss(c,b,p,r,t,close)
+    }
+    const assist=b.assist&&b.assist.seat!==seat&&b.assist.until>f.time?b.assist:undefined
+    drawHealth(c,b,p,r,!!assist,street)
+    if(assist){
       // Circle the exact boss the teammate hit, even when the pair crosses.
-      const left=(b.assist.until-f.time)/doubleTroubleWindow
-      c.beginPath();c.arc(p.x,p.y-r*.91,r*1.26,-tau/4,tau*(left-.25))
+      const left=(assist.until-f.time)/doubleTroubleWindow
+      c.save()
+      clearFaces(c,street)
+      c.beginPath();c.arc(p.x,p.y-r*bossLift,r*1.26,-tau/4,tau*(left-.25))
       c.strokeStyle=ink;c.lineWidth=7;c.stroke()
       const pulse=t?(1+Math.sin(t*13))*.5:0
       c.strokeStyle='#fff34f';c.lineWidth=4+2*pulse;c.stroke()
+      c.restore()
+      const side=[1,-1].find(k=>!street?.avoid.some(v=>
+        Math.abs(p.x+k*r-v.x)<v.w+19&&Math.abs(p.y-v.y)<v.h+16))??1
+      const x=p.x+side*r
+      street?.occupied.push({x,y:p.y,w:19,h:16})
       c.save()
-      c.translate(p.x+r,p.y);c.scale(1+pulse*.16,1+pulse*.16)
+      c.translate(x,p.y);c.scale(1+pulse*.16,1+pulse*.16)
       oval(c,0,0,16,13,'#ffeb4a',ink,2)
       c.fillStyle=ink;c.font='17px "Lilita One",sans-serif';c.fillText('×2',0,1)
       c.restore()
@@ -309,8 +364,8 @@ export function drawSurvival(c:Pen,f:Frame,project:(p:Point)=>Point,scale:number
     const d=f.chaosWin,age=f.time-d.until+4,p=project(d)
     if(age<.64){
       const u=age/.64
-      c.save();c.translate(p.x+65*u,p.y-r-88*Math.sin(Math.PI*u));c.rotate(9*u)
-      c.scale((1-u)*r/34,(1-u)*r/34);villain(c,{kind:d.kind,charge:true},t);c.restore()
+      c.save();c.translate(p.x+65*u,p.y-size-88*Math.sin(Math.PI*u));c.rotate(9*u)
+      c.scale((1-u)*size/34,(1-u)*size/34);villain(c,{kind:d.kind,charge:true},t);c.restore()
     }
     if(age<defeatLife)fireworks(c,p,age,r)
     if(age>.24&&age<defeatLife+.24)fireworks(c,project(f.players[d.who]),age-.24,r*.8)

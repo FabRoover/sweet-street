@@ -11,6 +11,8 @@ import { drawWeather, powerColour, updateWorld } from './mayhem-world'
 import { drawPickups,pickupLayout,tappedPickup,type Pickup } from './pickups'
 import { drawFlat } from './flat'
 import { drawSurvival,drawRescueArrow } from './survival'
+import { BossStage } from './boss-stage'
+import { bossBounds,onBoss } from './boss-layout'
 import { footsteps, raceEffects, defenceBadge } from './feedback'
 import { actorWindows,hazardWindows } from './actor-windows'
 import { position } from '../shared/mercator'
@@ -110,6 +112,7 @@ export class View{
   private scene=new T.Scene()
   private streetActors=new T.Group()
   private parade=new Parade(this.streetActors)
+  private bossStage=new BossStage(this.streetActors)
   private cast=new T.Scene()
   private pullTokens=new T.Group()
   private worldTokens=new T.Group()
@@ -427,11 +430,13 @@ export class View{
       !mini&&distance(tap,this.screen(target))<21
     ))q=target
     else if(!mini){
-      const hits=[...(frame.team?.jelly?[frame.players[frame.team.jelly.seat]]:[]),...(frame.bosses??[]),...(frame.holder<0&&!frame.team?[frame.crown]:[]),...frame.pieces.filter(f=>!f.hidden&&f.kind!=='choco'&&f.kind!=='candy')]
+      const boss=frame.bosses?.find(b=>onBoss(b,this.screen(b),tap,this.scale))
+      const hits=[...(frame.team?.jelly?[frame.players[frame.team.jelly.seat]]:[]),...(frame.holder<0&&!frame.team?[frame.crown]:[]),...frame.pieces.filter(f=>!f.hidden&&f.kind!=='choco'&&f.kind!=='candy')]
       const close=hits.find(h=>distance(tap,this.screen(h,5))<Math.max(18,this.scale*5))
       const power=tappedPickup(this.pickups,frame,tap)
       if(this.tappedHolder(tap,frame))q=frame.players[frame.holder]
-      else if(close===frame.crown||close&&frame.bosses?.some(b=>b===close))q=close
+      else if(boss)q=boss
+      else if(close===frame.crown)q=close
       else if(power)q=power
       else if(close)q=close
       else if(this.roads?.hasBridges)q=streetAt(this.town!,tap,q,this.screen,this.scale)
@@ -709,6 +714,7 @@ export class View{
         const list=[...f.players,...f.pieces]
         for(const [i,p] of list.entries())this.place(p,i,t,ms,f)
         this.parade.update(f,this.units,this.actorScale(),t,this.ground)
+        this.bossStage.draw(f,this.scale,this.ground,reducedMotion.matches)
         const c=this.units[list.length],carried=f.holder>=0
         const v=carried?this.units[f.holder].group.position:undefined
         const x=v?.x??f.crown.x,z=v?.z??f.crown.y
@@ -731,7 +737,7 @@ export class View{
         const frame=this.preview?undefined:f
         const actors=frame?actorWindows(frame.pieces,this.screen,this.scale*this.actorScale(),this.w,this.h,
           i=>this.units[frame.players.length+i].at):[]
-        if(frame)actors.push(...hazardWindows(frame,this.screen,this.scale))
+        if(frame)actors.unshift(...hazardWindows(frame,this.screen,this.scale))
         const height=frame&&active(frame,'tiny')?.23:frame&&active(frame,'jelly')&&!reducedMotion.matches?1+.13*Math.sin(frame.time*10):1
         updateOcclusion(this.model,frame?.players??[],this.scale,frame&&streetTarget(frame),frame?.powers,actors,this.seat,height)
       }
@@ -753,14 +759,23 @@ export class View{
     }
     if(!f)return
     const occupied:Box[]=this.replay?[]:this.hud.slice()
+    // Use the displayed runner positions, including network interpolation.
+    const avoid:Box[]=[]
+    if(f.bosses?.length)for(const [i,p] of f.players.entries()){
+      if(p.hidden)continue
+      const zoom=this.actorScale()*scaleOf(p,f)
+      const at=this.renderer?this.units[i].at:p
+      const head=this.screen(at,(f.holder===i?18:13)*zoom+floatOf(p,f)),feet=this.screen(at)
+      avoid.push({x:head.x,y:(head.y+feet.y)/2,w:4.9*zoom*this.scale,h:(feet.y-head.y)/2+3})
+    }
     // Give the centre of play, warnings and nameplates first choice of space.
     for(const boss of f.bosses??[]){
-      const at=this.screen(boss,7)
-      occupied.push({...at,w:38,h:49})
+      const box=bossBounds(boss,this.screen(boss),this.scale)
+      occupied.push(box)
       if(boss.warning)for(const point of boss.lane??[])occupied.push({...this.screen(point),w:21,h:17})
     }
     drawWeather(ctx,f,this.screen,this.scale,this.w,this.h)
-    drawSurvival(ctx,f,this.screen,this.scale,this.seat)
+    drawSurvival(ctx,f,this.screen,this.scale,this.seat,{avoid,occupied})
     this.motion.trails(ctx,this.screen,f,this.scale,colours,this.seat)
     this.motion.party(ctx,this.screen,f,this.scale,this.actorScale())
     chaosEffects(ctx,this.screen,f,this.seat,this.scale,this.actorScale(),!!this.replay)
