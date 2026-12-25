@@ -2,6 +2,7 @@ import type {Town,Point,BuildingInfo} from '../shared/types'
 import {measure,contains} from '../shared/outlines'
 import {siteOf} from '../shared/roof-basis'
 import {pantheonPlan} from './pantheon'
+import {omitEdgeFragments} from './edge-fragments'
 
 export const worship=/^(place_of_worship|church|cathedral|chapel|temple|mosque|synagogue|basilica|religious|shrine|monastery)$/
 export const cultural=/^(theatre|museum|town_hall|government|courthouse|marketplace|arts_centre|gallery|library|civic|railway|train_station)$/
@@ -20,6 +21,7 @@ const skipBoundary=(ring:Point[],r:number)=>ring.some(p=>Math.abs(p.x)>=r||Math.
 // instead of the hidden parent used by multipart buildings. Reconnect only
 // convincing matches on the display copy. Saved maps need the same repair.
 export function assemble(town:Town):Town{
+  town=omitEdgeFragments(town)
   const info=town.buildingInfo
   if(!info?.some(b=>b&&masonry(b.kind??'')))return town
   const owners=new Map<number,number[]>(),claims=new Map<number,number>()

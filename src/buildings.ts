@@ -3,6 +3,7 @@ import type { Point, Town } from '../shared/types'
 import { District, Frame } from './town-geometry'
 import { type Architecture, architecture } from './architecture'
 import { gable, pitchedRoof } from './roof'
+import { roofTriangles } from './roof-triangles'
 import { monument } from './landmark-models'
 import { pantheonPlan } from './pantheon'
 import { buildPantheon, macuteo } from './rotunda'
@@ -37,7 +38,7 @@ function contour(points:Point[],hole=false) {
 
 function slab(f:Frame,rings:Point[][],y:number,ink:number,profile?:Architecture) {
   const list=rings.map(r=>r.map(p=>new T.Vector2(p.x,p.y)))
-  const triangles=T.ShapeUtils.triangulateShape(list[0],list.slice(1))
+  const triangles=roofTriangles(list)
   if(profile&&profile.form!=='flat')return pitchedRoof(f,rings.flat(),triangles,profile)
   const start=f.batch.position.length/3
   let low=Infinity,high=-Infinity

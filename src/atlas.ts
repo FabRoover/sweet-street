@@ -63,12 +63,22 @@ export class Atlas {
       const sign=other?-away:away
       let x=a.x+sign*(side.x-a.x),y=a.y+sign*(side.y-a.y)-size*.87
       if(x< -size||y< -size||x>w+size||y>h+size)continue
-      const clashes=(px:number,py:number)=>occupied.some((o,i)=>i>=firstSign&&Math.abs(o.x-px)<size*1.08&&Math.abs(o.y-py)<size*1.08)
+      // Signs draw after the players. Try the opposite verge before hiding
+      // a warning behind a runner or their name, even for just one frame.
+      const clashes=(px:number,py:number)=>occupied.some((o,i)=>{
+        const dx=Math.abs(o.x-px),dy=o.y-py
+        if(i>=firstSign)return dx<size*1.08&&Math.abs(dy)<size*1.08
+        if(!race)return false
+        // Include the outer stroke of the sign and its narrower post.
+        return dx<o.w+size*.57&&Math.abs(dy)<o.h+size*.57||
+          dx<o.w+size*.21&&dy+o.h>0&&dy-o.h<size*.96
+      })
       if(clashes(x,y)){
         const sx=2*a.x-x,sy=2*(a.y-size*.87)-y
         if(!clashes(sx,sy)){x=sx;y=sy}
+        else if(race)continue
       }
-      const nearby=occupied.some((o,i)=>i<firstSign&&Math.abs(o.x-x)<o.w+size*.5&&Math.abs(o.y-y)<o.h+size*.5)
+      const nearby=!race&&occupied.some((o,i)=>i<firstSign&&Math.abs(o.x-x)<o.w+size*.5&&Math.abs(o.y-y)<o.h+size*.5)
       ctx.save()
       if(nearby)ctx.globalAlpha=.47
       ctx.translate(x,y);ctx.scale(size/24,size/24)

@@ -1,0 +1,60 @@
+mont|Mont-Saint-Michel|FRA|48.63576|-1.5109|island
+pantheon|Rome · Pantheon|ITA|41.8986|12.4769|dome
+sagrada|Barcelona · Sagrada Família|ESP|41.4036|2.1744|spires
+eiffel|Paris · Eiffel Tower|FRA|48.8583|2.2945|tower
+lindau|Lindau|DEU|47.5459|9.6836|island
+cornwall|St Michael’s Mount|GBR|50.117|-5.4778|island
+venice|Venice · San Giorgio|ITA|45.4294|12.3433|island
+citadel|Paris · Île de la Cité|FRA|48.853|2.349|river
+covent|London · Covent Garden|GBR|51.5118|-0.1224|market
+westminster|London · Westminster|GBR|51.5007|-0.1246|river
+edinburgh|Edinburgh Castle|GBR|55.9486|-3.1999|hill
+lisbon|Lisbon · Alfama|PRT|38.711|-9.129|hill
+dubrovnik|Dubrovnik|HRV|42.641|18.109|coast
+oia|Santorini · Oia|GRC|36.4619|25.3756|hill
+istanbul|Istanbul · Hagia Sophia|TUR|41.0086|28.9802|dome
+amsterdam|Amsterdam · Westerkerk|NLD|52.3745|4.8839|canals
+zurich|Zürich · Limmat|CHE|47.37|8.542|river
+bergen|Bergen · Bryggen|NOR|60.397|5.324|coast
+tromso|Tromsø|NOR|69.6492|18.9553|latitude
+reykjavik|Reykjavík · Hallgrímskirkja|ISL|64.142|-21.9266|spires
+prague|Prague · Charles Bridge|CZE|50.0865|14.4114|bridge
+cologne|Cologne Cathedral|DEU|50.9413|6.9583|spires
+monaco|Monaco · Port Hercule|MCO|43.735|7.423|coast
+stockholm|Stockholm · Gamla stan|SWE|59.325|18.071|island
+cairo|Cairo · Al-Azhar|EGY|30.0455|31.2627|old town
+marrakesh|Marrakesh · Medina|MAR|31.6259|-7.9891|market
+zanzibar|Zanzibar · Stone Town|TZA|-6.162|39.189|coast
+cape|Cape Town · Waterfront|ZAF|-33.904|18.421|coast
+lagos|Lagos Island|NGA|6.453|3.395|dense
+nairobi|Nairobi · City Square|KEN|-1.288|36.822|centre
+dubai|Dubai · Burj Khalifa|ARE|25.1972|55.2744|tower
+doha|Doha · Souq Waqif|QAT|25.288|51.533|market
+kathmandu|Kathmandu · Durbar Square|NPL|27.7042|85.3065|temples
+agra|Agra · Taj Mahal|IND|27.175|78.042|dome
+varanasi|Varanasi · Ghats|IND|25.307|83.01|river
+taipei|Taipei 101|TWN|25.0339|121.5645|tower
+hongkong|Hong Kong · Central|HKG|22.282|114.158|dense
+tokyo|Tokyo · Shibuya|JPN|35.6595|139.7005|dense
+kyoto|Kyoto · Kiyomizu|JPN|34.9949|135.785|temples
+singapore|Singapore · Marina Bay|SGP|1.283|103.86|coast
+bangkok|Bangkok · Wat Pho|THA|13.7465|100.493|temples
+sydney|Sydney Opera House|AUS|-33.8568|151.2153|coast
+melbourne|Melbourne · Flinders Street|AUS|-37.818|144.967|river
+queenstown|Queenstown|NZL|-45.032|168.66|hill
+suva|Suva|FJI|-18.141|178.441|coast
+nyc|New York · Midtown|USA|40.758|-73.9855|dense
+sf|San Francisco · Lombard Street|USA|37.8021|-122.4187|hill
+chicago|Chicago · Riverwalk|USA|41.888|-87.626|bridge
+miami|Miami Beach|USA|25.78|-80.131|coast
+quebec|Québec · Old Town|CAN|46.812|-71.205|hill
+vancouver|Vancouver · Granville Island|CAN|49.27|-123.134|island
+mexico|Mexico City · Zócalo|MEX|19.4326|-99.1332|square
+havana|Havana · Old Town|CUB|23.138|-82.351|coast
+panama|Panama City · Casco Viejo|PAN|8.952|-79.535|coast
+cartagena|Cartagena · Walled City|COL|10.424|-75.551|coast
+cusco|Cusco · Plaza de Armas|PER|-13.517|-71.979|hill
+rio|Rio · Copacabana|BRA|-22.969|-43.181|coast
+valparaiso|Valparaíso|CHL|-33.042|-71.627|hill
+lapaz|La Paz · Plaza Murillo|BOL|-16.495|-68.133|hill
+baires|Buenos Aires · Puerto Madero|ARG|-34.608|-58.365|bridge
