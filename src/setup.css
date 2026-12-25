@@ -84,85 +84,139 @@
 }
 #waiting #roomDesign {background:#311e79;border:2px solid #ac92ff;border-radius:1.3em;padding:.4em 1em;font:400 1em var(--head);text-decoration:none}
 
-@media (orientation:portrait){
-  #preview {width:min(94vw,478px);right:50%;bottom:max(4.9vh,calc(35px + env(safe-area-inset-bottom)));max-height:74%;font-size:clamp(12px,min(3.97vw,1.9vh),18px)}
-  #preview #placeName {font-size:1.34em}
+/* The toolbar, tap-to-explore map and setup sheet never share a row on phones. */
+#mapSetup {display:none}
+body[data-state=preview] {
+  --round:clamp(44px,6vmin,54px);
+  --bar-top:max(10px,env(safe-area-inset-top));
+  --bar:calc(var(--bar-top) + var(--round) + 12px);
+  --sheet:min(96vw,510px);
+  --gutter:max(10px,env(safe-area-inset-right));
+  --map-right:0px;
+  --foot:calc(40px + env(safe-area-inset-bottom));
+  background:linear-gradient(#65c7fc,#a1e7ff);
 }
-@media (max-width:395px), (max-height:700px) {
-  #preview {--gap:.54em;padding:.82em .9em .95em}
-  #games {gap:.38em}
-  #games button {font-size:1em}
-  #games img {width:1.74em;height:1.74em}
-  .characterCard img {height:3em}
-  #design {font-size:1em}
+body[data-state=preview] #world {clip-path:inset(var(--bar) 0 0)}
+body[data-state=preview] #mapSetup {
+  display:flex;position:absolute;inset:var(--bar) 0 var(--foot);
+  flex-direction:column;align-items:center;
 }
-@media (orientation:portrait) and (max-height:740px){
-  #preview {max-height:78%;font-size:clamp(12px,1.91vh,14px);--gap:.46em}
-  .setupPlace {padding-bottom:.3em}
-  .setupLine {margin-bottom:.26em}
-  #preview .nameLine input,#preview .nameLine button {min-height:32px;padding-block:.2em}
+#openPreview {width:100%;flex:1;min-height:0;transform:none}
+#openPreview:focus-visible {outline-offset:-5px}
+body[data-state=preview] :is(#paceButton,#explore,#tools) {
+  top:var(--bar-top);left:auto;right:auto;font-size:clamp(14px,2vmin,18px);
+  height:var(--round)
 }
-@media (orientation:portrait) and (max-height:620px){
-  #preview{max-height:calc(100% - 108px);padding-block:.6em .8em}
-  #preview .setupStart .privacy{padding-top:.48em}
-  #preview #scale{display:none}
+body[data-state=preview] #tools {right:calc(var(--map-right) + var(--gutter))}
+body[data-state=preview] #help {display:none}
+body[data-state=preview] #explore {left:max(10px,env(safe-area-inset-left));padding-inline:.8em}
+body[data-state=preview] #paceButton {
+  right:calc(var(--map-right) + var(--gutter) + var(--round) + 8px);padding-inline:.55em
 }
-@media (orientation:landscape) and (max-height:710px) {
-  #preview {width:min(47vw,415px);font-size:clamp(12px,2.09vh,15px);max-height:calc(100% - 110px)}
-  .setupLine {margin-bottom:.25em}
+body[data-state=preview] #paceButton span {display:inline}
+#preview {
+  position:relative;inset:auto;transform:none;width:var(--sheet);max-height:66%;
+  flex:0 1 auto;min-height:0;overflow:hidden;gap:0;padding:0;
+  font-size:clamp(14px,3.9vw,17px);--gap:.72em
 }
-/* A short screen uses the same decisions in two columns. */
-@media (orientation:landscape) and (max-height:560px) {
-  #preview {
-    top:49%;right:1.8vw;max-height:93%;width:min(64vw,565px);padding:.68em .82em .85em;
-    display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
-    align-items:center;gap:.44em .96em;font-size:clamp(12px,3.25vh,15px)
+#setupOptions {
+  flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:var(--gap);padding:.85em 1em .65em;
+  overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;
+  scrollbar-color:#bfb0ff #472b9d;scroll-padding:10px;overflow-anchor:none
+}
+#setupOptions>* {flex:none;min-width:0}
+#setupOptions.scrolled {--top-fade:12px}
+#setupOptions.more {--bottom-fade:9px}
+#setupOptions:is(.scrolled,.more) {
+  mask-image:linear-gradient(transparent,#000 var(--top-fade,0px),#000 calc(100% - var(--bottom-fade,0px)),transparent)
+}
+#preview #placeName {font-size:1.27em;overflow-wrap:anywhere}
+#scale {font-size:max(.8em,12px);line-height:1.15}
+#placeActions {flex-direction:row;gap:.4em}
+#placeActions button,#preview .setupLink,#jumpSetup,#preview .suggestNick {
+  color:#a6fffa;background:#311d78;border:1px solid #967aea;font:900 max(14px,.9em)/1.1 Nunito;
+  padding:.4em .68em;border-radius:1.4em;min-height:44px;text-decoration:none
+}
+#placeActions #change {text-decoration:none;white-space:normal;max-width:5.1em}
+#placeActions #saveMap {flex-direction:column;gap:.1em;padding:.2em .6em}
+#preview .setupLine {margin-bottom:.44em}
+#games {gap:.4em;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.18fr)}
+#games button {font-size:1em;min-height:52px}
+#games img {width:1.72em;height:1.72em}
+#preview #objective:has(#teamPractice:not([hidden])) {font-size:max(14px,.91em);margin-top:.64em;flex-wrap:nowrap;gap:.5em}
+#preview #teamPractice {min-height:44px;white-space:normal;justify-content:center;max-width:48%;flex:none}
+#opponent {font-size:max(12px,.83em)}
+#party button,.nameLine input,.nameLine .suggestNick {min-height:44px}
+#preview .nameLine {padding:.35em .42em .35em .65em}
+#preview .suggestNick {padding:.28em;max-width:5em;border-radius:1em;background:#4a3094}
+#preview .nameLine input {font-size:16px}
+#preview #design {font-size:1em}
+.runnerShelf {gap:.56em}
+.setupStart {
+  display:flex;align-items:stretch;flex-wrap:wrap;gap:.68em;
+  padding:.7em 1em 1em;background:#311c71;border-top:1px solid #8c73d2
+}
+.setupStart .action {flex:1;width:auto;min-height:48px;gap:.3em;font-size:1.28em}
+.setupStart .privacy {padding:0;flex-basis:100%;font-size:max(12px,.76em)}
+#jumpSetup {display:flex;align-items:center;justify-content:center;gap:.25em;background:#5538ac}
+#jumpSetup svg {transform:rotate(90deg)}
+#jumpSetup.up svg {transform:rotate(-90deg)}
+#preview .setupStart .action {white-space:nowrap}
+@media (max-width:519px) and (max-height:500px) {
+  #preview {max-height:85%}
+}
+@media (max-width:519px) and (max-height:640px) {
+  #preview .setupStart {padding-block:.46em .69em}
+  #preview .setupLine {margin-bottom:.3em}
+  #preview #setupOptions {gap:.5em;padding-block:.62em}
+  #preview #games button {min-height:54px;padding-block:.16em .35em}
+  #preview #games img {width:1.45em;height:1.45em}
+  #preview #objective {margin-top:.51em}
+  #preview .setupPlace {padding-bottom:.4em}
+}
+#wardrobeClose {height:44px;width:44px}
+#wardrobe .action {min-height:46px}
+
+@media (orientation:landscape) and (min-width:465px), (min-width:700px) and (min-aspect-ratio:4/5) {
+  body[data-state=preview] {
+    --sheet:clamp(334px,48vw,490px);
+    --map-right:calc(var(--sheet) + var(--gutter));
   }
-  .setupPlace,.setupGame,#preview .nameError {grid-column:1/-1}
-  .setupPlace {padding-bottom:.4em}
-  #placeActions {flex-direction:row;gap:.6em}
-  #scale {display:none}
-  #preview #placeName {font-size:1.25em}
-  .setupGame {display:grid;grid-template-columns:1fr auto;align-items:center;gap:.4em}
-  .setupGame .setupLine {display:contents}
-  .setupGame .setupLink {grid-row:1;grid-column:2}
-  .setupGame h3 {display:none}
-  #games {grid-row:1;grid-column:1}
-  #games button {min-height:2.9em}
-  #objective {grid-column:1/-1;margin:0}
-  .setupParty {grid-column:1;grid-row:3}
-  #preview .setupLine #opponent {white-space:nowrap}
-  .setupRunner {grid-column:2;grid-row:3/5;align-self:center}
-  #preview .nameLine {grid-row:4;grid-column:1;padding-left:.4em}
-  #preview .nameLine input {padding:.25em;min-height:31px}
-  #preview .nameLine .suggestNick {max-width:5.1em;padding-inline:.1em}
-  #preview .nameLine label {width:2.6em}
-  .setupStart {grid-column:1/-1}
-  .setupStart .action {font-size:1.24em;min-height:2em}
-  .setupStart .privacy {padding-top:.55em}
-  .runnerShelf {gap:.43em}
-  .setupLine {flex-wrap:wrap;gap:.1em}
-  #opponent {font-size:10.5px}
-  #preview #library {font-size:11px}
-  #library svg {display:none}
-  #choices button,#design {font-size:.94em}
-  #preview #choices img {height:3.1em}
-  #design svg {width:1.46em;height:1.46em}
-  body[data-state=preview] #tools {right:auto;left:12px}
-  body[data-state=preview] #paceButton {left:12px;right:auto;top:calc(var(--safe) + var(--round) + 12px)}
-  body[data-state=preview] #explore {left:calc(22px + 2 * var(--round) + 10px);font-size:13px;padding-inline:.6em}
+  body[data-state=preview] #mapSetup {
+    flex-direction:row;inset:0 var(--gutter) 0 0;
+    padding-block:max(13px,env(safe-area-inset-top)) var(--foot)
+  }
+  body[data-state=preview] #world {clip-path:inset(var(--bar) var(--map-right) 0 0 round 0 1em 0 0)}
+  body[data-state=preview] #attribution {max-width:calc(100% - var(--map-right))}
+  #openPreview {align-self:stretch;margin-top:calc(var(--bar) - max(13px,env(safe-area-inset-top)));min-height:0}
+  #preview {max-height:100%;font-size:clamp(14px,1.95vmin,18px);flex:none}
 }
-@media (orientation:landscape) and (max-height:560px) and (max-width:655px) {
-  body[data-state=preview] #paceButton {
-    top:var(--safe);left:calc(32px + 2 * var(--round));width:var(--round);height:var(--round);padding:0;justify-content:center
-  }
-  body[data-state=preview] #paceButton :is(b,span) {display:none}
-  body[data-state=preview] #explore {
-    top:auto;bottom:max(34px,calc(30px + env(safe-area-inset-bottom)));left:16vw;transform:translateX(-50%);white-space:nowrap
-  }
-  #preview {max-height:calc(100% - 42px);top:calc(50% - 12px);gap:.34em .76em}
-  #preview .setupLine {gap:.18em}
-  #preview #opponent {white-space:normal}
+@media (max-width:365px), (orientation:landscape) and (max-width:760px), (max-height:740px) {
+  #preview {--gap:.63em;font-size:14px}
+  #setupOptions,.setupStart {padding-inline:.72em}
   #preview #placeName {font-size:1.2em}
-  #preview .setupStart .privacy {font-size:10px}
+  #games button {flex-direction:column;min-height:64px}
+  #games button[data-game=apocalypse] {font-size:14px}
+  #preview .runnerShelf.hasCustom {gap:.44em}
+  #preview .runnerShelf.hasCustom button {font-size:13px}
+  #scale {display:none}
+  #preview .characterCard img {height:3em}
+  #preview .nameLine label {max-width:3em}
+  #placeActions #change {padding-inline:.4em}
+  .setupStart .action {font-size:1.12em;gap:.2em;padding-inline:.22em}
+}
+@media (max-width:350px), (orientation:landscape) and (max-width:695px) {
+  body[data-state=preview] #paceBadge {display:none}
+  #jumpSetup {padding-inline:.5em}
+}
+@media (orientation:landscape) and (min-width:465px) and (max-width:625px) {
+  body[data-state=preview] #explore {padding-inline:.54em;font-size:13px}
+  body[data-state=preview] #tools {display:none}
+  body[data-state=preview] #paceButton {right:calc(var(--map-right) + 6px)}
+}
+@media (orientation:landscape) and (min-width:465px) and (max-width:560px) {
+  body[data-state=preview] {--sheet:min(62vw,320px)}
+  body[data-state=preview] #explore {font-size:12px;padding-inline:.38em}
+  body[data-state=preview] #paceButton span {display:none}
+  body[data-state=preview] #paceButton {width:44px;justify-content:center}
 }

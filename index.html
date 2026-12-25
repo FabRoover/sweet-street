@@ -147,56 +147,62 @@
   <button id="learn" class="ice"><svg><use href="#pad"/></svg>Learn to play</button>
   <button id="cups" class="ice" aria-label="My trophies"><svg><use href="#cup"/></svg><span id="cupCount">0/8</span></button>
 </nav>
-<button id="credits" class="mini">Search &amp; credits</button>
+<button id="credits" class="mini" aria-label="Search and map credits">Credits</button>
 <div id="attribution" hidden><span class="imagery"><span id="sourceCredit" hidden></span><a id="imageCredit" target="_blank" rel="noreferrer" href="./imagery.html">Map sources</a></span><a href="https://openfreemap.org/" target="_blank">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap contributors</a></div>
-<section class="card side" id="preview" hidden>
-  <header class="setupPlace">
-    <div><h2 id="placeName"></h2><p id="scale"></p></div>
-    <div id="placeActions"><button id="saveMap"><svg><use href="#heart"/></svg><span>Save map</span></button><button id="change">Change map</button></div>
-  </header>
-  <div id="mapDecision">
-    <span class="mapTime"></span>
-    <p id="mapNote"></p>
-    <button class="action gold" id="applyMap"><span>Use this map</span><svg><use href="#check"/></svg></button>
-    <button class="text" id="cancelPreviewMap">Keep current map</button>
-  </div>
-  <section class="setupGame">
-    <div class="setupLine"><h3 id="modeHeading">Game mode</h3><button class="guide setupLink">How to play <svg><use href="#arrow"/></svg></button></div>
-    <div id="games" role="group" aria-labelledby="modeHeading">
-      <button data-game="classic" aria-pressed="true"><img src="./icons/crown.png" alt="">Classic</button>
-      <button data-game="chaos" aria-pressed="false"><img alt="">Chaos</button>
-      <button data-game="apocalypse" aria-pressed="false"><img alt=""><span>Sweet Apocalypse</span></button>
+<div id="mapSetup">
+  <button id="openPreview" aria-label="Explore this map in 3D"></button>
+  <section class="card side" id="preview" hidden>
+    <div id="setupOptions">
+      <header class="setupPlace">
+        <div><h2 id="placeName"></h2><p id="scale"></p></div>
+        <div id="placeActions"><button id="saveMap"><svg><use href="#heart"/></svg><span>Save</span></button><button id="change">Change map</button></div>
+      </header>
+      <div id="mapDecision">
+        <span class="mapTime"></span>
+        <p id="mapNote"></p>
+        <button class="action gold" id="applyMap"><span>Use this map</span><svg><use href="#check"/></svg></button>
+        <button class="text" id="cancelPreviewMap">Keep current map</button>
+      </div>
+      <section class="setupGame">
+        <div class="setupLine"><h3 id="modeHeading">Game mode</h3><button class="guide setupLink">How to play <svg><use href="#arrow"/></svg></button></div>
+        <div id="games" role="group" aria-labelledby="modeHeading">
+          <button data-game="classic" aria-pressed="true"><img src="./icons/crown.png" alt="">Classic</button>
+          <button data-game="chaos" aria-pressed="false"><img alt="">Chaos</button>
+          <button data-game="apocalypse" aria-pressed="false"><img alt=""><span>Sweet Apocalypse</span></button>
+        </div>
+        <p id="objective" aria-live="polite"><span></span><button id="teamPractice" hidden><svg><use href="#pad"/></svg><span id="practiceMode">Team practice</span></button></p>
+      </section>
+      <section class="setupParty">
+        <div class="setupLine"><h3 id="partyHeading">Players</h3><span id="opponent"></span></div>
+        <div id="party" role="group" aria-labelledby="partyHeading">
+          <button data-count="1" aria-pressed="true"><svg><use href="#pad"/></svg>Solo</button>
+          <button data-count="2" aria-label="2 players" aria-pressed="false">2</button>
+          <button data-count="3" aria-label="3 players" aria-pressed="false">3</button>
+          <button data-count="4" aria-label="4 players" aria-pressed="false">4</button>
+        </div>
+      </section>
+      <section class="setupRunner">
+        <div class="setupLine"><h3 id="whoHeading">Your character</h3><button id="library" class="setupLink">All characters <svg><use href="#arrow"/></svg></button></div>
+        <div class="runnerShelf">
+          <div id="choices" role="group" aria-labelledby="whoHeading"></div>
+          <button id="design"><svg><use href="#wand"/></svg><span>Create<br>with AI</span></button>
+        </div>
+      </section>
+      <div class="nameLine">
+        <label for="playerName">Your name</label>
+        <input id="playerName" maxlength="14" placeholder="Clara" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" aria-describedby="playerNameError">
+        <button type="button" id="suggestName" class="suggestNick">Random name</button>
+      </div>
+      <small class="nameError" id="playerNameError" role="alert" hidden></small>
     </div>
-    <p id="objective" aria-live="polite"><span></span><button id="teamPractice" hidden><svg><use href="#pad"/></svg><span id="practiceMode">Team practice</span></button></p>
-  </section>
-  <section class="setupParty">
-    <div class="setupLine"><h3 id="partyHeading">Players</h3><span id="opponent"></span></div>
-    <div id="party" role="group" aria-labelledby="partyHeading">
-      <button data-count="1" aria-pressed="true"><svg><use href="#pad"/></svg>Solo</button>
-      <button data-count="2" aria-label="2 players" aria-pressed="false">2</button>
-      <button data-count="3" aria-label="3 players" aria-pressed="false">3</button>
-      <button data-count="4" aria-label="4 players" aria-pressed="false">4</button>
+    <div class="setupStart">
+      <button id="jumpSetup" aria-controls="setupOptions" hidden><span>Players</span><svg><use href="#arrow"/></svg></button>
+      <button class="action gold" id="solo"><svg><use href="#pad"/></svg>Play solo <svg><use href="#arrow"/></svg></button>
+      <button class="action gold" id="create" hidden><svg><use href="#users"/></svg>Invite friends <svg><use href="#arrow"/></svg></button>
+      <p class="privacy" hidden>Friends see your nickname and the exact map centre.</p>
     </div>
   </section>
-  <section class="setupRunner">
-    <div class="setupLine"><h3 id="whoHeading">Your character</h3><button id="library" class="setupLink">Choose a character <svg><use href="#arrow"/></svg></button></div>
-    <div class="runnerShelf">
-      <div id="choices" role="group" aria-labelledby="whoHeading"></div>
-      <button id="design"><svg><use href="#wand"/></svg><span>Create<br>with AI</span></button>
-    </div>
-  </section>
-  <div class="nameLine">
-    <label for="playerName">Your name</label>
-    <input id="playerName" maxlength="14" placeholder="Clara" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" aria-describedby="playerNameError">
-    <button type="button" id="suggestName" class="suggestNick">Random name</button>
-  </div>
-  <small class="nameError" id="playerNameError" role="alert" hidden></small>
-  <div class="setupStart">
-    <button class="action gold" id="solo"><svg><use href="#pad"/></svg>Play solo <svg><use href="#arrow"/></svg></button>
-    <button class="action gold" id="create" hidden><svg><use href="#users"/></svg>Create room &amp; invite <svg><use href="#arrow"/></svg></button>
-    <p class="privacy" hidden>Share a link or code next. Friends see your nickname and the exact map centre.</p>
-  </div>
-</section>
+</div>
 <dialog id="wardrobe" class="card" aria-labelledby="wardrobeLabel">
   <button class="round" id="wardrobeClose" aria-label="Close characters"><svg><use href="#x"/></svg></button>
   <h2 id="wardrobeLabel">Choose a character</h2>
@@ -350,54 +356,45 @@
   </form>
   <div id="places" hidden></div>
   <section id="pacePanel" hidden>
-    <label for="speed"><svg><use href="#speedIcon"/></svg> Movement speed <output id="paceValue" for="speed">0.8×</output></label>
-    <input type="range" id="speed" min="0.5" max="1.5" step="0.1" value="0.8" aria-label="Movement speed" aria-describedby="paceInfo">
-    <div id="speedStops">
-      <button data-pace="0.5">Slow</button>
-      <button data-pace="0.8">Default</button>
-      <button data-pace="1">1×</button>
-      <button data-pace="1.5">Fast</button>
+    <div class="speedSettings">
+      <label for="speed"><svg><use href="#speedIcon"/></svg> Movement speed <output id="paceValue" for="speed">0.8×</output></label>
+      <input type="range" id="speed" min="0.5" max="1.5" step="0.1" value="0.8" aria-label="Movement speed" aria-describedby="paceInfo">
+      <div id="speedStops">
+        <button data-pace="0.5">Slow</button>
+        <button data-pace="0.8">Default</button>
+        <button data-pace="1">1×</button>
+        <button data-pace="1.5">Fast</button>
+      </div>
+      <p id="paceInfo"></p>
     </div>
-    <p id="paceInfo"></p>
-    <label id="soundLine" for="masterSound"><span>Sound</span><input id="masterSound" type="checkbox" checked></label>
-    <label id="musicLine" for="music"><span>Race music</span><input id="music" type="checkbox" checked></label>
-    <label id="talkLine" for="talk"><span>Commentator<small>Race calls, finishes &amp; replays</small></span><input id="talk" type="checkbox" checked></label>
+    <div class="soundSettings">
+      <label id="soundLine" for="masterSound"><span>Sound</span><input id="masterSound" type="checkbox" checked></label>
+      <label id="musicLine" for="music"><span>Race music</span><input id="music" type="checkbox" checked></label>
+      <label id="talkLine" for="talk"><span>Commentator<small>Race calls, finishes &amp; replays</small></span><input id="talk" type="checkbox" checked></label>
+    </div>
   </section>
   <button id="speedDone" class="action gold dismiss" hidden>Done <svg><use href="#check"/></svg></button>
   <section id="rules" hidden>
-    <div id="ruleModes" role="group" aria-label="Read rules for"><button data-rule="classic">Classic</button><button data-rule="chaos">Chaos</button><button data-rule="apocalypse">Sweet Apocalypse</button></div>
-    <button id="practice" class="action gold"><svg><use href="#pad"/></svg><span>Learn to play · 30s</span></button>
-    <p class="winRule"><img src="./icons/crown.png" alt=""><span></span><small>2 min</small></p>
-    <p><svg><use href="#pad"/></svg><span class="touchRule"><strong>Swipe</strong> to steer or tap a street or the mini‑map.</span><span class="keyRule"><strong>Steer</strong> with arrows or WASD, or click a street or the mini‑map.</span></p>
-    <p class="crownRule"><img src="./icons/crown.png" alt=""><span><strong>Run over the crown.</strong> It jumps every 30s. Tap the gold target 5s early to run there and wait. Swipe or Dash to leave.</span></p>
-    <p><img src="./icons/candy.png" alt=""><span><strong>Sweets</strong> <span id="sweetHit"></span></span></p>
-    <p><svg><use href="#bolt"/></svg><span><strong class="touchRule">Tap Dash</strong><strong class="keyRule">Press Space</strong> to smash sweets for 1.5s. Ready again in 5s. Three hits without a smash earn a free Revenge Dash.</span></p>
-    <p class="crownRule"><img src="./icons/bob-run.png" alt=""><span><strong>Dash into the wearer.</strong> Look for “Steal!” or “Break shield!” A new thief gets a 3s lock. The ① ribbon marks the leader.</span></p>
-    <p id="healRule" hidden><svg><use href="#heart"/></svg><span><strong>Fill the mint heart</strong> to heal. Food +1, smashes +2. It takes 8 points at first, more after wave 5.</span></p>
-    <div id="teamRules" hidden>
-      <h3>Teamwork &amp; bosses</h3>
-      <p><strong>High Five</strong> · Run past each other for speed. Dash through jelly or a sweet threatening a friend for +2 extra healing points.</p>
-      <p><strong>Boss wave</strong> · Every fifth wave. Two bosses from wave 10. Dodge the red lane, then Dash into the boss. Each red bar is one hit.</p>
-      <p><strong>Double Trouble</strong> · Both Dash into the same boss within 1.5s. The second hit counts twice!</p>
-      <p><strong>Beat a boss for +1 heart</strong> if you’re hurt. You can also dodge until the wave ends.</p>
+    <div id="ruleModes" role="group" aria-label="Read rules for">
+      <button data-rule="classic">Classic</button><button data-rule="chaos">Chaos</button><button data-rule="apocalypse">Sweet Apocalypse</button>
     </div>
-    <div class="demoLane" id="dashTrial">
-      <img src="./icons/curl-run.png" alt="">
-      <img class="demoSweet" src="./icons/candy.png" alt="Candy">
-      <b aria-hidden="true">POW!</b>
-      <button id="tryDash" class="action gold">Try Dash</button>
-    </div>
-    <div class="snacks">
-      <div><img src="./icons/apple.png" alt=""><span><strong>Fruit · 4s</strong>Run faster</span></div>
-      <div><img src="./icons/broccoli.png" alt=""><span><strong>Veg shield · 8s</strong><span id="shieldRule"></span></span></div>
-    </div>
-    <p id="powerRule" hidden><svg><use href="#wand"/></svg><span><strong>Power-ups</strong> wait above Dash. <span class="touchRule">Tap the icon</span><span class="keyRule">Press E</span> to use them in pickup order.</span></p>
-    <details id="ruleGuide" hidden>
-      <summary>Power-ups &amp; special sweets</summary>
-      <div id="newRules"></div>
+    <div id="quickGuide" aria-label="Quick guide" role="region" aria-live="polite"></div>
+    <details id="ruleGuide">
+      <summary><span>More details</span><span>Quick guide</span><svg aria-hidden="true"><use href="#arrow"/></svg></summary>
+      <div id="guideBook" role="region" aria-label="More details" tabindex="0">
+        <div class="demoLane" id="dashTrial">
+          <img src="./icons/curl-run.png" alt="">
+          <img class="demoSweet" src="./icons/candy.png" alt="Candy">
+          <b aria-hidden="true">POW!</b>
+          <button id="tryDash" class="action gold">Try Dash</button>
+        </div>
+        <div id="guideBasics"></div>
+        <div id="newRules"></div>
+        <p class="noExit"><i></i>Blue signs mark dead ends.</p>
+      </div>
     </details>
-    <p class="noExit"><i></i>Blue signs mark dead ends.</p>
-    <button class="action gold dismiss">Got it!</button>
+    <button id="practice" class="action gold"><svg aria-hidden="true"><use href="#pad"/></svg><span>Classic practice</span></button>
+    <button class="action ice dismiss">Got it!</button>
   </section>
   <section id="about" hidden>
     <p>When you submit an address, we try <a href="https://photon.komoot.io/" target="_blank" rel="noreferrer">Photon</a> first. If it’s unavailable or finds no match, we try <a href="https://opengeocoder.net/privacy/" target="_blank" rel="noreferrer">OpenGeocoder</a>. It may log your search and cache the result for up to seven days. Powered by <a href="https://www.geoapify.com/" target="_blank" rel="noreferrer">Geoapify</a>.</p>

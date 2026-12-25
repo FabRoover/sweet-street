@@ -4,7 +4,9 @@ import {powerIcon,powerName} from './mayhem-art'
 import {demoButton,introducePower} from './power-demo'
 import {drawStrip} from './surprise-strip'
 import {bossNames} from '../shared/survival'
+import {quickGuide} from './quick-guide'
 import './modes.css'
+import './quick-guide.css'
 
 const el=(id:string)=>document.getElementById(id)!
 const write=(node:Element,text:string)=>{if(node.textContent!==text)node.textContent=text}
@@ -24,7 +26,7 @@ const powers:Record<Power,string>={
   chicken:'Turn rivals into slow chickens for 5s.',
   toot:'Speed up for 2.5s and blow away nearby sweets!',
   giant:'Grow huge and squash sweets for 6s.',
-  bubble:'Float your nearest rival for 3s. Dash into the bubble to steal their crown!',
+  bubble:'Float the nearest rival for 3s. You can still Dash to steal unless a shield or lock stops you.',
   vacuum:'Pull in snacks and the loose crown for 7s.',
   clones:'Send three copies to distract sweets for 7s.'
 }
@@ -96,29 +98,15 @@ export function chooseMode(m:GameMode){
 }
 export function explain(m:GameMode){
   const team=m==='apocalypse'
-  write(el('practice').querySelector('span')!,team?'Team practice · Try a boss':m==='classic'?'Classic practice · Try a steal':'Chaos playground · Try powers')
-  el('teamRules').hidden=!team
-  el('dashTrial').hidden=team
-  const goal=document.querySelector('.winRule')!
-  goal.querySelector('img')!.src=team?guest('donut'):'./icons/crown.png'
-  write(goal.querySelector('small')!,team?'Endless':'2 min')
-  write(goal.querySelector('span')!,team?'Survive together! Each wave lasts 30s.':brief.classic)
-  write(el('sweetHit'),team?'cost a shared heart. Lose the last one and the run ends.':'stun you. You drop the crown.')
-  write(el('shieldRule'),team?'Stops one sweet':'Stops 1 hit or steal')
-  el('healRule').hidden=!team
-  el('powerRule').hidden=m==='classic'
+  write(el('practice').querySelector('span')!,team?'Team practice':m==='classic'?'Classic practice':'Chaos playground')
   for(const b of document.querySelectorAll<HTMLButtonElement>('[data-rule]')){
     b.setAttribute('aria-pressed',String(b.dataset.rule===m))
     b.onclick=()=>explain(gameMode(b.dataset.rule))
   }
-  for(const item of document.querySelectorAll<HTMLElement>('.crownRule'))item.hidden=team
-  const guide=el('ruleGuide') as HTMLDetailsElement
-  guide.open=false
-  guide.hidden=m==='classic'
-  guide.ontoggle=()=>{if(guide.open)guide.scrollIntoView({block:'start'})}
+  quickGuide(m)
   const panel=el('newRules')
   panel.replaceChildren()
-  if(guide.hidden)return
+  if(m==='classic')return
   function line(tag:string,text:string){
     const item=document.createElement(tag)
     item.textContent=text;panel.append(item)
@@ -131,12 +119,7 @@ export function explain(m:GameMode){
     span.append(name,' '+description)
     p.append(power?demoButton(image,power,team):image,span);panel.append(p)
   }
-  if(team){
-    line('h3','Survival tips')
-    line('p','The longest time wins. Team smashes break ties. Sweets speed up and come back faster. Watch for disasters from wave 6!')
-    line('p','Count Cocoa and the Jelly Queen split into two minis. The Doughnut of Doom charges faster. Dash across Captain Cone’s ice.')
-  }else line('p','Watch the four previews. Fake crowns wink! Dash into a boss twice for speed and a moustache. Try using Chicken then Bubble!')
-  line('h3','Power-ups')
+  line('h3','Power-up demos')
   for(const k of Object.keys(powers) as Power[]){
     if(team&&['bubble','banana','chicken'].includes(k))continue
     row(powerIcon(k),powerName(k),powerDescription(k,team),k)

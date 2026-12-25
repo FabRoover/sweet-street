@@ -30,6 +30,7 @@ import './nicknames.css'
 import './setup.css'
 import './holder.css'
 import './room-map.css'
+import './menu-touch.css'
 
 type Mode='home'|'pin'|'preview'|'atlas'|'waiting'|'play'|'result'
 type MapReply={town:Town;key:string;invite:string;stamp:string}
@@ -158,7 +159,10 @@ function setSpeed(value:number,store=false){
   slider.style.setProperty('--progress',Math.round((raceSpeed-.5)*100)+'%')
   title('paceValue',raceSpeed+'×')
   title('paceBadge',raceSpeed+'×')
-  title('paceInfo','Only movement changes. Crown races always last 2 minutes. Co-op ends early if you lose all hearts.'+(solo?'':' The host sets the speed for everyone.'))
+  for(const stop of document.querySelectorAll<HTMLButtonElement>('[data-pace]')){
+    stop.setAttribute('aria-pressed',String(Number(stop.dataset.pace)===raceSpeed))
+  }
+  title('paceInfo','Only movement changes. Timers stay the same.'+(solo?'':' The host sets the speed.'))
   solo?.setSpeed(raceSpeed)
   if(store)try{localStorage.setItem('street.movement',String(raceSpeed))}catch{}
 }
@@ -467,6 +471,7 @@ function preview(data:Board,label:string){
   const routes=new Set(data.town.edges.map(e=>e.name).filter(Boolean)).size
   title('scale',data.town.radius*2+' m across'+(routes?' · '+routes+' named route'+(routes===1?'':'s'):''))
   mode('preview')
+  el('setupOptions').scrollTop=0
   searchBox.value=''
   searchBox.setCustomValidity('')
   if(!mapPick)refreshSetup()
@@ -474,7 +479,8 @@ function preview(data:Board,label:string){
 }
 function titleMapButton(){
   el('saveMap').classList.toggle('saved',!!board?.saved)
-  el('saveMap').querySelector('span')!.textContent=board?.saved?'Saved · Rename':'Save map'
+  el('saveMap').querySelector('span')!.textContent=board?.saved?'Rename':'Save'
+  el('saveMap').setAttribute('aria-label',board?.saved?'Rename saved map':'Save map')
 }
 btn('saveMap').onclick=()=>{
   if(board)saveMap(board,el('placeName').textContent!,name=>{title('placeName',name);titleMapButton();toast('Map saved!')})
@@ -1132,7 +1138,39 @@ btn('setPin').onclick=()=>{
   if(!next){toast('Move the map to pick a new spot.');return}
   void build({...next,label:'Dropped pin'})
 }
-btn('explore').onclick=()=>explore(true)
+btn('explore').onclick=btn('openPreview').onclick=()=>explore(true)
+
+// Only offer a shortcut if the choices don't all fit above the Play button.
+const optionsPanel=el('setupOptions'),jumpSetup=btn('jumpSetup')
+const jumpHeadings={Players:'partyHeading',Character:'whoHeading',Name:'playerName',Mode:'modeHeading'}
+let nextJump:keyof typeof jumpHeadings
+function updateSetupJump(){
+  const remaining=optionsPanel.scrollHeight-optionsPanel.clientHeight
+  jumpSetup.hidden=remaining<=2
+  const up=remaining-optionsPanel.scrollTop<8
+  optionsPanel.classList.toggle('scrolled',optionsPanel.scrollTop>5)
+  optionsPanel.classList.toggle('more',!up)
+  if(jumpSetup.hidden)return
+  const bottom=optionsPanel.getBoundingClientRect().bottom
+  const players=el('party').getBoundingClientRect().bottom>bottom+1
+  const character=el('choices').parentElement!.getBoundingClientRect().bottom>bottom+1
+  const label=up?'Mode':players?'Players':character?'Character':'Name'
+  if(label===nextJump)return
+  nextJump=label
+  jumpSetup.querySelector('span')!.textContent=label
+  jumpSetup.classList.toggle('up',up)
+  jumpSetup.setAttribute('aria-label',up?'Back to game mode':'Show '+label.toLowerCase())
+}
+jumpSetup.onclick=()=>{
+  const target=el(jumpHeadings[nextJump])
+  const top=nextJump==='Mode'?0:target.getBoundingClientRect().top-optionsPanel.getBoundingClientRect().top+optionsPanel.scrollTop-19
+  optionsPanel.scrollTo({top,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
+}
+optionsPanel.addEventListener('scroll',updateSetupJump)
+const setupLayout=new ResizeObserver(()=>{
+  if(state==='preview'){updateSetupJump();view?.invalidate()}
+})
+for(const section of [el('openPreview'),optionsPanel,...optionsPanel.children])setupLayout.observe(section)
 btn('backToBoard').onclick=()=>explore()
 btn('inward').onclick=()=>view?.magnify(1.5)
 btn('outward').onclick=()=>view?.magnify(1/1.5)

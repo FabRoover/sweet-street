@@ -48,7 +48,7 @@ export function classicLesson(ui:Parameters<typeof teamLesson>[0]){
       ['It’s yours!','Every second you wear the crown counts.'],
       ['Chocolate smashed!','Dash lasts '+dashDuration+'s and recharges in '+dashDelay+'s. Fruit gives you speed!'],
       ['Shield saved you!','Veg blocks one hit or steal for up to '+shieldDuration+' seconds.'],
-      ['Royal robbery!','The lock protects your new crown for '+stealProtection+' seconds.'],
+      ['Royal robbery!','Nobody can steal it back for '+stealProtection+' seconds. Watch out for sweets!'],
       ['Perfect landing!','The crown jumps every '+JUMP+'s. Watch for the gold target!']
     ] as [string,string][])[step])
     if(retry)return say('Try again!',step===4?'Tap the target early so you can wait there.':

@@ -124,6 +124,7 @@ export class View{
   private hudState=-1
   private hudBottom=0
   private tokens:T.Group=new T.Group()
+  private previewSlot?:DOMRect
   private preview=true
   private replay=false
   private dirty=true
@@ -300,6 +301,7 @@ export class View{
       this.renderer?.setSize(w,h,false)
     }
     this.cx=w*.5;this.cy=h*.53
+    this.previewSlot=undefined
     if(this.exploring){
       this.cy=h*.50
       const r=this.town!.radius
@@ -308,15 +310,24 @@ export class View{
       this.scale=this.zoom*Math.min(w*.96/span,Math.max(h*.66,h-133)/(span*Math.sin(TILT)+34+extra))
       if(!this.editingPin)this.cy+=Math.min(h*.29,extra*this.scale*.5/this.zoom)
     }else if(this.preview){
-      const side=document.querySelector<HTMLElement>('.side:not([hidden])')?.getBoundingClientRect()
-      const left=w>h
-      const availableW=left?(side?.left||w*.6):w,availableH=left?h-24:(side?.top||h*.55)
-      this.cx=availableW/2;this.cy=availableH*.51
       this.target={x:0,y:0}
       const bound=(this.town!.radius+2)*2*(angles[0]+angles[1])
       const extra=Math.max(0,this.skyline-bound*Math.sin(TILT)*.5)
-      this.scale=Math.min(availableW*.95/bound,availableH*.9/(bound*Math.sin(TILT)+25+extra))
-      this.cy+=extra*this.scale*.5
+      const slot=document.getElementById('openPreview')?.getBoundingClientRect()
+      if(slot?.width&&slot.height){
+        // Show the neighbourhood around the pin. Explore 3D still fits the whole map.
+        this.previewSlot=slot
+        const across=slot.width/bound,high=slot.height/(bound*Math.sin(TILT))
+        this.scale=Math.max(1.58*Math.min(across,high),1.32*across)
+        this.cx=slot.left+slot.width/2
+        this.cy=slot.top+slot.height*.55+Math.min(slot.height*.19,extra*this.scale*.5)
+      }else{
+        const side=document.querySelector<HTMLElement>('.side:not([hidden])')?.getBoundingClientRect()
+        const availableW=w>h?(side?.left||w*.6):w,availableH=w>h?h-24:(side?.top||h*.55)
+        this.cx=availableW/2;this.cy=availableH*.51
+        this.scale=Math.min(availableW*.95/bound,availableH*.9/(bound*Math.sin(TILT)+25+extra))
+        this.cy+=extra*this.scale*.5
+      }
     }else{
       this.scale=(this.replay?1.04:.82)*Math.max(3.45,Math.min(w/92,h/93,Math.sqrt(w*h)/113,9))
       this.raceScale=this.scale
@@ -658,7 +669,8 @@ export class View{
       }
     }else drawFlat(ctx,this.town,this.preview?undefined:f,this.screen,this.scale,flight,this.looks,this.actorScale(),this.seat)
     if(this.preview){
-      this.atlas!.annotate(ctx,this.screen,this.scale,this.cx*2,this.exploring?this.h:this.cy*2,this.exploring?'model':'preview',[],
+      this.atlas!.annotate(ctx,this.screen,this.scale,this.cx*2,this.exploring?this.h:(this.previewSlot?.bottom??this.cy*2),this.exploring?'model':'preview',
+        this.previewSlot?[{x:this.cx,y:0,w:this.cx,h:this.previewSlot.top}]:[],
         this.editingPin?{x:this.cx,y:this.cy}:undefined)
       return
     }

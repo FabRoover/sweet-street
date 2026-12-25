@@ -1,0 +1,106 @@
+/* Use real button space for text actions as well as illustrated buttons. */
+body:is([data-state=home],[data-state=waiting],[data-state=atlas]) {--round:clamp(44px,6.7vmin,58px)}
+#home #search {height:max(var(--row),calc(44px + 2 * var(--line)))}
+#home .mapMethods {height:max(var(--row),44px)}
+#clearQuery {min-width:44px}
+#home #morePlaces {
+  min-height:44px;padding-inline:.84em .5em;color:#a6fffa;font-size:max(14px,.93em);
+  border:1px solid #a991ff;border-radius:2em;background:#321d79
+}
+#home .pickHeading {margin:.6em 0 .4em}
+#home #join,#club button,body[data-state=home] #paceButton,#lessons :is(#learn,#cups),#credits {
+  min-height:44px;min-width:44px
+}
+body[data-state=home] #credits {font-size:14px;background:#291750da;padding-inline:.9em}
+body[data-state=home] #lessons {font-size:clamp(14px,2vmin,18px)}
+#home #join {font-size:max(16px,1.2em)}
+#home #query::placeholder {font-size:clamp(13px,4.5cqw,18px)}
+#home #query {min-width:0}
+@media (max-height:740px), (max-width:380px) {
+  #home .pickHeading {margin:.52em 0 .34em}
+  #home #address {padding:.68em .7em .85em}
+}
+@media (max-height:710px) and (max-aspect-ratio:7999/10000), (max-width:490px) and (min-aspect-ratio:4/5) {
+  .homeLinks {bottom:calc(69px + env(safe-area-inset-bottom));gap:5px;padding-inline:6px}
+  .homeLinks #join,.homeLinks #club button {white-space:normal;padding:.35em .48em .46em}
+  #home .homeLinks button {font-size:14px}
+}
+@media (max-width:380px) {
+  #home .homeLinks svg {display:none}
+  #home .homeLinks button {font-size:13px}
+  body[data-state=home] #lessons #learn {width:22vw}
+  body[data-state=home] #credits {padding-inline:.64em}
+}
+@media (orientation:landscape) and (max-height:460px) {
+  #home {width:clamp(290px,43vw,400px);height:calc(100% - 65px);gap:5px}
+  #home #address {padding:.5em .65em .7em}
+  #home #whereTitle {margin-bottom:.28em}
+  #home .cityPicks img {height:2.72em}
+  #home .homeLinks :is(#join,#club button) {font-size:14px;padding-inline:.68em}
+  #home .mapMethods {margin-top:8px}
+  #home h1 {width:min(23vh,115px)}
+  #home .pickHeading {margin-block:6px 2px}
+  body[data-state=home] #paceButton {bottom:max(10px,env(safe-area-inset-bottom))}
+  body[data-state=home] #lessons,body[data-state=home] #tools {top:max(8px,env(safe-area-inset-top))}
+}
+@media (orientation:landscape) and (max-height:365px) {
+  #home #whereTitle {display:none}
+  #home h1 {width:clamp(57px,19vh,79px)}
+  #home .cityPicks img {height:2.4em}
+  #home .pickHeading {margin-block:5px 1px}
+  #home #address {padding-block:.48em .64em}
+}
+@media (orientation:landscape) and (max-width:690px) {
+  #learn svg,#cups span {display:none}
+  body[data-state=home] #lessons #learn {width:64px}
+  body[data-state=home] #lessons #cups {width:44px;justify-content:center}
+  #home .homeLinks :is(#join,#club button) {font-size:13px;padding-inline:.45em}
+}
+@media (orientation:landscape) and (min-height:461px) and (max-height:520px) {
+  #home h1 {width:24vh}
+}
+@media (orientation:landscape) and (max-width:560px) and (max-height:419px) {
+  #home {width:272px;gap:3px;justify-content:flex-end}
+  #home .homeLinks {bottom:max(10px,env(safe-area-inset-bottom));width:100%;padding-inline:0}
+  #home .homeLinks svg {display:none}
+  #home .homeLinks :is(#join,#club button) {width:86px;padding-inline:2px;white-space:normal}
+  #home #address .cityPicks img {height:1.87em}
+  #home #address {padding-block:.44em}
+  body[data-state=home] #paceButton {padding-inline:.42em}
+  body[data-state=home] #credits {padding-inline:.49em}
+}
+.popup #close {width:44px;height:44px}
+.popup :is(.text,.action,#places button,#seeRanks),#waiting button,#applyMap,#cancelPreviewMap,#cancelRoomMap,#mapVote button {
+  min-width:44px;min-height:44px
+}
+#waiting .nameLine .suggestNick {font-size:14px}
+#pacePanel :is(#speed,label:has(input)) {min-height:44px}
+#pacePanel #speedStops {grid-template-columns:1fr 1.26fr 1fr 1fr;gap:4px;margin:.4em 0 .65em}
+#pacePanel #speedStops button {
+  font-size:max(.9em,14px);text-align:center;
+  padding:.26em .12em;min-height:44px;color:#b7fffa;
+  background:#492caa;border:1px solid #987ceb;border-radius:1em
+}
+#pacePanel #speedStops button[aria-pressed=true] {background:#ffde54;color:var(--ink);border-color:#fff590}
+@media (min-width:465px) and (orientation:landscape) and (max-height:610px) {
+  .popup:has(#pacePanel:not([hidden])) {
+    width:min(97vw,735px);padding:.72em .85em .9em;gap:.48em;max-height:97dvh
+  }
+  #pacePanel {
+    display:grid;grid-template-columns:minmax(0,1.16fr) minmax(0,1fr);gap:.85em;
+    align-items:center;padding:.62em .75em
+  }
+  #pacePanel label {font-size:clamp(15px,2.6vw,20px)}
+  #pacePanel label[for=speed] {white-space:nowrap}
+  #pacePanel #speed {margin:0}
+  #pacePanel #speedStops {margin:0 0 .36em}
+  #pacePanel #paceInfo {padding-top:.35em}
+  .soundSettings {border-left:1px solid #ffffff42;padding-left:.75em}
+  #soundLine {border:none;margin:0;padding:0}
+  #speedDone {min-height:44px;padding:.28em;font-size:1.28em}
+}
+@media (max-width:380px) {
+  .popup:has(#pacePanel:not([hidden])) {width:96vw;max-height:96dvh;padding:1em .7em;gap:.58em}
+  #pacePanel {padding:.66em}
+  #pacePanel label {font-size:1.17em}
+}

@@ -152,7 +152,7 @@ export async function myMaps(open:(board:Board,name:string)=>void){
     search.hidden=records.length<4&&!search.value
     const found=records.filter(a=>a.name.toLowerCase().includes(search.value.toLowerCase().trim()))
     found.sort((a,b)=>Number(b.star)-Number(a.star)||b.added-a.added)
-    if(!found.length)list.append(node('p',records.length?'No matching map.':'Build a town, then tap Save map beside its name.','emptyNote'))
+    if(!found.length)list.append(node('p',records.length?'No matching map.':'Build a town, then tap Save beside its name.','emptyNote'))
     for(const entry of found){
       const row=node('article'),description=node('div')
       const launch=button('',async()=>{
