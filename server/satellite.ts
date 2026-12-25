@@ -70,7 +70,9 @@ async function crop(kind:Kind,area:Window,signal:AbortSignal):Promise<Crop>{
   else decoding++
   try{
     signal.throwIfAborted()
-    const options={allowFullFile:false,blockSize:65536,cacheSize:6}
+    // Direct byte ranges keep failures on the crop promise, even when
+    // several image reads time out in the same turn.
+    const options={allowFullFile:false}
     const file=await fromUrl(area.url,options,signal)
     const image=await file.getImage()
     const {x0,y0,x1,y1}=area

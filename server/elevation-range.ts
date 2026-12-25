@@ -1,9 +1,9 @@
 import {fromCustomClient,type BaseClient} from 'geotiff'
 
-// GeoTIFF's shared block cache retries a failed range without a signal.
-// Here every file belongs to one short-lived survey. Propagate its deadline
-// to every range and retire only that file on errors, keeping sibling files.
-export function elevationFile(url:string,cacheSize:number,signal:AbortSignal){
+// Each survey has one deadline. Read ranges directly so all rejections
+// belong to the calling crop. The optional GeoTIFF block cache can leave
+// sibling promises unobserved when a group times out mid-request.
+export function elevationFile(url:string,signal:AbortSignal){
   const stop=new AbortController()
   const active=AbortSignal.any([signal,stop.signal])
   const client:BaseClient={
@@ -31,6 +31,5 @@ export function elevationFile(url:string,cacheSize:number,signal:AbortSignal){
       }
     }
   }
-  const options={blockSize:65536,cacheSize,allowFullFile:false}
-  return fromCustomClient(client,options,active)
+  return fromCustomClient(client,{allowFullFile:false},active)
 }

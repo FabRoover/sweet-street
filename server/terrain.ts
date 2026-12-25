@@ -101,7 +101,7 @@ const z=12,n=2**z,side=512
 type Crop={x:number;y:number;right:number;bottom:number;pixels:Float32Array|Int16Array}
 async function crop(tx:number,ty:number,x:number,y:number,right:number,bottom:number,signal:AbortSignal):Promise<Crop>{
   const url='https://s3.amazonaws.com/elevation-tiles-prod/geotiff/'+z+'/'+((tx+n)%n)+'/'+ty+'.tif'
-  const file=await elevationFile(url,6,signal)
+  const file=await elevationFile(url,signal)
   const img=await file.getImage()
   const format=img.getSampleFormat(),bits=img.getBitsPerSample()
   if(img.getWidth()!==side||img.getHeight()!==side||img.getSamplesPerPixel()!==1||

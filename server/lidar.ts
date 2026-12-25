@@ -77,7 +77,7 @@ const read:Reader=async(layer,part,signal)=>{
   const {west,north,left,top,right,bottom}=part
   const name=sheetName(west,north-5000)
   const url='https://data.source.coop/rebalance-earth/ea-dem/'+layer+'/DEFLATE/'+name+'_'+layer+'_1m.tif'
-  const file=await elevationFile(url,64,signal)
+  const file=await elevationFile(url,signal)
   const image=await file.getImage()
   const bounds=[west,north-5000,west+5000,north]
   if(image.getWidth()!==5000||image.getHeight()!==5000||image.getSamplesPerPixel()!==1||
