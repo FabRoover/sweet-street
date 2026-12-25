@@ -7,10 +7,10 @@
   <meta name="referrer" content="no-referrer">
   <title>Sweet Street · Crown races and co-op for 1–4 players</title>
   <link rel="icon" href="./icons/crown.png"/>
-  <script type="module" crossorigin src="./assets/index-DUPS5Clw.js"></script>
+  <script type="module" crossorigin src="./assets/index-C3KJQjWv.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/phaser-Dk_jDRwk.js">
   <link rel="modulepreload" crossorigin href="./assets/three-CYrCc1SL.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-CfCsoL1X.css">
+  <link rel="stylesheet" crossorigin href="./assets/index-BFpaD_5g.css">
 </head>
 <body data-state="home">
 <svg aria-hidden="true" style="display:none" xmlns="http://www.w3.org/2000/svg">
@@ -169,7 +169,7 @@
       <button data-game="chaos" aria-pressed="false"><img alt="">Chaos</button>
       <button data-game="apocalypse" aria-pressed="false"><img alt=""><span>Sweet Apocalypse</span></button>
     </div>
-    <p id="objective" aria-live="polite"></p>
+    <p id="objective" aria-live="polite"><span></span><button id="teamPractice" hidden><svg><use href="#pad"/></svg>Team practice</button></p>
   </section>
   <section class="setupParty">
     <div class="setupLine"><h3 id="partyHeading">Players</h3><span id="opponent"></span></div>
@@ -250,11 +250,25 @@
     <div id="p1" class="score blue"><img src="./icons/bob.png" alt=""><div><small>Eloise</small><b>0.0s</b></div></div>
     <div id="p3" class="score orange" hidden><img alt=""><div><small>Sunny</small><b>0.0s</b></div></div>
   </div>
+  <div id="waveStrip">
   <div id="transfer">
     <img src="./icons/crown.png" alt="">
-    <strong id="lives" hidden></strong>
+    <strong id="lives" role="group" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#heart"/><path d="M5 9q0-3 3-3"/></svg>
+      <span></span><i id="heartBonus" aria-hidden="true" hidden></i>
+    </strong>
     <span id="jumpLabel">Grab the crown!</span><b id="jumpTime" hidden></b>
+    <div id="healMeter" role="meter" aria-label="Energy for the next team heart" aria-valuemin="0" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <use href="#heart" fill="#23143e"/>
+        <use href="#heart" id="heartFill" fill="currentColor"/>
+      </svg>
+      <span id="heartNext" aria-hidden="true">Next</span>
+      <b id="heartPoints"></b>
+    </div>
     <div id="jumpTrack" hidden><i></i></div>
+  </div>
+  <div id="teamNews" role="status" hidden></div>
   </div>
   <div id="powers">
     <div id="specials"></div>
@@ -354,14 +368,21 @@
   <button id="speedDone" class="action gold dismiss" hidden>Done <svg><use href="#check"/></svg></button>
   <section id="rules" hidden>
     <div id="ruleModes" role="group" aria-label="Read rules for"><button data-rule="classic">Classic</button><button data-rule="chaos">Chaos</button><button data-rule="apocalypse">Sweet Apocalypse</button></div>
-    <button id="practice" class="action gold"><svg><use href="#pad"/></svg> Learn to play · 30s</button>
+    <button id="practice" class="action gold"><svg><use href="#pad"/></svg><span>Learn to play · 30s</span></button>
     <p class="winRule"><img src="./icons/crown.png" alt=""><span></span><small>2 min</small></p>
     <p><svg><use href="#pad"/></svg><span class="touchRule"><strong>Swipe</strong> to steer or tap a street or the mini‑map.</span><span class="keyRule"><strong>Steer</strong> with arrows or WASD, or click a street or the mini‑map.</span></p>
     <p class="crownRule"><img src="./icons/crown.png" alt=""><span><strong>Run over the crown</strong> to grab it. It jumps every 30s. Tap the gold target when it appears 5s early.</span></p>
     <p><img src="./icons/candy.png" alt=""><span><strong>Sweets</strong> <span id="sweetHit"></span></span></p>
     <p><svg><use href="#bolt"/></svg><span><strong class="touchRule">Tap Dash</strong><strong class="keyRule">Press Space</strong> to smash sweets for 1.5s. Ready again in 5s. Three hits without a smash earn a free Revenge Dash.</span></p>
     <p class="crownRule"><img src="./icons/bob-run.png" alt=""><span><strong>Dash into the crown holder</strong> to steal it. A shield blocks one steal. The lock protects a new thief for 3s.</span></p>
-    <p id="healRule" hidden><svg><use href="#heart"/></svg><span><strong>Restore a heart</strong> with 8 points at first.<br>Fruit or veg +1 · Smashed sweet +2</span></p>
+    <p id="healRule" hidden><svg><use href="#heart"/></svg><span><strong>Fill the mint heart</strong> to heal. Food +1, smashes +2. It takes 8 points at first, more after wave 5.</span></p>
+    <div id="teamRules" hidden>
+      <h3>Teamwork &amp; bosses</h3>
+      <p><strong>High Five</strong> · Run past each other for speed. Dash through jelly or a sweet threatening a friend for +2 extra healing points.</p>
+      <p><strong>Boss wave</strong> · Every fifth wave. Two bosses from wave 10. Dodge the red lane, then Dash into the boss. Each red bar is one hit.</p>
+      <p><strong>Double Trouble</strong> · Both Dash into the same boss within 1.5s. The second hit counts twice!</p>
+      <p><strong>Beat a boss for +1 heart</strong> if you’re hurt. You can also dodge until the wave ends.</p>
+    </div>
     <div class="demoLane" id="dashTrial">
       <img src="./icons/curl-run.png" alt="">
       <img class="demoSweet" src="./icons/candy.png" alt="Candy">
