@@ -1116,7 +1116,8 @@ function finish(f:Finish){
   const won=coop?coop.lives>0:winners.includes(seat)
   const heading=coop?'Wave '+coop.wave+' reached!':winners.length>1?'It’s a tie!':won?'You won!':labels[winners[0]]+' wins!'
   const smashes=coop?boardPoints(f,seat):0
-  const summary=coop?'Survived '+survivalTime(Math.round(f.time*1000))+' · '+smashes+' sweets smashed together':game==='chaos'?'Chaos · Time wearing the crown':game==='ducks'?'Duck Duck Dash · Points banked at pools':''
+  const survived=coop?'Survived '+survivalTime(Math.round(f.time*1000)):''
+  const summary=coop?survived+' · '+smashes+' sweets smashed together':game==='chaos'?'Chaos · Time wearing the crown':game==='ducks'?'Duck Duck Dash · Points banked at pools':''
   popup('result',heading,summary,false)
   show('sendScore',!!solo||!!ticket);show('seeRanks')
   show('watchReel',!!f.reel?.frames.length)
@@ -1157,7 +1158,8 @@ function finish(f:Finish){
   if(room&&lastLobby)rematch(lastLobby,seat,labels)
   const auto=!!f.reel?.frames.length&&!matchMedia('(prefers-reduced-motion: reduce)').matches
   veil(false)
-  finale=new Finale(result,labels,faces,games[game],auto)
+  const podium=coop?{...result,heading,line:survived+' together!'}:result
+  finale=new Finale(podium,labels,faces,game,games[game],auto)
 }
 function event(e:Notice,f:Frame){
   if(e.id<=notice)return
@@ -1527,7 +1529,7 @@ class Street extends Phaser.Scene{
     loadVoice(this)
   }
   update(t:number,ms:number){
-    if(finale){if(finale.draw())endFinale();return}
+    if(finale){if(finale.draw(ms))endFinale();return}
     if(replay){if(replay.draw(ms))endReplay();return}
     if(state==='play'&&keys.size&&performance.now()>=turnAt)steer()
     if(solo&&state==='play'&&!modal&&!document.hidden){

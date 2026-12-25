@@ -145,7 +145,14 @@ function stopSpeaking(){
 }
 export function quiet(){stopEffects();stopSpeaking()}
 export function celebrate(){if(!off)accent('victory')}
-export function verdict(cue:string){if(cue in calls)sayDuck(cue);else speak(cue)}
+export function verdict(cue:string){
+  if(cue==='duckWin'||cue==='duckTie'){
+    if(sayDuck(cue))return true
+    // The separate duck commentary may still be downloading.
+    return speak(cue==='duckTie'?'tie':'whistle')
+  }
+  return speak(cue)
+}
 export function silence(mute:boolean){
   off=mute
   if(mute)quiet()
@@ -279,9 +286,13 @@ function stadiumCue(f:Frame,e?:Notice){
   }
   return ''
 }
+const teamReplay:Record<string,string>={
+  bossDown:'bossDown',doubleTrouble:'teamHit',jellyRescue:'rescue',rescue:'rescue',highFive:'highFive',heal:'heal'
+}
 export function describeReplay(which:number,moment:string){
   quiet()
-  if(['deliver','snatch','scatter','protect','golden','follow'].includes(moment))return sayDuck(moment)
+  if(['deliver','snatch','scatter','protect','golden','follow'].includes(moment)&&sayDuck(moment))return true
+  if(teamReplay[moment]&&speak(teamReplay[moment]))return true
   if(moment==='chaosBoss')return speak('moustache')
   if(moment==='pop'&&speak('steal'))return true
   if((moment==='steal'||moment==='block')&&speak(moment))return true

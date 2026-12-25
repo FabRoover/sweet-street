@@ -26,6 +26,10 @@
   <path fill="#ffdd20" stroke="#491646" stroke-width="4" stroke-linejoin="round" d="M45 23L43 8L55 14L62 2L70 14L82 6L79 24Z"/>
   <circle cx="62" cy="16" r="4" fill="#f12856"/>
   <path d="M103 14Q104 28 119 29Q104 30 103 45Q102 30 87 29Q102 28 103 14Z" fill="#fff" stroke="#ffb500" stroke-width="3"/>
-  <circle cx="97" cy="98" r="26" fill="#432050" stroke="#ffde27" stroke-width="5"/>
-  <path stroke="#ffed53" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round" d="M104 84H90L89 96C105 90 110 108 98 111Q93 112 89 109"/>
+  <!-- The podium celebrates the whole score rather than a five-point pickup. -->
+  <style>#podium:target{display:none}</style>
+  <g id="podium">
+    <circle cx="97" cy="98" r="26" fill="#432050" stroke="#ffde27" stroke-width="5"/>
+    <path stroke="#ffed53" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round" d="M104 84H90L89 96C105 90 110 108 98 111Q93 112 89 109"/>
+  </g>
 </svg>

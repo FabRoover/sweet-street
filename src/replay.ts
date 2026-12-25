@@ -59,7 +59,7 @@ function tween(a:Frame,b:Frame,at:number):Frame{
     flock={...flock,loose:flock.loose.map(move),lines:flock.lines.map(line=>line.map(move))}
   }
   return {...a,flock,time:at,players:a.players.map((p,i)=>mix(p,b.players[i])),
-    pieces:a.pieces.map((p,i)=>p.hidden||b.pieces[i].hidden?p:mix(p,b.pieces[i])),
+    pieces:a.pieces.map((p,i)=>p.hidden||b.pieces[i]?.hidden?p:mix(p,b.pieces[i])),
     doubles:a.doubles?.map((p,i)=>mix(p,b.doubles?.[i])),duck:a.duck&&mix(a.duck,b.duck),
     rolling:a.rolling?.map((p,i)=>mix(p,b.rolling?.[i])),
     bosses:a.bosses?.map((p,i)=>p.kind===b.bosses?.[i]?.kind?mix(p,b.bosses[i]):p),
@@ -71,7 +71,9 @@ export class Replay{
   private length:number
   constructor(private reel:Reel,private view:View,names:string[]){
     const {focus,frames,moment,at}=reel
-    this.length=Math.max(1.9,frames[frames.length-1].time-frames[0].time)
+    // A goal can land on the very last tick. Leave its points and splash
+    // on screen long enough to play out, even with no subsequent frames.
+    this.length=Math.max(2.1,Math.max(frames[frames.length-1].time,at+.95)-frames[0].time)
     document.body.dataset.replay='true'
     box.hidden=false
     box.querySelector('#reelCaption b')!.textContent=names[focus]+' · Slow motion'
@@ -95,9 +97,12 @@ export class Replay{
       }
     }
     const a=frames[Math.max(0,this.index)],b=frames[this.index+1]
-    let frame=b?tween(a,b,at):a
+    let frame=b?tween(a,b,at):{...a,time:at}
     if(frame.mode==='chaos'||frame.flock){
-      const events=frames.slice(0,this.index+1).flatMap(q=>q.events).filter(e=>e.when!==undefined&&at-e.when<1.15)
+      // Duck events travel with the frame that recorded them. Only some
+      // Chaos events have a separate timestamp. Retain both across draws.
+      const events=frames.slice(0,this.index+1).flatMap(q=>
+        q.events.filter(e=>at-(e.when??q.time)<1.15))
       frame={...frame,events}
     }
     this.view.render(at,Math.min(ms,80),frame)
