@@ -435,7 +435,7 @@ function displayTown(town:Town,keepCamera=false){
   view??=new View()
   view.setTown(town,keepCamera)
   const sources=town.scenery?.sources??[]
-  const names={sentinel:'Sentinel-2',canopy:'Tree cover',ea:'LiDAR',ign:'IGN aerial',usgs:'USGS aerial',dem:'Terrain',bdtopo:'IGN 3D',overture:'Overture Maps Foundation'}
+  const names={sentinel:'Sentinel-2',canopy:'Tree cover',ea:'LiDAR',ign:'IGN aerial',usgs:'USGS aerial',dem:'Terrain',mapterhorn:'Mapterhorn',bdtopo:'IGN 3D',overture:'Overture Maps Foundation'}
   const credit=el('imageCredit') as HTMLAnchorElement
   credit.textContent=sources.length?sources.map(s=>names[s]).join(' · '):'Street data only'
   credit.href='./imagery.html?layers='+sources.join(',')+'&date='+encodeURIComponent(town.scenery?.date??'')
@@ -1091,6 +1091,7 @@ function hud(f:Frame){
   title('hint',priority||(el('banner').hidden?hint(f,seat,dashed,labels):''))
 }
 function turn(m:Move){
+  if(m.type==='turn')m={...m,relief:true}
   if(state!=='play'||paused||modal||lastLobby?.mapChoice)return
   if(m.type==='turn'||m.type==='go')window.clearTimeout(swipeTimer)
   if(solo)solo.input(m)

@@ -3,6 +3,7 @@ import type {Place,Town} from '../shared/types'
 import type {GameMode} from '../shared/play'
 import {games} from './modes'
 import {guestImage} from './portrait'
+import {terrainVersion,validTerrain} from '../shared/terrain'
 import {hasRoofData} from './saved-refresh'
 import './rankings.css'
 
@@ -46,12 +47,14 @@ async function updateMap(id:string,patch:(current:Favourite)=>Partial<Favourite>
   return updated
 }
 const pending=new Map<string,Promise<Favourite|undefined>>()
-const buildingVersion=1
+const buildingVersion=1+terrainVersion
 export async function refreshMap(board:Board,fetchUpdate:()=>Promise<SavedBoard|undefined>){
   const {saved:id,stamp,buildingCheck:check}=board
   if(!id)return
   const age=Date.now()-(check?.at??0)
-  if(check?.version===buildingVersion&&age>=0&&age<(hasRoofData(board.town)?86400000:900000))return
+  const terrain=board.town.scenery?.terrain
+  const complete=hasRoofData(board.town)&&validTerrain(terrain)&&terrain.version===terrainVersion
+  if(check?.version===buildingVersion&&age>=0&&age<(complete?86400000:900000))return
   const key=id+':'+(stamp??'')
   const waiting=pending.get(key)
   if(waiting)return waiting
@@ -138,7 +141,7 @@ function miniature(town:Town){
 }
 export async function myMaps(open:(board:Board,name:string)=>void){
   const box=panel('My maps')
-  const info=node('p','Saved on this device. Buildings and roofs update automatically when you open a map online.','note')
+  const info=node('p','Saved on this device. Hills, buildings and roofs update when you open a map online.','note')
   const search=node('input')
   search.placeholder='Find a saved map';search.ariaLabel=search.placeholder
   const list=node('div','','mapList')

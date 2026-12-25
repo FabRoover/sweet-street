@@ -1,4 +1,5 @@
 import type {Town} from '../shared/types'
+import {keepTerrain} from '../shared/terrain'
 import {position} from '../shared/mercator'
 import type {Board} from './extras'
 
@@ -15,7 +16,7 @@ type Send=(path:string,data:unknown)=>Promise<Response>
 // An otherwise valid footprint layer can arrive before any of the optional
 // building surveys or roof imagery. Don't cache that as a full day's check.
 export function hasRoofData(town:Town){
-  return !!(town.scenery?.sources.some(s=>s!=='canopy'&&s!=='dem')||
+  return !!(town.scenery?.sources.some(s=>s!=='canopy'&&s!=='dem'&&s!=='ea'&&s!=='mapterhorn')||
     town.buildingInfo?.some(b=>b?.roofShape||b?.survey||b?.roofMaterial||b?.roofColour!=null||b?.imageColour!=null))
 }
 
@@ -37,7 +38,7 @@ async function check(board:Board,demo:Town,send:Send){
       const next=await response.json()
       if(!next.refreshed||!next.stamp)return
       if(next.stamp===stamp)return {town,stamp}
-      if(next.town&&sameCourse(town,next.town))return {town:next.town as Town,stamp:String(next.stamp)}
+      if(next.town&&sameCourse(town,next.town)&&!keepTerrain(town,next.town))return {town:next.town as Town,stamp:String(next.stamp)}
       return
     }
     // Retry from coordinates only if the server explicitly rejected an
@@ -50,7 +51,7 @@ async function check(board:Board,demo:Town,send:Send){
   if(!response.ok)return
   const next:{stamp?:string;town?:Town}=await response.json()
   const candidate=next.town
-  if(!next.stamp||!candidate||!sameCourse(town,candidate)||!candidate.buildings.length||
+  if(!next.stamp||!candidate||!sameCourse(town,candidate)||keepTerrain(town,candidate)||!candidate.buildings.length||
      candidate.buildings.length<town.buildings.length*.5)return
   // With no valid signature the server cannot merge any saved details.
   // Defer migration if a missing data source would erase known roofs.

@@ -25,6 +25,9 @@ await writeFile(resolve(dir,'server-notices.txt'),text)
 await cp('dist',resolve(dir,'dist'),{recursive:true})
 await cp('server/maps-notes.md',resolve(dir,'maps-notes.md'))
 await mkdir(resolve(dir,'server'),{recursive:true})
+const codec='node_modules/@jsquash/webp/codec'
+await cp(resolve(codec,'dec/webp_dec.wasm'),resolve(dir,'server/webp_dec.wasm'))
+await cp(resolve(codec,'LICENSE.codec.md'),resolve(dir,'server/webp-LICENSE.md'))
 for (const name of ['uk_os_OSTN15_NTv2_OSGBtoETRS.tif','OSTN15-LICENSE.txt']){
   await cp(resolve('server',name),resolve(dir,'server',name))
 }

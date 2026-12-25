@@ -10,7 +10,7 @@ export type DeadEnd = {
 // Work from the playable graph, including streets clipped at the edge of the
 // course. A shape vertex in the middle of a curve is not a choice of turns.
 export function deadEnds(town:Town):DeadEnd[] {
-  const {nodes,exits}=new Roads(town)
+  const roads=new Roads(town),{nodes,exits}=roads
   const signs:DeadEnd[]=[]
   const widths=new Map<number,number>()
   const key=(a:number,b:number)=>Math.min(a,b)*nodes.length+Math.max(a,b)
@@ -44,7 +44,7 @@ export function deadEnds(town:Town):DeadEnd[] {
         if(left<=step.length){
           const dx=(nodes[b].x-nodes[a].x)/step.length
           const dy=(nodes[b].y-nodes[a].y)/step.length
-          signs.push({from,to:first.to,point:{x:nodes[a].x+dx*left,y:nodes[a].y+dy*left},
+          signs.push({from,to:first.to,point:roads.position({a,b,x:nodes[a].x+dx*left,y:nodes[a].y+dy*left}),
             direction:{x:dx,y:dy},width:widths.get(key(a,b))!})
           break
         }

@@ -215,7 +215,7 @@ export class Parade {
       group.visible=n<count
       if(!group.visible)continue
       const p=f.players[f.holder],q=escort(p,zoom,n)
-      group.position.set(q.x,height(q.x,q.y)+.4,q.y)
+      group.position.set(q.x,height(q.x,q.y,q.road)+.4,q.y)
       group.scale.setScalar(4.06*zoom)
       group.rotation.y=p.facing
       animate(t+n*1.23,true)
@@ -247,7 +247,7 @@ export class Parade {
       }
       group.visible=true
       if(q.giant&&!f.players[q.seat].effects?.giant)group.scale.multiplyScalar(1.69/scaleOf(f.players[q.seat],f))
-      group.position.set(q.x,height(q.x,q.y)+.46,q.y);group.rotation.y=q.facing
+      group.position.set(q.x,height(q.x,q.y,q.road)+.46,q.y);group.rotation.y=q.facing
     }
   }
 }

@@ -5,6 +5,7 @@ import { streetLayout } from './streets'
 import { bankPlan, plazaPlan, roadPlan, squares } from './paving'
 import { fromScreen, toScreen, TILT, type Frame } from '../shared/play'
 import { level, relief, type Ground } from './relief'
+import { hillside, padFor, sunlight } from './hillside'
 import type { Kind } from './figures'
 import { defaultLook, seatColors, type Look } from '../shared/look'
 import { guestImage, runnerImage } from './portrait'
@@ -21,7 +22,7 @@ import { actorWindows,hazardWindows,pieceSize,type ActorWindow } from './actor-w
 type Brush = CanvasRenderingContext2D
 type Project = (p: Point, h?: number) => Point
 type Building = ReturnType<typeof architecture>
-type Block = Point & { rings: Point[][], radius: number, profile: Building, base: number, top: number, group?: Point, pantheon?: Pantheon }
+type Block = Point & { rings: Point[][], radius: number, profile: Building, base: number, top: number, group?: Point, pantheon?: Pantheon, datum?:number }
 type Tree = Point & { radius: number, colour: string }
 const paint = (n: number) => '#' + (n & 0xffffff).toString(16).padStart(6, '0')
 const zero = { x: 0, y: 0 }
@@ -44,12 +45,12 @@ function area(ring: Point[]) {
   return sum / 2
 }
 
-function blocks(town: Town) {
+function blocks(town: Town,slabs:Set<number>) {
   const result: Block[] = []
   const seen = new Set<string>()
   const pantheon = pantheonPlan(town)
   town.buildings.forEach((ring, i) => {
-    if (ring.length < 3) return
+    if (ring.length < 3||slabs.has(i)) return
     if (pantheon?.parts.has(i) && i !== pantheon.index) return
     const profile = architecture(town, i)
     if(profile.detail?.dialPanel)return
@@ -73,7 +74,7 @@ function blocks(town: Town) {
     }
     const group = info?.group == null ? undefined : town.landmarks?.[info.landmark ?? -1] ?? town.buildings[info.group]?.[0]
     result.push({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, radius: Math.hypot(x1 - x0, y1 - y0) / 2,
-      group, profile, rings, base: profile.base, top: Math.max(profile.top, ...(profile.steps?.map(s => s[4]) ?? [])) })
+      group, profile, rings, datum:padFor(town,i)?.level, base: profile.base, top: Math.max(profile.top, ...(profile.steps?.map(s => s[4]) ?? [])) })
   })
   return result
 }
@@ -96,44 +97,91 @@ function oval(ctx: Brush, fill: string, x: number, y: number, w: number, h: numb
 // Keep stroke widths in plan metres, but move each centre line by the
 // projected height of the surface. Cache the result with the street plan.
 const rise=fromScreen(0,Math.cos(TILT))
-function trace(path:Path2D,points:Point[],height:Ground,closed:boolean){
+function trace(path:Path2D,points:Point[],height:Ground,closed:boolean,road?:number){
   if(!points.length)return
-  const first=points[0],h=height(first.x,first.y)
+  const first=points[0],h=height(first.x,first.y,road)
   path.moveTo(first.x-h*rise.x,first.y-h*rise.y)
   for(let i=1;i<points.length+Number(closed);i++){
     const a=points[i-1],b=points[i%points.length]
-    const n=height===level?1:Math.max(1,Math.ceil(Math.hypot(a.x-b.x,a.y-b.y)/6))
+    const n=height===level?1:Math.max(1,Math.ceil(Math.hypot(a.x-b.x,a.y-b.y)/(road==null?5:2)))
     for(let j=1;j<=n;j++){
-      const x=a.x+(b.x-a.x)*j/n,y=a.y+(b.y-a.y)*j/n,h=height(x,y)
+      const x=a.x+(b.x-a.x)*j/n,y=a.y+(b.y-a.y)*j/n,h=height(x,y,road)
       path.lineTo(x-h*rise.x,y-h*rise.y)
     }
   }
   if(closed)path.closePath()
 }
-function traces(layers:ReturnType<typeof bankPlan>,height:Ground){
+function traces(layers:ReturnType<typeof bankPlan>,height:Ground,raised=false){
   return layers.map(({lines,ink,round})=>{
     const paths=new Map<number, Path2D>()
-    for(const {a,b,width} of lines){
+    for(const {a,b,width,road} of lines){
+      if((road!=null)!==raised)continue
       let path=paths.get(width)
       if(!path){path=new Path2D();paths.set(width,path)}
-      trace(path,[a,b],height,false)
+      trace(path,[a,b],height,false,road)
     }
     return {colour:paint(ink),round,paths}
   })
 }
+// Bake a continuous, low-resolution light layer once. Bilinear canvas
+// scaling avoids a visible chessboard following the terrain grid.
+function hillLight(land:ReturnType<typeof relief>,r:number){
+  if(!land.cells)return
+  const light=sunlight(land,r),{height}=land
+  const bitmap=document.createElement('canvas'),n=Math.min(256,4*land.cells)
+  bitmap.width=bitmap.height=n
+  const brush=bitmap.getContext('2d')!,pixels=brush.createImageData(n,n)
+  const half=r*1.55
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+    const x=half*(2*(i+.5)/n-1),y=half*(2*(j+.5)/n-1)
+    let h=height(x,y)
+    for(let k=0;k<4;k++)h=height(x+h*rise.x,y+h*rise.y)
+    const tint=light(x+h*rise.x,y+h*rise.y)-1
+    const id=(i+j*n)*4
+    pixels.data[id]=tint<0?38:255
+    pixels.data[id+1]=tint<0?36:250
+    pixels.data[id+2]=tint<0?90:189
+    pixels.data[id+3]=Math.abs(tint)*158
+  }
+  brush.putImageData(pixels,0,0)
+  return {bitmap,half}
+}
+
 function lanes(town: Town){
-  const {height}=relief(town),r=town.radius
+  const land=relief(town),{height,cells}=land,r=town.radius
+  const plan=roadPlan(town)
   function shape(rings:Point[][]){
     const path=new Path2D()
     for(const ring of rings)trace(path,ring,height,true)
     return path
   }
   const single=(ring:Point[])=>shape([ring])
+  const shadows=hillLight(land,r),banks=new Map<string,Path2D>()
+  if(cells){
+    hillside(town,plan.paths,({ink,points,light,top})=>{
+      const k=Math.sqrt((light+top)*.5)
+      const colour='rgb('+[16,8,0].map(n=>Math.round(k*((ink>>n)&255))).join(',')+')'
+      let path=banks.get(colour)
+      if(!path)banks.set(colour,path=new Path2D())
+      points.forEach(([x,h,y],i)=>{
+        if(!i)path.moveTo(x-h*rise.x,y-h*rise.y)
+        else path.lineTo(x-h*rise.x,y-h*rise.y)
+      })
+      path.closePath()
+    })
+  }
+  const decks=plan.sections.filter(p=>p.road!=null)
+  const cast=decks.map(({a,b,width})=>{
+    const path=new Path2D()
+    trace(path,[a,b],height,false)
+    return {path,width}
+  })
   return {
     edge:single([{x:-r,y:-r},{x:r,y:-r},{x:r,y:r},{x:-r,y:r}]),
     squares:squares(town).map(single),parks:town.parks.map(single),water:town.water.map(single),
     lawns:town.scenery?.lawns?.map(shape)??[],groves:town.scenery?.groves?.map(shape)??[],
-    plazas:traces(plazaPlan(town),height),banks:traces(bankPlan(town),height),roads:traces(roadPlan(town).layers,height)
+    plazas:traces(plazaPlan(town),height),banks:traces(bankPlan(town),height),roads:traces(plan.layers,height),
+    land,shadows,walls:banks,decks,cast,upper:traces(plan.layers,height,true),slabs:plan.slabs
   }
 }
 type Lanes=ReturnType<typeof lanes>
@@ -173,9 +221,46 @@ function ground(ctx: Brush, town: Town, paths: Lanes, project: Project, scale:nu
   area(paths.parks,photo?'#e5daae':'#94dc89')
   area(paths.lawns,'#76da87')
   area(paths.groves,'#61c486')
+  if(paths.shadows){
+    const {bitmap,half}=paths.shadows
+    ctx.drawImage(bitmap,-half,-half,half*2,half*2)
+  }
   area(paths.water,'#5ccbdf')
   paintLanes(ctx, paths.banks)
   paintLanes(ctx, paths.roads)
+  for(const [colour,path] of paths.walls){ctx.fillStyle=colour;ctx.fill(path)}
+  ctx.lineCap='butt'
+  for(const {path,width} of paths.cast){
+    ctx.strokeStyle='#24174132';ctx.lineWidth=width;ctx.stroke(path)
+  }
+  ctx.restore()
+}
+
+// Keep elevated paint separate from the cached lower streets. Opening
+// one small window at a time avoids an even-odd overlap closing a window
+// when several runners or prizes occupy the same underpass.
+function overpasses(ctx:Brush,paths:Lanes,project:Project,scale:number,frame?:Frame){
+  if(!paths.decks.length)return
+  ctx.save()
+  if(frame){
+    const goal=streetTarget(frame)
+    const points=[...frame.players,...frame.pieces,...frame.powers??[]].filter(p=>!p.hidden) as Point[]
+    if(goal)points.push(goal)
+    for(const p of points){
+      if(!paths.decks.some(q=>{
+        if(p.road===q.road)return false
+        const dx=p.x-q.a.x,dy=p.y-q.a.y,t=Math.max(0,Math.min(q.len,dx*q.c+dy*q.s))
+        return (dx-q.c*t)**2+(dy-q.s*t)**2<(q.width/2+9)**2&&
+          paths.land.height(q.a.x+q.c*t,q.a.y+q.s*t,q.road)>paths.land.at(p)+.72
+      }))continue
+      const a=project(p),r=scale*9
+      ctx.beginPath();ctx.rect(-r,-r,ctx.canvas.width+2*r,ctx.canvas.height+2*r)
+      ctx.moveTo(a.x+r,a.y);ctx.arc(a.x,a.y,r,0,Math.PI*2)
+      ctx.clip('evenodd')
+    }
+  }
+  groundPlane(ctx,paths,project,scale)
+  paintLanes(ctx,frame?paths.upper.slice().reverse():paths.upper)
   ctx.restore()
 }
 
@@ -775,7 +860,8 @@ function landscape(ctx: Brush, town: Town, frame: Frame | undefined, project: Pr
     const ink = surface(canvas)
     const paths = layer?.paths || lanes(town)
     ground(floor ? surface(floor) : ink, town, paths, project, scale)
-    const props = layer?.props || [...blocks(town), ...parkTrees(town)]
+    if(!frame)overpasses(ink,paths,project,scale)
+    const props = layer?.props || [...blocks(town,paths.slabs), ...parkTrees(town)]
     // Draw connected sections together, from foundation to attic. A centred
     // roof can otherwise fall behind an offset nave or portico.
     const visible = props.map(p => ({ p, at: project(p), depth: project(('group' in p && p.group) || p).y }))
@@ -801,7 +887,11 @@ function landscape(ctx: Brush, town: Town, frame: Frame | undefined, project: Pr
     }
     ink.restore()
     for (const { p, at } of visible) {
-      if ('top' in p) building(ink, p, project, scale, vertical, town.radius)
+      if ('top' in p) {
+        const datum=p.datum??paths.land.at(p)
+        const levelRoof:Project=paths.land.cells?(q,h=0)=>project(q,h+datum-paths.land.at(q)):project
+        building(ink,p,levelRoof,scale,vertical,town.radius)
+      }
       else tree(ink, p, at, scale)
     }
     layer = { canvas, floor, anchor, margin, zoom: scale, w, h, ratio, props, paths, vertical }
@@ -840,6 +930,7 @@ function landscape(ctx: Brush, town: Town, frame: Frame | undefined, project: Pr
         ctx.fillStyle='#c441fd';ctx.fillRect(q.x+.32*s,q.y-1.23*s,.46*s,.31*s)
       }
     }
+    overpasses(ctx,layer.paths,project,scale,frame)
     ctx.drawImage(layer.floor, x, y, width, height)
   }
 }

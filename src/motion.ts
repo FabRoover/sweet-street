@@ -48,7 +48,7 @@ export class Motion {
       const reward=seat===i?outfit():-1
       const life=reward===-1?.4:.52
       trim(trail,f.time,life)
-      if(g.burst>0&&trail.at(-1)?.time!==f.time)trail.push({x:g.x,y:g.y,time:f.time})
+      if(g.burst>0&&trail.at(-1)?.time!==f.time)trail.push({x:g.x,y:g.y,road:g.road,time:f.time})
       if(trail.length<2)continue
       // Store positions in the town so the trail follows turns as the camera pans.
       ctx.save()
@@ -80,7 +80,7 @@ export class Motion {
       const cloud=this.clouds[i]??=[]
       trim(cloud,f.time,.67)
       if(e?.toot&&(!cloud.length||f.time-cloud[cloud.length-1].time>=.055))
-        cloud.push({time:f.time,x:g.x-5*Math.sin(g.facing),y:g.y-5*Math.cos(g.facing)})
+        cloud.push({time:f.time,road:g.road,x:g.x-5*Math.sin(g.facing),y:g.y-5*Math.cos(g.facing)})
       if(cloud.length){
         const face=project(g,6.2*z+lift)
         ctx.save()
@@ -159,7 +159,7 @@ export class Motion {
       for(const [i,length] of legs.entries()){
         const q=path[i+1]
         if(left<=length&&length>0){
-          at={x:at.x+(q.x-at.x)*left/length,y:at.y+(q.y-at.y)*left/length}
+          at={road:q.road,x:at.x+(q.x-at.x)*left/length,y:at.y+(q.y-at.y)*left/length}
           break
         }
         left-=length;at=q

@@ -40,7 +40,7 @@ function paint(f:VisualFrame,scale:number,draw:Paint){
   for(const a of f.pulls??[]){
     const u=Math.max(0,Math.min(1,(f.time-a.time)/.46))
     const g=f.players[a.who],v=u*u
-    draw(a.snack,{x:a.from.x+(g.x-a.from.x)*v,y:a.from.y+(g.y-a.from.y)*v},
+    draw(a.snack,{road:v<.5?a.from.road:g.road,x:a.from.x+(g.x-a.from.x)*v,y:a.from.y+(g.y-a.from.y)*v},
       5+Math.sin(u*Math.PI)*7,Math.max(22,scale*6)*(1-.55*u))
   }
 }
@@ -66,7 +66,7 @@ export function updatePulls(group:T.Group,f:Frame,scale:number,height=level){
     if(!sprite){sprite=new T.Sprite(material);group.add(sprite)}
     sprite.material=material
     sprite.visible=true
-    sprite.position.set(p.x,height(p.x,p.y)+h,p.y)
+    sprite.position.set(p.x,height(p.x,p.y,p.road)+h,p.y)
     sprite.scale.setScalar(px/scale)
   })
   for(;n<group.children.length;n++)group.children[n].visible=false

@@ -1,12 +1,14 @@
 import * as T from 'three'
 import type {Town} from '../shared/types'
 import {relief,type Relief} from './relief'
+import {padAt,sunlight} from './hillside'
 
 // A river polygon or a single road strip can span dozens of height samples.
 // Cut it at grid lines and cell diagonals before lifting the vertices. This
 // keeps paint, crossings, kerbs and ground parallel even a few cm apart.
 type Vertex=number[]
-function groundGeometry(source:T.BufferGeometry,r:number,{height,step}:Relief){
+function groundGeometry(source:T.BufferGeometry,r:number,surface:Relief){
+  const {height,step}=surface,shade=sunlight(surface,r)
   const pos=source.getAttribute('position'),ink=source.getAttribute('color')
   const index=source.getIndex()!
   const points:number[]=[],colours:number[]=[],indices:number[]=[]
@@ -18,12 +20,11 @@ function groundGeometry(source:T.BufferGeometry,r:number,{height,step}:Relief){
   }
   function emit(poly:Vertex[]){
     const start=points.length/3
-    const slopeX=(height(poly[0][0]+2,poly[0][2])-height(poly[0][0]-2,poly[0][2]))/4
-    const slopeZ=(height(poly[0][0],poly[0][2]+2)-height(poly[0][0],poly[0][2]-2))/4
-    const light=1+.22*(slopeX-slopeZ)
     for(const p of poly){
+      const sunlight=shade(p[0],p[2])-1
+      const light=1+sunlight*(p[1]>.09?.59:1)
       points.push(p[0],p[1]+height(p[0],p[2]),p[2])
-      colours.push(p[3]*light,p[4]*light,p[5]*light)
+      colours.push(p[3]*light,p[4]*(1+(light-1)*.92),p[5]*(1+(light-1)*.61))
       if(w===4)colours.push(p[6])
     }
     for(let i=2;i<poly.length;i++)indices.push(start,start+i-1,start+i)
@@ -75,15 +76,18 @@ export function drapeTown(model:T.Group,town:Town){
     const p=geo.getAttribute('position')
     const offsets=mesh.userData.building?new Float32Array(p.count):undefined
     const foundations=mesh.userData.foundations??[]
-    let current=0,datum=0
+    let current=0,datum=0,founded=false
     for(let i=0;i<p.count;i++){
       if(offsets)while(current<foundations.length&&i>=foundations[current].start){
         const centre=foundations[current++]
-        datum=surface.height(centre.x,centre.z)
+        const pad=padAt(town,centre.x,centre.z)
+        founded=!!pad?.exposed
+        datum=pad?.level??surface.height(centre.x,centre.z)
       }
       const local=surface.height(p.getX(i),p.getZ(i)),base=p.getY(i)
-      // Seat the plinth on the slope. Keep upper floors and roofs level.
-      const elevation=offsets?local+(datum-local)*Math.min(1,Math.max(0,base/Math.max(2,Math.abs(datum-local)*1.6))):local
+      // A house sits on a horizontal plinth, complete with any exposed
+      // basement. Where a landmark has open legs, ground only their feet.
+      const elevation=offsets&&(founded||base>.05)?datum:local
       if(offsets)offsets[i]=elevation
       p.setY(i,base+elevation)
     }

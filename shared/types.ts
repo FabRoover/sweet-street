@@ -1,4 +1,6 @@
-export type Point = { x: number; y: number }
+// Only points on an elevated lane carry their edge index. The same map
+// coordinates may also represent the street underneath the bridge.
+export type Point = { x: number; y: number; road?:number }
 export type Street = {
   a: number; b: number; name?: string; kind?: 'road' | 'path'; width?:number
   bridge?:boolean; surface?:'paved'|'unpaved'|'steps'|'crossing'
@@ -20,9 +22,15 @@ export type Landmark = Point & {
   footprint?:Point[] // complete mapped outline, when available
 }
 export type Scenery = {
-  sources: ('sentinel'|'canopy'|'ign'|'ea'|'usgs'|'dem'|'bdtopo'|'overture')[]
+  sources: ('sentinel'|'canopy'|'ign'|'ea'|'usgs'|'dem'|'mapterhorn'|'bdtopo'|'overture')[]
   // Ground elevations in metres relative to the pin, row-major from NW to SE.
-  terrain?: {size:number;heights:number[]}
+  terrain?: {
+    size:number;heights:number[]
+    // Old boards only carry the grid. Spacing is the nominal input pixel
+    // width in metres, not the resolution of the underlying local survey.
+    source?:'ea'|'mapterhorn'|'dem';version?:number;date?:string
+    spacing?:number;zoom?:number;filled?:number
+  }
   date: string
   // Open land, then denser vegetation. First ring is exterior, rest are holes.
   lawns: Point[][][]

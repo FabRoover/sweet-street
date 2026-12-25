@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type { Point, Town } from '../shared/types'
-import { District, Frame } from './town-geometry'
+import { Batch, District, Frame } from './town-geometry'
 import { prepareOcclusion } from './occlusion'
 export { updateOcclusion } from './occlusion'
 import { buildings } from './buildings'
@@ -8,8 +8,10 @@ import { insideArena } from './arenas'
 import { tree, shrub } from './town-details'
 import { planting } from './planting'
 import { streetLayout } from './streets'
-import { bankPlan, plazaPlan, roadPlan, squares } from './paving'
+import { at, bankPlan, plazaPlan, roadPlan, squares, type Strip } from './paving'
 import { drapeTown } from './terrain-mesh'
+import { relief } from './relief'
+import { hillside, type Face } from './hillside'
 
 function polygon(f:Frame, ring:Point[], ink:number, y:number,holes:Point[][]=[]) {
   if (ring.length<3) return
@@ -21,7 +23,7 @@ function polygon(f:Frame, ring:Point[], ink:number, y:number,holes:Point[][]=[])
   for(const [i,j,k] of triangles) f.batch.index.push(start+i,start+j,start+k)
 }
 
-function ribbons(ground:Frame,layers:ReturnType<typeof bankPlan>,radius:number){
+function ribbons(ground:Frame,layers:ReturnType<typeof bankPlan>,radius:number,raised=false){
   for(const {level,ink,lines,round} of layers){
     const joints=new Map<Point,{width:number;directions:number[]}>()
     function join(p:Point,width:number,angle:number){
@@ -36,7 +38,7 @@ function ribbons(ground:Frame,layers:ReturnType<typeof bankPlan>,radius:number){
       // Keep broad diagonal decks aligned with the rails even when they
       // leave the map halfway over a river. Clamp only the cropped end.
       const clipped=Math.max(Math.abs(a.x),Math.abs(a.y),Math.abs(b.x),Math.abs(b.y))>radius
-      const count=width>20||clipped?Math.ceil(len/2):1
+      const count=raised||width>20||clipped?Math.ceil(len/2):1
       for(let i=0;i<count;i++)g.floor(ink,len*((i+.5)/count-.5),level,0,len/count,width)
       if(!round)continue
       const angle=Math.atan2(dz,dx)
@@ -71,24 +73,104 @@ function contains(x:number,y:number,ring:Point[]) {
   return inside
 }
 
-function balustrades(ground:Frame,decks:ReturnType<typeof roadPlan>['decks'],radius:number){
+function balustrades(ground:Frame,decks:Strip[],radius:number){
   // The handrail is deliberately low. The running surface and the
   // players on it use the same terrain as the two bridge approaches.
   for(const {a,b,c,s,len,width} of decks){
     const f=new Frame(ground.batch,(a.x+b.x)/2,(a.y+b.y)/2,c,s)
-    const n=Math.max(1,Math.round(len/5))
+    const n=Math.max(1,Math.round(len/4))
     for(const side of [1,-1]){
       const v=side*(width*.5+.44)
       for(let j=0;j<n;j++){
         const u=len*((j+.5)/n-.5)
         const x=f.x+c*u-s*v,z=f.z+s*u+c*v
         if(Math.max(Math.abs(x),Math.abs(z))>radius)continue
-        f.box(0x477697,u,.83,v,len/n,.32,.53)
+        f.box(0x477697,u,.97,v,len/n,.32,.53)
+        f.box(0xb7f1ef,u,1.14,v,len/n,.1,.43)
         f.box(0x466482,u,.74,v,.78,1.02,.87)
         f.box(0xf6d99e,u,1.32,v,.88,.22,.96)
       }
     }
   }
+}
+
+// Decks have their own elevation profile. Paint, stone fascia and both
+// rails share it. Never drape the lower crossing or a pier up onto the deck.
+function bridges(world:District,town:Town,plan:ReturnType<typeof roadPlan>){
+  const raised=new Map<number,ReturnType<typeof bankPlan>>()
+  for(const layer of plan.layers){
+    layer.lines=layer.lines.filter(line=>{
+      if(line.road==null)return true
+      let stack=raised.get(line.road)
+      if(!stack)raised.set(line.road,stack=[])
+      let top=stack[stack.length-1]
+      if(!top||top.level!==layer.level||top.ink!==layer.ink)stack.push(top={...layer,lines:[]})
+      top.lines.push(line)
+      return false
+    })
+  }
+  if(!raised.size)return
+  const batch=new Batch(),f=new Frame(batch,0,0),{height,deck}=relief(town)
+  for(const [id,layers] of raised){
+    const first=batch.position.length
+    ribbons(f,layers,town.radius,true)
+    for(const p of plan.sections){
+      if(p.road!==id)continue
+      balustrades(f,[p],town.radius)
+      const {a,b,c,s,len,width}=p
+      const axis=new Frame(batch,(a.x+b.x)/2,(a.y+b.y)/2,c,s)
+      const n=Math.ceil(len/2)
+      for(let i=0;i<n;i++){
+        const x=len*((i+.5)/n-.5)
+        for(const side of [-1,1]){
+          const z=side*(width*.5+.27)
+          axis.box(0x455777,x,-.38,z,len/n,.97,1.32)
+          axis.box(0xd99f6b,x,-.13,z,len/n,.34,1.37)
+        }
+      }
+    }
+    // Clamp the footprint before sampling a curved approach.
+    const xyz=batch.position,r=town.radius
+    for(let j=first;j<xyz.length;j+=3){
+      const x=xyz[j]=Math.min(r,Math.max(-r,xyz[j]))
+      const z=xyz[j+2]=Math.min(r,Math.max(-r,xyz[j+2]))
+      xyz[j+1]+=deck(id,x,z)
+    }
+  }
+  for(const p of plan.sections){
+    if(p.road==null)continue
+    const {a,b,c,s,len,width}=p
+    const shadow=new Frame(world.shade,(a.x+b.x)/2,(a.y+b.y)/2,c,s)
+    const id=shadow.vertex(-len/2,.22,-width/2,0x292c5b,1,.14)
+    shadow.vertex(len/2,.22,-width/2,0x292c5b,1,.14)
+    shadow.vertex(len/2,.22,width*.67,0x292c5b,1,.25)
+    shadow.vertex(-len/2,.22,width*.67,0x292c5b,1,.25)
+    world.shade.index.push(id,id+1,id+2,id,id+2,id+3)
+    // Keep the full width of every lower street open.
+    const count=Math.floor(len/25)
+    for(let i=0;i<count;i++){
+      const {x,y}=at(p,len*(i+.5)/count)
+      const h=deck(p.road,x,y),base=height(x,y)
+      if(h-base<3||plan.paths.some(q=>{
+        if(q.road!=null)return false
+        const u=(x-q.a.x)*q.c+(y-q.a.y)*q.s
+        const foot=at(q,Math.max(0,Math.min(q.len,u)))
+        return Math.hypot(x-foot.x,y-foot.y)<(width+q.width)*.5+1
+      }))continue
+      const pier=new Frame(batch,x,y,c,s)
+      pier.box(0xc69e87,0,(h+base)/2-1.45,0,2.24,h-base+1.1,width*.61)
+      pier.box(0xf2d9a5,0,h-1.06,0,3.1,.62,width*.93)
+    }
+  }
+  return batch
+}
+
+function addRelief(model:T.Group,batch:Batch|undefined,r:number){
+  if(!batch?.index.length)return
+  trim(batch.position,r)
+  const mesh=batch.finish(new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}))
+  mesh.userData.occluder=mesh.userData.deck=true
+  model.add(mesh)
 }
 
 function parks(world:District,town:Town,paths:ReturnType<typeof roadPlan>['paths']){
@@ -161,10 +243,11 @@ export function makeTownView(town:Town):T.Group {
   for(const [shape,...holes] of aerial?.groves??[])polygon(ground,shape,0x61c486,.042,holes)
   for (const shape of town.water) polygon(ground,shape,0x5ccbdf,.05)
   ribbons(ground,bankPlan(town),r)
-  const {paths,layers,decks}=roadPlan(town)
+  const plan=roadPlan(town),{paths,layers,sections}=plan
+  const deck=bridges(world,town,plan)
   ribbons(ground,layers,r)
-  balustrades(ground,decks,r)
-  buildings(world,town)
+  balustrades(ground,sections.filter(p=>p.road==null),r)
+  buildings(world,plan.slabs.size?{...town,buildings:town.buildings.map((ring,i)=>plan.slabs.has(i)?[]:ring)}:town)
   parks(world,town,paths)
   for(const batch of [ground.batch,world.shade])trim(batch.position,r)
   const model=world.finish()
@@ -172,6 +255,10 @@ export function makeTownView(town:Town):T.Group {
     trim(mesh.geometry.attributes.position.array,r)
   }
   drapeTown(model,town)
+  const banks=new Batch(),terrain=new Frame(banks,0,0)
+  hillside(town,paths,({ink,points:[a,b,c,d],light,top}:Face)=>terrain.quad(ink,a,b,c,d,light,top))
+  addRelief(model,banks,r)
+  addRelief(model,deck,r)
   prepareOcclusion(model,town)
   return model
 }

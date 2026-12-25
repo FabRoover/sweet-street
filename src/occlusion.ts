@@ -20,7 +20,7 @@ type Block = {
 }
 // Four-player rooms have at most six uncollected specials.
 const slots=6
-type Windows={centres:T.Vector2[]; count:{value:number}; ratio:{value:number};
+type Windows={centres:T.Vector3[]; count:{value:number}; ratio:{value:number};
   actors:T.Vector4[]; actorCount:{value:number}}
 type Lane={local:T.Vector2;uv:T.Vector2;span:{value:number};map:{value:T.Texture|null};stretch:{value:number}}
 type Mask = { feet:T.Vector3[]; blocks:Block[]; surface:T.ShaderMaterial; windows:Windows;lane:Lane;town?:Town;height:Ground }
@@ -28,7 +28,7 @@ const masks = new WeakMap<T.Group,Mask>()
 
 // View-space XY is already in projected metres with an orthographic
 // camera. All runners and the fragments use the actual camera transform.
-function maskMaterial(feet:T.Vector3[],windows:Windows,second:boolean,lane:Lane) {
+function maskMaterial(feet:T.Vector3[],windows:Windows,second:boolean,lane:Lane,deck=false) {
   const mat = new T.ShaderMaterial({
     uniforms: { feet: {value:feet}, prizes:{value:windows.centres}, prizeCount:windows.count, prizeRatio:windows.ratio,
       actors:{value:windows.actors}, actorCount:windows.actorCount,
@@ -40,10 +40,11 @@ function maskMaterial(feet:T.Vector3[],windows:Windows,second:boolean,lane:Lane)
     blending:second?T.NormalBlending:T.NoBlending,
     blendSrc:T.SrcAlphaFactor, blendDst:T.OneMinusSrcAlphaFactor,
     blendSrcAlpha:T.OneFactor, blendDstAlpha:T.OneMinusSrcAlphaFactor,
-    defines:second?{REVEAL:1}:{},
+    defines:{...(second?{REVEAL:1}:{}),...(deck?{DECK:1}:{})},
     vertexShader: `
       uniform vec3 feet[5];
       uniform float stretch;
+      varying float altitude;
       attribute float rise;
       varying vec3 tint;
       varying vec4 delta0;
@@ -56,6 +57,7 @@ function maskMaterial(feet:T.Vector3[],windows:Windows,second:boolean,lane:Lane)
       void main() {
         vec4 mvPosition = modelViewMatrix * vec4(position+vec3(0.,rise*(stretch-1.),0.), 1.0);
         gl_Position = projectionMatrix * mvPosition;
+        altitude = position.y;
         tint = color;
         delta0 = mvPosition.xyxy - vec4(cameraXY(feet[0]),cameraXY(feet[1]));
         deltaDepth = mvPosition.z - (viewMatrix * vec4(feet[0],1.)).z;
@@ -65,7 +67,9 @@ function maskMaterial(feet:T.Vector3[],windows:Windows,second:boolean,lane:Lane)
       }
     `,
     fragmentShader: `
-      uniform vec2 prizes[${slots}];
+      uniform vec3 feet[5];
+      varying float altitude;
+      uniform vec3 prizes[${slots}];
       uniform int prizeCount;
       uniform float prizeRatio;
       uniform vec4 actors[${maxActorWindows}];
@@ -83,6 +87,16 @@ function maskMaterial(feet:T.Vector3[],windows:Windows,second:boolean,lane:Lane)
         return min(dot(delta.xy,delta.xy),dot(delta.zw,delta.zw));
       }
       void main() {
+        #ifdef DECK
+          // Only objects below this span open a window. The lane texture
+          // belongs to façades, otherwise it would erase the deck itself.
+          float d2 = 10000.;
+          if (altitude>feet[0].y+1.) d2=min(d2,dot(delta0.xy,delta0.xy));
+          if (altitude>feet[1].y+1.) d2=min(d2,dot(delta0.zw,delta0.zw));
+          if (altitude>feet[2].y+1.) d2=min(d2,dot(delta1.xy,delta1.xy));
+          if (altitude>feet[3].y+1.) d2=min(d2,dot(delta1.zw,delta1.zw));
+          if (altitude>feet[4].y+1.) d2=min(d2,dot(deltaGoal,deltaGoal));
+        #else
         float d2 = min(min(nearest(delta0),nearest(delta1)),dot(deltaGoal,deltaGoal));
         vec2 toLane=delta0.xy-runner;
         float range2=dot(toLane,toLane);
@@ -92,11 +106,15 @@ function maskMaterial(feet:T.Vector3[],windows:Windows,second:boolean,lane:Lane)
           float radius=mix(${outer.toFixed(1)},${inner.toFixed(1)},reveal);
           d2=min(d2,radius*radius);
         }
+        #endif
         // Use the same origin as delta0 so the opening follows the pickup
         // during camera motion. Overlapping reveals never add their opacity.
         for(int i=0;i<${slots};i++){
           if(i>=prizeCount) break;
-          vec2 d=(delta0.xy-prizes[i])*prizeRatio;
+          #ifdef DECK
+            if (altitude<=prizes[i].z+1.) continue;
+          #endif
+          vec2 d=(delta0.xy-prizes[i].xy)*prizeRatio;
           d2=min(d2,dot(d,d));
         }
         // Fragments farther away than the walking figure stay solid.
@@ -105,7 +123,11 @@ function maskMaterial(feet:T.Vector3[],windows:Windows,second:boolean,lane:Lane)
           if(i>=actorCount) break;
           vec4 a=actors[i];
           vec2 d=delta0.xy-a.xy;
-          if(deltaDepth>a.w)d2=min(d2,dot(d,d)*a.z);
+          #ifdef DECK
+            if(deltaDepth>a.w+1.)d2=min(d2,dot(d,d)*a.z);
+          #else
+            if(deltaDepth>a.w)d2=min(d2,dot(d,d)*a.z);
+          #endif
         }
         const float radius2 = ${(outer*outer).toFixed(1)};
         #ifdef REVEAL
@@ -129,14 +151,20 @@ function maskMaterial(feet:T.Vector3[],windows:Windows,second:boolean,lane:Lane)
 export function prepareOcclusion(model:T.Group,town?:Town) {
   const feet = Array.from({length:5},()=>new T.Vector3().setScalar(10000))
   const lane:Lane={local:new T.Vector2(),uv:new T.Vector2(),span:{value:0},map:{value:null},stretch:{value:1}}
-  const windows={centres:Array.from({length:slots},()=>new T.Vector2()),count:{value:0},ratio:{value:1},
+  const windows={centres:Array.from({length:slots},()=>new T.Vector3()),count:{value:0},ratio:{value:1},
     actors:Array.from({length:maxActorWindows},()=>new T.Vector4()),actorCount:{value:0}}
   const surface = maskMaterial(feet,windows,false,lane), material = maskMaterial(feet,windows,true,lane)
   surface.addEventListener('dispose',()=>{lane.map.value?.dispose();lane.map.value=null})
+  let span:T.ShaderMaterial|undefined,opening:T.ShaderMaterial|undefined
   const blocks:Block[] = []
   for(const solid of model.children) {
     if(!(solid instanceof T.Mesh) || !solid.userData.occluder)continue
-    solid.material = surface
+    const deck=!!solid.userData.deck
+    if(deck){
+      span??=maskMaterial(feet,windows,false,lane,true)
+      opening??=maskMaterial(feet,windows,true,lane,true)
+    }
+    solid.material = deck?span!:surface
     const xyz=solid.geometry.getAttribute('position'),ground=solid.geometry.getAttribute('groundY')
     const rise=new Float32Array(xyz.count)
     if(solid.userData.building)for(let i=0;i<rise.length;i++)rise[i]=xyz.getY(i)-(ground?.getX(i)??0)
@@ -145,7 +173,7 @@ export function prepareOcclusion(model:T.Group,town?:Town) {
     solid.renderOrder = 1
     // Reuse the same vertex/index buffers and inherit the parent's race
     // height. Both passes therefore cover exactly the same surfaces.
-    const reveal = new T.Mesh(solid.geometry,material)
+    const reveal = new T.Mesh(solid.geometry,deck?opening!:material)
     reveal.renderOrder = 2
     reveal.visible = false
     solid.add(reveal)
@@ -194,7 +222,7 @@ export function updateOcclusion(model:T.Group,players:readonly Point[],scale:num
     const origin=projected[0]
     // Correct camera depth for actors on different levels of a hill.
     const depth=(p.y-origin.y)/Math.tan(TILT)+
-      (ground(at.x,at.y)-ground(players[0].x,players[0].y))/Math.sin(TILT)
+      (ground(at.x,at.y,at.road)-ground(players[0].x,players[0].y,players[0].road))/Math.sin(TILT)
     p.y-=lift/scale
     projected.push(p)
     windows.actors[i].set(p.x-origin.x,origin.y-p.y,(outer*scale/radius)**2,depth)
@@ -209,17 +237,18 @@ export function updateOcclusion(model:T.Group,players:readonly Point[],scale:num
       const p=groundPoint(power,ground)
       p.y-=lift/scale
       projected.push(p)
-      windows.centres[windows.count.value++].set(p.x-origin.x,origin.y-p.y)
+      windows.centres[windows.count.value++].set(p.x-origin.x,origin.y-p.y,ground(power.x,power.y,power.road))
     }
   }
   for(const [i,feet] of mask.feet.entries()){
     const point=i===4?goal:players[i]
-    if(active&&point)feet.set(point.x,ground(point.x,point.y),point.y)
+    if(active&&point)feet.set(point.x,ground(point.x,point.y,point.road),point.y)
     else feet.setScalar(10000)
   }
   mask.surface.blending = active?T.CustomBlending:T.NoBlending
   for(const block of mask.blocks){
     const {solid,reveal,left,right,front,back,height}=block
+    if(solid.userData.deck)solid.material.blending=mask.surface.blending
     const rear = back-Math.max(0,height)*solid.scale.y*Math.max(stretch,1)
     const pad=farLane-outer
     const near = !!local&&lane.span.value>0&&local.x>=left-pad&&local.x<=right+pad&&local.y>=rear-pad&&local.y<=front+pad||

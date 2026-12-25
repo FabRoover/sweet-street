@@ -1,14 +1,15 @@
-import {fromUrl} from 'geotiff'
+import {elevationFile} from './elevation-range.js'
 import type {Scenery,Town} from '../shared/types.js'
+import {terrainVersion} from '../shared/terrain.js'
 
 type Ground=(x:number,y:number)=>number|undefined
+type Land=NonNullable<Scenery['terrain']>
+type Detail={sample:Ground;zoom:number;spacing:number;coarse?:Land}
 
-// Sample the whole board, including the outer edges. Keep the grid uniform
-// even if the terrain source is much finer than the buildings and streets.
-// Each height is a local median to suppress isolated spikes. Reject voids
-// rather than joining surveys with different vertical datums at a tile seam.
-export function terrain(radius:number,sample:Ground):Scenery['terrain']{
-  const size=33,spacing=2*radius/(size-1),heights:number[]=[]
+// Sample the board, including its edges. All heights come from one aligned
+// source. Never join two different vertical reference levels at a tile seam.
+export function terrain(radius:number,sample:Ground,size:33|65=33):Scenery['terrain']{
+  const spacing=2*radius/(size-1),heights:number[]=[],holes:number[]=[]
   const offsets=(index:number)=>index===0||index===size-1?[0]:[-.3,0,.3]
   for(let j=0;j<size;j++)for(let i=0;i<size;i++){
     const values:number[]=[]
@@ -17,11 +18,34 @@ export function terrain(radius:number,sample:Ground):Scenery['terrain']{
       const v=sample(x,y)
       if(v!==undefined&&v>=-500&&v<=9000)values.push(v)
     }
-    if(!values.length)return
+    if(!values.length){
+      holes.push(heights.length)
+      if(holes.length>size*size*.01)return
+      heights.push(NaN)
+      continue
+    }
     values.sort((a,b)=>a-b)
     const middle=values.length>>1
     heights.push(values.length%2?values[middle]:(values[middle-1]+values[middle])/2)
   }
+  // Fill only tiny survey voids from measured neighbours. Opposite pairs
+  // reproduce a sloping plane exactly. Do not propagate estimated values.
+  const patches:number[]=[]
+  for(const k of holes){
+    const i=k%size,j=Math.floor(k/size)
+    let neighbours=0,sum=0,pairs=0,total=0
+    for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++){
+      if(!(x||y)||i+x<0||i+x>=size||j+y<0||j+y>=size)continue
+      const d=y*size+x,h=heights[k+d]
+      if(!Number.isFinite(h))continue
+      neighbours++;sum+=h
+      if(i-x<0||i-x>=size||j-y<0||j-y>=size||!Number.isFinite(heights[k-d]))continue
+      pairs++;total+=h
+    }
+    if(neighbours<3||!pairs&&i>0&&i<size-1&&j>0&&j<size-1)return
+    patches.push(pairs?total/pairs:sum/neighbours)
+  }
+  holes.forEach((k,i)=>{heights[k]=patches[i]})
   // Trim isolated pits and rooftop returns without flattening sustained
   // slopes. On an inclined plane the median equals the centre sample.
   const filtered=heights.map((h,k)=>{
@@ -35,7 +59,39 @@ export function terrain(radius:number,sample:Ground):Scenery['terrain']{
     return Math.abs(h-median)>Math.max(1.5,.16*spacing)?median:h
   })
   const centre=filtered[filtered.length>>1]
-  return {size,heights:filtered.map(h=>Math.round((h-centre)*10)/10)}
+  return {size,heights:filtered.map(h=>Math.round((h-centre)*10)/10),...(holes.length?{filled:holes.length}:{})}
+}
+
+// Keep the inexpensive mesh for gentle or coarsely sampled places. A
+// robust range catches long climbs. A large patch of steep cells catches
+// valleys and terraces without letting one building return double the mesh.
+function hills(grid:Land,radius:number){
+  const {heights:h,size:n}=grid,step=2*radius/(n-1)
+  const ordered=h.slice().sort((a,b)=>a-b),tail=Math.floor(h.length*.05)
+  if(ordered[h.length-1-tail]-ordered[tail]>.085*radius)return true
+  let steep=0
+  for(let j=0;j<n-1;j++)for(let i=0;i<n-1;i++){
+    const k=j*n+i
+    if(Math.hypot(h[k+1]-h[k],h[k+n]-h[k])>.12*step)steep++
+  }
+  return steep>(n-1)**2*.18
+}
+
+export function survey(town:Town,english?:Ground,detail?:Detail,global?:Ground):Land|undefined{
+  const {radius,grid}=town
+  if(!grid||!(radius>0&&radius<=520&&grid.width>radius))return
+  function use(source:NonNullable<Land['source']>,sample:Ground,spacing:number,zoom?:number,coarse=terrain(radius,sample)){
+    if(!coarse)return
+    const refine=source!=='dem'&&spacing<=radius/24&&hills(coarse,radius)
+    // Resample the original data, never interpolate extra cells out of a
+    // coarser board. A local coverage hole may prevent the higher detail.
+    const data=refine?terrain(radius,sample,65)??coarse:coarse
+    return {...data,source,version:terrainVersion,date:new Date().toISOString().slice(0,10),
+      spacing:Math.round(spacing*100)/100,...(zoom?{zoom}:{})}
+  }
+  return (english&&use('ea',english,1))??
+    (detail&&use('mapterhorn',detail.sample,detail.spacing,detail.zoom,detail.coarse))??
+    (global&&use('dem',global,grid.width/128,12))
 }
 
 // Mapzen terrain tiles on the AWS Open Data registry. A z12 GeoTIFF
@@ -45,8 +101,7 @@ const z=12,n=2**z,side=512
 type Crop={x:number;y:number;right:number;bottom:number;pixels:Float32Array|Int16Array}
 async function crop(tx:number,ty:number,x:number,y:number,right:number,bottom:number,signal:AbortSignal):Promise<Crop>{
   const url='https://s3.amazonaws.com/elevation-tiles-prod/geotiff/'+z+'/'+((tx+n)%n)+'/'+ty+'.tif'
-  const options={blockSize:65536,cacheSize:6,allowFullFile:false}
-  const file=await fromUrl(url,options,signal)
+  const file=await elevationFile(url,6,signal)
   const img=await file.getImage()
   const format=img.getSampleFormat(),bits=img.getBitsPerSample()
   if(img.getWidth()!==side||img.getHeight()!==side||img.getSamplesPerPixel()!==1||

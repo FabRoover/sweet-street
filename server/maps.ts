@@ -5,8 +5,8 @@ import {extract,type Tile} from './map-data.js'
 import coventGarden from './maps-example.json' with {type:'json'}
 import {lookup, supported} from '../shared/places.js'
 import {gridFor} from '../shared/mercator.js'
-import {enhance} from './scenery.js'
-import {updateBuildings} from './building-refresh.js'
+import {enhance,terrainOnly} from './scenery.js'
+import {updateBuildings,updateTerrain} from './building-refresh.js'
 
 const headers = {'User-Agent':'SweetStreet/1.1 (street chase game)'}
 
@@ -105,8 +105,15 @@ async function loadArea({x,y,width}:NonNullable<Town['grid']>,radius:number,tile
 export async function refreshBuildings(saved:Town){
   const {grid,radius}=saved
   if(!grid||!(radius>0&&radius<=520&&grid.width>radius))return saved
-  const tiles=await loadArea(grid,radius,new Map())
-  const fresh=extract(tiles,radius)
+  let fresh:Town
+  try{
+    fresh=extract(await loadArea(grid,radius,new Map()),radius)
+  }catch{
+    // Elevations need only the verified crop, even if no new street or
+    // building tiles are available. Do not replace the saved graph.
+    const scenery=await terrainOnly(saved)
+    return scenery?updateTerrain(saved,{...saved,scenery}):saved
+  }
   fresh.grid=grid
   await enhance(fresh,undefined,true)
   return updateBuildings(saved,fresh)

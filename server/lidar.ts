@@ -1,11 +1,12 @@
-import {fromUrl,fromFile} from 'geotiff'
+import {fromFile} from 'geotiff'
+import {elevationFile} from './elevation-range.js'
 import proj4 from 'proj4'
 import {position} from '../shared/mercator.js'
 import type {Town} from '../shared/types.js'
 
 type Grid=NonNullable<Town['grid']>
 type Height=(x:number,y:number)=>number|undefined
-type Survey=Height&{ground:Height}
+type Survey=Height&{ground:Height;hasSurface:boolean}
 const projection=proj4('+proj=longlat +ellps=airy +no_defs',
   '+proj=tmerc +lat_0=49 +lon_0=-2 +k=0.9996012717 +x_0=400000 +y_0=-100000 +ellps=airy +units=m +no_defs')
 
@@ -76,8 +77,7 @@ const read:Reader=async(layer,part,signal)=>{
   const {west,north,left,top,right,bottom}=part
   const name=sheetName(west,north-5000)
   const url='https://data.source.coop/rebalance-earth/ea-dem/'+layer+'/DEFLATE/'+name+'_'+layer+'_1m.tif'
-  const options={blockSize:65536,cacheSize:64,allowFullFile:false}
-  const file=await fromUrl(url,options,signal)
+  const file=await elevationFile(url,64,signal)
   const image=await file.getImage()
   const bounds=[west,north-5000,west+5000,north]
   if(image.getWidth()!==5000||image.getHeight()!==5000||image.getSamplesPerPixel()!==1||
@@ -90,9 +90,19 @@ const read:Reader=async(layer,part,signal)=>{
   return pixels
 }
 
-async function aboveGround(part:Part,signal:AbortSignal,reader:Reader){
-  const [surface,ground]=await Promise.all([reader('FZ_DSM',part,signal),reader('DTM',part,signal)])
+async function aboveGround(part:Part,signal:AbortSignal,reader:Reader,roofSignal:AbortSignal){
+  // A missing, late or empty roof survey must not discard good ground data.
+  // Bound the wait for the roof separately, even for a reader that hangs.
+  const late=new Promise<undefined>(resolve=>{
+    if(roofSignal.aborted)resolve(undefined)
+    else roofSignal.addEventListener('abort',()=>resolve(undefined),{once:true})
+  })
+  const [surface,ground]=await Promise.all([
+    roofSignal.aborted?undefined:Promise.race([reader('FZ_DSM',part,roofSignal).catch(()=>undefined),late]),
+    reader('DTM',part,signal)])
   signal.throwIfAborted()
+  if(!ground.some(b=>b>=-100&&b<2000))return
+  if(!surface||surface.length!==ground.length)return {...part,ground,pixels:undefined}
   let valid=false
   for(let i=0;i<surface.length;i++){
     const a=surface[i],b=ground[i]
@@ -100,10 +110,10 @@ async function aboveGround(part:Part,signal:AbortSignal,reader:Reader){
     if(a>=-100&&a<2000&&b>=-100&&b<2000){surface[i]=Math.max(0,a-b);valid=true}
     else surface[i]=NaN
   }
-  return valid?{...part,pixels:surface,ground}:undefined
+  return {...part,pixels:valid?surface:undefined,ground}
 }
 
-export async function lidar(town:Town,signal:AbortSignal,reader:Reader=read):Promise<Survey|undefined>{
+export async function lidar(town:Town,signal:AbortSignal,reader:Reader=read,roofs=true):Promise<Survey|undefined>{
   const {grid,radius}=town
   if(signal.aborted||!grid||!(grid.width>0)||!(radius>0&&radius<=520)||!inEngland(position(grid,{x:0,y:0})))return
   const controller=new AbortController()
@@ -121,18 +131,21 @@ export async function lidar(town:Town,signal:AbortSignal,reader:Reader=read):Pro
           top:Math.min(south+5000,y1),bottom:Math.max(south,y0)})
       }
     }
-    const rasters=await Promise.all(parts.map(p=>aboveGround(p,active,reader).catch(()=>undefined)))
+    const roof=roofs?AbortSignal.any([active,AbortSignal.timeout(5650)]):AbortSignal.abort()
+    const rasters=await Promise.all(parts.map(p=>aboveGround(p,active,reader,roof).catch(()=>undefined)))
     if(!rasters.some(Boolean))return
     const sample=(ground:boolean):Height=>(x,y)=>{
       const east=g.e+x*g.xx+y*g.yx,north=g.n+x*g.xy+y*g.yy
       for(const r of rasters){
         if(!r||east<r.left||east>=r.right||north>r.top||north<=r.bottom)continue
         const index=Math.floor(r.top-north)*(r.right-r.left)+Math.floor(east-r.left)
-        const value=(ground?r.ground:r.pixels)[index]
+        const raster=ground?r.ground:r.pixels
+        if(!raster)return
+        const value=raster[index]
         if(ground?value>=-100&&value<2000:Number.isFinite(value))return value
       }
     }
-    return Object.assign(sample(false),{ground:sample(true)})
+    return Object.assign(sample(false),{ground:sample(true),hasSurface:rasters.some(r=>!!r?.pixels)})
   }catch{return undefined}
   finally{controller.abort()}
 }

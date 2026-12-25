@@ -173,7 +173,7 @@ export function updateWorld(group:T.Group,f:Frame,scale:number,height=level){
   if(f.duck){
     if(!batch.bird){batch.bird=rubberDuck();group.add(batch.bird.root)}
     batch.bird.place(f)
-    batch.bird.root.position.y=height(f.duck.x,f.duck.y)
+    batch.bird.root.position.y=height(f.duck.x,f.duck.y,f.duck.road)
   }
   if(batch.bird)batch.bird.root.visible=!!f.duck
   for(const pool of [batch.peas,batch.pudding])for(const model of pool)model.visible=false
@@ -182,7 +182,7 @@ export function updateWorld(group:T.Group,f:Frame,scale:number,height=level){
     const model=pool[i]??=roller(group,pudding)
     const pose=rollPose(f.time,i,pudding)
     model.visible=true
-    model.position.set(q.x,height(q.x,q.y)+(pudding?13:8)+pose.bounce,q.y)
+    model.position.set(q.x,height(q.x,q.y,q.road)+(pudding?13:8)+pose.bounce,q.y)
     model.children[0].rotation.z=pose.angle
   }
   const {floor,billboards}=batch
@@ -194,14 +194,14 @@ export function updateWorld(group:T.Group,f:Frame,scale:number,height=level){
       let s=billboards.children[b++] as T.Sprite
       if(!s){s=new T.Sprite(m);billboards.add(s)}
       s.visible=true;s.material=m
-      s.position.set(p.x,height(p.x,p.y)+h,p.y);s.scale.setScalar(width)
+      s.position.set(p.x,height(p.x,p.y,p.road)+h,p.y);s.scale.setScalar(width)
     }else{
       if(!ground.has(kind))ground.set(kind,new T.MeshBasicMaterial(texture(kind)))
       const m=ground.get(kind)!
       let s=floor.children[g++] as T.Mesh
       if(!s){s=new T.Mesh(quad,m);floor.add(s)}
       s.visible=true;s.material=m
-      s.position.set(p.x,height(p.x,p.y)+.4,p.y);s.scale.setScalar(width)
+      s.position.set(p.x,height(p.x,p.y,p.road)+.4,p.y);s.scale.setScalar(width)
       s.rotation.set(-Math.PI/2,ANGLE,0,'YXZ')
     }
   })

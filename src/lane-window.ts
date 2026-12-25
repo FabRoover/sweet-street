@@ -20,11 +20,11 @@ export function laneMask(town:Town){
   ctx.scale(pixels/span,pixels/span)
   ctx.lineCap=ctx.lineJoin='round'
   ctx.strokeStyle='white'
-  const paths=town.edges.map(e=>{
+  const paths=town.edges.map((e,road)=>{
     const a=town.nodes[e.a],b=town.nodes[e.b]
     const path=new Path2D(),steps=Math.max(1,Math.ceil(Math.hypot(a.x-b.x,a.y-b.y)/6))
     for(let i=0;i<=steps;i++){
-      const p=groundPoint({x:a.x+(b.x-a.x)*i/steps,y:a.y+(b.y-a.y)*i/steps},height)
+      const p=groundPoint({road,x:a.x+(b.x-a.x)*i/steps,y:a.y+(b.y-a.y)*i/steps},height)
       if(i===0)path.moveTo(p.x,p.y)
       else path.lineTo(p.x,p.y)
     }

@@ -57,7 +57,13 @@ export type Lobby = {
   seats:boolean[]; ready:boolean[]; paused:boolean; speed?:number; looks?:(Look|null)[];nicknames?:string[];mode?:GameMode
   mapVersion?:number; mapChoice?:MapChoice
 }
-export type Move = {type:'turn'|'go'; x:number; y:number} | {type:'dash'} | {type:'power'}
+// Explicit opt-in keeps old recordings' screen directions unchanged.
+export type Move = ({type:'go'} & Point) | {type:'turn'; x:number; y:number; relief?:true} | {type:'dash'} | {type:'power'}
+// A tap may identify the selected edge at a stacked crossing. It can
+// never directly set the runner's position, speed or height.
+export function validRoad(road:number|undefined,edgeCount=Number.MAX_SAFE_INTEGER){
+  return road===undefined||Number.isSafeInteger(road)&&road>=0&&road<edgeCount
+}
 export function toScreen(x:number,y:number):Point{
   return {x:x*Math.cos(ANGLE)-y*Math.sin(ANGLE), y:(x*Math.sin(ANGLE)+y*Math.cos(ANGLE))*Math.sin(TILT)}
 }

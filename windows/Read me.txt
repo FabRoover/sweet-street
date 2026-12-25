@@ -19,7 +19,7 @@ Open How to play for a guide to each mode. All three have commentary, a celebrat
 
 Use Classic practice for racing, Chaos playground to mix powers and Team practice to try a boss. The trophy button on the home screen shows eight challenges. Choose an earned pin and Dash trail there. Trophies are saved in this browser.
 
-Save map keeps the course on this device. Open a saved map online and its buildings and roofs update automatically in the background. You can play straight away. Updates that arrive during a race appear when you next open that map. In My maps, tap Open map to return to game setup. You can also favourite, rename or delete a course.
+Save map keeps the course on this device. Open a saved map online and its hills, buildings and roofs update automatically in the background. You can play straight away. Updates that arrive during a race appear when you next open that map. In My maps, tap Open map to return to game setup. You can also favourite, rename or delete a course.
 
 Tap Create a character to describe a new runner. Use Customise for manual changes, Save for later to keep the character and Saved to edit it. Save a copy keeps the original too. Tap “Choose this character” to select the runner for play.
 
@@ -36,7 +36,7 @@ Drop a pin works without either address search service. OpenStreetMap supplies m
 
 Submit a street address with its city and country for the best match. If Photon is unavailable or finds no usable match, the game automatically checks OpenGeocoder (powered by Geoapify). Only submitted text is sent. OpenGeocoder may log the query and cache results for up to seven days. More places offers three landmark shortcuts and a UK postcode lookup. Selecting Find area sends just the postcode to Postcodes.io. The game server requests OpenFreeMap tiles, satellite and aerial imagery tiles and sometimes elevation tiles. These requests reveal the area. Coverage varies. The link at the bottom of each map shows which sources loaded. See dist/imagery.html for credits. The invitation contains a room code. All players receive the exact map centre. Choose a public landmark for privacy.
 
-Use Explore 3D to inspect the streets. Drag to pan and pinch or scroll to zoom. If the search missed your building, choose Move pin, tap the right spot, then select Use this pin. Golden streets show playable routes. Tap the small map at the upper left during a race to run to a spot. See maps-notes.md for map services and credits.
+Use Explore 3D to inspect the streets. Drag to pan and pinch or scroll to zoom. If the search missed your building, choose Move pin, tap the right spot, then select Use this pin. Golden streets show playable routes. Light blue lines on the small map show bridges. Uphill and downhill speeds are the same. Tap the small map at the upper left during a race to run to a spot. See maps-notes.md for map services and credits.
 
 Troubleshooting
 For multiplayer all devices must be on the same home network. Guest Wi-Fi can block device-to-device connections. If the PC changes networks, run Play Sweet Street.cmd again. If 3D graphics cause trouble, add ?flat to the game URL before opening it.

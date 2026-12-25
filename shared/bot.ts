@@ -35,12 +35,14 @@ export class Bot {
     this.delay = .58 + this.rand() * .41 + (leading ? .67 : 0)
     const { roads, pieces, speed } = game
     const { nodes, exits } = roads
+    const go=(p:Track)=>game.input(this.seat,{type:'go',x:p.x,y:p.y,
+      ...(roads.hasBridges?{road:roads.index(p.a,p.b)}:{})})
     const running = game.holder === this.seat
     // Commit to the opening approach instead of reversing back to the
     // start as soon as the human grabs the crown. Respect a marker tap,
     // including the brief moment between landing and collection.
     if(!coop&&game.time<2&&me.moving&&!running)return
-    if(me.waitAt&&distance(me,me.waitAt)<.01)return
+    if(me.waitAt&&sameRoad(me,me.waitAt)&&distance(me,me.waitAt)<.01)return
     // Use the same marked landing and compass as human runners. Decoys
     // appear only after the public marker's five-second warning.
     const crown = !coop && (game.landing ?? (game.holder < 0 ? game.crown : undefined))
@@ -53,7 +55,7 @@ export class Bot {
       this.triedPass = true
       if (this.rand() < (leading ? .22 : .65)) {
         const oldDirection = me.b
-        game.input(this.seat, { type:'go', x:rival.x, y:rival.y })
+        go(rival)
         if (oldDirection !== me.b) this.lastTurn = game.time
         game.input(this.seat, { type:'dash' })
         return
@@ -64,7 +66,7 @@ export class Bot {
     if(game.mode==='chaos'&&!crown&&!passing&&!me.cooldown){
       const boss=game.bosses.find(b=>roads.within(me,b,speed*2))
       if(boss&&this.rand()<(leading?.25:.58)){
-        game.input(this.seat,{type:'go',x:boss.x,y:boss.y})
+        go(boss)
         game.input(this.seat,{type:'dash'})
         return
       }
@@ -86,7 +88,7 @@ export class Bot {
     if(me.queue.length&&!me.effects[me.queue[0]])game.input(this.seat,{type:'power'})
     if(coop){
       const help=(p:Track)=>{
-        game.input(this.seat,{type:'go',x:p.x,y:p.y})
+        go(p)
         if(!me.cooldown&&roads.within(me,p,speed*2.45))game.input(this.seat,{type:'dash'})
         this.delay=.25
       }
@@ -106,7 +108,7 @@ export class Bot {
       // Turn into a nearby sweet to rescue a teammate or help fill the shared heart.
       const threat=pieces.find(p=>p.enemy&&!p.rest&&roads.within(p,me,18))
       if(threat&&!me.cooldown&&this.rand()<.64){
-        game.input(this.seat,{type:'go',x:threat.x,y:threat.y})
+        go(threat)
         game.input(this.seat,{type:'dash'})
         return
       }
@@ -141,6 +143,7 @@ export class Bot {
         progress = Math.max(progress, start - gap(q))
         for (const o of nearby) {
           const d = distance(o, q)
+          if(roads.hasBridges&&d<12&&!roads.within(o,q,12))continue
           if (o.kind === 'choco' || o.kind === 'candy') {
             if (d < 12 && Math.max(me.shield,me.immune,me.burst) < eta) {
               risk = Math.max(risk, (1 - eta * .31) * Math.min(1, (12 - d) / 5))
@@ -182,7 +185,7 @@ export class Bot {
     // Head straight for the visible marker, including a dead-end landing.
     if (!roaming && (start < pace * .94 || game.landing && danger < .3)) aim = target
     const oldDirection = me.b
-    game.input(this.seat, { type: 'go', x: aim.x, y: aim.y })
+    go(aim)
     if (oldDirection !== me.b) this.lastTurn = game.time
 
     const escapeDash = danger > .3

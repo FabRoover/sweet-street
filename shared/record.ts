@@ -1,7 +1,7 @@
 import { Chase } from '../server/simulation.js'
 import { Bot } from './bot.js'
 import { pace } from './pace.js'
-import { COUNTDOWN, DURATION, type Move, type Seat, type GameMode } from './play.js'
+import { COUNTDOWN, DURATION, validRoad, type Move, type Seat, type GameMode } from './play.js'
 import { boardPoints, validGame } from './scores.js'
 import type { Town } from './types.js'
 
@@ -23,7 +23,7 @@ export function recordedRace(town:Town,seat:Seat,seed:number,mode:GameMode='clas
   const bot=new Bot(match,seat===0?1:0,random)
   return {match,step:()=>{bot.update(.025);match.step(.025)}}
 }
-export function validRun(r:Recording){
+export function validRun(r:Recording,edgeCount?:number){
   if(!r||![0,1].includes(r.seat)||!Number.isInteger(r.seed)||r.seed<0||r.seed>4294967295||
     !Array.isArray(r.moves)||r.moves.length>moveLimit(r.game))return false
   // Only older Classic recordings can omit the game.
@@ -49,13 +49,14 @@ export function validRun(r:Recording){
     if(!Number.isInteger(at)||at<last||at>=ticks||!m)return false
     last=at
     if(m.type==='dash'||m.type==='power')continue
-    if(m.type==='go'&&++targets>(endless?12000:1200))return false
+    if(m.type==='go'&&(++targets>(endless?12000:1200)||!validRoad(m.road,edgeCount)))return false
+    if(m.type==='turn'&&m.relief!==undefined&&m.relief!==true)return false
     if(!['go','turn'].includes(m.type)||!Number.isFinite(m.x)||!Number.isFinite(m.y)||Math.hypot(m.x,m.y)>5000)return false
   }
   return true
 }
 export async function replayFinish(town:Town,r:Recording){
-  if(!validRun(r))throw Error('Invalid recording')
+  if(!validRun(r,town.edges.length))throw Error('Invalid recording')
   const {match,step}=recordedRace(town,r.seat,r.seed,r.game)
   const limit=r.ticks??(r.game==='apocalypse'?survivalTicks:raceTicks)
   let pos=0,change=0,i=0

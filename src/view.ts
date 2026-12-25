@@ -18,6 +18,7 @@ import { Atlas } from './atlas'
 import { joinLandmarkParts } from './join-landmarks'
 import { architecture,landmarkHeight } from './architecture'
 import { level,relief,groundPoint,pickGround,type Ground } from './relief'
+import {streetAt,traceStreet} from './street-picking'
 import { Roads,distance } from '../shared/roads'
 import { ANGLE,TILT,toScreen,fromScreen,names,type Frame,type Seat,type Piece,type Notice } from '../shared/play'
 import type { Town,Point } from '../shared/types'
@@ -285,7 +286,7 @@ export class View{
         this.units.push({...fig,shadow,ring,at:{x:0,y:0}})
       }
       const obj=this.units[i]
-      obj.at={x:p.x,y:p.y}
+      obj.at={x:p.x,y:p.y,road:p.road}
       obj.group.rotation.set(0,ANGLE,0)
     }
   }
@@ -343,7 +344,7 @@ export class View{
   invalidate(){this.dirty=true}
   private screen=(p:Point,height=0)=>{
     const q=toScreen(p.x-this.target.x,p.y-this.target.y)
-    const above=height+this.ground(p.x,p.y)-this.ground(this.target.x,this.target.y)
+    const above=height+this.ground(p.x,p.y,p.road)-this.ground(this.target.x,this.target.y)
     return {x:this.cx+q.x*this.scale,y:this.cy+(q.y-above*projectY)*this.scale}
   }
   private tappedHolder(tap:Point,f:Frame){
@@ -379,15 +380,17 @@ export class View{
       if(power)q=power
       else if(this.tappedHolder(tap,frame))q=frame.players[frame.holder]
       else if(close)q=close
+      else if(this.roads?.hasBridges)q=streetAt(this.town!,tap,q,this.screen,this.scale)
     }
     // A tap sets one fixed destination, even if a runner moves away.
     const r=this.roads!,p=frame.players[this.seat]
     const goal=r.nearest(q)
-    this.route=r.route(r.nearest(p),goal).slice(0,-1).map(i=>r.nodes[i])
+    this.route=r.corners(r.nearest(p),goal)
     this.destination=goal;this.destinationAge=0;this.touched=true
     // Use the announced coordinates so a crossing bridge doesn't divert
     // the player to a different segment when the server resolves the route.
-    return q===target||q===frame.crown||q===frame.players[frame.holder]?{x:q.x,y:q.y}:{x:goal.x,y:goal.y}
+    const pin=q===target||q===frame.crown||q===frame.players[frame.holder]?q:goal
+    return r.hasBridges?{x:pin.x,y:pin.y,road:r.index(goal.a,goal.b)}:{x:pin.x,y:pin.y}
   }
   steering(dx:number,dy:number){
     this.route=[];this.destination=undefined
@@ -409,7 +412,8 @@ export class View{
     const dx=p.x-a.x,dz=p.y-a.y,running=Math.hypot(dx,dz)>.12
     const mix=distance(p,a)>20?1:ease(ms,46)
     a.x+=dx*mix;a.y+=dz*mix
-    const street=this.ground(a.x,a.y)
+    a.road=p.road
+    const street=this.ground(a.x,a.y,a.road)
     g.set(a.x,street+.45,a.y)
     group.visible=obj.shadow.visible=!p.hidden
     if(obj.ring)obj.ring.visible=!p.hidden
@@ -471,6 +475,15 @@ export class View{
       ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y)
     }
     ctx.lineCap='round';ctx.lineWidth=Math.max(1.55,s/34);ctx.strokeStyle='#d3c8f39e';ctx.stroke()
+    if(this.roads?.hasBridges){
+      ctx.beginPath()
+      for(const e of this.town!.edges)if(e.bridge){
+        const a=local(this.town!.nodes[e.a]),b=local(this.town!.nodes[e.b])
+        ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y)
+      }
+      ctx.lineWidth=4.5;ctx.strokeStyle='#22173c';ctx.stroke()
+      ctx.lineWidth=1.9;ctx.strokeStyle='#9efaff';ctx.stroke()
+    }
     for(const p of f.pieces)if(!p.hidden&&(p.kind==='choco'||p.kind==='candy')){
       const m=local(p);circle(m.x,m.y,2.4,p.panic?'#b6faff':'#ff722e',edge,1)
     }
@@ -499,14 +512,14 @@ export class View{
     if(this.destination){
       this.destinationAge+=dt
       const goal=this.destination
-      if(distance(p,goal)<3||p.ready){this.destination=undefined;this.route=[];return}
+      if(distance(p,goal)<3&&Math.abs(this.ground(p.x,p.y,p.road)-this.ground(goal.x,goal.y,goal.road))<2||p.ready){this.destination=undefined;this.route=[];return}
       while(this.route.length&&distance(p,this.route[0])<5)this.route.shift()
       ctx.save();ctx.setLineDash([3,8]);ctx.lineCap='round';ctx.lineWidth=4
       ctx.strokeStyle=colours[this.seat]
       ctx.beginPath()
-      for(const w of [p,...this.route,goal]){
+      traceStreet(p,[...this.route,goal],w=>{
         const m=this.screen(w);ctx.lineTo(m.x,m.y)
-      }
+      })
       ctx.stroke();ctx.restore()
       const pt=this.screen(goal)
       circle(pt.x,pt.y,8,colours[this.seat],'white',3)
@@ -589,7 +602,7 @@ export class View{
       const focus=this.follow(f)
       const dx=focus.x-g.x,dy=focus.y-g.y
       const v=toScreen(dx,dy)
-      v.y-=(this.ground(focus.x,focus.y)-this.ground(g.x,g.y))*projectY
+      v.y-=(this.ground(focus.x,focus.y,focus.road)-this.ground(g.x,g.y,g.road))*projectY
       const fit=Math.min(this.raceScale,.61*this.w/(Math.abs(v.x)||1),.46*this.h/(Math.abs(v.y)||1))
       const desired=Math.max(fit,this.raceScale*.71)
       this.scale+=(desired-this.scale)*ease(ms,desired<this.scale?265:560)
@@ -612,7 +625,7 @@ export class View{
         const v=carried?this.units[f.holder].group.position:undefined
         const x=v?.x??f.crown.x,z=v?.z??f.crown.y
         const zoom=this.actorScale()*(carried?scaleOf(f.players[f.holder],f):1)
-        const ground=this.ground(x,z)
+        const ground=this.ground(x,z,f.crown.road)
         c.group.position.set(x,(carried?13.2*zoom+(v!.y-.45):ground+2.6)+Math.sin(t*4)*.6,z)
         c.group.scale.setScalar((carried?6.7:9.3)*zoom*(active(f,'shrink')?2:1));c.animate(t,false)
         c.group.visible=!flight&&!f.team

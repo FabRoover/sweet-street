@@ -3,32 +3,37 @@ import { laneBorder, laneWidth } from './streets'
 
 // Both renderers paint these layers in the same order. Nothing in this
 // drawing plan changes a graph node, steering width or travel distance.
-type Stroke = {a:Point;b:Point;width:number}
+type Stroke = {a:Point;b:Point;width:number;road?:number}
 type Layer = {level:number;ink:number;round:boolean;lines:Stroke[]}
-type Strip = Stroke & {e:Street;c:number;s:number;len:number;core:number}
+export type Strip = Stroke & {e:Street;c:number;s:number;len:number;core:number;sections?:Strip[]}
 
 function plan(){
   const layers=new Map<number,Layer>()
-  function line(level:number,ink:number,a:Point,b:Point,width:number,round=false){
+  function line(level:number,ink:number,a:Point,b:Point,width:number,round=false,road?:number){
     const id=Math.round(level*1000)*0x1000000+ink
     let layer=layers.get(id)
     if(!layer)layers.set(id,layer={level,ink,round,lines:[]})
-    layer.lines.push({a,b,width})
+    layer.lines.push({a,b,width,road})
   }
   return {line,sorted:()=>[...layers.values()].sort((a,b)=>a.level-b.level)}
 }
 type Draw=ReturnType<typeof plan>['line']
-const at=({a,c,s}:Strip,u:number,v=0)=>({x:a.x+c*u-s*v,y:a.y+s*u+c*v})
+export const at=({a,c,s}:Strip,u:number,v=0)=>({x:a.x+c*u-s*v,y:a.y+s*u+c*v})
 
-function strip(town:Town,e:Street):Strip{
+function strip(town:Town,e:Street,index:number):Strip{
   const a=town.nodes[e.a],b=town.nodes[e.b]
   const x=b.x-a.x,y=b.y-a.y,len=Math.hypot(x,y)||.001
   const width=laneWidth(e.width)
   // The light gold shoulders fill out the running envelope even where
   // the estimated physical width is too narrow to read on a phone.
   const core=Math.min(width-.85,Math.max(3.8,(e.width??4)+(e.kind==='path'?1.35:1.7)))
-  return {a,b,e,c:x/len,s:y/len,len,width,core}
+  return {a,b,e,c:x/len,s:y/len,len,width,core,road:e.bridge?index:undefined}
 }
+
+// The source street index survives every pass, including the white paint
+// and rails. This is essential at a crossing with a road underneath.
+const onStrip=(p:Strip,line:Draw):Draw=>p.road==null?line:
+  (level,ink,a,b,width,round)=>line(level,ink,a,b,width,round,p.road)
 
 function surface(p:Strip,draw:Draw){
   const {a,b,width,core,e}=p
@@ -146,7 +151,7 @@ function spans(water:Town['water'],paths:Strip[]){
 // the same stone deck. Join the paving, never the playable centre lines.
 // https://www.paris.fr/pages/lifting-reussi-pour-les-cavaliers-du-pont-d-iena-27479
 function iena(decks:Strip[],degree:Strip[][],draw:Draw){
-  const approaches:{a:Point;c:number;s:number;end:Point}[]=[]
+  const approaches:{a:Point;c:number;s:number;end:Point;chain:{end:Point;road?:number}[]}[]=[]
   const members=new Set<Strip>()
   for(const first of decks){
     if(!first.e.bridge||members.has(first))continue
@@ -155,13 +160,15 @@ function iena(decks:Strip[],degree:Strip[][],draw:Draw){
       const a=i===first.e.a?first.a:first.b,sign=i===first.e.a?1:-1
       const c=sign*first.c,s=sign*first.s
       let p:Strip|undefined=first,id=i,end=a
+      const chain:{end:Point;road?:number}[]=[]
       while(p&&!members.has(p)&&Math.abs(c*p.c+s*p.s)>.98){
         members.add(p)
         id=p.e.a===id?p.e.b:p.e.a
         end=p.e.a===id?p.a:p.b
+        chain.push({end,road:p.road})
         p=degree[id].find(q=>q.e.bridge&&!members.has(q))
       }
-      approaches.push({a,c,s,end})
+      approaches.push({a,c,s,end,chain})
       break
     }
   }
@@ -173,24 +180,75 @@ function iena(decks:Strip[],degree:Strip[][],draw:Draw){
   const start={x:a.x+dx/2,y:a.y+dy/2}
   const len=Math.max(...approaches.map(p=>(p.end.x-start.x)*c+(p.end.y-start.y)*s))
   const end={x:start.x+c*len,y:start.y+s*len}
-  draw(.081,0x967664,start,end,35)
-  draw(.089,0xe1c599,start,end,33.8)
-  return [...decks.filter(p=>!members.has(p)),{...decks[0],a:start,b:end,c,s,len,width:33.8}]
+  const deck:Strip={...decks[0],a:start,b:end,c,s,len,width:33.8,road:left.chain[0].road}
+  const sections:Strip[]=[]
+  let from=0
+  for(const [i,leg] of left.chain.entries()){
+    const to=i===left.chain.length-1?len:(leg.end.x-a.x)*c+(leg.end.y-a.y)*s
+    if(to<=from)continue
+    const piece={...deck,a:at(deck,from),b:at(deck,to),len:to-from,road:leg.road}
+    sections.push(piece)
+    draw(.081,0x967664,piece.a,piece.b,35,false,leg.road)
+    draw(.089,0xe1c599,piece.a,piece.b,33.8,false,leg.road)
+    from=to
+  }
+  return [...decks.filter(p=>!members.has(p)),{...deck,sections}]
+}
+
+// Some surveys also return a bridge's thin roadway as a raised building.
+// Paint a stone deck beneath the gold lanes in its place, retaining the
+// footprint and every higher walkway, tower or intervening structure.
+function bridgeSlabs(town:Town,paths:Strip[],draw:Draw){
+  const bridges=paths.filter(p=>p.road!=null&&p.len>4)
+  const slabs=new Set<number>()
+  if(!bridges.length)return slabs
+  for(const [i,ring] of (town.buildings??[]).entries()){
+    const info=town.buildingInfo?.[i]
+    if(!info?.base||info.base<2||info.base>16||!info.height||info.height-info.base>3||
+       info.height<=info.base||info.group!=null||ring.length!==4)continue
+    const side=(j:number)=>Math.hypot(ring[j].x-ring[j+1].x,ring[j].y-ring[j+1].y)
+    const j=side(0)>side(1)?0:1
+    const centre=(k:number)=>({x:(ring[k%4].x+ring[(k+3)%4].x)*.5,y:(ring[k%4].y+ring[(k+3)%4].y)*.5})
+    const a=centre(j),b=centre(j+2),length=Math.hypot(b.x-a.x,b.y-a.y)
+    const width=side(1-j)
+    if(length<20||length<width*1.42||width<3||width>36)continue
+    const c=(b.x-a.x)/length,s=(b.y-a.y)/length
+    const along=(u:number)=>({x:a.x+u*c,y:a.y+u*s})
+    const legs=bridges.filter(p=>Math.abs(p.c*c+p.s*s)>.965)
+    const n=Math.ceil(length/2),pieces:{a:Point;b:Point;id:number}[]=[]
+    for(let k=0;k<n;k++){
+      const pt=along(length*(k+.5)/n)
+      let nearest=width*.5+1,id=-1
+      for(const p of legs){
+        const dx=pt.x-p.a.x,dz=pt.y-p.a.y,u=Math.min(p.len,Math.max(0,dx*p.c+dz*p.s))
+        const distance=Math.hypot(dx-u*p.c,dz-u*p.s)
+        if(distance<nearest){nearest=distance;id=p.road!}
+      }
+      if(id<0)continue
+      pieces.push({a:along(length*k/n),b:along(length*(k+1)/n),id})
+    }
+    if(pieces.length<n*.84)continue
+    slabs.add(i)
+    for(const p of pieces)draw(.082,0xc6b193,p.a,p.b,width,false,p.id)
+  }
+  return slabs
 }
 
 export function roadPlan(town:Town){
   const {line,sorted}=plan()
-  const paths=town.edges.map(e=>strip(town,e))
+  const paths=town.edges.map((e,i)=>strip(town,e,i))
   const degree:Strip[][]=town.nodes.map(()=>[])
   for(const p of paths){
     degree[p.e.a].push(p);degree[p.e.b].push(p)
-    surface(p,line)
+    surface(p,onStrip(p,line))
   }
+  const slabs=bridgeSlabs(town,paths,line)
   const decks=iena(spans(town.water,paths),degree,line)
-  for(const p of decks)parapets(p,line)
-  for(const p of paths)markings(p,line,degree)
+  const sections=decks.flatMap(d=>d.sections??[d])
+  for(const p of sections)parapets(p,onStrip(p,line))
+  for(const p of paths)markings(p,onStrip(p,line),degree)
   crossings(town,degree,line)
-  return {paths,decks,layers:sorted()}
+  return {paths,decks,sections,slabs,layers:sorted()}
 }
 
 // A polygon clipped to a map or vector-tile boundary has no real bank or
