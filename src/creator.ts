@@ -7,7 +7,7 @@ import './creator.css'
 const shelf='sweetstreet.runners.v1'
 type Part=keyof typeof choices
 type Ink='skin'|'hairColor'|'eyes'|'color'|'accent'
-type Revision={look:Look,idea:string}
+type Revision={look:Look,idea:string,copy:boolean}
 const parts:Record<Part,string>={species:'Character',outfit:'Outfit',hair:'Hair style',hat:'Headwear',glasses:'Glasses'}
 const inks:Record<Ink,string>={skin:'Skin',hairColor:'Hair',eyes:'Eyes',color:'Outfit',accent:'Extras'}
 const labels:Record<string,string>={
@@ -44,14 +44,14 @@ const icons:Record<string,string>={
 }
 const icon=(name:string)=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[name]+'"/></svg>'
 
-function markup(editing:boolean){
+function markup(){
   const fields=(Object.keys(parts) as Part[]).map(k=>
     '<label class="cr-field">'+parts[k]+'<select data-part="'+k+'">'+
     choices[k].map(v=>'<option value="'+v+'">'+names(v)+'</option>').join('')+'</select></label>')
   const paints=(Object.keys(inks) as Ink[]).map(k=>
     '<label><input type="color" data-ink="'+k+'"><span>'+inks[k]+'</span></label>')
   return [
-    '<header><h2 id="cr-title">'+icon('magic')+(editing?' Edit character':' Create a character')+'</h2>',
+    '<header><h2 id="cr-title">'+icon('magic')+'<span id="cr-mode"></span></h2>',
     '<button type="button" id="cr-close" aria-label="Close character studio">'+icon('close')+'</button></header>',
     '<div class="cr-main">',
     '<section class="cr-preview" aria-label="Character preview">',
@@ -85,12 +85,12 @@ function markup(editing:boolean){
     '<p class="cr-help">Extras share one colour. Changing a cap can change the shoes too.</p>',
     '</section>',
     '<section role="tabpanel" id="cr-saved" aria-labelledby="cr-library" hidden>',
-    '<h3>My characters</h3><p class="cr-help">Saved in this browser. Tap a character to edit it, or tap Use to pick it now.</p>',
+    '<h3>Edit saved characters</h3><p class="cr-help">Edit a copy or choose a character to play as. Your originals stay in this browser.</p>',
     '<div id="cr-list"></div><button id="cr-reset" class="text"></button></section>',
     '</div></section></div>',
     '<p id="cr-notice" role="status" aria-live="polite"></p>',
     '<footer><button id="cr-save" class="action ice">'+icon('heart')+'<span>Save for later</span></button>',
-    '<button id="cr-apply" class="action gold">'+icon('check')+' Use now</button></footer>'
+    '<button id="cr-apply" class="action gold">'+icon('check')+'<span>Choose <span class="cr-this">this </span>character</span></button></footer>'
   ].join('')
 }
 
@@ -98,7 +98,7 @@ export async function createRunner(initial:Look|null,seat:number):Promise<Look|n
   const dialog=document.createElement('dialog')
   dialog.className='cr-studio'
   dialog.setAttribute('aria-labelledby','cr-title')
-  dialog.innerHTML=markup(!!initial)
+  dialog.innerHTML=markup()
   const el=<T extends HTMLElement=HTMLElement>(id:string)=>dialog.querySelector<T>('#cr-'+id)!
   const input=el<HTMLInputElement>('name'),prompt=el<HTMLTextAreaElement>('text')
   const art=el<HTMLImageElement>('image'),notice=el('notice')
@@ -109,6 +109,9 @@ export async function createRunner(initial:Look|null,seat:number):Promise<Look|n
   let saved=loadShelf()
   let look=cleanLook(initial)??{...original}
   let zoomed=false,exampleIndex=0,editing=!!initial,idea=''
+  // The AI can revise a new design before it has ever been saved.
+  // Only edits to an existing character need a separate copy.
+  let copy=!!initial
   const undo:Revision[]=[],redo:Revision[]=[]
   const same=(a:Look,b:Look)=>JSON.stringify(a)===JSON.stringify(b)
   const tell=(text:string)=>{notice.textContent=text}
@@ -116,9 +119,10 @@ export async function createRunner(initial:Look|null,seat:number):Promise<Look|n
     k==='skin'&&look.species!=='human'?'Body':inks[k]
 
   function savedButton(){
-    const stored=saved.some(x=>same(x,look))
+    const stored=input.value.trim()===look.name&&saved.some(x=>same(x,look))
     const button=el<HTMLButtonElement>('save')
-    button.querySelector('span')!.textContent=stored?'Saved!':'Save for later'
+    el('mode').textContent=copy?'Edit character':'Create a character'
+    button.querySelector('span')!.textContent=stored?'Saved!':copy?'Save a copy':'Save for later'
     button.classList.toggle('stored',stored)
   }
   function draw(){
@@ -139,7 +143,7 @@ export async function createRunner(initial:Look|null,seat:number):Promise<Look|n
       ink.nextElementSibling!.textContent=field(k)
     }
     el('count').textContent=saved.length?String(saved.length):''
-    el('reset').textContent='Use the original '+original.name
+    el('reset').textContent='Choose the original '+original.name
     el('invite').textContent=editing?'What would you like to change?':'Describe your character'
     el('ideas').textContent=editing?'Quick changes':'Tap an idea'
     el('create').querySelector('span')!.textContent=editing?'Apply changes':'Create with AI'
@@ -150,11 +154,12 @@ export async function createRunner(initial:Look|null,seat:number):Promise<Look|n
   function apply(value:Look,text='',source=''){
     const next=cleanLook(value)
     if(!next||same(look,next))return false
-    undo.push({look,idea})
+    undo.push({look,idea,copy})
     if(undo.length>50)undo.shift()
     redo.length=0
     look=next
     idea=source
+    if(saved.some(x=>same(x,next)))copy=true
     if(lookKey(value)!==lookKey(original))editing=true
     tell(text)
     draw()
@@ -163,9 +168,9 @@ export async function createRunner(initial:Look|null,seat:number):Promise<Look|n
   function move(from:Revision[],to:Revision[]){
     const item=from.pop()
     if(!item)return
-    to.push({look,idea})
+    to.push({look,idea,copy})
     const last=idea
-    ;({look,idea}=item)
+    ;({look,idea,copy}=item)
     if(!prompt.value&&from===undo&&last)prompt.value=last
     if(from===redo&&prompt.value===idea)prompt.value=''
     editing=!!initial||lookKey(look)!==lookKey(original)
@@ -187,6 +192,7 @@ export async function createRunner(initial:Look|null,seat:number):Promise<Look|n
     apply(value)
     return true
   }
+  input.oninput=savedButton
   input.onchange=readName
   input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();if(readName())input.blur()}}
   for(const select of selects)select.onchange=()=>{
@@ -234,7 +240,7 @@ export async function createRunner(initial:Look|null,seat:number):Promise<Look|n
       if(label)result.look.name=label
       else if(result.look.species!==original.species)result.look.name=names(result.look.species)
     }
-    apply(result.look,'Try another change, or tap Use now.',text)
+    apply(result.look,copy?'Save a copy to keep both versions.':'Save for later or choose this character to play.',text)
     prompt.value=''
     prompt.blur()
   }
@@ -255,11 +261,12 @@ export async function createRunner(initial:Look|null,seat:number):Promise<Look|n
     try{
       localStorage.setItem(shelf,JSON.stringify(list))
       saved=list
+      if(saved.some(x=>same(x,look)))copy=true
       savedButton()
       el('count').textContent=saved.length?String(saved.length):''
       return true
     }catch{
-      tell('This browser couldn’t save changes. You can still use this runner.')
+      tell('Couldn’t save here. You can still choose this character.')
       return false
     }
   }
@@ -267,7 +274,7 @@ export async function createRunner(initial:Look|null,seat:number):Promise<Look|n
     const list=el('list')
     list.replaceChildren()
     if(!saved.length){
-      list.textContent='Tap Save for later to keep this character here.'
+      list.textContent='Save a character to see it here.'
       return
     }
     saved.forEach((savedLook,i)=>{
@@ -277,11 +284,14 @@ export async function createRunner(initial:Look|null,seat:number):Promise<Look|n
       thumbnail.alt=''
       const name=document.createElement('span')
       name.textContent=savedLook.name
+      const edit=document.createElement('small')
+      edit.textContent='Edit'
+      name.append(edit)
       load.append(thumbnail,name)
       load.setAttribute('aria-label','Edit '+savedLook.name)
-      use.textContent='Use'
+      use.textContent='Choose'
       use.className='cr-use'
-      use.setAttribute('aria-label','Use '+savedLook.name)
+      use.setAttribute('aria-label','Choose '+savedLook.name)
       use.onclick=()=>done({...savedLook})
       load.onclick=()=>{
         apply(savedLook)
@@ -342,7 +352,7 @@ export async function createRunner(initial:Look|null,seat:number):Promise<Look|n
     if(saved.some(x=>same(x,look))){tell('This character is already saved.');return}
     if(store([look,...saved])){
       if(!el('saved').hidden)library()
-      tell(look.name+' is saved here. Tap Use now to pick this character.')
+      tell(look.name+' saved here. Choose this character to play.')
     }
   }
   let done:(value:Look|null|undefined)=>void

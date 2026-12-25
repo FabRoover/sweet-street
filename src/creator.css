@@ -95,6 +95,7 @@
 #cr-list>div{gap:6px;background:#321f78;border:1px solid #8275d0;border-radius:16px;padding:5px 7px}
 #cr-list button{gap:12px;font-size:16px;min-width:0;overflow-wrap:anywhere}
 #cr-list button:first-child{flex:1;text-align:left}
+#cr-list button small{display:block;color:#9dffff;text-decoration:underline}
 #cr-list img{display:block;background:#b0eaff;border-radius:12px;width:53px;height:53px}
 #cr-list button+button{min-width:40px;min-height:40px;justify-content:center;background:#6b327b;color:#ffdbef;padding:5px 9px;border-radius:12px}
 #cr-list button.cr-use{background:#3ce8e9;color:var(--line);font:400 17px/1 var(--head);padding-inline:14px}
@@ -136,6 +137,9 @@
  .cr-editor{flex:1}
  .cr-studio h2{font-size:26px}
  .cr-studio footer{gap:9px}
+ #cr-apply .cr-this{display:none}
+ #cr-list button{gap:7px}
+ #cr-list button.cr-use{padding-inline:8px}
  .cr-inks label{font-size:14px}
  .cr-inks input[type=color]{width:42px;height:42px}
  .cr-tabs button svg{width:15px;height:15px}
@@ -155,6 +159,9 @@
  .cr-studio footer{gap:6px}
  .cr-studio .action{padding-inline:8px;font-size:16px}
  #cr-examples button{font-size:13px}
+}
+@media(max-width:389px){
+ .cr-studio footer svg{display:none}
 }
 @media(max-height:450px){
  .cr-studio{height:97dvh;width:min(98vw,730px);--pad:9px}

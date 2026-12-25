@@ -7,7 +7,7 @@ const touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0&&
 const write=(node:Element,s:string)=>{if(node.textContent!==s)node.textContent=s}
 const countdown=(value:number)=>(Math.ceil(value*10)/10).toFixed(1)+'s'
 const dash=element('dash') as HTMLButtonElement
-const dashKey=dash.querySelector('small')!,dashText=dash.querySelector('span')!
+const dashKey=dash.querySelector('small')!
 const shield=element('shieldMeter'),shieldTime=element('shieldTime'),energy=shield.querySelector('i')!
 const chip=element('transfer'),clock=element('jumpTime'),bar=element('jumpTrack')
 const jumper=element('jumpLabel'),fill=bar.querySelector('i')!
@@ -45,7 +45,6 @@ export function guide(f:Frame,seat:Seat,landing:boolean,labels:readonly string[]
   power(dash,!ready,running?me.burst/dashDuration:ready?1:1-wait/dashDelay)
   dash.classList.toggle('cooling',!ready&&!running)
   dash.classList.toggle('sprinting',running)
-  write(dashText,running?(team?'Smash!':'Dash!'):'Dash')
   const status=running?countdown(me.burst):ready?(touch?'Tap':'Space'):me.stun>me.cooldown?'Stunned':countdown(wait)
   write(dashKey,status)
 

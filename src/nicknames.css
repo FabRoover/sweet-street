@@ -6,7 +6,7 @@
 .nameLine label{font-size:1em}
 .nameLine input{padding:.42em .59em;border-radius:.85em;border-width:2px;min-height:38px}
 .nameLine .suggestNick{
-  font:900 .89em/1.12 Nunito;color:#9ffcff;min-height:38px;padding-inline:.36em;
+  font:900 .89em/1.12 Nunito;color:#9ffcff;min-height:38px;padding-inline:.36em;max-width:5.4em;
   text-decoration:underline;text-underline-offset:.18em
 }
 .nameLine input[aria-invalid=true]{outline:3px solid #ff99a7}

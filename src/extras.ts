@@ -161,9 +161,9 @@ export async function myMaps(open:(board:Board,name:string)=>void){
           open({town:row.town,place:row.place,stamp:row.stamp,saved:row.id,buildingCheck:row.buildingCheck},row.name)
         }catch{info.textContent=trouble}
       },'mapItem')
-      launch.ariaLabel='Load '+entry.name
+      launch.ariaLabel='Open map '+entry.name
       description.append(node('strong',entry.name),node('small',2*entry.town.radius+' m · '+new Date(entry.added).toLocaleDateString()))
-      launch.append(miniature(entry.town),description,node('b','Play ›'))
+      launch.append(miniature(entry.town),description,node('b','Open map ›'))
       const actions=node('div','','mapTools')
       const star=button(entry.star?'★ Favourite':'☆ Favourite',async()=>{
         try{

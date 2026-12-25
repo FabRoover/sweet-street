@@ -198,6 +198,7 @@ function popup(what:string,heading:string,message='',canClose=true){
   for(const id of ['loader','alternatives','places','enter','rules','about','result','cancel','confirm'])show(id,id===what)
   const soloMenu=!!solo&&(what==='result'||what==='resume')
   show('pick',soloMenu);show('quitSolo',soloMenu)
+  if(soloMenu)title('quitSolo',what==='resume'?'End race & exit':'Main menu')
   show('resume',what==='resume');show('pauseGuide',what==='resume')
   show('pacePanel',what==='speed'||what==='resume')
   show('speedDone',what==='speed')
@@ -511,7 +512,6 @@ function refreshSetup(){
     b.setAttribute('aria-pressed',String(Number(b.dataset.count)===countChoice))
   }
   show('solo',soloGame);show('create',!soloGame)
-  btn('create').querySelector('span')!.textContent=countChoice===2?'Invite a friend':'Invite '+(countChoice-1)+' friends'
   el('preview').querySelector<HTMLElement>('.privacy')!.hidden=soloGame
   const current=localLook??defaultLook(seat)
   const options=choicesFor(current,2)
@@ -549,7 +549,7 @@ function showCharacters(){
   const selected=localLook??defaultLook(seat)
   const options=choicesFor(selected,waiting?lastLobby?.seats.length??2:2)
   const taken=takenInRoom(waiting?lastLobby:undefined,seat)
-  title('wardrobeNote',waiting?'Choose a free character before tapping Ready.':'Tap a character to play as them.')
+  title('wardrobeNote',waiting?'Choose an available character before tapping I’m ready.':'Tap a character to play as them.')
   el('allChoices').replaceChildren(...options.map(l=>characterCard(l,selected,taken,pickCharacter)))
   title('editCharacter','Edit '+selected.name)
   if(!wardrobe.open)wardrobe.showModal()
@@ -633,7 +633,8 @@ function presentChoice(choice:NonNullable<Lobby['mapChoice']>){
       mapPick={previous:board,from:state,heading:el('heading').textContent||'',message:el('message').textContent||''}
       document.body.classList.add('pickingMap')
       title('whereTitle','Choose a new map')
-      title('mapNote',choice.live?'This ends the race. Everyone returns to the same room and sees the new map centre.':'Everyone in this room will see the new map centre and tap Ready again.')
+      btn('applyMap').querySelector('span')!.textContent=choice.live?'End race & switch map':'Use this map'
+      title('mapNote','Everyone stays in this room, sees the new map centre and taps I’m ready again.')
       mode('home')
     }
     for(const node of document.querySelectorAll('.mapTime'))node.textContent='Room '+room!.roomId+' · '+time
@@ -727,7 +728,7 @@ function lobby(m:Lobby){
   const count=m.seats.length
   if(state==='result'){
     const waiting=m.ready[seat]
-    title('again',waiting?'Waiting for the others…':m.ready.some(Boolean)?'Accept rematch':'Race again')
+    title('again',waiting?'Waiting for the others…':m.ready.some(Boolean)?'Accept rematch':'Request rematch')
     btn('again').disabled=waiting;return
   }
   if(state!=='waiting')return
@@ -775,7 +776,8 @@ async function connect(code?:string){
     const finished=state==='result'
     if(finished){
       room=undefined;btn('again').disabled=true;show('resultMap',false)
-      title('again','Friend left the room')
+      title('again',other?'Friend left the room':'Room closed')
+      title('leaveRoom','Main menu')
       return
     }
     leave()
@@ -917,8 +919,8 @@ el('sendScore').onsubmit=async e=>{
     let reply=await post<ScoreReply>('score',{game,name,points,...proof})
     if(!stillHere())return
     while(reply.pending){
-      submitScore.textContent=reply.joined+' of '+reply.total
-      title('postHint','Name added! Waiting for '+reply.waiting.map(i=>labels[i]).join(', ')+' to join. All names will go public together.')
+      submitScore.textContent=reply.joined+' of '+reply.total+' agreed'
+      title('postHint','Waiting for '+reply.waiting.map(i=>labels[i]).join(', ')+'. The team score and all names go public when everyone agrees.')
       await new Promise(resolve=>setTimeout(resolve,2200))
       if(!stillHere())return
       reply=await post<ScoreReply>('team-status',{ticket})
@@ -969,7 +971,7 @@ function finish(f:Finish){
   const won=coop?coop.lives>0:winners.includes(seat)
   const heading=coop?(won?'Town saved!':'Out of hearts!'):winners.length>1?'It’s a tie!':won?'You won!':labels[winners[0]]+' wins!'
   const smashes=coop?boardPoints(f,seat):0
-  const summary=coop?(won?'All 4 waves survived!':'Wave '+coop.wave+' · Lasted '+Math.floor(f.time)+'s')+' · '+smashes+' sweets smashed together':game==='chaos'?'Chaos · Time wearing the crown':''
+  const summary=coop?(won?'All 4 waves survived!':'Wave '+coop.wave+' · '+Math.floor(f.time)+'s')+' · Team score '+smashes:game==='chaos'?'Chaos · Time wearing the crown':''
   popup('result',heading,summary,false)
   show('sendScore',!!solo||!!ticket);show('seeRanks')
   show('watchReel',!!f.reel?.frames.length)
@@ -992,13 +994,15 @@ function finish(f:Finish){
     return {card,t:coop?0:t}
   })
   el('resultCards').replaceChildren(...cards.sort((a,b)=>b.t-a.t).map(s=>s.card))
-  submitScore.textContent=coop&&!solo?'Join team':'Post score'
+  submitScore.textContent=coop&&!solo?'Approve team score':'Post score'
   submitScore.disabled=false
-  title('postHint',coop&&!solo?'Post as '+labels[seat]+'. Everyone’s name and team score go public once all players join.':
+  title('postHint',coop&&!solo?'Optional · Your team score and all player names go public when everyone agrees.':
     'Optional · Share '+(coop?'the team score':'your score')+' publicly as '+labels[seat]+(coop?' with '+names[1-seat]+' (CPU)':'')+'.')
   show('leaveRoom',!solo)
+  title('leaveRoom',room?'Leave & close room':'Main menu')
   show('resultMap',!!room)
-  btn('again').disabled=false;title('again','Race again')
+  btn('again').disabled=!solo&&!room
+  title('again',solo?'Race again':room?'Request rematch':'Room closed')
   const auto=!!f.reel?.frames.length&&!matchMedia('(prefers-reduced-motion: reduce)').matches
   show('veil',false)
   finale=new Finale(result,labels,faces,games[game],auto)
@@ -1223,9 +1227,9 @@ bindPower('dash',()=>turn({type:'dash'}))
 bindPower('usePower',()=>turn({type:'power'}))
 btn('exit').onclick=()=>{
   if(solo){pauseSolo();return}
-  keys.clear();popup('confirm','Room menu','Everyone must agree to change the map. Leaving ends the race for everyone.')
+  keys.clear();popup('confirm','Room menu','A map vote pauses the race. Everyone must agree to switch maps.')
   show('askMap')
-  title('confirm','Leave game');btn('confirm').onclick=leave;show('cancel')
+  title('confirm','End race for everyone');btn('confirm').onclick=leave;show('cancel')
 }
 function rules(){
   explain(game)

@@ -43,6 +43,7 @@
 .pinButtons{display:flex;justify-content:center;width:min(94%,510px);gap:12px}
 .pinButtons .action{font-size:clamp(18px,2.8vmin,25px);flex:1;padding:.47em .35em;min-height:44px}
 #playHere:disabled{opacity:.65}
+@media(max-width:360px){.pinButtons{gap:6px}.pinButtons .action{font-size:16px;padding-inline:.25em}}
 @media(max-height:540px) and (orientation:landscape){
   #pinBoard{grid-template-columns:minmax(0,1fr) clamp(185px,32vw,260px);grid-template-rows:auto 1fr;--round:36px}
   #pinWindow{grid-row:1/3;grid-column:1}

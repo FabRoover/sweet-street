@@ -21,8 +21,11 @@ async function check(width,height,online){
   const dash=page.locator('#dash')
   const endpoint=online?'together':'solo'
   await page.goto(url)
+  await page.waitForFunction(()=>!!document.querySelector('#demo')?.onclick)
   await page.locator('#demo').tap()
   if(online){
+    await page.locator('#games [data-game="apocalypse"]').tap()
+    await page.locator('[data-count="2"]').tap()
     await page.locator('#choices button').nth(1).tap()
     await page.locator('#create').tap()
     await page.locator('#roomCode').waitFor({timeout:125000})
@@ -34,6 +37,7 @@ async function check(width,height,online){
     await page.locator('#ready').tap()
   }else await page.locator('#solo').tap()
   await page.locator('#play').waitFor()
+  assert.equal(await page.locator('body').getAttribute('data-game'),online?'apocalypse':'classic')
   const d=await centre('dash',2)
   const left={x:Math.round(width*.15),y:Math.round(height*.69),id:1}
   const moved={...left,x:left.x+50,y:left.y-43}
@@ -90,7 +94,7 @@ async function check(width,height,online){
   assert(result.orders.some(([target,primary])=>target==='town'&&!primary))
   assert.equal(result.presses.length,2)
   for(const {sprint,cooldown,label} of result.presses){
-    assert.equal(label,'Smash!')
+    assert.equal(label,'Dash')
     // Allow one slow solo frame or skipped online snapshots at either end.
     assert.ok(sprint>=1.2&&sprint<=1.5,'expected a 1.5s sprint, saw '+sprint)
     assert.ok(cooldown>=3.2&&cooldown<=3.5,'expected 3.5s remaining on the 5s cooldown, saw '+cooldown)

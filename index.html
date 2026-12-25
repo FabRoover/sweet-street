@@ -116,7 +116,7 @@
       <p id="pinReadout" aria-live="polite">Pick any place with streets to race on.</p>
       <div class="pinButtons">
         <button id="closer" class="action ice">Zoom here</button>
-        <button id="playHere" class="action gold" disabled><svg><use href="#pin"/></svg>Play here</button>
+        <button id="playHere" class="action gold" disabled><svg><use href="#pin"/></svg>Preview map</button>
       </div>
     </footer>
   </section>
@@ -140,7 +140,7 @@
 <div id="tools">
   <button id="audio" class="round" aria-label="Mute sound"><svg><use href="#sound"/></svg></button>
   <button id="help" class="round" aria-label="How to play">?</button>
-  <button id="exit" class="round" aria-label="Leave game" hidden><svg><use href="#x"/></svg></button>
+  <button id="exit" class="round" aria-label="Game menu" hidden><svg><use href="#x"/></svg></button>
 </div>
 <button class="round" id="paceButton" aria-label="Settings for speed and sound" title="Settings for speed and sound" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#gear"/></svg><span>Settings</span><b id="paceBadge">0.8×</b></button>
 <div id="badge"><svg><use href="#users"/></svg>1–4 players</div>
@@ -154,7 +154,7 @@
   <div id="mapDecision">
     <span class="mapTime"></span>
     <p id="mapNote"></p>
-    <button class="action gold" id="applyMap">Use this map <svg><use href="#check"/></svg></button>
+    <button class="action gold" id="applyMap"><span>Use this map</span><svg><use href="#check"/></svg></button>
     <button class="text" id="cancelPreviewMap">Keep current map</button>
   </div>
   <section class="setupGame">
@@ -176,7 +176,7 @@
     </div>
   </section>
   <section class="setupRunner">
-    <div class="setupLine"><h3 id="whoHeading">Your character</h3><button id="library" class="setupLink">My characters <svg><use href="#arrow"/></svg></button></div>
+    <div class="setupLine"><h3 id="whoHeading">Your character</h3><button id="library" class="setupLink">Choose a character <svg><use href="#arrow"/></svg></button></div>
     <div class="runnerShelf">
       <div id="choices" role="group" aria-labelledby="whoHeading"></div>
       <button id="design"><svg><use href="#wand"/></svg><span>Create<br>with AI</span></button>
@@ -185,18 +185,18 @@
   <div class="nameLine">
     <label for="playerName">Your name</label>
     <input id="playerName" maxlength="14" placeholder="Clara" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" aria-describedby="playerNameError">
-    <button type="button" id="suggestName" class="suggestNick">Suggest</button>
+    <button type="button" id="suggestName" class="suggestNick">Random name</button>
   </div>
   <small class="nameError" id="playerNameError" role="alert" hidden></small>
   <div class="setupStart">
     <button class="action gold" id="solo"><svg><use href="#pad"/></svg>Play solo <svg><use href="#arrow"/></svg></button>
-    <button class="action gold" id="create" hidden><svg><use href="#users"/></svg><span>Invite a friend</span><svg><use href="#arrow"/></svg></button>
-    <p class="privacy" hidden>Friends see your nickname and the exact map centre.</p>
+    <button class="action gold" id="create" hidden><svg><use href="#users"/></svg>Create room &amp; invite <svg><use href="#arrow"/></svg></button>
+    <p class="privacy" hidden>Share a link or code next. Friends see your nickname and the exact map centre.</p>
   </div>
 </section>
 <dialog id="wardrobe" class="card" aria-labelledby="wardrobeLabel">
   <button class="round" id="wardrobeClose" aria-label="Close characters"><svg><use href="#x"/></svg></button>
-  <h2 id="wardrobeLabel">My characters</h2>
+  <h2 id="wardrobeLabel">Choose a character</h2>
   <p id="wardrobeNote"></p>
   <div id="allChoices"></div>
   <div class="wardrobeActions">
@@ -205,7 +205,7 @@
   </div>
 </dialog>
 <section class="card side" id="waiting" hidden>
-  <h2 id="waitingTitle">Invite a friend</h2>
+  <h2 id="waitingTitle">Invite friends</h2>
   <p id="iam"></p>
   <div id="roomGame"></div>
   <div class="roomPlace">
@@ -230,10 +230,10 @@
   <div class="nameLine" id="roomNameLine">
     <label for="roomName">Your name</label>
     <input id="roomName" maxlength="14" placeholder="Eloise" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" aria-describedby="roomNameError">
-    <button type="button" id="suggestRoomName" class="suggestNick">Suggest</button>
+    <button type="button" id="suggestRoomName" class="suggestNick">Random name</button>
   </div>
   <small class="nameError" id="roomNameError" role="alert" hidden></small>
-  <button class="text" id="roomDesign"><svg><use href="#wand"/></svg> Choose character</button>
+  <button class="text" id="roomDesign"><svg><use href="#wand"/></svg> Choose a character</button>
   <button id="ready" class="action gold">I’m ready <svg><use href="#check"/></svg></button>
   <button class="text leave">Leave room</button>
 </section>
@@ -376,7 +376,7 @@
   </section>
   <section id="about" hidden>
     <p>When you submit an address, we try <a href="https://photon.komoot.io/" target="_blank" rel="noreferrer">Photon</a> first. If it’s unavailable or finds no match, we try <a href="https://opengeocoder.net/privacy/" target="_blank" rel="noreferrer">OpenGeocoder</a>. It may log your search and cache the result for up to seven days. Powered by <a href="https://www.geoapify.com/" target="_blank" rel="noreferrer">Geoapify</a>.</p>
-    <p>Drop a pin uses <a href="https://leafletjs.com" target="_blank" rel="noreferrer">Leaflet</a> and <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>. The map requests the tiles you view. Play here sends the pin to the game server. Opening a saved map online also sends its map and centre to the server for automatic building and roof updates. Saved map names stay on this device.</p>
+    <p>Drop a pin uses <a href="https://leafletjs.com" target="_blank" rel="noreferrer">Leaflet</a> and <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>. The map requests the tiles you view. Preview map sends the pin to the game server. Opening a saved map online also sends its map and centre to the server for automatic building and roof updates. Saved map names stay on this device.</p>
     <p>The game server requests map tiles from OpenFreeMap and nearby imagery or elevation data from <a href="./imagery.html" target="_blank" rel="noreferrer">public map sources</a>. Those requests identify the area. The invitation contains a room code. All players receive the exact map centre.</p>
     <p>Street shapes and names can reveal the area to your friend. Use a public landmark if you prefer.</p>
     <p>Streets, building outlines and landmarks use OpenStreetMap data. Satellite and aerial data help place trees and colour roofs. In England, laser surveys can also give buildings their height and roof shape. Details are approximate. Scenery fades near the runners so you can see their next turn.</p>
@@ -406,16 +406,16 @@
     <button class="text" id="seeRanks"><svg><use href="#cup"/></svg> Global leaderboard</button>
     <button class="action gold" id="again">Race again</button>
     <button class="action ice" id="resultMap" hidden><svg><use href="#foldedMap"/></svg> Change map</button>
-    <button class="text leave" id="leaveRoom">Leave room</button>
+    <button class="text leave" id="leaveRoom">Leave &amp; close room</button>
     </div>
   </section>
   <button class="action gold dismiss" id="resume" hidden>Keep playing</button>
   <button class="text guide" id="pauseGuide" hidden>How to play</button>
-  <button class="action ice" id="pick" hidden>Change runner</button>
-  <button class="text leave" id="quitSolo" hidden>Leave game</button>
-  <button class="action gold" id="askMap" hidden><svg><use href="#foldedMap"/></svg> Change map</button>
+  <button class="action ice" id="pick" hidden>Set up a new game</button>
+  <button class="text leave" id="quitSolo" hidden>Main menu</button>
+  <button class="action gold dismiss" id="cancel" hidden>Back to race</button>
+  <button class="action ice" id="askMap" hidden><svg><use href="#foldedMap"/></svg> Vote to change map</button>
   <button class="action ice" id="confirm" hidden>Okay</button>
-  <button class="text dismiss" id="cancel" hidden>Keep playing</button>
 </section>
 </div>
 <dialog id="mapVote" class="card" aria-labelledby="voteTitle" aria-describedby="voteMessage">

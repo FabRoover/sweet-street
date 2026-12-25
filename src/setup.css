@@ -102,6 +102,11 @@
   .setupLine {margin-bottom:.26em}
   #preview .nameLine input,#preview .nameLine button {min-height:32px;padding-block:.2em}
 }
+@media (orientation:portrait) and (max-height:620px){
+  #preview{max-height:calc(100% - 108px);padding-block:.6em .8em}
+  #preview .setupStart .privacy{padding-top:.48em}
+  #preview #scale{display:none}
+}
 @media (orientation:landscape) and (max-height:710px) {
   #preview {width:min(47vw,415px);font-size:clamp(12px,2.09vh,15px);max-height:calc(100% - 110px)}
   .setupLine {margin-bottom:.25em}
@@ -130,7 +135,8 @@
   .setupRunner {grid-column:2;grid-row:3/5;align-self:center}
   #preview .nameLine {grid-row:4;grid-column:1;padding-left:.4em}
   #preview .nameLine input {padding:.25em;min-height:31px}
-  #preview .nameLine .suggestNick {display:none}
+  #preview .nameLine .suggestNick {max-width:5.1em;padding-inline:.1em}
+  #preview .nameLine label {width:2.6em}
   .setupStart {grid-column:1/-1}
   .setupStart .action {font-size:1.24em;min-height:2em}
   .setupStart .privacy {padding-top:.55em}

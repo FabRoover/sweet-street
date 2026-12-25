@@ -6,7 +6,7 @@ Race for the crown or team up against the sweets in real neighbourhoods. Choose 
 
 ## Choose a game
 
-Choose **Classic**, **Chaos** or **Sweet Apocalypse**. Pick **Solo** for a computer player or **2**, **3** or **4** for that many people, including you. Pick your character, enter a nickname and press the gold button to play or invite friends.
+Choose **Classic**, **Chaos** or **Sweet Apocalypse**. Pick **Solo** for a computer player or **2**, **3** or **4** for that many people, including you. Pick your character, enter a nickname or tap **Random name**, then choose **Play solo** or **Create room & invite**.
 
 If you join by link, QR code or room code, enter your name in the lobby before tapping **I’m ready**. Everyone can change their name there until they are ready. Use one nickname of up to 14 characters. The game remembers it on this device. Friends see your nickname during the game and in replays. Posting it to the global leaderboard is optional.
 
@@ -20,41 +20,41 @@ Open **How to play** to practise Dash. In Chaos and Sweet Apocalypse, expand **P
 
 Every round closes with a short celebration, a comment about the finish and a half-speed replay. Choose **Results** at either stage to skip straight to the scores or **Watch replay** to see the highlight again. With reduced motion enabled the celebration stays still and the replay waits for you to start it. Use **Settings** to switch the commentator on or off independently of the music and fanfare. The speaker button mutes all game audio.
 
-**Drop a pin** opens the world map with no address lookup. Tap a region, pinch or use **Zoom here** to get closer, then tap or slide a street under the pin and choose **Play here**. You can also start from a city shortcut. If there are too few roads, move the pin and try again. The picker uses [Leaflet](https://leafletjs.com/) with [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) tiles. Your browser requests the areas you view. Only the selected point goes to the game server when you confirm it.
+**Drop a pin** opens the world map with no address lookup. Tap a region, pinch or use **Zoom here** to get closer, then tap or slide a street under the pin and choose **Preview map** to set up the game. You can also start from a city shortcut. If there are too few roads, move the pin and try again. The picker uses [Leaflet](https://leafletjs.com/) with [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) tiles. Your browser requests the areas you view. Only the selected point goes to the game server when you confirm it.
 
 **More places** includes Tokyo Station, The Rocks in Sydney and Copacabana in Rio, alongside the three Quick picks. It also offers a UK postcode lookup via Postcodes.io. Select **Find area** to send just the postcode. The pin starts near the centre of that postcode. This works independently of the usual address search.
 
 ## Explore your neighbourhood
 
-Choose **Explore 3D** to inspect the neighbourhood before racing. Drag to pan, pinch or scroll to zoom, and use the target button to return to your pin. On a keyboard, use the arrows, +, −, 0 and Escape. To correct an approximate search result, choose **Move pin**, tap the building or junction, then choose **Use this pin**. This builds a fresh race around that spot.
+Choose **Explore 3D** to inspect the neighbourhood before racing. Drag to pan, pinch or scroll to zoom, and use the target button to return to your pin. On a keyboard, use the arrows, +, −, 0 and Escape. To correct an approximate search result, choose **Move pin**, tap the building or junction, then choose **Use this pin**. This opens a new preview around that spot.
 
-Golden roads show where you can run. Blue no-through-road signs mark turns leading into dead ends, including where the course stops at its outer edge. Zoom in for street names and landmarks. Tap **Back** to pick your runner. The buildings follow mapped footprints. Selected landmarks have distinctive architectural details. The source link along the bottom shows which layers loaded for this map.
+Golden roads show where you can run. Blue no-through-road signs mark turns leading into dead ends, including where the course stops at its outer edge. Zoom in for street names and landmarks. Tap **Back** to return to game setup. The buildings follow mapped footprints. Selected landmarks have distinctive architectural details. The source link along the bottom shows which layers loaded for this map.
 
 The server samples [open satellite, aerial and elevation data](public/imagery.html) for slopes, roof colours, gardens and trees. English laser surveys, French building records and Overture building parts can add heights, materials and roof details. The game also looks for recognisable shapes such as domes, spires, arches and stadiums. Details depend on local coverage and some are inferred. The race still works if a survey is missing. The offline Covent Garden example includes terrain. Saved maps keep their streets and terrain. Opening a map online automatically checks for updated buildings and roofs in the background, once a day after a successful check. If the response has only outlines and no roof data or imagery, the browser tries once more immediately. If the extra data is still missing, it checks again on the next open after 15 minutes.
 
 ## Play solo
 
-Tap **Play solo** and the computer takes the other runner. It plays for the crown in competitive games and helps you recover hearts in Sweet Apocalypse. You can steer during the countdown to get a head start. Pause with the pause button or Escape. Choose **Change runner** to use the same map with a different runner. **Race again** starts a fresh round with your current runner.
+Tap **Play solo** and the computer takes the other runner. It plays for the crown in competitive games and helps you recover hearts in Sweet Apocalypse. You can steer during the countdown to get a head start. Pause with the pause button or Escape. Choose **Set up a new game** to return to the same map and choose the mode, player count, character and name. If you do this while paused, the current race ends. After a race, **Race again** starts immediately with the same choices.
 
 Solo races run entirely in the browser once the map is ready. Covent Garden is included with the game. Custom maps and multiplayer use the free server, which can take a minute to wake up.
 
 ## Play with friends online
 
-Choose **2**, **3** or **4** on the map preview, including yourself. Tap the gold **Invite** button. Share the same invitation link, QR code or six-character code privately with everyone. Each guest uses a separate device and can tap **Join with a code**. Anyone with the code can take an open seat. Everyone sees the map and its exact centre. When all seats are filled and everyone has pressed **I’m ready**, the countdown begins. Play again when everyone accepts the rematch.
+Choose **2**, **3** or **4** on the map preview, including yourself. Tap **Create room & invite**. Share the same invitation link, QR code or six-character code privately with everyone. Each guest uses a separate device and can tap **Join with a code**. Anyone with the code can take an open seat. Everyone sees the map and its exact centre. When all seats are filled and everyone has pressed **I’m ready**, the countdown begins. After the race, choose **Request rematch**. The next round starts once everyone else chooses **Accept rematch**. Leaving the results closes the room for everyone.
 
-Pick **Choose character** before tapping **I’m ready**. Each character is available once per room. In larger rooms Pip the cat and Sunny the fox join Clara, Eloise and your saved characters. Where the street layout allows, starting positions are equally far from the crown. Narrow networks can use staggered starts with random assignment.
+Tap **Choose a character** before tapping **I’m ready**. Each character is available once per room. In larger rooms Pip the cat and Sunny the fox join Clara, Eloise and your saved characters. Where the street layout allows, starting positions are equally far from the crown. Narrow networks can use staggered starts with random assignment.
 
-Tap **Change map** in the lobby, on the results screen or in the room menu during a race. During a race everyone has 15 seconds to agree. The clock pauses while you vote and choose. Anyone can tap **Keep racing** to carry on. The player who asked has 2½ minutes to pick a map. **Use this map** ends the old round and brings everyone back to the same room to ready up. Your names, characters, game mode and speed stay the same.
+Tap **Change map** in the lobby or on the results screen. During a race, open the room menu and tap **Vote to change map**. The race pauses and everyone has 15 seconds to agree. Anyone can tap **Keep racing** to carry on. If everyone agrees, the player who asked has 2½ minutes to choose. **End race & switch map** returns everyone to the lobby with their names, characters, game mode and speed. **End race for everyone** closes the room instead.
 
 ## Make a character
 
-Choose **Create a character** on the home screen or **Create with AI** when setting up your game. Describe your character and ask for edits such as “keep the eyes, make the hoodie green and add headphones”. Use **Customise** to adjust individual parts and colours. **Save for later** keeps a copy on this device. **Use now** selects the character. The character name stays private. Your nickname is the name others see.
+Choose **Create a character** on the home screen or **Create with AI** when setting up your game. Describe your character and ask for edits such as “keep the eyes, make the hoodie green and add headphones”. Use **Customise** to adjust individual parts and colours. **Save for later** adds a new character to this device. Tap **Saved** to edit a character, then **Save a copy** to keep both versions. **Choose this character** selects the design for play. The character name stays private. Your nickname is the name others see.
 
 A small on-device text classifier learns from examples for 26 styles. It combines a suggested style with the specific features and colours in the prompt. It works best in English and fits designs to eight cartoon character types and the available model parts. Design text and saved character names stay in the browser. Other players receive the chosen visual settings and see your game nickname.
 
 ## Save a map
 
-Choose **Save map** on a preview. **My maps** lists snapshots in this browser, including the precise centre. You can play, rename, favourite and delete them. You can race immediately, even when the data providers are offline. An update that arrives during a race is saved for the next time you open the map. To invite friends, the server checks the saved copy and shares the course. Clearing browser storage removes saved maps and runners.
+Choose **Save map** on a preview. **My maps** lists snapshots in this browser, including the precise centre. Tap **Open map** to return to setup. You can also rename, favourite or delete a map. You can race immediately, even when the data providers are offline. An update that arrives during a race is saved for the next time you open the map. To invite friends, the server checks the saved copy and shares the course. Clearing browser storage removes saved maps and runners.
 
 ## Scores and music
 
@@ -64,7 +64,7 @@ Open **Leaderboard** from home. Choose Classic, Chaos or Sweet Apocalypse and th
 
 **Classic** and **Chaos** rank individual crown times to the hundredth of a second. Tap **Post score** at the finish to share the score under your game nickname.
 
-**Sweet Apocalypse** ranks teams by the total sweets smashed by everyone in the round. At the finish, each player taps **Join team** on their screen. The counter shows how many players have joined. Once everyone opts in, one score appears with all the names in runner order. In solo play, **Post score** includes the computer's smashes and labels its name with **CPU**. A team can post a score even if it ran out of hearts.
+**Sweet Apocalypse** ranks teams by the total sweets smashed by everyone in the round. Each player can tap **Approve team score**. The counter shows how many have agreed. The leaderboard displays one score and all player names only when everyone agrees. In solo play, **Post score** includes the computer's smashes and labels its name with **CPU**. A team can post a score even if it ran out of hearts.
 
 Posting is optional. The server checks solo moves and movement settings against the map, simulation and computer runner. Multiplayer scores come from the shared simulation. Incomplete team entries stay on the game server for up to an hour. Supabase stores the public nicknames, score, game, player count, submission date and an opaque run ID. No map coordinates, room codes, prompts or contact details are needed in the ranking database.
 
@@ -96,7 +96,7 @@ Open **Play Sweet Street.cmd** in the Windows game folder. Keep the PC awake. Ch
 
 * Dash runs at 2.25× speed. A smashed sweet disappears for four seconds. A press up to 0.2 seconds before the start, recharge or recovery queues a Dash.
 * Your blue shield ring turns orange for the last two seconds. Another carrot or broccoli refreshes it.
-* In Chaos, Royal Vacuum pulls in a loose crown. Dash to steal one that’s being worn.
+* In Chaos, Vacuum pulls in a loose crown. Dash to steal one that’s being worn.
 * During a race, tall buildings keep their shape and locally fade above nearby routes, players, sweets, food and powers. Tap a power on the street to run to it. The wide golden routes keep their original distances and junctions. Pavement edges, crossings, plazas, bridge decks and shorelines help you recognise the area.
 
 </details>

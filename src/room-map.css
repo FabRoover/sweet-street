@@ -20,6 +20,11 @@
 #mapVote::backdrop{background:#180b4899;backdrop-filter:blur(3px)}
 #voteCount,.mapTime{color:#a5fff4;font:400 1.08em var(--head);font-variant-numeric:tabular-nums}
 #mapVote .action{font-size:1.22em}
+#askMap,#applyMap{font-size:1.22em;padding-inline:.45em}
+#askMap:not([hidden]) + #confirm{
+  background:#391746;color:#ffd4dc;text-shadow:none;box-shadow:none;
+  font-size:1.05em;padding:.6em;border:2px solid #f69bb8
+}
 .pickingMap :is(.homeLinks,#badge,#paceButton,#credits),
 .pickingMap #preview>:not(.setupPlace):not(#mapDecision),
 body:not(.pickingMap) :is(.mapReturn,#mapDecision){display:none!important}

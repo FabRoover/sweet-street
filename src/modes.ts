@@ -1,6 +1,6 @@
 import {gameMode,type GameMode,type Frame,type Power,type Seat,type Enemy,type Happening,type Notice} from '../shared/play'
 import {guestImage} from './portrait'
-import {powerIcon} from './mayhem-world'
+import {powerIcon,powerName} from './mayhem-art'
 import './modes.css'
 
 const el=(id:string)=>document.getElementById(id)!
@@ -16,18 +16,17 @@ export const roomRules={
   chaos:'Most crown time wins. Dash to steal and tap saved powers above Dash.',
   apocalypse:'Survive 4 waves together. Smash sweets to score and collect snacks to heal!'
 }
-const powers:Record<Power,[string,string]>={
-  banana:['Banana Bottom','Drop peels for 6s. Dash through one to clear that rival’s whole trail.'],
-  chicken:['Chickenification','Slow rivals down as chickens for 5s.'],
-  toot:['Turbo Toot','Blast off and blow away nearby sweets!'],
-  giant:['Gigantosaurus','Grow huge and squash sweets for 6s.'],
-  bubble:['Bubble Trouble','Float a rival for 3s. Dash into the bubble to steal their crown!'],
-  vacuum:['Royal Vacuum','Pull in snacks and the loose crown for 7s.'],
-  clones:['Doppelgänger','Send three copies to distract sweets for 7s.']
+const powers:Record<Power,string>={
+  banana:'Drop peels for 6s. Dash through a rival’s peel to clear their whole trail.',
+  chicken:'Turn rivals into slow chickens for 5s.',
+  toot:'Speed up for 2.5s and blow away nearby sweets!',
+  giant:'Grow huge and squash sweets for 6s.',
+  bubble:'Float your nearest rival for 3s. Dash into the bubble to steal their crown!',
+  vacuum:'Pull in snacks and the loose crown for 7s.',
+  clones:'Send three copies to distract sweets for 7s.'
 }
-const shortPower:Record<Power,string>={
-  banana:'Drop peels', chicken:'Chickens', toot:'Turbo Toot', giant:'Go giant',
-  bubble:'Bubble', vacuum:'Vacuum', clones:'Clones'
+function powerDescription(kind:Power,team:boolean){
+  return team&&kind==='vacuum'?'Pull in nearby snacks for 7s.':powers[kind]
 }
 export function queueButton(f:Frame,seat:Seat,touch:boolean){
   const button=el('usePower') as HTMLButtonElement
@@ -37,7 +36,7 @@ export function queueButton(f:Frame,seat:Seat,touch:boolean){
   const me=f.players[seat],queue=me.queue??[]
   const [kind,next]=queue
   const waiting=f.time<0||me.stun>0
-  const stamp=[kind,next,queue.length,waiting].join()
+  const stamp=[kind,next,queue.length,waiting,f.mode,touch].join()
   if(button.dataset.stamp===stamp)return
   button.dataset.stamp=stamp
   button.disabled=!kind||waiting
@@ -51,10 +50,10 @@ export function queueButton(f:Frame,seat:Seat,touch:boolean){
   if(next)second.src=powerIcon(next)
   total.hidden=queue.length<2
   write(total,String(queue.length))
-  const description=kind?('Use '+powers[kind][0]+'. '+(kind==='vacuum'&&f.team?'Pull in nearby snacks for 7s.':powers[kind][1])):'Collect a power to use it here'
-  button.title=description+(next?' Next up, '+powers[next][0]+'.':'')
+  const description=kind?('Use '+powerName(kind)+'. '+powerDescription(kind,!!f.team)):'Collect a power to use it here'
+  button.title=description+(next?' Next up, '+powerName(next)+'.':'')
   button.setAttribute('aria-label',button.title+' '+queue.length+' saved.')
-  write(el('powerName'),kind?shortPower[kind]:'Power')
+  write(el('powerName'),kind?powerName(kind):'Power')
   write(el('powerPrompt'),!kind?'Find one':waiting?'Wait…':touch?'Tap to use':'Press E')
 }
 const villains:[Enemy,string,string][]=[
@@ -114,8 +113,7 @@ export function explain(m:GameMode){
   line('h3','Power-ups')
   for(const k of Object.keys(powers) as Power[]){
     if(team&&['bubble','banana','chicken'].includes(k))continue
-    const [name,desc]=powers[k]
-    row(powerIcon(k),name,team&&k==='vacuum'?'Pull in nearby snacks for 7s.':desc)
+    row(powerIcon(k),powerName(k),powerDescription(k,team))
   }
   line('h3','Special sweets')
   for(const [kind,name,desc] of villains)row(guest(kind),name,desc)
@@ -126,12 +124,12 @@ export function extraMessage(e:Notice,f:Frame,seat:Seat,labels:string[]){
   if(e.what==='wave')return 'Wave '+f.team?.wave+' of 4!'
   if(e.what==='splat')return f.event?.kind==='duck'?'Flattened by a duck!':'Chocolate splat!'
   if(e.what==='slip')return 'Banana spin!'
-  if(e.what==='collect'&&e.power)return powers[e.power][0]+' saved!'
+  if(e.what==='collect'&&e.power)return powerName(e.power)+' saved!'
   if(e.what==='power'&&e.power){
-    if(e.who===seat)return powers[e.power][0]+'!'
+    if(e.who===seat)return powerName(e.power)+'!'
     if(e.power==='chicken')return 'You’re a chicken!'
     if(e.target===seat)return 'You’ve been bubbled!'
-    return labels[e.who]+' · '+powers[e.power][0]
+    return labels[e.who]+' · '+powerName(e.power)
   }
   return ''
 }
@@ -153,7 +151,7 @@ export function specials(f:Frame,i:Seat){
   for(const [key,t] of active){
     const chip=document.createElement('div'),icon=document.createElement('img')
     const kind=key==='spin'?'banana':key as Power
-    icon.src=powerIcon(kind);icon.alt=powers[kind][0]
+    icon.src=powerIcon(kind);icon.alt=powerName(kind)
     chip.append(icon,Math.ceil(t)+'s');holder.append(chip)
   }
 }
@@ -164,6 +162,6 @@ export function powerHint(f:Frame,seat:Seat){
   if(me.effects?.chicken)return 'Tiny chicken legs! Dash still works'
   if(me.effects?.giant)return 'Run over sweets to squash them!'
   const near=f.powers?.find(q=>!q.hidden&&Math.hypot(q.x-me.x,q.y-me.y)<19)
-  if(near)return 'Pick up '+powers[near.kind][0]+' to use later'
+  if(near)return 'Pick up '+powerName(near.kind)+' to use later'
   return ''
 }

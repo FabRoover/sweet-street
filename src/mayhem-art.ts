@@ -1,5 +1,10 @@
 import type {Power} from '../shared/play'
 
+// The sticker, queued button, guide and in-race prompts use the same name.
+export function powerName(kind:Power){
+  return kind.charAt(0).toUpperCase()+kind.slice(1)
+}
+
 // All street stickers have a bold silhouette at phone size. Draw them once,
 // then use the same artwork for the help cards, Three sprites and flat view.
 export const powerColour:Record<Power,string>={
@@ -113,7 +118,7 @@ function sticker(c:C,kind:Power,caption:boolean){
   c.restore()
   if(!caption)return
   c.font='42px "Lilita One", sans-serif'
-  const title=kind.charAt(0).toUpperCase()+kind.slice(1)
+  const title=powerName(kind)
   const w=Math.min(198,c.measureText(title).width+32)
   c.beginPath();c.roundRect(-w/2,41,w,57,26)
   paint(c,ink,fill,6)

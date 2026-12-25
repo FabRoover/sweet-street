@@ -16,7 +16,7 @@ const stage=(p,state,timeout=15000)=>p.locator('body[data-state="'+state+'"]').w
 async function freshRound(p){
   await stage(p,'play')
   assert.equal(await p.locator('#timer').textContent(),'2:00')
-  assert.deepEqual(await p.locator('#scores .score b').allTextContents(),['0.0s','0.0s'])
+  assert.deepEqual(await p.locator('#scores .score:visible b').allTextContents(),['0.0s','0.0s'])
   assert.equal(await p.locator('#transfer').count(),1)
   assert.equal(await p.locator('#jumpTime').isVisible(),false)
   assert.equal(await p.locator('#dash span').textContent(),'Dash')
@@ -40,10 +40,11 @@ async function shot(p,name){
 try{
   const a=await open(false),b=await open(true)
   await shot(a,'home');await shot(b,'phone')
-  await a.getByRole('button',{name:'Try Covent Garden, London'}).click()
+  await a.getByRole('button',{name:'London, Covent Garden'}).click()
   await stage(a,'preview');await shot(a,'town')
   await a.getByRole('button',{name:'Eloise',exact:true}).click()
-  await a.getByRole('button',{name:'Invite a friend'}).click()
+  await a.getByRole('button',{name:'2 players'}).click()
+  await a.getByRole('button',{name:'Create room & invite'}).click()
   await stage(a,'waiting');await shot(a,'host')
   const code=await a.locator('#roomCode').textContent()
   assert.match(code,/^[A-Z2-9]{6}$/)
@@ -65,13 +66,13 @@ try{
   await a.keyboard.press('c')
   await a.waitForFunction(()=>document.querySelector('#timer').textContent<='1:58')
   for(const p of [a,b]){
-    assert.deepEqual(await p.locator('#scores .score b').allTextContents(),['0.0s','0.0s'])
-    assert.equal(await p.locator('#jumpTime').isVisible(),false)
+    assert.deepEqual(await p.locator('#scores .score:visible b').allTextContents(),['0.0s','0.0s'])
+    // The jump clock counts down even before either player takes the crown.
+    await transfer(p)
   }
   // On the Covent Garden start, the crown is to Eloise's right.
   await a.keyboard.press('ArrowRight')
-  await Promise.all([transfer(a),transfer(b)])
-  for(const p of [a,b])assert.ok(await p.locator('#p1.holder').isVisible())
+  await Promise.all([a,b].map(p=>p.locator('#p1.holder').waitFor({timeout:10000})))
   await shot(a,'match');await shot(b,'match-m')
   await a.keyboard.down('ArrowLeft')
   await b.touchscreen.tap(202,315)
@@ -97,12 +98,13 @@ try{
     await shot(a,'end');await shot(b,'end-m')
     for(const id of ['#result0','#result1'])assert.equal(await a.locator(id).textContent(),await b.locator(id).textContent())
     console.log('Result',await a.locator('#result').innerText())
-    await a.locator('#again').click();await b.locator('#again').tap()
+    await a.getByRole('button',{name:'Request rematch'}).click()
+    await b.getByRole('button',{name:'Accept rematch'}).tap()
     await Promise.all([freshRound(a),freshRound(b)])
     console.log('Rematch started')
   }
   await b.locator('#exit').tap()
-  await b.getByRole('dialog').getByRole('button',{name:'Leave game',exact:true}).tap()
+  await b.getByRole('dialog').getByRole('button',{name:'End race for everyone',exact:true}).tap()
   await Promise.all([stage(a,'home'),stage(b,'home')])
   await b.locator('#demo').tap();await stage(b,'preview');await shot(b,'phone-preview')
   assert.deepEqual(errors,[])
