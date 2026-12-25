@@ -249,8 +249,184 @@ async function race({key,client,api},mode,count){
   }
   await Promise.all(group.map(p=>p.room.leave()))
 }
-test('Chaos and cooperative parties keep the host mode and share frames, results, replay and rematch',
-  {timeout:165000},async t=>{
-    const local=await service(t)
-    await Promise.all([race(local,'apocalypse',4),race(local,'chaos',4)])
-  })
+
+async function fillRoom({key,client}){
+  const party=[]
+  for(let i=0;i<4;i++){
+    const room=i?await client().joinById(party[0].room.roomId):await client().create('chase',{key,count:4})
+    room.reconnection.enabled=false
+    const person={room,starts:[],send:(type,data={})=>room.send(type,data)}
+    room.onMessage('*',(type,d)=>{
+      if(type==='start')person.starts.push(d)
+      else person[type]=d
+    })
+    person.send('hello',{nickname:['Apple','Orange','Lemon','Berry'][i]})
+    party.push(person)
+    assert.equal((await until(()=>person.welcome)).seat,i)
+  }
+  await until(()=>party[0].lobby?.seats.every(Boolean))
+  return party
+}
+
+test('undo Ready, mode selection and unanimous return to the same room keep everyone in sync',async t=>{
+  const group=await fillRoom(await service(t))
+  const [a,b,c,d]=group
+  const id=a.room.roomId
+  a.send('ready')
+  await until(()=>b.lobby.ready[0])
+  a.send('unready')
+  await until(()=>!b.lobby.ready[0])
+  const custom={...defaultLook(0),hat:'wizard'}
+  a.send('look',{look:custom})
+  await until(()=>b.lobby.looks[0]?.hat==='wizard')
+  b.send('ready')
+  await until(()=>d.lobby.ready[1])
+  d.send('changeGame',{mode:'chaos'})
+  await until(()=>a.lobby.mode==='chaos')
+  assert.equal(a.lobby.mapVersion,1)
+  assert.ok(a.lobby.ready.every(v=>!v))
+  // An edit in flight under an old setup, or an unknown mode, cannot
+  // change the new one. Everyone must have seen it before tapping Ready.
+  b.send('ready')
+  b.send('changeGame',{mode:'apocalypse'})
+  b.send('changeGame',{mode:'mystery',mapVersion:1})
+  b.send('nickname',{nickname:'Peach'})
+  await until(()=>a.lobby.nicknames[1]==='Peach')
+  assert.equal(a.lobby.mode,'chaos')
+  assert.equal(a.lobby.ready[1],false)
+  for(const p of group)p.send('ready',{mapVersion:1})
+  assert.equal((await until(()=>a.starts[0])).mode,'chaos')
+  a.send('changeGame',{mapVersion:1})
+  const first=await until(()=>c.lobby.mapChoice)
+  assert.equal(first.setup,true)
+  assert.equal(first.live,true)
+  c.send('cancelMap',{id:first.id})
+  await until(()=>!b.lobby.mapChoice&&b.frame)
+  assert.equal(a.setupChanged,undefined)
+  await b.room.leave()
+  await until(()=>c.lobby.bots?.[1])
+  a.send('changeGame',{mapVersion:1})
+  const second=await until(()=>c.lobby.mapChoice)
+  assert.deepEqual(second.votes,[true,true,false,false])
+  c.send('voteMap',{id:second.id,yes:true})
+  await until(()=>d.lobby.mapChoice?.votes[2])
+  assert.equal(a.setupChanged,undefined)
+  d.send('voteMap',{id:second.id,yes:true})
+  for(const p of [a,c,d]){
+    await until(()=>p.setupChanged&&p.lobby.mapVersion===2)
+    assert.equal(p.room.roomId,id)
+    assert.deepEqual(p.lobby.seats,[true,false,true,true])
+    assert.deepEqual(p.lobby.nicknames,['Apple','','Lemon','Berry'])
+    assert.deepEqual(p.lobby.looks[0],custom)
+    assert.equal(p.lobby.bots,undefined)
+    assert.equal(p.lobby.mapChoice,undefined)
+  }
+  c.send('changeGame',{mode:'apocalypse',mapVersion:2})
+  await until(()=>a.lobby.mapVersion===3)
+  d.send('ready',{mapVersion:3})
+  await until(()=>c.lobby.ready[3])
+  c.send('shrinkRoom',{mapVersion:3})
+  for(const p of [a,c,d]){
+    await until(()=>p.lobby.mapVersion===4)
+    assert.deepEqual(p.lobby.seats,[true,true,true])
+    assert.deepEqual(p.lobby.nicknames,['Apple','Lemon','Berry'])
+    assert.deepEqual(p.lobby.ready,[false,false,false])
+    assert.equal(presetIndex(p.lobby.looks[1]),2)
+    assert.equal(presetIndex(p.lobby.looks[2]),3)
+    p.send('ready',{mapVersion:4,look:p.lobby.looks[[a,c,d].indexOf(p)]})
+  }
+  assert.equal(c.seatChanged.seat,1)
+  assert.equal(d.seatChanged.seat,2)
+  const next=await until(()=>a.starts[1])
+  assert.equal(next.mode,'apocalypse')
+  assert.equal(next.players.length,3)
+  assert.deepEqual(await until(()=>d.starts[1]),next)
+  await Promise.all([a,c,d].map(p=>p.room.leave()))
+})
+
+test('full parties and departures',{concurrency:true,timeout:165000},async t=>{
+  // In FULL mode these all run to the finish. Race them concurrently so
+  // one complete two-minute round suffices to check every path.
+  const scenarios=[
+    t.test('Chaos and cooperative parties share frames, results, replay and rematch',async t=>{
+      const local=await service(t)
+      await Promise.all([race(local,'apocalypse',4),race(local,'chaos',4)])
+    }),
+    t.test('a substitute takes over a vacated seat but cannot earn a ranking ticket',substitutes)
+  ]
+  if(process.env.FULL==='1')scenarios.push(t.test('finished players can change game after a friend leaves',finishedParty))
+  await Promise.all(scenarios)
+})
+
+async function finishedParty(t){
+  const local=await service(t)
+  const group=await fillRoom(local)
+  const [a,b,c,d]=group
+  for(const p of group)p.send('ready')
+  await until(()=>group.every(p=>p.end),(DURATION+15)*1000)
+  assert.ok(group.every(p=>p.end.ticket))
+  a.send('ready')
+  await until(()=>d.lobby.ready[0])
+  await b.room.leave()
+  await until(()=>!d.lobby.seats[1])
+  assert.equal(d.lobby.nicknames[1],'Orange')
+  assert.equal(d.lobby.bots,undefined)
+  assert.equal(d.lobby.ready[0],false)
+  c.send('changeGame')
+  await until(()=>a.setupChanged&&a.lobby.mapVersion===1)
+  assert.deepEqual(a.lobby.seats,[true,false,true,true])
+  assert.deepEqual(a.lobby.nicknames,['Apple','','Lemon','Berry'])
+  const replacement=await local.client().joinById(a.room.roomId)
+  replacement.onMessage('*',()=>{})
+  replacement.send('hello',{nickname:'Cherry'})
+  await until(()=>a.lobby.nicknames[1]==='Cherry')
+  await Promise.all([a.room,c.room,d.room,replacement].map(room=>room.leave()))
+}
+
+async function substitutes(t){
+  const group=await fillRoom(await service(t))
+  const [a,b,c,d]=group
+  for(const p of group)p.send('ready')
+  const first=await until(()=>d.starts[0])
+  await b.room.leave()
+  await until(()=>a.lobby.bots?.[1])
+  await c.room.leave()
+  await until(()=>a.lobby.bots?.[2])
+  assert.deepEqual(a.lobby.seats,[true,false,false,true])
+  assert.deepEqual(a.lobby.nicknames,['Apple','CPU 2','CPU 3','Berry'])
+  assert.equal(a.left,undefined)
+  const advanced=await until(()=>a.frame?.time>1.9&&a.frame)
+  for(const seat of [1,2])assert.ok(advanced.players[seat].x!==first.players[seat].x||
+    advanced.players[seat].y!==first.players[seat].y)
+  d.send('pickMap')
+  const vote=await until(()=>a.lobby.mapChoice)
+  assert.deepEqual(vote.votes,[false,true,true,true])
+  a.send('voteMap',{id:vote.id,yes:true})
+  await until(()=>a.lobby.mapChoice?.stage==='pick')
+  d.send('cancelMap',{id:vote.id})
+  await until(()=>!a.lobby.mapChoice&&a.frame.time>advanced.time)
+  if(process.env.FULL==='1'){
+    await until(()=>d.end,(DURATION+15)*1000)
+    assert.deepEqual(await until(()=>a.end),d.end)
+    assert.equal(d.end.ticket,undefined)
+    assert.equal(d.end.players.length,4)
+    a.send('ready')
+    await until(()=>d.lobby.ready[0])
+    a.send('unready')
+    await until(()=>!d.lobby.ready[0])
+    d.send('ready')
+    await until(()=>a.lobby.ready[3])
+    assert.equal(d.starts.length,1)
+    a.send('ready')
+    const next=await until(()=>a.starts[1])
+    assert.deepEqual(await until(()=>d.starts[1]),next)
+    assert.equal(next.players.length,2)
+    assert.equal(d.seatChanged.seat,1)
+    assert.deepEqual(d.lobby.nicknames,['Apple','Berry'])
+    assert.equal(presetIndex(d.lobby.looks[1]),3)
+    assert.equal(d.lobby.bots,undefined)
+  }
+  await d.room.leave()
+  await until(()=>a.left)
+  await a.room.leave()
+}

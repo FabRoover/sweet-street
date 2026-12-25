@@ -6,9 +6,11 @@ Race for the crown or team up against the sweets in real neighbourhoods. Choose 
 
 ## Choose a game
 
-Choose **Classic**, **Chaos** or **Sweet Apocalypse**. Pick **Solo** for a computer player or **2**, **3** or **4** for that many people, including you. Pick your character, enter a nickname or tap **Random name**, then choose **Play solo** or **Create room & invite**.
+Tap a map, then expand the game, player or character section to change it. The summary above **Play solo** or **Invite** shows your choices. Your nickname is optional. Pick **Solo** for a computer player or choose two to four people, including you.
 
-If you join by link, QR code or room code, enter your name in the lobby before tapping **I’m ready**. Everyone can change their name there until they are ready. Use one nickname of up to 14 characters. The game remembers it on this device. Friends see your nickname during the game and in replays. Posting it to the global leaderboard is optional.
+The home screen remembers up to six maps you played on this device, excluding maps chosen by other players. Tap **Play again** to repeat your last solo setup. For a multiplayer setup, **Create room** gives you a fresh code. Star a map in **My maps** to keep it handy. **Clear recent maps** removes history and the shortcut while keeping saved maps.
+
+If you join by link, QR code or room code, enter your name in the lobby before tapping **I’m ready**. Tap **Undo** before everyone is ready to change your name or character. Use one nickname of up to 14 characters. The game remembers it on this device. Friends see your nickname during the game and in replays. Posting it to the global leaderboard is optional.
 
 - **Classic** · Wear the crown for the most time in two minutes to win.
 - **Chaos** · The same crown race adds seven powers, four special sweets and four different surprise events per game. Open **Chaos playground** to practise using two powers in a row. Bubble names its target. Fake crowns wink. Dash into a boss twice for a four-second speed boost and a moustache.
@@ -44,11 +46,15 @@ Solo races run entirely in the browser once the map is ready. Covent Garden is i
 
 ## Play with friends online
 
-Choose **2**, **3** or **4** on the map preview, including yourself. Tap **Create room & invite**. Share the same invitation link, QR code or six-character code privately with everyone. Each guest uses a separate device and can tap **Join with a code**. Anyone with the code can take an open seat. Everyone sees the map and its exact centre. When all seats are filled and everyone has pressed **I’m ready**, the countdown begins. After the race, choose **Request rematch**. The next round starts once everyone else chooses **Accept rematch**. Leaving the results closes the room for everyone.
+Choose **2**, **3** or **4** players and tap **Invite**. Use **Share** on supported phones, **Copy link**, the QR code or the six-character code. Share privately. Anyone with the code can take an open seat and see the map and its exact centre. Each guest uses a separate device. The countdown starts when every seat is filled and everyone is ready. If a seat is empty and at least two players have joined, you can choose to play with the smaller group.
+
+After a race, tap **Play again** and wait for everyone to join the rematch. **Change game** brings the group back to setup in the same room. **Change map** opens the map picker. **Main menu** lets you leave.
+
+A dropped connection pauses play for up to 18 seconds. When someone leaves a live round and at least two people remain, a computer takes over their character until the finish. That round has results and a replay but cannot be posted to the leaderboard. The remaining players can rematch together. If only one person would be left in a race or at results, leaving closes the room.
 
 Tap **Choose a character** before tapping **I’m ready**. Each character is available once per room. In larger rooms Pip the cat and Sunny the fox join Clara, Eloise and your saved characters. Where the street layout allows, starting positions are equally far from the crown. Narrow networks can use staggered starts with random assignment.
 
-Tap **Change map** in the lobby or on the results screen. During a race, open the room menu and tap **Vote to change map**. The race pauses and everyone has 15 seconds to agree. Anyone can tap **Keep racing** to carry on. If everyone agrees, the player who asked has 2½ minutes to choose. **End race & switch map** returns everyone to the lobby with their names, characters, game mode and speed. **End race for everyone** closes the room instead.
+Tap **Change map** in the lobby or on the results screen. During a race, open the room menu and tap **Vote to change map**. The race pauses and everyone has 15 seconds to agree. Anyone can tap **Keep racing** to carry on. If everyone agrees, the player who asked has 2½ minutes to choose. **End race & switch map** returns everyone to the lobby with their names, characters, game mode and speed. **Vote to change game** also pauses the race. If everyone agrees, the round ends and the room returns to setup.
 
 ## Make a character
 
@@ -78,7 +84,7 @@ GitHub Pages serves the browser game. A separate Render Free web service in Fran
 
 ## Play on this PC
 
-Open **Play Sweet Street.cmd** in the Windows game folder. Keep the PC awake. Choose **Play solo** or use up to four browsers on the same home network to play together. In multiplayer, a disconnected player has 18 seconds to reconnect automatically. Refreshing or leaving ends the session. Everyone can request a rematch. The standalone PC server has its own leaderboard for connected devices. It resets when the server exits.
+Open **Play Sweet Street.cmd** in the Windows game folder. Keep the PC awake. Choose **Play solo** or use up to four browsers on the same home network to play together. In multiplayer, a disconnected player has 18 seconds to reconnect automatically. After a departure, at least two people must remain to continue the race. The standalone PC server has its own leaderboard for connected devices. It resets when the server exits.
 
 ## How to race
 

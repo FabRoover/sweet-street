@@ -56,6 +56,7 @@ try{
   await a.tap('#paceButton')
   await choose(a,1.2)
   await a.tap('#speedDone')
+  await a.tap('#choosePlayers')
   await a.tap('[data-count="2"]')
   await a.tap('#create')
   await a.locator('#roomCode').waitFor({timeout:130000})

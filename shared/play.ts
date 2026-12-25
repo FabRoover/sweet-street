@@ -52,10 +52,12 @@ export type Frame = {
 }
 export type MapChoice = {
   id:number; by:Seat; stage:'vote'|'pick'; live:boolean; votes:boolean[]; seconds:number
+  setup?:boolean
 }
 export type Lobby = {
   seats:boolean[]; ready:boolean[]; paused:boolean; speed?:number; looks?:(Look|null)[];nicknames?:string[];mode?:GameMode
   mapVersion?:number; mapChoice?:MapChoice
+  bots?:boolean[]
 }
 // Explicit opt-in keeps old recordings' screen directions unchanged.
 export type Move = ({type:'go'} & Point) | {type:'turn'; x:number; y:number; relief?:true} | {type:'dash'} | {type:'power'}

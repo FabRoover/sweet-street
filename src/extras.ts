@@ -5,11 +5,17 @@ import {games} from './modes'
 import {guestImage} from './portrait'
 import {terrainVersion,validTerrain} from '../shared/terrain'
 import {hasRoofData} from './saved-refresh'
+import {clearRecent,forgetCourse,linkSaved,mapsChanged,recentMaps} from './home-history'
 import './rankings.css'
 
 type StoredMap=SavedBoard & {place?:Pick<Place,'lat'|'lon'|'via'>;buildingCheck?:{version:number;at:number}}
 export type Board=StoredMap & {key?:string;invite?:string;refreshAt?:number;saved?:string}
-type Favourite=StoredMap & {id:string;name:string;added:number;star:boolean}
+export type Favourite=StoredMap & {id:string;name:string;added:number;star:boolean}
+export const savedMaps=()=>library<Favourite[]>(s=>s.getAll())
+export const savedMap=(id:string)=>library<Favourite|undefined>(s=>s.get(id))
+export function asBoard(row:Favourite):Board{
+  return {town:row.town,place:row.place,stamp:row.stamp,saved:row.id,buildingCheck:row.buildingCheck}
+}
 function storage(){
   return new Promise<IDBDatabase>((resolve,reject)=>{
     const request=indexedDB.open('sweet-street',1)
@@ -116,11 +122,13 @@ export function saveMap(board:Board,label:string,onSave:(name:string)=>void){
         place:board.place,town:board.town,stamp:board.stamp,star:false,added:Date.now()}
       await library(s=>s.add(data))
       board.saved=data.id
+      await linkSaved(board).catch(()=>{})
     }
+    mapsChanged()
     onSave(name)
   })
 }
-function miniature(town:Town){
+export function miniature(town:Town){
   const c=node('canvas')
   c.width=c.height=144
   const ctx=c.getContext('2d')!
@@ -152,7 +160,17 @@ export async function myMaps(open:(board:Board,name:string)=>void){
   const search=node('input')
   search.placeholder='Find a saved map';search.ariaLabel=search.placeholder
   const list=node('div','','mapList')
-  box.append(info,search,list)
+  const clear=button('Clear recent maps',()=>{
+    const check=panel('Clear recent maps?')
+    check.append(node('p','This also removes the last game shortcut. Your saved maps and favourites stay.'),
+      button('Keep them',()=>check.close(),'action ice'),button('Clear recent maps',async()=>{
+        try{await clearRecent();clear.hidden=true}catch{info.textContent=trouble}
+        check.close()
+      },'clearRecent'))
+  },'clearRecent')
+  clear.hidden=true
+  box.append(info,search,list,clear)
+  void recentMaps().then(rows=>clear.hidden=!rows.length).catch(()=>{})
   let records:Favourite[]=[]
   function draw(){
     list.replaceChildren()
@@ -164,11 +182,11 @@ export async function myMaps(open:(board:Board,name:string)=>void){
       const row=node('article'),description=node('div')
       const launch=button('',async()=>{
         try{
-          const row=await library<Favourite|undefined>(s=>s.get(entry.id))
+          const row=await savedMap(entry.id)
           if(!box.open)return
           if(!row){records=records.filter(m=>m!==entry);draw();return}
           box.close()
-          open({town:row.town,place:row.place,stamp:row.stamp,saved:row.id,buildingCheck:row.buildingCheck},row.name)
+          open(asBoard(row),row.name)
         }catch{info.textContent=trouble}
       },'mapItem')
       launch.ariaLabel='Open map '+entry.name
@@ -179,20 +197,24 @@ export async function myMaps(open:(board:Board,name:string)=>void){
         try{
           const row=await updateMap(entry.id,()=>({star:!entry.star}))
           if(row)Object.assign(entry,row)
-          draw()
+          draw();mapsChanged()
         }catch{info.textContent=trouble}
       })
       star.setAttribute('aria-pressed',String(entry.star))
       const rename=button('Rename',()=>editName('Rename map',entry.name,async name=>{
         const row=await updateMap(entry.id,()=>({name}))
         if(row)Object.assign(entry,row)
-        draw()
+        draw();mapsChanged()
       }))
       const remove=button('Delete',()=>{
         const confirm=panel('Delete map?')
         confirm.append(node('p','Remove “'+entry.name+'” from this device?'),button('Keep it',()=>confirm.close(),'action ice'),
           button('Delete map',async()=>{
-            try{await library(s=>s.delete(entry.id));records=records.filter(m=>m!==entry);draw();confirm.close()}
+            try{
+              await library(s=>s.delete(entry.id))
+              await forgetCourse(asBoard(entry)).catch(()=>{})
+              records=records.filter(m=>m!==entry);draw();mapsChanged();confirm.close()
+            }
             catch{info.textContent=trouble;confirm.close()}
           },'text'))
       })
@@ -201,7 +223,7 @@ export async function myMaps(open:(board:Board,name:string)=>void){
     }
   }
   search.oninput=draw
-  try{records=await library(s=>s.getAll());draw()}catch{search.hidden=true;info.textContent=trouble}
+  try{records=await savedMaps();draw()}catch{search.hidden=true;info.textContent=trouble}
 }
 let openBoard:{box:HTMLDialogElement;update:(game:GameMode,mode:number,entries:Entry[])=>void}|undefined
 export function rankings(load:(mode:number,game:GameMode,endless:boolean)=>Promise<Entry[]>,mode=1,posted?:Entry[],initialGame:GameMode='classic'){

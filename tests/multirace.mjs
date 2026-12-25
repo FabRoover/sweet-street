@@ -286,7 +286,10 @@ test('private 3- and 4-player rooms fill vacancies, wait for all runners and pre
       for(const p of active)assert.deepEqual(await until(()=>p.all.start?.[p===restored?0:1]),next)
     }
     await restored.room.leave()
-    await until(()=>host.all.left)
+    await until(()=>host.lobby().bots?.[count-1])
+    assert.equal(host.all.left,undefined)
+    assert.equal(host.lobby().nicknames[count-1],'CPU '+count)
+    assert.equal(host.lobby().seats[count-1],false)
     await Promise.all(group.slice(0,-1).map(p=>p.room.leave()))
   }
 })

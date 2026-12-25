@@ -9,7 +9,8 @@ import { Chase } from './simulation.js'
 import type {Town} from '../shared/types.js'
 import {gameMode,names,playerCount,type Seat,type Move,type GameMode,type MapChoice} from '../shared/play.js'
 import {Director} from '../shared/reel.js'
-import {boardPoints,displayName} from '../shared/scores.js'
+import {Bot} from '../shared/bot.js'
+import {boardPoints,displayName,validGame} from '../shared/scores.js'
 import {cleanLook,defaultLook,lookKey,type Look} from '../shared/look.js'
 import {finishTicket,rankingRoutes,restore,stamp} from './rankings.js'
 import {DEFAULT_PACE,pace,RaceClock} from '../shared/pace.js'
@@ -41,10 +42,13 @@ class Match extends Room{
   private looks:(Look|null)[]=[]
   private nicknames:string[]=[]
   private absent=new Set<string>()
+  private bots=new Map<Seat,Bot>()
   private tickets:string[]=[]
   private result(client:Client){
     const seat=this.seats.get(client.sessionId)
-    if(seat!==undefined&&this.match)client.send('end',{...this.match.frame(),ticket:this.tickets[seat],reel:this.director.clip})
+    if(seat===undefined||!this.match)return
+    const ticket=this.tickets[seat]
+    client.send('end',{...this.match.frame(),...(ticket?{ticket}:{}),reel:this.director.clip})
   }
   private phase:'waiting'|'live'|'finished'|'closed'='waiting'
   private idle=Date.now()
@@ -75,7 +79,88 @@ class Match extends Room{
     for(const i of this.seats.values())seats[i]=true
     this.broadcast('lobby',{seats,ready:this.ready,looks:this.looks,nicknames:this.nicknames,
       paused:this.absent.size>0,speed:this.speed,mode:this.mode,mapVersion:this.mapVersion,
+      ...(this.bots.size?{bots:seats.map((_,i)=>this.bots.has(i as Seat))}:{}),
       ...(this.mapChoice?{mapChoice:this.mapChoice}:{})})
+  }
+  // A round never renumbers runners. Between rounds a smaller party can
+  // stay together, retaining each person's original character and name.
+  private compact(){
+    const indices=[...this.seats.values()].sort((a,b)=>a-b)
+    this.looks=indices.map((old,i)=>{
+      const look=this.looks[old]
+      return i===old?look:{...(look??defaultLook(old)),name:names[i]}
+    })
+    this.nicknames=indices.map(old=>this.nicknames[old])
+    this.ready=indices.map(old=>this.ready[old])
+    this.bots.clear()
+    this.maxClients=indices.length
+    this.mapVersion++
+    for(const c of this.clients){
+      const old=this.seats.get(c.sessionId)
+      if(old===undefined)continue
+      const seat=indices.indexOf(old) as Seat
+      if(seat===old)continue
+      this.seats.set(c.sessionId,seat)
+      c.send('seatChanged',{seat})
+    }
+  }
+  private resetSetup(by:Seat,town?:Town){
+    // A runner may have reconnected on a fresh client since the initial hello.
+    if(this.phase!=='waiting')for(const c of this.clients)this.welcomed.add(c)
+    this.phase='waiting'
+    this.ready.fill(false)
+    const occupied=new Set(this.seats.values())
+    for(const seat of this.ready.keys()){
+      if(!occupied.has(seat as Seat)){this.looks[seat]=null;this.nicknames[seat]=''}
+    }
+    this.match=undefined
+    this.bots.clear()
+    this.director=new Director()
+    this.tickets=[]
+    this.mapVersion++
+    if(town){
+      this.town=town
+      this.broadcast('mapChanged',{town,by,mapVersion:this.mapVersion})
+    }else this.broadcast('setupChanged',{mapVersion:this.mapVersion})
+    this.showChoice()
+  }
+  private roomMessages(){
+    // mapVersion also invalidates late Ready packets after a mode or roster change.
+    const editable=(client:Client,version?:number)=>
+      !this.absent.size&&!this.mapChoice&&this.phase!=='closed'&&
+      (version??0)===this.mapVersion&&this.seats.has(client.sessionId)&&
+      (this.phase!=='waiting'||this.welcomed.has(client))
+    this.onMessage('unready',(client,data:{mapVersion?:number})=>{
+      const seat=this.seats.get(client.sessionId)
+      if(seat===undefined||this.phase==='live'||!this.ready[seat]||!editable(client,data?.mapVersion))return
+      this.ready[seat]=false
+      this.lobby()
+    })
+    this.onMessage('shrinkRoom',(client,data:{mapVersion?:number})=>{
+      if(this.phase!=='waiting'||!editable(client,data?.mapVersion)||this.seats.size<2||
+        this.seats.size>=this.maxClients||this.clients.some(c=>!this.welcomed.has(c)))return
+      this.compact()
+      this.ready.fill(false)
+      this.lobby()
+    })
+    this.onMessage('changeGame',(client,data:{mapVersion?:number;mode?:unknown})=>{
+      const by=this.seats.get(client.sessionId)
+      if(by===undefined||!editable(client,data?.mapVersion))return
+      if(this.phase==='waiting'){
+        if(!validGame(data?.mode)||data.mode===this.mode)return
+        this.mode=data.mode
+        this.mapVersion++
+        this.ready.fill(false)
+        this.lobby()
+      }else if(data?.mode===undefined){
+        if(this.phase==='live')this.vote(by,true)
+        else this.resetSetup(by)
+      }
+    })
+  }
+  private vote(by:Seat,setup=false){
+    this.showChoice({id:++this.nextChoice,by,live:true,stage:'vote',seconds:15,
+      votes:this.ready.map((_,i)=>i===by||this.bots.has(i as Seat)),...(setup?{setup:true}:{})})
   }
   // Keep the old town, clock, votes for a rematch and any unposted results
   // intact until the chooser commits a map the server has actually built.
@@ -99,9 +184,9 @@ class Match extends Room{
         return error(client,'Wait until everyone is connected.')
       if(this.mapChoice)return error(client,'Someone is already choosing a map.')
       if((data?.mapVersion??0)!==this.mapVersion)return error(client,'Your room already changed maps.')
-      const live=this.phase==='live'
-      this.showChoice({id:++this.nextChoice,by,live,stage:live?'vote':'pick',
-        votes:this.ready.map((_,i)=>i===by),seconds:live?15:150})
+      if(this.phase==='live')return this.vote(by)
+      this.showChoice({id:++this.nextChoice,by,live:false,stage:'pick',
+        votes:this.ready.map((_,i)=>i===by),seconds:150})
     })
     this.onMessage('voteMap',(client,data:{id:number;yes:boolean})=>{
       const choice=current(client,data?.id)
@@ -111,8 +196,9 @@ class Match extends Room{
       if(!data.yes)return this.showChoice()
       if(choice.votes[seat])return
       choice.votes[seat]=true
-      if(choice.votes.every(Boolean))this.showChoice({...choice,stage:'pick',seconds:150})
-      else this.lobby()
+      if(!choice.votes.every(Boolean))this.lobby()
+      else if(choice.setup)this.resetSetup(choice.by)
+      else this.showChoice({...choice,stage:'pick',seconds:150})
     })
     this.onMessage('cancelMap',(client,data:{id:number})=>{
       if(current(client,data?.id))this.showChoice()
@@ -124,18 +210,7 @@ class Match extends Room{
         return error(client,'Only the chosen player can set the map.')
       const town=townFor(data.key)
       if(!town)return error(client,'That map expired. Pick it again or choose another.')
-      // The SDK may have reconnected a runner on a fresh client object since
-      // the initial handshake. All runners from a race are already known.
-      if(this.phase!=='waiting')for(const c of this.clients)this.welcomed.add(c)
-      this.phase='waiting'
-      this.town=town
-      this.mapVersion++
-      this.ready.fill(false)
-      this.match=undefined
-      this.director=new Director()
-      this.tickets=[]
-      this.broadcast('mapChanged',{town,by:choice.by,mapVersion:this.mapVersion})
-      this.showChoice()
+      this.resetSetup(choice.by,town)
     })
   }
   onCreate(opts:{key:string;seat:number;speed?:unknown;count?:unknown;mode?:unknown}){
@@ -154,6 +229,7 @@ class Match extends Room{
     occupied.add(this.roomId)
     void this.setPrivate(true)
     this.mapMessages()
+    this.roomMessages()
     this.onMessage('hello',(client,message:{look?:unknown;nickname?:unknown})=>{
       const seat=this.seats.get(client.sessionId)
       if(seat===undefined||this.welcomed.has(client))return
@@ -203,8 +279,11 @@ class Match extends Room{
         if(name)this.nicknames[seat]=name
       }
       this.ready[seat]=true
+      const full=this.seats.size===this.maxClients
+      const start=(full||this.phase==='finished')&&[...this.seats.values()].every(i=>this.ready[i])
+      if(start&&!full)this.compact()
       this.lobby()
-      if(this.ready.every(Boolean)&&this.seats.size===this.maxClients){
+      if(start){
         this.phase='live'
         this.ready=Array(this.maxClients).fill(false)
         this.match=new Chase(this.town,Math.random,this.maxClients,this.mode)
@@ -232,13 +311,15 @@ class Match extends Room{
       if(this.absent.size)return
       const steps=this.raceClock.ticks(ms)
       for(let i=0;i<steps;i++){
+        for(const bot of this.bots.values())bot.update(.025)
         this.match.step(.025)
         if(this.match.done){
           this.phase='finished';this.idle=Date.now()
           const end=this.match.frame()
           this.director.capture(end)
           const teamId=this.mode==='apocalypse'?randomUUID():undefined
-          this.tickets=end.players.map((_,seat)=>finishTicket(boardPoints(end,seat),this.maxClients,this.mode,seat,teamId,this.nicknames[seat],end))
+          // No signed multiplayer score is issued for a computer-assisted run.
+          this.tickets=this.bots.size?[]:end.players.map((_,seat)=>finishTicket(boardPoints(end,seat),this.maxClients,this.mode,seat,teamId,this.nicknames[seat],end))
           this.clients.forEach(c=>this.result(c))
           this.lobby()
           break
@@ -288,6 +369,19 @@ class Match extends Room{
       return
     }
     if(this.phase==='closed')return
+    if(this.seats.size>=2){
+      // onDrop reserves the seat first. Only an intentional leave or an
+      // expired reconnect window gets here, never a brief connection loss.
+      if(this.phase==='live'&&this.match){
+        this.bots.set(seat,new Bot(this.match,seat))
+        this.nicknames[seat]='CPU '+(seat+1)
+      }
+      // Keep completed all-human results and tickets intact. A rematch
+      // with fewer players requires fresh consent from those still here.
+      this.ready.fill(false)
+      this.lobby()
+      return
+    }
     this.phase='closed'
     this.broadcast('left',{})
     this.clock.setTimeout(()=>void this.disconnect(),800)

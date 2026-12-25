@@ -26,6 +26,7 @@ try{
 }catch{}
 let engine:Phaser.Scene|undefined
 let announcer:Phaser.Sound.BaseSound|undefined
+let streetVoice:Phaser.Sound.BaseSound|undefined
 let lesson:Phaser.Sound.BaseSound|undefined
 let front=-1
 let introduction='',defeat=0,announcedWave=0
@@ -76,6 +77,12 @@ export function loadVoice(scene?:Phaser.Scene){
     mic.on('complete',restoreMusic)
   })
   scene.load.audio('booth','./sound/booth.mp3?v=2')
+  scene.load.once('filecomplete-audio-streets',()=>{
+    const voice=streetVoice=scene.sound.add('streets')
+    for(let i=0;i<8;i++)voice.addMarker({name:'street'+i,start:i*4,duration:3.93})
+    voice.on('complete',restoreMusic)
+  })
+  scene.load.audio('streets','./sound/streets.mp3')
   if(audio){
     scene.load.once('filecomplete-audio-arcade',()=>setArcade(scene.cache.audio.get('arcade')))
     scene.load.audio('arcade','./sound/arcade.mp3')
@@ -85,13 +92,19 @@ export function loadVoice(scene?:Phaser.Scene){
   scene.load.start()
   if(coachStep>=0)coach(coachStep)
 }
-const speaking=()=>announcer?.isPlaying||lesson?.isPlaying
+const speaking=()=>announcer?.isPlaying||lesson?.isPlaying||streetVoice?.isPlaying
+export function loadingLine(index:number){
+  if(canTalk()&&!speaking()&&streetVoice?.play('street'+index,{volume:1}))duckMusic(true)
+}
+export function stopLoadingLine(){
+  if(streetVoice?.isPlaying){streetVoice.stop();restoreMusic()}
+}
 function restoreMusic(){
   if(!speaking())duckMusic(false)
 }
 function stopSpeaking(){
   pending=undefined;prizeCall=nextQuip=''
-  announcer?.stop();lesson?.stop();restoreMusic()
+  announcer?.stop();lesson?.stop();streetVoice?.stop();restoreMusic()
 }
 export function quiet(){stopEffects();stopSpeaking()}
 export function celebrate(){if(!off)accent('victory')}

@@ -78,10 +78,14 @@
       <button id="myMaps" class="ice"><svg aria-hidden="true"><use href="#mapFolder"/></svg>My maps</button>
     </div>
     <div class="pickHeading">
-      <h3>Quick picks</h3>
+      <h3 id="picksTitle">Quick picks</h3>
+      <div id="picksSteps" hidden>
+        <button id="picksBack" aria-controls="homeRail" aria-label="Previous maps"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+        <button id="picksNext" aria-controls="homeRail" aria-label="Next maps"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+      </div>
       <button id="morePlaces" aria-haspopup="dialog">More places <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" stroke-width="4"/></svg></button>
     </div>
-    <div class="cityPicks">
+    <div class="cityPicks" id="homeRail" role="group" aria-labelledby="picksTitle">
       <button id="demo" aria-label="London, Covent Garden"><img alt="" src="./places/london.svg"/>London</button>
       <button id="quickParis" aria-label="Paris, Eiffel Tower"><img alt="" src="./places/paris.svg"/>Paris</button>
       <button id="quickNewYork" aria-label="New York, Washington Square Arch"><img alt="" src="./places/new-york.svg"/>New York</button>
@@ -167,17 +171,36 @@
         <button class="text" id="cancelPreviewMap">Keep current map</button>
       </div>
       <section class="setupGame">
-        <div class="setupLine"><h3 id="modeHeading">Game mode</h3><button class="guide setupLink">How to play <svg><use href="#arrow"/></svg></button></div>
-        <div id="games" role="group" aria-labelledby="modeHeading">
-          <button data-game="classic" aria-pressed="true"><img src="./icons/crown.png" alt="">Classic</button>
-          <button data-game="chaos" aria-pressed="false"><img alt="">Chaos</button>
-          <button data-game="apocalypse" aria-pressed="false"><img alt=""><span>Sweet Apocalypse</span></button>
+        <button id="chooseMode" class="setupToggle" aria-expanded="false" aria-controls="modePanel">
+          <img id="modeIcon" src="./icons/crown.png" alt="">
+          <span class="setupValue"><span id="modeHeading">Mode</span><strong id="selectedMode"></strong><small id="modeHint"></small></span>
+          <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 7l6 6 6-6"/></svg>
+        </button>
+        <div id="modePanel" hidden>
+          <div id="games" role="group" aria-labelledby="modeHeading">
+            <button data-game="classic" data-hint="Most crown time wins · 2 min" aria-pressed="true">
+              <img src="./icons/crown.png" alt=""><span>Classic<small>Most crown time wins</small></span><b>2 min</b>
+            </button>
+            <button data-game="chaos" data-hint="Crown &amp; powers · 2 min" aria-pressed="false">
+              <img alt=""><span>Chaos<small><span class="setupWide">Crown race with </span>powers &amp; surprises</small></span><b>2 min</b>
+            </button>
+            <button data-game="apocalypse" data-hint="Survive together · Endless" aria-pressed="false">
+              <img alt=""><span>Sweet Apocalypse<small>Survive together</small></span><b>Endless</b>
+            </button>
+          </div>
+          <div id="objective">
+            <button class="guide setupLink">How to play <svg><use href="#arrow"/></svg></button>
+            <button id="teamPractice" hidden><svg><use href="#pad"/></svg><span id="practiceMode">Team practice</span></button>
+          </div>
         </div>
-        <p id="objective" aria-live="polite"><span></span><button id="teamPractice" hidden><svg><use href="#pad"/></svg><span id="practiceMode">Team practice</span></button></p>
       </section>
       <section class="setupParty">
-        <div class="setupLine"><h3 id="partyHeading">Players</h3><span id="opponent"></span></div>
-        <div id="party" role="group" aria-labelledby="partyHeading">
+        <button id="choosePlayers" class="setupToggle" aria-expanded="false" aria-controls="party">
+          <svg class="partyIcon" aria-hidden="true"><use href="#users"/></svg>
+          <span class="setupValue"><span id="partyHeading">Players</span><strong id="selectedPlayers"></strong><small id="opponent"></small></span>
+          <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 7l6 6 6-6"/></svg>
+        </button>
+        <div id="party" role="group" aria-labelledby="partyHeading" hidden>
           <button data-count="1" aria-pressed="true"><svg><use href="#pad"/></svg>Solo</button>
           <button data-count="2" aria-label="2 players" aria-pressed="false">2</button>
           <button data-count="3" aria-label="3 players" aria-pressed="false">3</button>
@@ -185,24 +208,35 @@
         </div>
       </section>
       <section class="setupRunner">
-        <div class="setupLine"><h3 id="whoHeading">Your character</h3><button id="library" class="setupLink">All characters <svg><use href="#arrow"/></svg></button></div>
-        <div class="runnerShelf">
-          <div id="choices" role="group" aria-labelledby="whoHeading"></div>
-          <button id="design"><svg><use href="#wand"/></svg><span>Create<br>with AI</span></button>
+        <button id="chooseRunner" class="setupToggle" aria-expanded="false" aria-controls="runnerPanel">
+          <img id="runnerIcon" src="./icons/curl.png" alt="">
+          <span class="setupValue"><span id="whoHeading">Character &amp; name</span><strong id="selectedRunner"></strong><small id="nicknameSummary"></small></span>
+          <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 7l6 6 6-6"/></svg>
+        </button>
+        <div id="runnerPanel" hidden>
+          <div class="runnerShelf">
+            <div id="choices" role="group" aria-labelledby="whoHeading"></div>
+            <div id="runnerTools">
+              <button id="library" class="setupLink">All characters <svg><use href="#arrow"/></svg></button>
+              <button id="design"><svg><use href="#wand"/></svg><span>Create<br>with AI</span></button>
+            </div>
+          </div>
+          <div class="nameLine">
+            <label for="playerName">Your name</label>
+            <input id="playerName" maxlength="14" placeholder="Clara" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" aria-describedby="playerNameError">
+            <button type="button" id="suggestName" class="suggestNick">Random name</button>
+          </div>
+          <small class="nameError" id="playerNameError" role="alert" hidden></small>
         </div>
       </section>
-      <div class="nameLine">
-        <label for="playerName">Your name</label>
-        <input id="playerName" maxlength="14" placeholder="Clara" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" aria-describedby="playerNameError">
-        <button type="button" id="suggestName" class="suggestNick">Random name</button>
-      </div>
-      <small class="nameError" id="playerNameError" role="alert" hidden></small>
     </div>
     <div class="setupStart">
-      <button id="jumpSetup" aria-controls="setupOptions" hidden><span>Players</span><svg><use href="#arrow"/></svg></button>
+      <div id="setupSummary" aria-live="polite" aria-atomic="true">
+        <span id="summaryRunner"></span> · <span id="summaryMode"></span> · <span id="summaryPlayers"></span> · <span id="summaryPlace"></span>
+      </div>
       <button class="action gold" id="solo"><svg><use href="#pad"/></svg>Play solo <svg><use href="#arrow"/></svg></button>
-      <button class="action gold" id="create" hidden><svg><use href="#users"/></svg>Invite friends <svg><use href="#arrow"/></svg></button>
-      <p class="privacy" hidden>Friends see your nickname and the exact map centre.</p>
+      <button class="action gold" id="create" hidden><svg><use href="#users"/></svg><span id="inviteCount">Invite friends</span><svg><use href="#arrow"/></svg></button>
+      <p class="privacy" hidden>Friends see your name and exact pin.</p>
     </div>
   </section>
 </div>
@@ -216,38 +250,53 @@
     <button id="editCharacter" class="action ice"></button>
   </div>
 </dialog>
-<section class="card side" id="waiting" hidden>
-  <h2 id="waitingTitle">Invite friends</h2>
-  <p id="iam"></p>
-  <div id="roomGame"></div>
-  <div class="roomPlace">
-    <svg aria-hidden="true"><use href="#foldedMap"/></svg>
-    <span id="roomPlace"></span>
-    <button id="roomMap">Change map</button>
-  </div>
-  <div id="invite">
-    <p id="connectionHint">Scan on the other device or enter this code.</p>
-    <div class="invitegrid">
-      <canvas id="qr"></canvas>
-      <div><b id="roomCode"></b>
-      <button id="share" class="action ice"><svg><use href="#copy"/></svg><span>Copy link</span></button></div>
+<section class="card side" id="waiting" hidden aria-labelledby="waitingTitle">
+  <header id="lobbyHeader">
+    <h2 id="waitingTitle">Invite friends</h2>
+    <p id="iam"></p>
+    <div class="pair" id="statusCards"><div class="portrait pink" id="statusCard0"><img alt=""><span></span><small id="status0"></small></div><div class="portrait blue" id="statusCard1"><img alt=""><span></span><small id="status1"></small></div><div class="portrait purple" id="statusCard2"><img alt=""><span></span><small id="status2"></small></div><div class="portrait orange" id="statusCard3"><img alt=""><span></span><small id="status3"></small></div></div>
+    <p id="roomStatus" role="status"></p>
+  </header>
+  <div id="lobbyOptions">
+    <div id="invite">
+      <div class="invitegrid">
+        <canvas id="qr" aria-label="Scan to join this room"></canvas>
+        <div><span>Room code</span><b id="roomCode"></b>
+          <div class="shareActions">
+            <button id="sendInvite" class="action ice" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="M9 10.5 15 6.5M9 13.5l6 4"/></svg>Share</button>
+            <button id="share" class="action ice"><svg><use href="#copy"/></svg>Copy link</button>
+          </div>
+        </div>
+      </div>
+      <p id="connectionHint"></p>
+      <input id="url" readonly hidden aria-label="Invitation link">
+      <button id="shrinkRoom" class="roomLink" hidden></button>
     </div>
-    <input id="url" readonly hidden aria-label="Invitation link">
-  </div>
-  <div class="pair" id="statusCards"><div class="portrait pink" id="statusCard0"><img alt=""><span></span><small id="status0"></small></div><div class="portrait blue" id="statusCard1"><img alt=""><span></span><small id="status1"></small></div><div class="portrait purple" id="statusCard2"><img alt=""><span></span><small id="status2"></small></div><div class="portrait orange" id="statusCard3"><img alt=""><span></span><small id="status3"></small></div></div>
-  <div id="paired" hidden>
-    <p id="roomRules"></p>
-    <button class="text guide">How to play</button>
-  </div>
-  <div class="nameLine" id="roomNameLine">
+    <div class="roomPlace"><svg><use href="#foldedMap"/></svg><span id="roomPlace"></span><button id="roomMap">Change map</button></div>
+    <div class="roomPlace"><svg><use href="#pad"/></svg><span id="roomGame"></span><button id="roomMode">Change game</button></div>
+    <div class="nameLine" id="roomNameLine">
     <label for="roomName">Your name</label>
     <input id="roomName" maxlength="14" placeholder="Eloise" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" aria-describedby="roomNameError">
     <button type="button" id="suggestRoomName" class="suggestNick">Random name</button>
   </div>
   <small class="nameError" id="roomNameError" role="alert" hidden></small>
-  <button class="text" id="roomDesign"><svg><use href="#wand"/></svg> Choose a character</button>
+    <button class="text" id="roomDesign"><svg><use href="#wand"/></svg> Choose a character</button>
+    <div id="paired" hidden><p id="roomRules"></p><button class="text guide">How to play</button></div>
+  </div>
   <button id="ready" class="action gold">I’m ready <svg><use href="#check"/></svg></button>
 </section>
+<dialog id="gameChoice" class="card" aria-labelledby="modeTitle">
+  <h2 id="modeTitle">Change game</h2>
+  <p>Everyone stays in this room and gets ready again.</p>
+  <div id="roomGames"></div>
+  <button id="keepGame" class="action gold">Back to room</button>
+</dialog>
+<dialog id="fewerPlayers" class="card" aria-labelledby="shrinkTitle">
+  <h2 id="shrinkTitle">Play with this group?</h2>
+  <p>Empty places will close. Everyone will need to tap Ready again.</p>
+  <button id="keepSize" class="action gold">Keep waiting</button>
+  <button id="useSize" class="action ice">Close empty places</button>
+</dialog>
 <section id="play" hidden>
   <div id="scores">
     <div id="p0" class="score pink"><img src="./icons/curl.png" alt=""><div><small>Clara</small><b>0.0s</b></div></div>
@@ -333,7 +382,13 @@
   <button id="close" class="round" aria-label="Close"><svg><use href="#x"/></svg></button>
   <h2 id="heading"></h2>
   <div id="message" aria-live="polite"></div>
-  <div id="loader" hidden><img src="./icons/crown.png" alt=""><button class="text" id="options" hidden>Use the map or pick a landmark</button></div>
+  <div id="loader" hidden>
+    <img src="./icons/crown.png" alt="">
+    <ol id="mapProgress" aria-label="Map progress" hidden><li>Connect</li><li>Build map</li><li>Draw in 3D</li></ol>
+    <div id="loadingBooth" hidden><strong>From the commentary box</strong><p id="loadingJoke"></p><p id="loadingTip"></p></div>
+    <button class="text" id="options" hidden>Use the map or pick a landmark</button>
+    <button class="action ice dismiss" id="cancelLoad">Cancel</button>
+  </div>
   <div id="alternatives" hidden>
     <button class="gold action" id="altMap"><svg><use href="#globe"/></svg>Drop a pin on the map</button>
     <div class="cityPicks">
@@ -411,7 +466,7 @@
     <p>Streets, building outlines and landmarks use OpenStreetMap data. Satellite and aerial data help place trees and colour roofs. In England, laser surveys can also give buildings their height and roof shape. Details are approximate. Scenery fades near the runners so you can see their next turn.</p>
     <p>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap contributors</a> · <a href="https://openmaptiles.org/" target="_blank">OpenMapTiles</a> · <a href="https://openfreemap.org/" target="_blank">OpenFreeMap</a></p>
     <p>Optional UK postcode lookup via <a href="https://postcodes.io/docs/licences/" target="_blank">Postcodes.io</a>. Contains Ordnance Survey, National Statistics and NRS data © Crown copyright and database right 2025 and Royal Mail data © Royal Mail copyright and database right 2025.</p>
-    <p>Your nickname, trophy progress and country codes for the travel trophy are saved on this device. Friends in your room see it when you play together. Leave it blank to use the default runner name. Posting a score makes your nickname, score, game and player count public. Sweet Apocalypse posts one team score when everyone opts in. In solo co-op the computer is labelled CPU. We send the map and moves to the server to verify solo scores. Only you see saved map labels, custom character names and design prompts. Your friends see how your character looks.</p>
+    <p>Your nickname, trophy progress and country codes for the travel trophy are saved on this device. Friends in your room see it when you play together. Leave it blank to use the default runner name. Posting a score makes your nickname, score, game and player count public. Sweet Apocalypse posts one team score when everyone opts in. In solo co-op the computer is labelled CPU. We send the map and moves to the server to verify solo scores. Only you see saved map labels, custom character names and design prompts. Up to six recent maps and the last game setup stay on this device. Clear them in My maps. Your friends see how your character looks.</p>
     <p>Music · Crown Hop and the victory fanfare. Original music, commentary and comedy effects made with Sound. Classic effects from <a href="https://elevenlabs.io/sound-effects" target="_blank">ElevenLabs</a> · <a href="./notices.txt" target="_blank">Software &amp; fonts</a></p>
     <button class="action ice dismiss">Back</button>
   </section>
@@ -436,16 +491,18 @@
     <button class="text" id="seeRanks" aria-label="Global leaderboard"><svg><use href="#cup"/></svg> Leaderboard</button>
     </div>
   </section>
+  <p id="partyResult" role="status" hidden></p>
   <div id="resultActions" hidden>
-    <button class="action gold" id="again">Race again</button>
-    <button class="action ice" id="resultSetup">Change setup</button>
+    <button class="action gold" id="again">Play again</button>
+    <button class="action ice" id="resultSetup">Change game</button>
     <button class="action ice" id="resultMap" hidden>Change map</button>
     <button class="homeButton" id="leaveRoom"><svg aria-hidden="true"><use href="#homeIcon"/></svg>Main menu</button>
   </div>
   <button class="text guide" id="pauseGuide" hidden>How to play</button>
-  <button class="action ice" id="pick" hidden>Change setup</button>
+  <button class="action ice" id="pick" hidden>Change game</button>
   <button class="homeButton" id="quitSolo" hidden><svg aria-hidden="true"><use href="#homeIcon"/></svg>Main menu</button>
   <button class="action ice" id="askMap" hidden><svg><use href="#foldedMap"/></svg> Vote to change map</button>
+  <button class="action ice" id="askGame" hidden>Vote to change game</button>
   <button id="endRoom" class="homeButton" hidden><svg aria-hidden="true"><use href="#homeIcon"/></svg>Main menu</button>
   <button class="action ice" id="confirm" hidden>Okay</button>
 </section>

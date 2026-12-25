@@ -1,0 +1,34 @@
+#veil .popup[data-popup=loader] {gap:12px;max-height:94dvh;overflow:hidden;padding:20px 17px 16px}
+.popup[data-popup=loader] #heading{padding:0;font-size:clamp(22px,6.5vw,30px)}
+.popup[data-popup=loader] #close{display:none}
+#veil #loader{width:100%;display:flex;align-items:center;flex-direction:column;gap:13px;min-height:0;flex-shrink:1}
+#veil #loader img{width:66px;max-height:11dvh;object-fit:contain}
+#mapProgress{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);width:100%;font-size:clamp(13px,3.5vw,15px);font-weight:900;color:#e5dcff}
+#mapProgress li{position:relative}
+#mapProgress li:before{content:'';display:grid;place-items:center;width:19px;height:19px;background:#ded7f5;margin:0 auto 5px;border-radius:50%}
+#mapProgress li+li:after{content:'';position:absolute;right:calc(50% + 14px);top:8px;border-radius:3px;width:calc(100% - 28px);height:4px;background:#ded7f5}
+#mapProgress li.done:before{content:'✓';color:white;background:#028660}
+#mapProgress .done+li:after{background:#25ba8c}
+#mapProgress li[aria-current]{color:#ffeb83}
+#mapProgress li[aria-current]:before{background:#ffba22;outline:2px solid #fff6c9;outline-offset:1px}
+#loadingBooth{background:#f1eaff;border-radius:18px;padding:11px 13px;overflow-y:auto;line-height:1.2;min-height:0;width:100%;color:#38205e}
+#loadingBooth strong{color:#7746b9;font-size:.88em}
+#loadingBooth #loadingJoke{margin:.3em 0 .6em;font-weight:900;font-size:1.16em}
+#loadingBooth #loadingTip{padding-top:.6em;border-top:2px dashed #d6c8f7;font-size:.98em}
+#loader #options{margin:0;flex-shrink:0}
+#loader #cancelLoad{min-height:46px;padding:.4em 1.3em;font-size:1.1em;flex-shrink:0}
+@media(max-height:600px){
+  #veil .popup[data-popup=loader]{padding:12px;gap:7px}
+  #veil #loader{gap:9px}
+  #veil #loader img{display:none}
+  #loadingBooth{padding:8px;font-size:14px}
+}
+@media(max-height:420px){
+  #veil .popup[data-popup=loader]{width:min(600px,96vw);padding:8px 12px}
+  .popup[data-popup=loader] #heading{font-size:22px}
+  #loadingBooth strong{display:none}
+  #loadingBooth #loadingJoke{margin-top:0}
+  #veil #loader{gap:6px}
+  #mapProgress li:before{display:inline-grid;vertical-align:middle;margin:0 9px 0 0;width:14px;height:14px}
+  #mapProgress li+li:after{display:none}
+}

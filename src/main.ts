@@ -33,6 +33,10 @@ import './room-map.css'
 import './menu-touch.css'
 import './play-controls.css'
 import './navigation.css'
+import {waiting,rematch,people,smallerRoom,chooseGame,closeChoices} from './lounge'
+import {installSetup,openSetup,updateSetup} from './setup-choices'
+import {startLoading,stopLoading,mapStage} from './loading'
+import {homePicks,rememberRun} from './home-picks'
 import {installBack,closeDialog} from './navigation'
 import {dragOrigin,dragDirection} from './touch-steering'
 
@@ -85,7 +89,7 @@ const leaveCheck=el('leaveCheck') as HTMLDialogElement
 let posted:Entry[]|undefined
 let ticket=''
 const publicLook=()=>localLook?{...localLook,name:'Runner'}:null
-let countChoice=1
+let countChoice=1,ownMap=false
 const wardrobe=el('wardrobe') as HTMLDialogElement
 function fallback(i:number,look:Look|null){
   const index=look?presetIndex(look):i
@@ -107,6 +111,7 @@ function nameError(id:NameField,message=''){
 function confirmName(id:NameField){
   const field=input(id),value=displayName(field.value)
   if(field.value.trim()&&!value){
+    if(id==='playerName')openSetup('runner')
     nameError(id,'Use one friendly nickname, up to 14 letters or numbers. Leave blank for '+myDefault()+'.')
     field.focus()
     return ''
@@ -217,10 +222,13 @@ function veil(open:boolean){
   }
 }
 function close(){
+  if(modal==='loader')stopLoading()
   modal='';veil(false);playing()
   returnFocus?.focus({preventScroll:true});returnFocus=null
 }
 function popup(what:string,heading:string,message='',canClose=true){
+  if(modal==='loader')stopLoading()
+  if(what==='loader')startLoading(canClose)
   if(solo||what==='result')quiet()
   if(!modal)returnFocus=document.activeElement as HTMLElement
   veil(true)
@@ -232,7 +240,8 @@ function popup(what:string,heading:string,message='',canClose=true){
   if(what==='resume'||what==='roomMenu')set('pauseSettings',icons('gear')+(what==='resume'?'Speed & sound':'Sound settings'))
   el('pacePanel').classList.toggle('soundOnly',state==='play'&&!solo)
   show('options',false)
-  show('askMap',false)
+  show('askMap',false);show('askGame',what==='roomMenu')
+  show('partyResult',false)
   for(const id of ['loader','alternatives','places','enter','rules','about','result','cancel','confirm'])show(id,id===what)
   show('resultActions',what==='result')
   show('pick',what==='resume');show('quitSolo',what==='resume')
@@ -252,13 +261,14 @@ function error(message:string){
   title('confirm','Okay');btn('confirm').onclick=close
 }
 function mode(next:Mode){
-  leaveCheck.close()
+  leaveCheck.close();closeChoices()
   if(state==='pin'&&next!=='pin'){releaseMap?.();releaseMap=undefined}
   if(next!=='play')resetSteering()
   state=next;document.body.dataset.state=state
   show('pinBoard',next==='pin')
   for(const id of ['preview','atlas','waiting','play'])show(id,id===next)
   show('change',next==='preview');show('lobbyHome',next==='waiting')
+  if(next==='waiting')el('lobbyOptions').scrollTop=0
   show('atlasHome',!mapPick)
   if(next==='preview')set('change',mapPick?icons('arrow')+'Other maps':icons('homeIcon')+'Main menu')
   const townVisible=next!=='home'&&next!=='pin'
@@ -316,6 +326,7 @@ async function post<T>(path:string,data:unknown){
   const timer=window.setTimeout(()=>controller.abort(),serverOrigin===location.origin?37000:135000)
   try{
     await online(controller.signal)
+    if(path==='build'&&!controller.signal.aborted)mapStage(1)
     const res=await fetch(serverOrigin+'/api/'+path,{method:'POST',body:JSON.stringify(data),headers:{'Content-Type':'application/json'},signal:controller.signal})
     if(path==='score'&&res.status===413)throw Error('Too much map and race data to post this score.')
     const payload=await res.json()
@@ -483,9 +494,15 @@ async function build(place?:Place){
   const id=++session
   const name=place?.label.split(',')[0]
   popup('loader','Building your town…',name&&name.length<=50&&name!=='Dropped pin'?'Finding streets around '+name+'…':'Finding streets, rooftops and trees around your pin.')
+  if(place)mapStage(0)
   try{
     const data=place?await fetchBoard({lat:place.lat,lon:place.lon,via:place.via}):{town:coventGarden as Town}
     if(session!==id)return
+    if(place){
+      mapStage(2)
+      await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())))
+      if(session!==id)return
+    }
     preview(data,place?.label.split(',').slice(0,2).map(s=>s.trim()).join(', ')||'Covent Garden, London')
   }catch(e){
     if(session!==id)return
@@ -497,6 +514,11 @@ async function build(place?:Place){
   }
 }
 function preview(data:Board,label:string){
+  if(solo&&mapPick){
+    clearMapChoice();solo=undefined;current=undefined;lastFinish=undefined
+    countChoice=1
+  }
+  if(!mapPick)ownMap=true
   board=data
   searchCredit(el('sourceCredit'),data.place?.via??data.town.via)
   displayTown(board.town)
@@ -505,7 +527,7 @@ function preview(data:Board,label:string){
   const routes=new Set(data.town.edges.map(e=>e.name).filter(Boolean)).size
   title('scale',data.town.radius*2+' m across'+(routes?' · '+routes+' named route'+(routes===1?'':'s'):''))
   mode('preview')
-  el('setupOptions').scrollTop=0
+  openSetup()
   searchBox.value=''
   searchBox.setCustomValidity('')
   if(!mapPick)refreshSetup()
@@ -517,7 +539,7 @@ function titleMapButton(){
   el('saveMap').setAttribute('aria-label',board?.saved?'Rename saved map':'Save map')
 }
 btn('saveMap').onclick=()=>{
-  if(board)saveMap(board,el('placeName').textContent!,name=>{title('placeName',name);titleMapButton();toast('Map saved!')})
+  if(board)saveMap(board,el('placeName').textContent!,name=>{title('placeName',name);titleMapButton();refreshSetup();toast('Map saved!')})
 }
 async function openSaved(data:Board,name:string){
   preview(data,name)
@@ -550,7 +572,7 @@ function refreshSetup(){
   if(state!=='preview')return
   const soloGame=countChoice===1
   const opponent=names[1-seat]
-  title('opponent',soloGame?(game==='apocalypse'?'Team up with ':'Race against ')+opponent+' (CPU)':countChoice+' people · Separate devices')
+  title('opponent',soloGame?(game==='apocalypse'?'Team up with ':'Race against ')+opponent+' (CPU)':'One device per player')
   input('playerName').placeholder=myDefault()
   chooseMode(game)
   for(const b of document.querySelectorAll<HTMLButtonElement>('[data-count]')){
@@ -563,6 +585,7 @@ function refreshSetup(){
   const cards=options.slice(0,3).map(l=>characterCard(l,current,new Set(),pickCharacter))
   el('choices').replaceChildren(...cards)
   el('choices').parentElement!.classList.toggle('hasCustom',cards.length>2)
+  updateSetup(game,countChoice,current)
   view?.invalidate()
 }
 function pickCharacter(look:Look){
@@ -642,8 +665,17 @@ function invitation(r:Room){
   invite=origin+location.pathname+'#join='+r.roomId
   title('roomCode',r.roomId)
   input('url').value=invite;show('url',false)
-  title('connectionHint',location.protocol==='http:'?'On the same Wi-Fi, scan this or enter the code in Sweet Street.':'Send the link or code to your friend. They can also scan the QR code.')
+  show('sendInvite',typeof navigator.share==='function')
+  title('connectionHint',location.protocol==='http:'?'Use the same Wi-Fi to join.':'Scan here or join with the code.')
   QRCode.toCanvas(el('qr') as HTMLCanvasElement,invite,{width:256,margin:2,color:{dark:'#241344',light:'#FFFFFF'}}).catch(()=>show('qr',false))
+}
+btn('sendInvite').onclick=async()=>{
+  if(!room||!invite)return
+  try{
+    await navigator.share({title:'Sweet Street',text:'Play Sweet Street with me! Room '+room.roomId,url:invite})
+  }catch(e){
+    if(!(e instanceof Error&&e.name==='AbortError'))toast('Couldn’t share. Tap Copy link instead.')
+  }
 }
 async function share(){
   try{
@@ -675,6 +707,7 @@ function nearbyName(town:Town){
 }
 function presentChoice(choice:NonNullable<Lobby['mapChoice']>){
   leaveCheck.close()
+  closeChoices()
   const voting=choice.stage==='vote'
   const mine=choice.by===seat
   const time=Math.floor(choice.seconds/60)+':'+String(choice.seconds%60).padStart(2,'0')
@@ -692,10 +725,12 @@ function presentChoice(choice:NonNullable<Lobby['mapChoice']>){
     return
   }
   const name=labels[choice.by]||'A friend'
-  const votes=choice.votes.filter(Boolean).length+' of '+choice.votes.length+' agreed'
-  title('voteTitle',voting?'Change the map?':'Choosing a map')
+  const total=lastLobby?people(lastLobby):choice.votes.length
+  const votes=choice.votes.filter((yes,i)=>yes&&lastLobby?.seats[i]).length+' of '+total+' agreed'
+  title('voteTitle',choice.setup?'Change game?':voting?'Change the map?':'Choosing a map')
+  title('voteMap',choice.setup?'Yes, back to setup':'Yes, change map')
   title('voteMessage',voting?
-    (mine?'You asked':name+' wants')+' to switch maps. The race is paused. A new map ends this round for everyone.':
+    (mine?'You asked':name+' wants')+(choice.setup?' to end this race and choose a game. Everyone stays in the room.':' to switch maps. The race is paused. A new map ends this round for everyone.'):
     name+' is picking a new map. '+(choice.live?'The race is paused.':'You’ll stay in this room.'))
   title('voteCount',(voting?votes:'Room '+room!.roomId)+' · '+time)
   show('voteMap',voting&&!choice.votes[seat])
@@ -711,7 +746,8 @@ function clearMapChoice(){
   ++session;abort?.abort()
   document.querySelectorAll<HTMLDialogElement>('dialog.extraBox[open]').forEach(box=>box.close())
   mapPick=undefined
-  document.body.classList.remove('pickingMap')
+  document.body.classList.remove('pickingMap','soloMap')
+  title('cancelRoomMap','Keep current map')
   title('whereTitle','Where shall we play?')
   searchBox.value=''
   searchBox.setCustomValidity('')
@@ -727,10 +763,10 @@ function restoreMap(){
   if(current&&saved.from!=='waiting')view?.start(current,seat)
   if(saved.from==='result'){
     popup('result',saved.heading,saved.message,false)
-    if(!posted)submitScore.disabled=false
+    if(!posted)submitScore.disabled=!!solo?.scoreLimit
   }
 }
-function changeTown(town:Town,by:Seat,mapVersion:number){
+function resetRoom(mapVersion:number){
   clearMapChoice()
   ++session;abort?.abort()
   document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach(box=>box.close())
@@ -738,13 +774,41 @@ function changeTown(town:Town,by:Seat,mapVersion:number){
   quiet();keys.clear();current=undefined;lastFinish=undefined;posted=undefined;ticket=''
   document.body.dataset.replay='false'
   if(lastLobby)lastLobby={...lastLobby,mapVersion,mapChoice:undefined}
-  board=by===seat?{...board,town}:{town}
-  searchCredit(el('sourceCredit'),town.via)
-  displayTown(town)
   mode('waiting')
   toast('')
 }
+function changeTown(town:Town,by:Seat,mapVersion:number){
+  resetRoom(mapVersion)
+  ownMap=by===seat
+  board=ownMap?{...board,town}:{town}
+  searchCredit(el('sourceCredit'),town.via)
+  displayTown(town)
+}
+function chooseRoomGame(){
+  if(!room||paused||lastLobby?.mapChoice)return
+  const mapVersion=lastLobby?.mapVersion??0
+  chooseGame(game,mode=>room?.send('changeGame',{mode,mapVersion}))
+}
+btn('roomMode').onclick=chooseRoomGame
+btn('shrinkRoom').onclick=()=>{
+  const m=lastLobby
+  if(!m||paused||m.mapChoice)return
+  smallerRoom(m,()=>{
+    if(lastLobby&&people(lastLobby)===people(m))room?.send('shrinkRoom',{mapVersion:m.mapVersion??0})
+  })
+}
+btn('askGame').onclick=btn('resultSetup').onclick=()=>{
+  if(solo){pickAgain();openSetup('mode');return}
+  if(room&&!paused&&!lastLobby?.mapChoice)room.send('changeGame',{mapVersion:lastLobby?.mapVersion??0})
+}
 btn('roomMap').onclick=btn('resultMap').onclick=btn('askMap').onclick=()=>{
+  if(solo&&board&&state==='result'){
+    mapPick={previous:board,from:state,heading:el('heading').textContent||'',message:el('message').textContent||''}
+    document.body.classList.add('pickingMap','soloMap')
+    title('whereTitle','Choose a new map');title('cancelRoomMap','Back to results')
+    mode('home')
+    return
+  }
   if(!room||paused||lastLobby?.mapChoice)return
   room.send('pickMap',{mapVersion:lastLobby?.mapVersion??0})
 }
@@ -753,6 +817,7 @@ btn('voteMap').onclick=()=>{
   if(choice?.stage==='vote')room?.send('voteMap',{id:choice.id,yes:true})
 }
 function keepCurrentMap(){
+  if(solo&&mapPick){restoreMap();return}
   const choice=lastLobby?.mapChoice
   if(choice)room?.send('cancelMap',{id:choice.id})
 }
@@ -762,25 +827,38 @@ btn('applyMap').onclick=async()=>{
   const choice=lastLobby?.mapChoice
   if(!mapPick||!room||!board||!choice||modal)return
   const token=++session
-  popup('loader','Changing the map…','Keeping everyone in this room.',false)
+  popup('loader','Changing the map…','Keeping everyone in this room.')
   try{
     const fresh=await keyedBoard(board)
     if(token!==session)return
     board=fresh
+    show('cancelLoad',false);show('close',false)
     room.send('applyMap',{id:choice.id,key:fresh.key})
   }catch(e){if(token===session)error(readable(e))}
 }
 function lobby(m:Lobby){
   if(paused!==m.paused)setPaused(m.paused)
-  const choosing=!!lastLobby?.mapChoice
+  const previous=lastLobby
+  if(previous&&(people(m)!==people(previous)||previous.mapVersion!==m.mapVersion))closeChoices()
+  if(previous&&people(m)!==people(previous)&&leaveCheck.open)leaveCheck.close()
   lastLobby=m
   if(m.mapChoice){presentChoice(m.mapChoice);return}
-  if(choosing){restoreMap();playing()}
+  if(previous?.mapChoice){restoreMap();playing()}
   const count=m.seats.length
   if(state==='result'){
-    const waiting=m.ready[seat]
-    title('again',waiting?'Waiting for the others…':m.ready.some(Boolean)?'Accept rematch':'Request rematch')
-    btn('again').disabled=waiting;return
+    rematch(m,seat,labels);return
+  }
+  if(state==='play'&&m.bots){
+    for(const [i,cpu] of m.bots.entries()){
+      const name='CPU '+(i+1)
+      if(!cpu||labels[i]===name)continue
+      toast(name+' is taking over for '+labels[i]+'.')
+      labels[i]=name
+      const tag=el('p'+i).querySelector('small')!
+      tag.textContent=name;tag.setAttribute('aria-label',name);tag.dataset.length='short'
+      el('p'+i).dataset.cpu='true'
+    }
+    return
   }
   if(state!=='waiting')return
   if(m.mode){
@@ -796,21 +874,12 @@ function lobby(m:Lobby){
     if(wardrobe.open)showCharacters()
   }
   roster(m.looks??[],count,m.nicknames)
-  const full=m.seats.every(Boolean)
-  title('waitingTitle',full?'Ready to race?':m.seats.filter(Boolean).length+' of '+count+' players')
   show('roomNameLine',!m.ready[seat])
   if(m.ready[seat])nameError('roomName')
   roomIdentity(m.ready[seat]?labels[seat]:displayName(input('roomName').value)||myDefault(),m.speed)
-  show('paired',full);show('invite',!full)
-  el('statusCards').classList.toggle('waiting',!full)
-  for(let i=0;i<count;i++){
-    title('status'+i,!m.seats[i]?'Open':m.ready[i]?'Ready!':i===seat?'You':'Joined')
-    el('statusCard'+i).classList.toggle('empty',!m.seats[i])
-  }
-  btn('ready').disabled=m.ready[seat]||m.paused
   show('roomDesign',!m.ready[seat])
   if(m.ready[seat]&&wardrobe.open)wardrobe.close()
-  set('ready',m.ready[seat]?'Waiting for friends…':'I’m ready '+icons('check'))
+  waiting(m,seat,labels)
   view?.invalidate()
 }
 async function connect(code?:string){
@@ -827,7 +896,8 @@ async function connect(code?:string){
     const finished=state==='result'
     if(finished){
       room=undefined;btn('again').disabled=true;show('resultMap',false)
-      title('again',other?'Friend left the room':'Room closed')
+      show('again',false);show('resultSetup',false);show('partyResult')
+      title('partyResult',other?'Friend left the room':'Room closed')
       leaveCheck.close()
       return
     }
@@ -856,7 +926,7 @@ async function connect(code?:string){
       input('roomName').value=nickname
       input('roomName').placeholder=names[i]
       nameError('roomName')
-      if(code){board={town};displayTown(town);searchCredit(el('sourceCredit'),town.via)}
+      if(code){ownMap=false;board={town};displayTown(town);searchCredit(el('sourceCredit'),town.via)}
       mode('waiting');invitation(r)
       const slots=Array(code?Math.max(i+1,2):countChoice).fill(false)
       slots[i]=true
@@ -868,6 +938,12 @@ async function connect(code?:string){
       toast('That character is taken. Choose another before you’re ready.')
     })
     r.onMessage('lobby',(m:Lobby)=>{if(room===r)lobby(m)})
+    r.onMessage('seatChanged',({seat:i}:{seat:Seat})=>{if(room===r){localLook??=defaultLook(seat);seat=i}})
+    r.onMessage('setupChanged',({mapVersion}:{mapVersion:number})=>{
+      if(room!==r||!board)return
+      resetRoom(mapVersion)
+      displayTown(board.town)
+    })
     r.onMessage('mapChanged',({town,by,mapVersion}:{town:Town;by:Seat;mapVersion:number})=>{
       if(room===r)changeTown(town,by,mapVersion)
     })
@@ -900,6 +976,10 @@ function begin(f:Frame){
   document.body.dataset.replay='false'
   dashed=false;landing=-Infinity;posted=undefined;ticket=''
   playerTotal=f.players.length
+  if(board&&ownMap){
+    const label=board.place?nearbyName(board.town):el('placeName').textContent||'Covent Garden'
+    void rememberRun(board,label,{game,count:solo?1:playerTotal,look:localLook??defaultLook(seat)})
+  }
   if(solo)roster([],playerTotal)
   else roster(lastLobby?.looks??[],playerTotal,lastLobby?.nicknames)
   el('scores').dataset.total=String(playerTotal)
@@ -944,6 +1024,7 @@ function pickAgain(){
   solo=undefined;current=undefined;keys.clear();start=undefined
   displayTown(board.town)
   mode('preview')
+  openSetup()
   refreshSetup()
 }
 function pauseSolo(){
@@ -973,6 +1054,11 @@ el('sendScore').onsubmit=async e=>{
     let reply=await post<ScoreReply>('score',{game,name,points,...proof})
     if(!stillHere())return
     while(reply.pending){
+      if(!room||reply.waiting.some(i=>lastLobby?.seats[i]===false)){
+        title('postHint','Team score needs everyone. A player left before approving.')
+        submitScore.textContent='Score not posted'
+        return
+      }
       submitScore.textContent=reply.joined+' of '+reply.total+' agreed'
       title('postHint','Waiting for '+reply.waiting.map(i=>labels[i]).join(', ')+'. The team score and all names go public when everyone agrees.')
       await new Promise(resolve=>setTimeout(resolve,2200))
@@ -1059,10 +1145,11 @@ function finish(f:Finish){
   submitScore.disabled=!!limit
   title('postHint',limit||(coop&&!solo?'Optional · Team time, smashes and names go public when everyone agrees.':
     'Optional · Share '+(coop?'team time and smashes':'your score')+' publicly as '+labels[seat]+(coop?' with '+names[1-seat]+' (CPU)':'')+'.'))
-  show('resultSetup',!!solo)
-  show('resultMap',!!room)
+  show('again',!!room||!!solo);show('resultSetup',!!room||!!solo)
+  show('resultMap',!!room||!!solo)
   btn('again').disabled=!solo&&!room
-  title('again',solo?'Race again':room?'Request rematch':'Room closed')
+  title('again','Play again')
+  if(room&&lastLobby)rematch(lastLobby,seat,labels)
   const auto=!!f.reel?.frames.length&&!matchMedia('(prefers-reduced-motion: reduce)').matches
   veil(false)
   finale=new Finale(result,labels,faces,games[game],auto)
@@ -1186,40 +1273,15 @@ btn('setPin').onclick=()=>{
 }
 btn('explore').onclick=btn('openPreview').onclick=()=>explore(true)
 
-// Only offer a shortcut if the choices don't all fit above the Play button.
-const optionsPanel=el('setupOptions'),jumpSetup=btn('jumpSetup')
-const jumpHeadings={Players:'partyHeading',Character:'whoHeading',Name:'playerName',Mode:'modeHeading'}
-let nextJump:keyof typeof jumpHeadings
-function updateSetupJump(){
-  const remaining=optionsPanel.scrollHeight-optionsPanel.clientHeight
-  jumpSetup.hidden=remaining<=2
-  const up=remaining-optionsPanel.scrollTop<8
-  optionsPanel.classList.toggle('scrolled',optionsPanel.scrollTop>5)
-  optionsPanel.classList.toggle('more',!up)
-  if(jumpSetup.hidden)return
-  const bottom=optionsPanel.getBoundingClientRect().bottom
-  const players=el('party').getBoundingClientRect().bottom>bottom+1
-  const character=el('choices').parentElement!.getBoundingClientRect().bottom>bottom+1
-  const label=up?'Mode':players?'Players':character?'Character':'Name'
-  if(label===nextJump)return
-  nextJump=label
-  jumpSetup.querySelector('span')!.textContent=label
-  jumpSetup.classList.toggle('up',up)
-  jumpSetup.setAttribute('aria-label',up?'Back to game mode':'Show '+label.toLowerCase())
-}
-jumpSetup.onclick=()=>{
-  const target=el(jumpHeadings[nextJump])
-  const top=nextJump==='Mode'?0:target.getBoundingClientRect().top-optionsPanel.getBoundingClientRect().top+optionsPanel.scrollTop-19
-  optionsPanel.scrollTo({top,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
-}
-optionsPanel.addEventListener('scroll',updateSetupJump)
+const optionsPanel=el('setupOptions')
+installSetup()
 // Menus, demos and hints change size during a round. Keep canvas labels out of their way.
 const hudLayout=new ResizeObserver(()=>view?.refreshHud())
 for(const id of ['scores','transfer','hint','banner','powers','eventFlag','teamNews','street','usePower','attribution']){
   hudLayout.observe(el(id))
 }
 const setupLayout=new ResizeObserver(()=>{
-  if(state==='preview'){updateSetupJump();view?.invalidate()}
+  if(state==='preview')view?.invalidate()
 })
 for(const section of [el('openPreview'),optionsPanel,...optionsPanel.children])setupLayout.observe(section)
 btn('backToBoard').onclick=()=>view?.editingPin?btn('cancelPin').click():explore()
@@ -1350,7 +1412,7 @@ bindPower('dash',()=>turn({type:'dash'}))
 bindPower('usePower',()=>turn({type:'power'}))
 btn('exit').onclick=()=>{
   if(solo){pauseSolo();return}
-  keys.clear();popup('roomMenu','Room menu','The race is still running. A map vote pauses it.')
+  keys.clear();popup('roomMenu','Room menu','The race keeps going until someone calls a vote.')
   show('askMap');show('cancel')
   if(current&&!current.team&&current.players.length>2){
     const scores=document.createElement('div')
@@ -1369,13 +1431,15 @@ function askToLeave(setup=false){
   if(!playing&&(!room||(waiting&&!lastLobby?.seats.some((taken,i)=>taken&&i!==seat)))){
     leave();return
   }
-  const group=!!room&&!waiting
-  title('leaveTitle',waiting?'Leave this room?':group?'Close the room?':'End this race?')
+  const continued=!!room&&!waiting&&!!lastLobby&&people(lastLobby)>2
+  const group=!!room&&!waiting&&!continued
+  title('leaveTitle',waiting||continued?'Leave this room?':group?'Close the room?':'End this race?')
   title('leaveNote',waiting?'Your friends can stay. Use the room code to rejoin.':
+    continued?(playing?'The computer will take over. Your friends can finish this round, but it won’t count on the leaderboard.':'Your friends can keep playing together.') :
     group?(playing?'This ends the race for everyone.':'Everyone will leave and won’t be able to rematch.') :
     'You’ll lose this run and its score.')
   title('stayHere',waiting?'Stay in room':playing?'Keep racing':'Stay on results')
-  title('goHome',setup?'End race & change setup':group?'Close room for everyone':waiting?'Leave room':'End race & go home')
+  title('goHome',setup?'End race & change setup':group?'Close room for everyone':waiting||continued?'Leave room':'End race & go home')
   btn('goHome').onclick=()=>setup?pickAgain():leave()
   leaveCheck.showModal()
 }
@@ -1421,7 +1485,6 @@ btn('atlasHome').onclick=leave
 btn('change').onclick=()=>mapPick?mode('home'):leave()
 btn('solo').onclick=playSolo
 btn('pick').onclick=()=>askToLeave(true)
-btn('resultSetup').onclick=pickAgain
 btn('create').onclick=()=>void connect()
 btn('join').onclick=()=>{input('code').value='';popup('enter','Join a game','Enter your friend’s six-character code.')}
 el('enter').onsubmit=e=>{
@@ -1435,6 +1498,10 @@ btn('share').onclick=()=>void share()
 btn('ready').onclick=btn('again').onclick=()=>{
   if(solo){playSolo();return}
   if(!room||paused||lastLobby?.mapChoice)return
+  if(lastLobby?.ready[seat]){
+    room.send('unready',{mapVersion:lastLobby.mapVersion??0})
+    return
+  }
   const name=state==='waiting'?confirmName('roomName'):labels[seat]
   if(!name)return
   room.send('ready',{nickname:name,mapVersion:lastLobby?.mapVersion??0,...(state==='waiting'?{look:publicLook()}:{})});fx('pickup')
@@ -1464,6 +1531,17 @@ class Street extends Phaser.Scene{
 }
 new Phaser.Game({type:Phaser.CANVAS,parent:'game-engine',width:1,height:1,transparent:true,banner:false,
   scene:Street,input:{keyboard:false,mouse:false,touch:false},fps:{target:60,smoothStep:false}})
+homePicks(openSaved,(data,label,setup)=>{
+  if(state!=='home'||mapPick||modal||room)return
+  game=setup.game;countChoice=setup.count
+  const preset=presetIndex(setup.look)
+  seat=preset===1?1:0
+  localLook=preset===seat?null:setup.look
+  input('playerName').value=nickname
+  void openSaved(data,label)
+  if(countChoice===1)playSolo()
+  else void connect()
+})
 function enterFromLink(){
   const code=location.hash.match(/^#join=([a-z2-9]{6})$/i)?.[1]
   if(!code||state!=='home'||room)return

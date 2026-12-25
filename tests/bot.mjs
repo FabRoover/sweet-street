@@ -27,18 +27,27 @@ function advance(game, bot, ticks) {
   }
 }
 
-function closePass(seat, mode='classic', town=fork) {
-  const game = new Chase(town, seeded(19), 2, mode)
+function closePass(seat, mode='classic', town=fork, count=2, holder=1-seat) {
+  const game = new Chase(town, seeded(19), count, mode)
   for (const p of game.pieces) p.rest = DURATION + 10
   for (const p of game.availablePowers) p.rest = DURATION + 10
   game.time = 10
   game.nextHunt = DURATION
-  game.holder = 1 - seat
-  const me = game.girls[seat], wearer = game.girls[1 - seat]
+  game.holder = holder
+  const me = game.girls[seat], wearer = game.girls[holder]
   Object.assign(me, game.roads.point(0, 1, .5))
   Object.assign(wearer, game.roads.point(0, 1, .4))
   return { game, me, wearer }
 }
+
+test('a substitute in any seat recognises the actual crown holder in a larger race',()=>{
+  for(const count of [3,4])for(let seat=0;seat<count;seat++){
+    const {game}=closePass(seat,'classic',fork,count,(seat+2)%count)
+    advance(game,new Bot(game,seat,()=>.05),28)
+    assert.equal(game.holder,seat)
+    assert.ok(game.events.some(e=>e.what==='steal'&&e.who===seat))
+  }
+})
 
 for (const mode of ['classic', 'chaos']) {
   test(mode + ' bot can turn and dash into a passing crown wearer on either seat', () => {

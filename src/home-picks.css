@@ -1,0 +1,79 @@
+#homeRail.hasMaps {
+  display:flex;align-items:stretch;overflow-x:auto;overscroll-behavior-inline:contain;
+  scroll-snap-type:x mandatory;scrollbar-width:none;padding:3px 0 7px;margin:-3px 0 -7px
+}
+#homeRail.hasMaps>button {
+  flex:0 0 calc((100% - 2*var(--gutter))/3);position:relative;scroll-snap-align:start;
+  outline-offset:-4px
+}
+#homeRail.hasMaps>button:focus-visible {outline-color:#ffe13f}
+#homeRail canvas {display:block;width:100%;height:3.68em;object-fit:cover;border-bottom:2px solid var(--ink)}
+#homeRail .smallMap span {
+  display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;max-width:100%;
+  font-size:max(13px,.88em);padding-inline:2px
+}
+#homeRail .smallMap b {
+  position:absolute;left:2px;top:2px;background:#352064;color:white;
+  font:900 max(11px,.74em)/1.1 Nunito;border-radius:1em;padding:2px .45em
+}
+#homeRail .smallMap b.starred {background:#ffdd46;color:var(--ink);font-size:max(14px,.93em);padding:2px .28em}
+#home .pickHeading:has(#picksSteps:not([hidden])) {gap:5px;justify-content:space-between}
+#home .pickHeading:has(#picksSteps:not([hidden]))::after {display:none}
+#picksSteps {display:flex;gap:4px}
+#picksSteps button {
+  flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;
+  border:1px solid #a991ff;background:#321d79;color:#a6fffa
+}
+#picksSteps button:disabled {opacity:.55}
+#picksBack svg {transform:rotate(180deg)}
+#home #lastGame {
+  display:flex;flex-direction:row;align-items:center;justify-content:flex-start;
+  color:var(--ink);border-radius:1em;border:var(--line) solid var(--ink);
+  width:100%;gap:.52em;min-height:58px;padding:.28em .65em .43em .4em;
+  font:900 max(13px,.91em)/1.13 Nunito;text-align:left
+}
+#home #lastGame img {
+  width:3.28em;height:3.28em;flex:none;object-fit:contain;
+  background:#ffe989;border:2px solid #8a4427;border-radius:50%;box-shadow:inset 0 2px white
+}
+#lastGame>span {min-width:0;flex:1}
+#lastGame :is(strong,b,small) {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#lastGame strong {font:400 1.37em/1.04 var(--head)}
+#lastGame small {font-size:1em;color:#672d3b}
+#lastGame svg {width:1.9em;height:1.9em;border-radius:50%;background:#442069;color:#fff;padding:.29em}
+#address>#lastGame {margin-bottom:calc(var(--gutter) + var(--rise))}
+body:not(.pickingMap) #address:has(>#lastGame) #whereTitle {
+  position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)
+}
+body.pickingMap #home #lastGame {display:none}
+#home #homeRail #lastGame {
+  flex-basis:calc((200% - var(--gutter))/3);padding-inline:.38em;gap:.37em;
+  background:linear-gradient(#fff693,#ffcb39);box-shadow:inset 0 3px #ffffbe,inset 0 -3px #f69c36,0 var(--rise) var(--ink)
+}
+#homeRail #lastGame svg {display:none}
+#home #homeRail #lastGame img {width:2.5em;height:2.5em}
+#homeRail #lastGame strong {font-size:1.12em}
+#homeRail #lastGame b {font-size:12px}
+#homeRail #lastGame small {font-size:.91em}
+@container(width < 333px){
+  #home #lastGame {font-size:13px}
+  #home #homeRail #lastGame img {display:none}
+  #home .pickHeading:has(#picksSteps:not([hidden])) #morePlaces {padding-inline:.5em .24em;font-size:13px}
+}
+@container(width < 264px){
+  #home #lastGame svg {display:none}
+  #home #lastGame {padding-inline:.28em}
+  #home .pickHeading:has(#picksSteps:not([hidden])) {gap:2px}
+}
+@media (max-aspect-ratio:7999/10000) and (min-height:601px) and (max-height:710px){
+  body:has(#address>#lastGame) #sky {background-size:auto 110%;background-position:center top}
+}
+@media(max-aspect-ratio:7999/10000){#address .cityPicks canvas {height:3.5em}}
+@media(max-height:740px) and (max-aspect-ratio:4/5), (max-height:540px){#home .cityPicks canvas{height:3.28em}}
+@media (orientation:landscape) and (max-height:460px){#home .cityPicks canvas{height:2.72em}}
+@media (orientation:landscape) and (max-height:365px){#home .cityPicks canvas{height:2.4em}}
+@media (orientation:landscape) and (max-width:560px) and (max-height:419px){#home #address .cityPicks canvas{height:1.87em}}
+.extraBox .clearRecent {
+  flex:none;border-radius:2em;background:#322068;color:#fff;
+  border:1px solid #b1a4ff;min-height:44px;font:900 15px Nunito
+}

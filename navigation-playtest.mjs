@@ -34,6 +34,7 @@ async function run(width,height){
     await tap('#openPreview')
     await visible('#atlasHome')
     await back('#preview')
+    await tap('#chooseRunner')
     await tap('#library')
     await tap('#newCharacter')
     await p.locator('.cr-studio').waitFor()

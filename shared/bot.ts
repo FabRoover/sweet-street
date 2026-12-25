@@ -2,7 +2,7 @@ import type { Chase } from '../server/simulation.js'
 import { dashDuration,type Seat } from './play.js'
 import { distance, sameRoad, type Track } from './roads.js'
 
-/** One local player. The only way it affects the match is through Chase.input. */
+/** One computer runner. The only way it affects the match is through Chase.input. */
 export class Bot {
   private delay: number
   private lastTurn = -10
@@ -17,7 +17,10 @@ export class Bot {
   update(dt: number) {
     const game = this.chase
     if (game.time < 0 || game.done) return
-    const me = game.girls[this.seat], rival = game.girls[(this.seat+1)%game.girls.length]
+    const me = game.girls[this.seat]
+    // A substitute in a multiplayer race can meet any of the other runners.
+    const rivalCrowned=!game.team&&!game.landing&&game.holder>=0&&game.holder!==this.seat
+    const rival=game.girls[rivalCrowned?game.holder:(this.seat+1)%game.girls.length]
     if(game.landing!==this.marker){
       this.marker=game.landing
       this.delay=Math.min(this.delay,.32)
@@ -48,7 +51,6 @@ export class Bot {
     const crown = !coop && (game.landing ?? (game.holder < 0 ? game.crown : undefined))
     // One chance per close encounter. Measure along streets so a runner on
     // the other side of a block or bridge won't draw the bot into a chase.
-    const rivalCrowned=!coop&&!game.landing&&game.holder===1-this.seat
     const passing = rivalCrowned&&roads.within(me,rival,Math.min(28,speed*1.45))
     if (!passing) this.triedPass = false
     if (passing && !this.triedPass && game.time > 2 && !game.crownLock && !rival.guard && !me.cooldown) {

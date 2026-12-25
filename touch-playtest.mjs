@@ -24,8 +24,11 @@ async function check(width,height,online){
   await page.waitForFunction(()=>!!document.querySelector('#demo')?.onclick)
   await page.locator('#demo').tap()
   if(online){
+    await page.tap('#chooseMode')
     await page.locator('#games [data-game="apocalypse"]').tap()
+    await page.tap('#choosePlayers')
     await page.locator('[data-count="2"]').tap()
+    await page.tap('#chooseRunner')
     await page.locator('#choices button').nth(1).tap()
     await page.locator('#create').tap()
     await page.locator('#roomCode').waitFor({timeout:125000})

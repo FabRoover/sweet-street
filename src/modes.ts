@@ -11,11 +11,6 @@ import './quick-guide.css'
 const el=(id:string)=>document.getElementById(id)!
 const write=(node:Element,text:string)=>{if(node.textContent!==text)node.textContent=text}
 export const games={classic:'Classic',chaos:'Chaos',apocalypse:'Sweet Apocalypse'}
-const brief={
-  classic:'Wear the crown the longest!',
-  chaos:'Race for the crown with powers and surprises!',
-  apocalypse:'Share hearts. Survive together as long as you can!'
-}
 export const roomRules={
   classic:'Most crown time wins. Dash into the crown holder to steal it!',
   chaos:'Most crown time wins. Dash to steal and tap saved powers above Dash.',
@@ -98,7 +93,6 @@ export function chooseMode(m:GameMode){
     const icon=b.querySelector('img')!
     if(!icon.hasAttribute('src'))icon.src=guest(b.dataset.game==='chaos'?'chicken':'donut')
   }
-  write(el('objective').querySelector('span')!,m==='apocalypse'?'Survive together!':m==='classic'?'Most crown time wins!':brief[m])
   el('teamPractice').hidden=false
   write(el('practiceMode'),m==='classic'?'Classic practice':m==='chaos'?'Chaos playground':'Team practice')
 }

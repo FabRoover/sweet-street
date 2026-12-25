@@ -1,0 +1,118 @@
+/* Keep the team and Ready in view, even on a short phone. */
+body[data-state=waiting] #waiting{
+  display:flex;flex-direction:column;gap:10px;overflow:hidden;
+  padding:14px 12px 17px;font-size:clamp(14px,1.8vmin,17px);
+  width:min(95vw,435px);max-height:calc(100dvh - var(--safe) - 107px - env(safe-area-inset-bottom))
+}
+#lobbyHeader{display:grid;gap:6px}
+#waiting #waitingTitle{font-size:1.72em}
+#waiting #iam{font-size:14px}
+#waiting #roomStatus{font-size:14px;line-height:1.13;overflow-wrap:anywhere;text-wrap:balance}
+#waiting #statusCards{margin:0;gap:6px}
+#waiting #statusCards .portrait{position:relative;padding:4px 2px 6px;font-size:16px;overflow:hidden}
+#waiting #statusCards .portrait img{height:clamp(29px,5vh,56px);width:auto;max-height:none;object-fit:contain}
+#waiting #statusCards .portrait span{margin:.08em 0;max-width:100%;padding-inline:2px}
+#waiting #statusCards small{font-size:12px;color:white;text-shadow:none;background:#24144aa6;padding:2px 6px;border-radius:15px}
+#waiting #statusCards .checkedIn small{background:#0f655a;color:#dfffe7}
+#waiting #statusCards .empty{opacity:1;background:#392e88;border:2px dashed #aa97fb;box-shadow:none;text-shadow:none}
+#waiting #statusCards .empty img{display:none}
+#waiting #statusCards .empty::before{content:"+";color:#c0b7ff;font-size:26px;line-height:clamp(29px,5vh,56px)}
+#waiting #statusCards .empty small{background:none;color:#c8c2ff}
+#waiting #lobbyOptions{
+  display:flex;flex-direction:column;gap:9px;flex:1 1 auto;
+  padding:8px 4px;min-height:0;overflow:auto;overscroll-behavior:contain;
+  border-block:1px solid #ffffff45;scrollbar-width:thin
+}
+#lobbyOptions>*{flex:none}
+#waiting #invite{display:block}
+#waiting #connectionHint{font-size:13px;color:#fefadc;line-height:1.15}
+#waiting .invitegrid{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;margin:0 0 9px;gap:8px}
+#waiting #qr{width:clamp(82px,23vmin,116px)!important;max-width:100%}
+#roomCode{font-size:clamp(22px,3.65vmin,30px);color:#ffed79;letter-spacing:3px}
+.shareActions{display:flex;justify-content:center;gap:5px;flex-wrap:wrap}
+#waiting .shareActions button{font-size:15px;min-height:44px;gap:4px;white-space:nowrap;padding:.4em .55em;margin:0}
+#waiting #roomGame,#waiting #roomPlace{flex:1;min-width:0;text-align:left;background:none;color:white;font-size:15px;padding:0}
+#waiting .roomPlace svg{color:#ffea69}
+#waiting .roomPlace{gap:6px}
+#waiting .roomPlace button{font:400 15px var(--head);flex:none;background:#88f4ee;color:var(--ink);border-radius:24px;padding:4px 10px;box-shadow:inset 0 -3px #22bcd3}
+#waiting #roomDesign,#waiting .roomLink{font-size:16px}
+#waiting .roomLink{display:block;text-decoration:underline;text-underline-offset:3px;margin:6px auto 0;color:#aefffb}
+#waiting #ready{font-size:1.3em;min-height:48px;padding:.42em;flex:none}
+#waiting #ready.undo{color:#fff;background:#095953;border-color:#81f6ca;text-shadow:none;box-shadow:0 4px var(--ink)}
+#waiting .nameLine{margin:0}
+#waiting #roomName{max-width:100%;min-height:44px}
+#waiting #suggestRoomName{padding-inline:5px}
+@media (min-aspect-ratio:1/1){
+  body[data-state=waiting] #waiting{width:clamp(315px,49vw,465px);right:2vw;left:auto;top:50%;bottom:auto;transform:translateY(-50%);max-height:calc(100dvh - 32px)}
+  body[data-state=waiting] #tools{left:max(12px,env(safe-area-inset-left));right:auto;top:calc(var(--safe) + 68px)}
+  body[data-state=waiting] #attribution{max-width:46vw}
+}
+@media (min-aspect-ratio:1/1) and (max-height:580px){
+  body[data-state=waiting] #waiting{padding:8px 9px 12px;gap:6px;max-height:calc(100dvh - 17px)}
+  #lobbyHeader{grid-template-columns:auto 1fr;align-items:center;gap:4px}
+  #waiting #waitingTitle{font-size:18px}
+  #waiting #iam{font-size:12px}
+  #waiting #statusCards,#roomStatus{grid-column:1/-1}
+  #waiting #statusCards .portrait img,#waiting #statusCards .empty::before{display:none}
+  #waiting #statusCards .portrait{padding:3px 2px;font-size:14px}
+  #waiting #ready{min-height:44px}
+  #waiting #lobbyOptions{padding-block:5px}
+  #waiting #qr{width:90px!important}
+}
+@media (max-width:380px){
+  #waiting .shareActions button{font-size:14px;padding:.35em .55em}
+  #waiting .shareActions svg{display:none}
+  #waiting #statusCards .portrait{font-size:14px}
+  #waiting #statusCards small{font-size:11px;padding-inline:3px}
+}
+@media (max-width:510px) and (orientation:landscape){
+  body[data-state=waiting] #waiting{width:64vw}
+}
+#gameChoice,#fewerPlayers{
+  width:min(93vw,390px);color:white;max-height:94dvh;max-height:94svh;
+  margin:auto;overflow:auto;font-size:clamp(14px,2.1vmin,17px);text-wrap:balance;padding:1.2em
+}
+:is(#gameChoice,#fewerPlayers)[open],#roomGames{display:flex;flex-direction:column;gap:11px}
+:is(#gameChoice,#fewerPlayers)::backdrop{background:#1b103fc9;backdrop-filter:blur(3px)}
+:is(#gameChoice,#fewerPlayers) button{font-size:1.25em;min-height:46px;flex:none}
+#roomGames button{
+  display:flex;align-items:center;gap:.7em;text-align:left;font:400 20px var(--head);
+  border-radius:18px;padding:.5em;background:#332166;border:2px solid #a891fa
+}
+#roomGames button:disabled{border-color:#ffe457;background:#fff7d4;color:var(--ink);filter:none}
+#roomGames button:disabled::after{content:"✓";margin-left:auto}
+#roomGames img{height:36px;width:36px;object-fit:contain}
+#roomGames small{display:block;font:800 14px/1.18 Nunito}
+#veil #askGame{font-size:1.2em;min-height:48px}
+#veil .popup[data-popup=roomMenu] #askGame{grid-column:auto}
+@media (max-height:410px) and (min-width:530px){
+  #veil .popup[data-popup=roomMenu]{
+    grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;
+    padding:6px 12px 12px
+  }
+  #veil .popup[data-popup=roomMenu] #heading{padding-block:0;font-size:22px}
+  #veil .popup[data-popup=roomMenu] :is(#cancel,#pauseSettings){grid-column:span 3}
+  #veil .popup[data-popup=roomMenu] :is(#askMap,#askGame,#endRoom){
+    grid-column:span 2;font-size:15px;min-height:46px;padding:5px 2px
+  }
+  #veil .popup[data-popup=roomMenu] #message{font-size:14px}
+  #veil .popup[data-popup=roomMenu] .roomTimes{margin-top:5px;gap:3px}
+  #veil .popup[data-popup=roomMenu] .roomTimes span{padding:3px}
+}
+#veil #resultActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#veil #resultActions button{grid-column:auto;min-height:46px;font-size:clamp(16px,2.3vmin,20px)}
+#veil #resultActions #leaveRoom:only-child{grid-column:1/-1}
+#veil #resultActions:has(#again[hidden]) #leaveRoom{grid-column:1/-1}
+#partyResult{font-size:14px;line-height:1.12;overflow-wrap:anywhere;color:#fff0a2}
+@media (min-width:610px) and (max-height:670px){
+  #veil #resultActions{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media (max-height:495px) and (orientation:landscape){
+  #gameChoice[open]{width:min(95vw,715px);padding:10px 14px 14px;gap:8px}
+  #roomGames{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  #roomGames button{flex-direction:column;gap:.22em;font-size:16px;text-align:center}
+  #roomGames button:disabled::after{display:none}
+}
+.pickingMap.soloMap #cancelRoomMap{font-size:max(14px,1em)}
+.pickingMap.soloMap .mapTime{display:none}
+.pickingMap.soloMap .mapReturn{justify-content:center}

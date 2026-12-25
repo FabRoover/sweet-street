@@ -34,6 +34,7 @@ p.on('pageerror',e=>{console.log('Page error',e);errors.push(e.message)})
 p.on('websocket',s=>gameRequests.push(s.url()))
 p.on('request',r=>{if(/\/(api\/|health|matchmake)/.test(new URL(r.url()).pathname))gameRequests.push(r.url())})
 async function runner(i){
+  await hit('#chooseRunner')
   await hit('#choices button:nth-child('+(i+1)+')')
   assert.equal(await p.locator('#choices button[aria-pressed=true]').textContent(),names[i])
   assert.ok((await p.locator('#opponent').textContent()).includes(names[1-i]))
@@ -102,6 +103,7 @@ try{
   if(process.env.INVITE==='1'){
     await hit('#pick')
     await hit('#goHome')
+    await hit('#choosePlayers')
     await hit('[data-count="2"]')
     await hit('#create')
     await stage('waiting',140000)
