@@ -7,10 +7,10 @@
   <meta name="referrer" content="no-referrer">
   <title>Sweet Street · Crown races and co-op for 1–4 players</title>
   <link rel="icon" href="./icons/crown.png"/>
-  <script type="module" crossorigin src="./assets/index-ChWOBypb.js"></script>
+  <script type="module" crossorigin src="./assets/index-DUPS5Clw.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/phaser-Dk_jDRwk.js">
   <link rel="modulepreload" crossorigin href="./assets/three-CYrCc1SL.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-IgfWpEhk.css">
+  <link rel="stylesheet" crossorigin href="./assets/index-CfCsoL1X.css">
 </head>
 <body data-state="home">
 <svg aria-hidden="true" style="display:none" xmlns="http://www.w3.org/2000/svg">
@@ -145,7 +145,10 @@
   <button id="exit" class="round" aria-label="Game menu" hidden><svg><use href="#x"/></svg></button>
 </div>
 <button class="round" id="paceButton" aria-label="Settings for speed and sound" title="Settings for speed and sound" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#gear"/></svg><span>Settings</span><b id="paceBadge">0.8×</b></button>
-<div id="badge"><svg><use href="#users"/></svg>1–4 players</div>
+<nav id="lessons" aria-label="Practice and rewards">
+  <button id="learn" class="ice"><svg><use href="#pad"/></svg>Learn to play</button>
+  <button id="cups" class="ice" aria-label="My trophies"><svg><use href="#cup"/></svg><span id="cupCount">0/8</span></button>
+</nav>
 <button id="credits" class="mini">Search &amp; credits</button>
 <div id="attribution" hidden><span class="imagery"><span id="sourceCredit" hidden></span><a id="imageCredit" target="_blank" rel="noreferrer" href="./imagery.html">Map sources</a></span><a href="https://openfreemap.org/" target="_blank">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap contributors</a></div>
 <section class="card side" id="preview" hidden>
@@ -351,13 +354,14 @@
   <button id="speedDone" class="action gold dismiss" hidden>Done <svg><use href="#check"/></svg></button>
   <section id="rules" hidden>
     <div id="ruleModes" role="group" aria-label="Read rules for"><button data-rule="classic">Classic</button><button data-rule="chaos">Chaos</button><button data-rule="apocalypse">Sweet Apocalypse</button></div>
+    <button id="practice" class="action gold"><svg><use href="#pad"/></svg> Learn to play · 30s</button>
     <p class="winRule"><img src="./icons/crown.png" alt=""><span></span><small>2 min</small></p>
     <p><svg><use href="#pad"/></svg><span class="touchRule"><strong>Swipe</strong> to steer or tap a street or the mini‑map.</span><span class="keyRule"><strong>Steer</strong> with arrows or WASD, or click a street or the mini‑map.</span></p>
     <p class="crownRule"><img src="./icons/crown.png" alt=""><span><strong>Run over the crown</strong> to grab it. It jumps every 30s. Tap the gold target when it appears 5s early.</span></p>
     <p><img src="./icons/candy.png" alt=""><span><strong>Sweets</strong> <span id="sweetHit"></span></span></p>
-    <p><svg><use href="#bolt"/></svg><span><strong class="touchRule">Tap Dash</strong><strong class="keyRule">Press Space</strong> to smash sweets for 1.5s. Ready again in 5s.</span></p>
-    <p class="crownRule"><img src="./icons/bob-run.png" alt=""><span><strong>Dash into the crown holder</strong> to steal it. Bumps don’t count. Steals pause for 3s.</span></p>
-    <p id="healRule" hidden><svg><use href="#heart"/></svg><span><strong>Restore a heart</strong> with 8 points.<br>Fruit or veg +1 · Smashed sweet +2</span></p>
+    <p><svg><use href="#bolt"/></svg><span><strong class="touchRule">Tap Dash</strong><strong class="keyRule">Press Space</strong> to smash sweets for 1.5s. Ready again in 5s. Three hits without a smash earn a free Revenge Dash.</span></p>
+    <p class="crownRule"><img src="./icons/bob-run.png" alt=""><span><strong>Dash into the crown holder</strong> to steal it. A shield blocks one steal. The lock protects a new thief for 3s.</span></p>
+    <p id="healRule" hidden><svg><use href="#heart"/></svg><span><strong>Restore a heart</strong> with 8 points at first.<br>Fruit or veg +1 · Smashed sweet +2</span></p>
     <div class="demoLane" id="dashTrial">
       <img src="./icons/curl-run.png" alt="">
       <img class="demoSweet" src="./icons/candy.png" alt="Candy">
@@ -384,7 +388,7 @@
     <p>Streets, building outlines and landmarks use OpenStreetMap data. Satellite and aerial data help place trees and colour roofs. In England, laser surveys can also give buildings their height and roof shape. Details are approximate. Scenery fades near the runners so you can see their next turn.</p>
     <p>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap contributors</a> · <a href="https://openmaptiles.org/" target="_blank">OpenMapTiles</a> · <a href="https://openfreemap.org/" target="_blank">OpenFreeMap</a></p>
     <p>Optional UK postcode lookup via <a href="https://postcodes.io/docs/licences/" target="_blank">Postcodes.io</a>. Contains Ordnance Survey, National Statistics and NRS data © Crown copyright and database right 2025 and Royal Mail data © Royal Mail copyright and database right 2025.</p>
-    <p>Your nickname is remembered on this device. Friends in your room see it when you play together. Leave it blank to use the default runner name. Posting a score makes your nickname, score, game and player count public. Sweet Apocalypse posts one team score when everyone opts in. In solo co-op the computer is labelled CPU. We send the map and moves to the server to verify solo scores. Only you see saved map labels, custom character names and design prompts. Your friends see how your character looks.</p>
+    <p>Your nickname, trophy progress and country codes for the travel trophy are saved on this device. Friends in your room see it when you play together. Leave it blank to use the default runner name. Posting a score makes your nickname, score, game and player count public. Sweet Apocalypse posts one team score when everyone opts in. In solo co-op the computer is labelled CPU. We send the map and moves to the server to verify solo scores. Only you see saved map labels, custom character names and design prompts. Your friends see how your character looks.</p>
     <p>Music · Crown Hop and the victory fanfare. Original music, commentary and comedy effects made with Sound. Classic effects from <a href="https://elevenlabs.io/sound-effects" target="_blank">ElevenLabs</a> · <a href="./notices.txt" target="_blank">Software &amp; fonts</a></p>
     <button class="action ice dismiss">Back</button>
   </section>
@@ -405,6 +409,7 @@
       <button class="action ice" type="submit">Post score</button>
       <small id="postHint" role="status"></small>
     </form>
+    <button class="text" id="trophyResult">My trophies</button>
     <button class="text" id="seeRanks"><svg><use href="#cup"/></svg> Global leaderboard</button>
     <button class="action gold" id="again">Race again</button>
     <button class="action ice" id="resultMap" hidden><svg><use href="#foldedMap"/></svg> Change map</button>

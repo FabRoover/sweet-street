@@ -959,3 +959,11 @@ SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
 CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+
+------------------- Natural Earth -------------------
+
+Made with Natural Earth. Public domain.
+https://www.naturalearthdata.com/about/terms-of-use/
+Simplified Admin 0 Countries 5.1.1 at 1:10m.
+https://naturalearth.s3.amazonaws.com/10m_cultural/ne_10m_admin_0_countries.zip
