@@ -72,7 +72,7 @@ Open **Leaderboard** from home. Choose Classic, Chaos or Sweet Apocalypse and th
 
 Posting is optional. The server checks solo moves and movement settings against the map, simulation and computer runner. Multiplayer scores come from the shared simulation. Incomplete team entries stay on the game server for up to an hour. Supabase stores the public nicknames, score, game, player count, submission date and an opaque run ID. No map coordinates, room codes, prompts or contact details are needed in the ranking database.
 
-**Crown Hop** is an original instrumental race loop created with Sound. **Settings** also has a **Race music** switch. Turning it off leaves sound effects on. The speaker button mutes both.
+Classic, Chaos and Sweet Apocalypse each have an original OpenAI Sound score. In **Settings**, use **Race music** for the score and musical cues, **Map sounds** for water, hills, parks or city streets, and **Commentator** for spoken calls. Music, scenery and effects dip automatically under the voice. The main **Sound** switch mutes everything without changing your choices.
 
 GitHub Pages serves the browser game. A separate Render Free web service in Frankfurt runs map lookup, multiplayer and score verification. The online leaderboard uses a separate free Supabase project. No player sign-in is required. Free services can sleep or become unavailable if their allowance runs out.
 

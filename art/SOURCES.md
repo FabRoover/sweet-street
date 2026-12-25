@@ -1,12 +1,12 @@
 # Sweet Street art
 
-Three new backgrounds for portrait, unfolded and wide displays were made with ChatGPT Image Generation using the original Sweet Street scenes and the supplied character illustrations as references. The illustrations are excluded from the game files. The town, characters and icons are original Three.js models. The title adapts the Star Scoop lettering script and the sounds come from that game.
+Three new backgrounds for portrait, unfolded and wide displays were made with ChatGPT Image Generation using the original Sweet Street scenes and the supplied character illustrations as references. The illustrations are excluded from the game files. The town, characters and icons are original Three.js models. The title adapts the Star Scoop lettering script. Some short interface sounds also come from that game.
 
 ## Audio
 
-The 24 spoken lines in `commentator.mp3` and eight comedy effects in `mischief.mp3` were created for Chaos and Sweet Apocalypse with Sound.
+The recordings in `public/sound` were made for Sweet Street with OpenAI Sound. They include three original race scores, four outdoor ambiences, an arcade effects and musical cue reel, and commentary performed by a catalogue voice. The files play locally in the browser. No game data, names or locations go to a sound generation service.
 
-The voice mix uses the original 48 kHz recording. Each line was levelled separately towards −20 LUFS before peak limiting, keeping the four-second cue spacing intact. The game lowers music and effects while a line plays.
+The offsets in `src/booth.ts` and `src/arcade.ts` refer to the edited MP3s in seconds. Speech is levelled to about −15 LUFS. Gameplay, scenery and music use separate gain controls that automatically dip under speech. Practice retains the instructional recordings in `stadium.mp3`, `teammates.mp3` and `royal-mic.mp3`. The eight comedy effects in `mischief.mp3` were also created with Sound.
 
 Source downloads from the free ElevenLabs Sound Effects library. Each collection's FAQ requests attribution to elevenlabs.io. In this project they are included only as in-game sound effects. Editing included a high-pass filter, volume reduction, trailing silence removal and fade-out, followed by mono MP3 conversion using FFmpeg.
 

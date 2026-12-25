@@ -13,14 +13,14 @@ import {crownRace,fitScoreName} from './crown-race'
 import {SoloRace} from './solo'
 import {myMaps,rankings,saveMap,refreshMap,type Board} from './extras'
 import {latestBuildings} from './saved-refresh'
-import {music,routeMusic} from './music'
+import {beginSound,effect,music,playNotice,raceSound,routeMusic} from './music'
 import {gameMode,type GameMode} from '../shared/play'
 import type {Finish} from '../shared/reel'
 import {Replay} from './replay'
 import {Finale} from './finale'
 import {recap} from '../shared/recap'
 import {TrophyRun,showTrophies,announcePrize} from './trophies'
-import {antics,comment,dashCount,effectVolume,loadVoice,quiet,resetVoice,silence} from './commentary'
+import {antics,comment,dashCount,loadVoice,quiet,resetVoice,silence} from './commentary'
 import {games,explain,roomRules,specials,chooseMode,extraMessage} from './modes'
 import {cleanLook,defaultLook,seatColors,lookKey,presetIndex,type Look} from '../shared/look'
 import {face,characterCard,choicesFor,privateLook,takenInRoom} from './characters'
@@ -179,14 +179,22 @@ btn('paceButton').onclick=()=>{
 // The old street.pace preference changed the length of a race.
 try{raceSpeed=pace(Number(localStorage.getItem('street.movement')??DEFAULT_PACE))}catch{}
 setSpeed(raceSpeed)
+let lastClick=-Infinity
 function fx(name:string,rate=1){
-  if(!silent&&engine?.cache.audio.exists(name))engine.sound.play(name,{volume:effectVolume(.38),rate})
+  if(silent||document.hidden||!engine?.cache.audio.exists(name))return
+  if(name==='pickup'){
+    const now=performance.now()
+    if(now-lastClick<120)return
+    lastClick=now
+  }
+  if('context' in engine.sound)effect(engine.cache.audio.get(name),name==='pickup'?.42:.66,rate)
+  else engine.sound.play(name,{volume:.28,rate})
 }
 function audio(){
   silence(silent)
   playing()
   input('masterSound').checked=!silent
-  input('music').disabled=input('talk').disabled=silent
+  input('music').disabled=input('ambience').disabled=input('talk').disabled=silent
   set('audio',icons(silent?'muted':'sound'))
   btn('audio').ariaLabel=silent?'Turn sound on':'Mute sound'
 }
@@ -262,7 +270,7 @@ function dismiss(){
 }
 function setPaused(value:boolean){
   paused=value;playing()
-  if(value){keys.clear();toast('Reconnecting… The game is paused.',true)}
+  if(value){quiet();keys.clear();toast('Reconnecting… The game is paused.',true)}
   else toast('')
 }
 // One readiness check on demand. A sleeping free instance can take a minute
@@ -891,7 +899,7 @@ function begin(f:Frame){
     p.dataset.self=String(i===seat)
     p.dataset.cpu=String(!!solo&&i!==seat)
   }
-  music(true,silent,true)
+  beginSound(game,board?.town)
   current=f;notice=0;keys.clear();start=undefined;lastCount='';hideBanner=0;turnAt=0
   set('exit',icons(solo?'pause':'roomMenu'))
   btn('exit').ariaLabel=btn('exit').title=solo?'Pause game':'Room menu'
@@ -1042,6 +1050,7 @@ function event(e:Notice,f:Frame){
   const count=dashCount(e,f)
   if(count&&e.who===seat)trophies?.track(f,seat,count)
   comment(f,e)
+  const sounded=playNotice(e,seat)
   antics(f,seat,e)
   const self=e.who===seat
   const who=self?'You':labels[e.who]
@@ -1069,13 +1078,14 @@ function event(e:Notice,f:Frame){
     if(duel)duelUntil=f.time+1.8
     el('banner').dataset.call=e.what
     title('raceCall',text);hideBanner=f.time+(duel?2.05:e.what==='jump'?2.25:e.what==='smash'?(count>1?1.5:.9):hit?.8:1.45)
-    fx(hit?'hit':'pickup',big?1:1.25)
+    if(!sounded)fx(hit?'hit':'pickup',big?1:1.25)
   }
   const tint=e.what==='block'?'#63edff':hit?'#ff684b':big?'#ffdf35':seatColors[e.who]
   if(e.what!=='smash'&&e.what!=='veg')view?.burst(e.at??f.players[e.who],tint)
 }
 function hud(f:Frame){
   specials(f,seat,labels)
+  raceSound(f)
   comment(f)
   antics(f,seat)
   for(let i=0;i<f.players.length;i++){

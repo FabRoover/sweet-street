@@ -38,7 +38,7 @@
   @keyframes demoPop{from{transform:scale(.78);opacity:.42}to{transform:scale(1);opacity:1}}
 }
 #rules>*{flex-shrink:0}
-#talkLine small{display:block;font:800 .65em Nunito;color:var(--lilac);margin-top:.16em}
+#talkLine small,#ambienceLine small{display:block;font:800 .65em Nunito;color:var(--lilac);margin-top:.16em}
 
 /* The oldest pickup is always on the big button, with the second in miniature. */
 #usePower {

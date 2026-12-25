@@ -423,7 +423,7 @@ body:not([data-state=home]) #club{display:none}
 
 #choices span,.pair span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:100%;min-width:0}
 
-#soundLine,#musicLine,#talkLine{justify-content:space-between;margin-top:.52em;cursor:pointer;text-align:left}
+#soundLine,#musicLine,#ambienceLine,#talkLine{justify-content:space-between;margin-top:.52em;cursor:pointer;text-align:left}
 #soundLine{border-top:1px solid #ffffff42;padding-top:.56em}
 #pacePanel input[type=checkbox]{height:26px;width:49px;flex:none;padding:0;margin:0;border:2px solid #1a103d;appearance:none;background:#715c9c;border-radius:100px;cursor:pointer}
 #pacePanel input[type=checkbox]:checked{background:#00d4ae}

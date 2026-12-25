@@ -1,38 +1,28 @@
 import type Phaser from 'phaser'
 import type {Frame,Notice} from '../shared/play'
-import {duckMusic} from './music'
+import {accent,duckMusic,effect,routeEffect,setArcade,stopEffects} from './music'
+import {booth} from './booth'
 import {nextBoss} from './team-timing'
 import {waveSeconds} from '../shared/survival'
 import {DURATION,JUMP_WARNING} from '../shared/play'
 
-// Each four-second slot contains one call and its own breath of silence.
-const calls=['go','','','chicken','toot','giant','slip','bubble','clones','vacuum',
-  'smash','jump','duck','rain','frenzy','disco','jelly','tiny','team','heal','wave','replay','replay2','royal']
 const toggle=document.getElementById('talk') as HTMLInputElement
-const music=document.getElementById('music') as HTMLInputElement
-const extras=['photo','tie','bow','whistle','lastGasp','oneHeart','bananas','pudding','carrots','dentists',
-  'legs','target','springs','tuesday','bacon','loose','ten','glove','banana','rewind']
-const stadiumCalls=['coach0','coach1','coach2','coach3','coach4','coach5','double','triple','four','five','revenge','boss','pair','bossDown','jellyHelp','rescue','highFive','trophy','tenWaves','swap']
-let stadium:Phaser.Sound.BaseSound|undefined
-const teamCalls=['coach6','coach7','coach8','coach9','coach10','meetcount','meetdonut','meetjelly','meetice',
-  'duo','bossHeart','moreHearts','fullHearts','teamHit','faster','disasters','crowded','bothDown']
-let teammates:Phaser.Sound.BaseSound|undefined
-const royalCalls=['coach11','coach12','coach13','coach14','coach15','coach16','looseBounce','legsBounce','closeRun','parachute','lastJump','newLeader',
-  'coach17','coach18','coach19','coach20','coach21','custard','peas','mirage','rush','rebellion','tinyTown','moustache']
-let royalMic:Phaser.Sound.BaseSound|undefined
+const smashCalls=['double','triple','four','five']
+const aliases:Record<string,string>={pair:'duo',bananas:'dentists',carrots:'dentists'}
+// Keep alternate takes in rotation across rematches and replays.
+const takes=new Map<string,number[]>()
+const previous=new Map<string,number>()
+let engine:Phaser.Scene|undefined
+let announcer:Phaser.Sound.BaseSound|undefined
+let lesson:Phaser.Sound.BaseSound|undefined
 let front=-1
 let introduction='',defeat=0,announcedWave=0
 let prizeCall='',prizeAt=0,cheerAt=-1,jellyAt=-1,bossWave=-1
 let smashRun:number[]=[],dashTime:number[]=[],nextQuip='',playQuipAt=Infinity
 let coachStep=-1
-let pressbox:Phaser.Sound.BaseSound|undefined
-let heist:Phaser.Sound.BaseSound|undefined
 type Duel='steal'|'block'
-const takes:Record<Duel,number[]>={steal:[],block:[]}
 let pending:{kind:Duel;time:number}|undefined
-let fanfare:Phaser.Sound.WebAudioSound|Phaser.Sound.HTML5AudioSound|undefined
-let voice:Phaser.Sound.BaseSound|undefined
-let effects:Phaser.Sound.BaseSound|undefined
+let effects:AudioBuffer|undefined
 const noises=['panic','chicken','toot','slip','bubble','duck','jump','vacuum']
 let audio:AudioContext|undefined
 // Fluttering lips for the impostor crown. Share Phaser's unlocked audio context.
@@ -46,14 +36,14 @@ function raspberry(){
     o.frequency.linearRampToValueAtTime(149-n*5,at+.017)
     o.frequency.linearRampToValueAtTime(86-n*3,at+.04)
     g.gain.setValueAtTime(0,at)
-    g.gain.linearRampToValueAtTime(effectVolume(.055),at+.012)
+    g.gain.linearRampToValueAtTime(.105,at+.012)
     g.gain.linearRampToValueAtTime(0,at+.041)
   }
-  o.connect(g);g.connect(ctx.destination);o.start();o.stop(t+.47)
+  o.connect(g);routeEffect(o,g);o.start();o.stop(t+.47)
 }
 let soundAt=-5
 let duckAt=-1
-let off=false,loading=false,started=false,last=-10
+let off=false,started=false,last=-10
 const heard=new Set<string>()
 try{toggle.checked=localStorage.getItem('street.talk')!=='off'}catch{}
 toggle.onchange=()=>{
@@ -61,76 +51,37 @@ toggle.onchange=()=>{
   try{localStorage.setItem('street.talk',toggle.checked?'on':'off')}catch{}
 }
 export function loadVoice(scene?:Phaser.Scene){
-  if(voice||loading||!scene)return
-  loading=true
+  if(engine||!scene)return
+  engine=scene
   if('context' in scene.sound)audio=scene.sound.context as AudioContext
-  scene.load.once('filecomplete-audio-stadium',()=>{
-    stadium=scene.sound.add('stadium')
-    stadiumCalls.forEach((name,i)=>stadium!.addMarker({name,start:4*i,duration:3.78}))
-    stadium.on('complete',restoreMusic)
-    if(coachStep>=0&&coachStep<6)coach(coachStep)
+  scene.load.once('filecomplete-audio-booth',()=>{
+    const mic=announcer=scene.sound.add('booth')
+    for(const [cue,clips] of Object.entries(booth)){
+      clips.forEach(([start,duration],i)=>mic.addMarker({name:cue+'-'+i,start,duration}))
+    }
+    mic.on('complete',restoreMusic)
   })
-  scene.load.audio('stadium','./stadium.mp3')
-  scene.load.once('filecomplete-audio-teammates',()=>{
-    teammates=scene.sound.add('teammates')
-    teamCalls.forEach((name,i)=>teammates!.addMarker({name,start:4*i,duration:3.78}))
-    teammates.on('complete',restoreMusic)
-    if(coachStep>=6&&coachStep<11)coach(coachStep)
-  })
-  scene.load.audio('teammates','./teammates.mp3')
-  scene.load.once('filecomplete-audio-royalMic',()=>{
-    royalMic=scene.sound.add('royalMic')
-    royalCalls.forEach((name,i)=>royalMic!.addMarker({name,start:4*i,duration:3.78}))
-    royalMic.on('complete',restoreMusic)
-    if(coachStep>=11)coach(coachStep)
-  })
-  scene.load.audio('royalMic','./royal-mic.mp3')
-  scene.load.once('filecomplete-audio-heist',()=>{
-    heist=scene.sound.add('heist')
-    for(let i=0;i<12;i++)heist.addMarker({name:'duel'+i,start:4*i,duration:3.52})
-    heist.on('complete',restoreMusic)
-  })
-  scene.load.audio('heist','./heist.mp3')
-  scene.load.once('filecomplete-audio-announcer',()=>{
-    voice=scene.sound.add('announcer')
-    calls.forEach((name,i)=>{if(name)voice!.addMarker({name,start:4*i,duration:3.8})})
-    voice.on('complete',restoreMusic)
-  })
-  scene.load.once('filecomplete-audio-pressbox',()=>{
-    pressbox=scene.sound.add('pressbox')
-    extras.forEach((name,i)=>pressbox!.addMarker({name,start:4*i,duration:3.86}))
-    pressbox.on('complete',restoreMusic)
-  })
-  scene.load.once('filecomplete-audio-fanfare',()=>{
-    fanfare=scene.sound.add('fanfare') as typeof fanfare
-  })
-  scene.load.audio('pressbox','./pressbox.mp3')
-  scene.load.audio('fanfare','./fanfare.mp3')
-  scene.load.audio('announcer','./commentator.mp3?v=2')
-  scene.load.once('filecomplete-audio-mischief',()=>{
-    effects=scene.sound.add('mischief')
-    noises.forEach((name,i)=>effects!.addMarker({name,start:3*i,duration:1.4}))
-  })
-  scene.load.audio('mischief','./mischief.mp3')
+  scene.load.audio('booth','./sound/booth.mp3')
+  if(audio){
+    scene.load.once('filecomplete-audio-arcade',()=>setArcade(scene.cache.audio.get('arcade')))
+    scene.load.audio('arcade','./sound/arcade.mp3')
+    scene.load.once('filecomplete-audio-mischief',()=>{effects=scene.cache.audio.get('mischief')})
+    scene.load.audio('mischief','./mischief.mp3')
+  }
   scene.load.start()
+  if(coachStep>=0)coach(coachStep)
 }
-const speaking=()=>royalMic?.isPlaying||teammates?.isPlaying||stadium?.isPlaying||voice?.isPlaying||pressbox?.isPlaying||heist?.isPlaying
+const speaking=()=>announcer?.isPlaying||lesson?.isPlaying
 function restoreMusic(){
-  if(speaking())return
-  duckMusic(false)
-  if(fanfare?.isPlaying)fanfare.volume=.52
+  if(!speaking())duckMusic(false)
 }
 function stopSpeaking(){
-  pending=undefined
-  royalMic?.stop();teammates?.stop();stadium?.stop();voice?.stop();pressbox?.stop();heist?.stop();restoreMusic()
+  pending=undefined;prizeCall=nextQuip=''
+  announcer?.stop();lesson?.stop();restoreMusic()
 }
-export function quiet(){fanfare?.stop();effects?.stop();stopSpeaking()}
-export function celebrate(){
-  if(!off&&!document.hidden&&music.checked)fanfare?.play({volume:.52})
-}
-export function verdict(cue:string){
-  if(speak(cue)&&fanfare?.isPlaying)fanfare.volume=.105
-}
+export function quiet(){stopEffects();stopSpeaking()}
+export function celebrate(){if(!off)accent('victory')}
+export function verdict(cue:string){speak(cue)}
 export function silence(mute:boolean){
   off=mute
   if(mute)quiet()
@@ -142,17 +93,47 @@ export function resetVoice(){
   quiet();last=-10;heard.clear();started=false;soundAt=-5;duckAt=-1
 }
 function speak(name:string){
-  const mic=royalCalls.includes(name)?royalMic:name.startsWith('duel')?heist:teamCalls.includes(name)?teammates:stadiumCalls.includes(name)?stadium:
-    extras.includes(name)?pressbox:calls.includes(name)?voice:undefined
-  if(!mic||off||!toggle.checked||document.hidden||speaking())return false
-  if(!mic.play(name,{volume:1}))return false
+  const key=aliases[name]??name,clips=booth[key]
+  if(!clips||!announcer||off||!toggle.checked||document.hidden||speaking())return false
+  let bag=takes.get(key)
+  if(!bag?.length){
+    bag=clips.map((_,i)=>i)
+    takes.set(key,bag)
+  }
+  const options=bag.length>1?bag.filter(i=>i!==previous.get(key)):bag
+  const take=options[Math.floor(Math.random()*options.length)]
+  if(!announcer.play(key+'-'+take,{volume:1}))return false
+  previous.set(key,take)
+  bag.splice(bag.indexOf(take),1)
   duckMusic(true)
   return true
 }
+// Keep the instructional recordings without decoding three more long
+// voice reels on every phone that starts a race.
+const lessons=[['stadium',0,6],['teammates',6,11],['royal-mic',11,22]] as const
+const loadingLessons=new Set<string>()
 export function coach(step:number){
   coachStep=step
   stopSpeaking()
-  if(step>=0)speak('coach'+step)
+  const scene=engine,pack=lessons.find(([,a,b])=>step>=a&&step<b)
+  if(!pack||!scene||off||!toggle.checked||document.hidden)return
+  const [key,first]=pack
+  if(!scene.cache.audio.exists(key)){
+    if(loadingLessons.has(key))return
+    loadingLessons.add(key)
+    scene.load.once('filecomplete-audio-'+key,()=>{
+      loadingLessons.delete(key)
+      if(coachStep>=first&&coachStep<pack[2])coach(coachStep)
+    })
+    scene.load.audio(key,'./'+key+'.mp3')
+    scene.load.start()
+    return
+  }
+  lesson?.destroy()
+  lesson=scene.sound.add(key)
+  lesson.addMarker({name:'coach',start:(step-first)*4,duration:3.78})
+  lesson.on('complete',restoreMusic)
+  if(lesson.play('coach',{volume:1}))duckMusic(true)
 }
 export function trophyCall(){speak('trophy')}
 // Give the biggest smash in a single dash one call. A larger chain
@@ -165,7 +146,7 @@ export function dashCount(e:Notice,f:Frame){
   if(e.what!=='smash'||f.time-(dashTime[i]??-10)>1.6)return 0
   const run=++smashRun[i]
   if(run>=2&&run<=5){
-    nextQuip=stadiumCalls[4+run]
+    nextQuip=smashCalls[run-2]
     playQuipAt=run>=5?f.time:dashTime[i]+1.56
   }
   return run
@@ -187,6 +168,7 @@ function stadiumCue(f:Frame,e?:Notice){
     }
     if(team.wave!==announcedWave){
       announcedWave=team.wave
+      if(team.wave===5)return 'boss'
       if(team.wave>=10&&team.wave%5===0)return 'duo'
       if(team.wave===6)return 'disasters'
       if(team.wave===2)return 'crowded'
@@ -212,26 +194,15 @@ function stadiumCue(f:Frame,e?:Notice){
   }
   return ''
 }
-export function effectVolume(normal:number){
-  return speaking()?normal*.25:normal
-}
-function callDuel(kind:Duel){
-  const bag=takes[kind]
-  if(!bag.length)for(let i=0;i<6;i++)bag.push((kind==='steal'?0:6)+i)
-  const index=Math.floor(Math.random()*bag.length)
-  if(!speak('duel'+bag[index]))return false
-  bag.splice(index,1)
-  return true
-}
 export function describeReplay(which:number,moment:string){
   quiet()
   if(moment==='chaosBoss')return speak('moustache')
-  if(moment==='pop'&&callDuel('steal'))return true
-  if((moment==='steal'||moment==='block')&&callDuel(moment))return true
+  if(moment==='pop'&&speak('steal'))return true
+  if((moment==='steal'||moment==='block')&&speak(moment))return true
   return speak(['replay','rewind','replay2'][which%3])
 }
 export function antics(f:Frame,seat:number,e?:Notice){
-  if(!f.mode||f.mode==='classic'||!effects||off||document.hidden||f.time<0)return
+  if(!f.mode||f.mode==='classic'||!effects||off||document.hidden||f.time<0||f.done)return
   let sound=''
   if(e){
     if(e.what==='fake'){raspberry();return}
@@ -243,12 +214,20 @@ export function antics(f:Frame,seat:number,e?:Notice){
     else if(p.burst>1.1&&f.time-soundAt>3&&f.pieces.some(o=>o.panic&&!o.hidden&&Math.hypot(o.x-p.x,o.y-p.y)<36))sound='panic'
   }
   if(noises.includes(sound)&&f.time-soundAt>1.25){
-    effects.play(sound,{volume:effectVolume(sound==='panic'?.24:.48)})
+    effect(effects,sound==='panic'?.46:.85,1,noises.indexOf(sound)*3,1.4)
     soundAt=f.time
   }
 }
 export function comment(f:Frame,e?:Notice){
-  if(f.time<0||f.done||!f.team&&f.time>=DURATION)return
+  if(f.time<0||f.done||!f.team&&f.time>=DURATION-3.5)return
+  // Leave the end of each sentence clear of the whistle. Reserve the
+  // ten-second call even if a steal and a smash happen together.
+  if(!f.team&&f.time>=DURATION-13.5&&f.time<DURATION-9){
+    if(f.time>=DURATION-10&&!e&&!heard.has('ten')&&speak('ten')){
+      heard.add('ten');last=f.time
+    }
+    return
+  }
   if(f.team){
     const wave=f.team.wave,lead=wave*waveSeconds-f.time
     const preview=nextBoss(wave,f.time)
@@ -274,7 +253,7 @@ export function comment(f:Frame,e?:Notice){
     const key=f.chaosWin?'victory':warning?'surprise'+event.starts:''
     if(key&&!heard.has(key)){
       const kind=event?.kind
-      const cue=f.chaosWin?'moustache':kind==='shrink'?'tiny':kind==='tiny'?'tinyTown':
+      const cue=f.chaosWin?'moustache':kind==='pudding'?'puddingRoad':kind==='shrink'?'tiny':kind==='tiny'?'tinyTown':
         kind==='boss'&&event?.bossKind?'meet'+event.bossKind:kind
       if(cue&&speak(cue)){heard.add(key);last=f.time;prizeCall=nextQuip=''}
       return
@@ -283,13 +262,16 @@ export function comment(f:Frame,e?:Notice){
   if(pending){
     if(f.time-pending.time>4)pending=undefined
     else{
-      if(callDuel(pending.kind)){pending=undefined;last=f.time;started=true}
+      if(speak(pending.kind)){pending=undefined;last=f.time;started=true}
       return
     }
   }
   const stadiumCueNow=stadiumCue(f,e)
+  // Keep an invitation to use the free dash from repeating on every hit.
+  // Rescue and boss warnings still take priority whenever they happen.
+  const repeated=heard.has(stadiumCueNow)&&['revenge','highFive','smash','triple','four','five'].includes(stadiumCueNow)
   const celebrating=['bossHeart','moreHearts','fullHearts','bothDown'].includes(prizeCall)
-  if(stadiumCueNow&&(!celebrating||stadiumCueNow==='bothDown')&&!off&&toggle.checked&&!document.hidden){
+  if(stadiumCueNow&&!repeated&&(!celebrating||stadiumCueNow==='bothDown')&&!off&&toggle.checked&&!document.hidden){
     prizeAt=f.time;prizeCall=stadiumCueNow
   }
   if(prizeCall){
@@ -301,12 +283,12 @@ export function comment(f:Frame,e?:Notice){
   let cue=''
   if(!e){
     if(!started&&f.time<3)cue=f.team?'team':f.mode==='chaos'?'go':'legs'
-    else if(!f.team&&f.time>=DURATION-10&&f.time<DURATION-9)cue='ten'
     else if(f.landing&&f.jump<=JUMP_WARNING&&f.jump>JUMP_WARNING-.7){
       const contenders=f.players.filter(p=>Math.hypot(p.x-f.landing!.x,p.y-f.landing!.y)<72)
       cue=f.time>DURATION-40?'lastJump':contenders.length>=2&&!heard.has('closeRun')?'closeRun':heard.has('parachute')?'target':'parachute'
     }
-    else if(f.mode!=='chaos'&&f.event&&f.time>=f.event.starts&&f.time<f.event.starts+1&&f.event.kind!=='pudding'&&f.event.kind!=='boss')cue=f.event.kind
+    else if(f.mode!=='chaos'&&f.event&&f.time>=f.event.starts&&f.time<f.event.starts+1&&f.event.kind!=='boss')
+      cue=f.event.kind==='pudding'?'puddingRoad':f.event.kind
     else if((f.royal??0)>=15&&(f.royal??0)<16)cue='royal'
   }else if(e.what==='power')cue=e.power||''
   else if(e.what==='save'&&e.who===f.holder)cue='bacon'
@@ -324,13 +306,13 @@ export function comment(f:Frame,e?:Notice){
     front=f.holder
   }
   if(f.team&&e?.what==='wave'&&f.team.wave%3===1)heard.clear()
-  if(!cue||heard.has(cue))return
+  if(!cue||heard.has(cue)&&(booth[cue]?.length??0)<2)return
   // Leave space for a world event or the next wave. Avoid talking over every
   // pickup or repeating a line when two players trigger the same joke.
-  const priority=cue==='wave'||cue===f.event?.kind||['target','ten','lastJump','closeRun','parachute','newLeader','looseBounce','legsBounce'].includes(cue)
+  const priority=cue==='wave'||cue===f.event?.kind||['target','lastJump','closeRun','parachute','newLeader','looseBounce','legsBounce'].includes(cue)
   if(!priority&&!f.team&&f.jump>JUMP_WARNING&&f.jump<JUMP_WARNING+4)return
-  const untilNext=f.team?30-f.time%30:(f.event?.starts??Infinity)-f.time
+  const untilNext=f.team?waveSeconds-f.time%waveSeconds:(f.event?.starts??Infinity)-f.time
   if(f.time-last<(priority?4:8)||(!priority&&untilNext>0&&untilNext<4)||
-    !f.team&&((!priority&&f.time>DURATION-14&&f.time<DURATION-10)||f.time>DURATION-4))return
+    !f.team&&f.time>DURATION-4)return
   if(speak(cue)){last=f.time;heard.add(cue);started=true}
 }
