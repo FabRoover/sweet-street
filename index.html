@@ -7,10 +7,10 @@
   <meta name="referrer" content="no-referrer">
   <title>Sweet Street · Crown races and co-op for 1–4 players</title>
   <link rel="icon" href="./icons/crown.png"/>
-  <script type="module" crossorigin src="./assets/index-CIyuBV3k.js"></script>
+  <script type="module" crossorigin src="./assets/index-B5b9KYZA.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/phaser-Dk_jDRwk.js">
   <link rel="modulepreload" crossorigin href="./assets/three-DiH_lFp_.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-DLkDjAPs.css">
+  <link rel="stylesheet" crossorigin href="./assets/index-DHgF6XMh.css">
 </head>
 <body data-state="home">
 <svg aria-hidden="true" style="display:none" xmlns="http://www.w3.org/2000/svg">
@@ -291,10 +291,11 @@
   <div id="count"></div>
   <div id="banner" aria-live="polite" hidden>
     <span id="raceCall"></span>
-    <span id="crownLock" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v2"/></svg>Steals locked <b></b></span>
+
   </div>
   <div id="eventFlag" hidden><b></b><span></span></div>
   <div id="hint"></div>
+  <div id="stick" hidden aria-hidden="true"><i></i></div>
   <button id="usePower" hidden disabled aria-keyshortcuts="E">
     <img id="powerPicture" alt="" hidden><svg aria-hidden="true"><use href="#wand"/></svg>
     <span id="powerName">Power</span><small id="powerPrompt">Find one</small>
@@ -357,6 +358,9 @@
     <button class="action gold">Join game <svg><use href="#arrow"/></svg></button>
   </form>
   <div id="places" hidden></div>
+  <button class="action gold dismiss" id="resume" hidden>Resume <svg><use href="#arrow"/></svg></button>
+  <button class="action gold dismiss" id="cancel" hidden>Back to race</button>
+  <button id="pauseSettings" class="action ice" aria-controls="pacePanel" aria-expanded="false" hidden><svg><use href="#gear"/></svg>Speed &amp; sound</button>
   <section id="pacePanel" hidden>
     <div class="speedSettings">
       <label for="speed"><svg><use href="#speedIcon"/></svg> Movement speed <output id="paceValue" for="speed">0.8×</output></label>
@@ -434,12 +438,11 @@
     <button class="text leave" id="leaveRoom">Leave &amp; close room</button>
     </div>
   </section>
-  <button class="action gold dismiss" id="resume" hidden>Keep playing</button>
   <button class="text guide" id="pauseGuide" hidden>How to play</button>
   <button class="action ice" id="pick" hidden>Set up a new game</button>
   <button class="text leave" id="quitSolo" hidden>Main menu</button>
-  <button class="action gold dismiss" id="cancel" hidden>Back to race</button>
   <button class="action ice" id="askMap" hidden><svg><use href="#foldedMap"/></svg> Vote to change map</button>
+  <button id="endRoom" class="text" hidden>End race for everyone…</button>
   <button class="action ice" id="confirm" hidden>Okay</button>
 </section>
 </div>
