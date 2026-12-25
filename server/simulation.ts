@@ -8,7 +8,7 @@ import { COUNTDOWN, DURATION, JUMP, JUMP_WARNING, dashBuffer, dashDelay, dashDur
   type Move, type Player } from '../shared/play.js'
 import type { Point,Town } from '../shared/types.js'
 import type { GameMode, Power, Happening, Enemy } from '../shared/play.js'
-type Mover=Track & {kind:Actor; facing:number; rest:number; moving:boolean; path:number[]; intent?:Point; until:number;
+type Mover=Track & {kind:Actor; facing:number; rest:number; moving:boolean; path:number[]; intent?:Point; waitAt?:Track;
   enemy?:Enemy; panic?:boolean; charging?:boolean; rush?:number}
 type Girl=Mover & Player & {usedAt:number;stealSpent:boolean;effects:NonNullable<Player['effects']>;hits?:number}
 type Prize=Track & {kind:Power;rest:number;age:number}
@@ -37,7 +37,7 @@ const origin={x:0,y:0}
 // Keep 25 ms ticks exact at countdown, warning and cooldown boundaries.
 const seconds=(value:number)=>Math.round(value*1e6)/1e6
 const remaining=(value:number,dt:number)=>Math.max(0,seconds(value-dt))
-const mover=(p:Track,kind:Actor):Mover=>({...p,kind,facing:0,rest:0,moving:true,path:[],until:0})
+const mover=(p:Track,kind:Actor):Mover=>({...p,kind,facing:0,rest:0,moving:true,path:[]})
 const girl=(p:Track,kind:Actor):Girl=>({...mover(p,kind),score:0,boost:0,guard:false,shield:0,stun:0,immune:0,burst:0,cooldown:0,hidden:false,street:'',moving:false,queue:[],usedAt:-1,stealSpent:false,effects:{}})
 const swap=(p:Track)=>{const a=p.a;p.a=p.b;p.b=a}
 const others:Actor[]=['choco','candy','choco','candy','apple','carrot','berry','broccoli','apple','carrot','berry','broccoli','apple','carrot','berry','broccoli']
@@ -201,6 +201,8 @@ export class Chase {
   holder=-1
   crownLock=0
   landing?:Track
+  private bounce?:Frame['bounce']
+  private readonly tied=new Map<number,Seat>()
   private looseAt=0
   tie:Seat
   nextHunt=0
@@ -359,7 +361,7 @@ export class Chase {
       }
       const runners=this.seats.filter(i=>!this.girls[i].stun&&this.roads.within(this.girls[i],p,6.5))
       if(runners.length){
-        const i=this.winner(runners)
+        const i=this.draw(runners)
         this.girls[i].queue.push(p.kind)
         this.notice(i,'collect',{power:p.kind,at:pos(p)})
         p.rest=10
@@ -597,9 +599,19 @@ export class Chase {
       this.notice(i,'heal')
     }
   }
-  private winner(picks:Seat[]){
+  private draw(picks:Seat[]){
     if(picks.length===this.girls.length)return this.tie
     return picks.length===1?picks[0]:picks[Math.floor(this.rand()*picks.length)]
+  }
+  private winner(picks:Seat[]){
+    if(picks.length===1)return picks[0]
+    // Seed the first draw, then alternate exact ties between the same
+    // runners. A third runner joining or leaving the contest is a new draw.
+    const key=picks.reduce<number>((mask,i)=>mask|(1<<i),0)
+    const last=this.tied.get(key)
+    const winner=last!==undefined?picks[(picks.indexOf(last)+1)%picks.length]:this.draw(picks)
+    this.tied.set(key,winner)
+    return winner
   }
   private spawn(i:number){
     const focus=this.girls[i%this.girls.length], enemy=i<this.enemyCount
@@ -634,6 +646,7 @@ export class Chase {
     if(what==='jump'||what==='drop'||what==='grab'||what==='steal'){
       this.royal=0
       this.crownLock=what==='steal'?stealProtection:0
+      if(what!=='drop')this.bounce=undefined
     }
     const event={id:++this.counter,who,what,...impact}
     this.highlights[who].note(event,this.time)
@@ -653,6 +666,7 @@ export class Chase {
   }
   private dash(i:Seat){
     const p=this.girls[i]
+    p.waitAt=undefined
     this.dashAt[i]=Infinity
     // A comeback sprint costs no recharge. It still can't overlap another dash.
     p.cooldown=p.revenge?dashDuration:dashDelay
@@ -745,10 +759,14 @@ export class Chase {
         this.holder>=0&&i!==this.holder&&distance(m,this.girls[this.holder])<.01?this.girls[this.holder]:
         this.holder<0&&distance(m,this.crown)<.01?this.crown:undefined
       this.follow(p,marker??this.roads.nearest(m))
+      // Only a deliberate marker tap asks to wait. Running across this
+      // street (or tapping food near the marker) never stops a runner.
+      p.waitAt=marker===this.landing?marker:undefined
     }else if(m.type==='turn'){
       const r=Math.hypot(m.x,m.y)
       if(r<.01)return
-      p.intent={x:m.x/r,y:m.y/r};p.until=this.time+2.6
+      p.waitAt=undefined
+      p.intent={x:m.x/r,y:m.y/r}
       const a=this.roads.nodes[p.a],b=this.roads.nodes[p.b]
       const v=toScreen(b.x-a.x,b.y-a.y)
       const dot=(p.intent.x*v.x+p.intent.y*v.y)/Math.hypot(v.x,v.y)
@@ -936,11 +954,19 @@ export class Chase {
     Object.assign(p,this.spawn(i))
     p.path=[];p.rest=0
   }
-  private move(p:Mover,amount:number,player?:Highlights){
+  // A null player forecasts a runner's route on a private copy. Real
+  // movement records highlights, non-player pieces choose their own exits.
+  private move(p:Mover,amount:number,player?:Highlights|null){
     if(!p.moving)return
     const {nodes,exits}=this.roads
     for(let n=0;n<12&&amount>0;n++){
       const a=nodes[p.a],b=nodes[p.b],left=distance(p,b)
+      const stop=p.waitAt
+      if(stop&&!p.path.length&&sameRoad(p,stop)&&distance(p,stop)<=amount+1e-7){
+        if(player)player.metres+=distance(p,stop)
+        p.x=stop.x;p.y=stop.y
+        return
+      }
       if(player)player.metres+=Math.min(amount,left)
       p.facing=Math.atan2(b.x-a.x,b.y-a.y)
       if(left>amount){p.x+=(b.x-p.x)*amount/left;p.y+=(b.y-p.y)*amount/left;break}
@@ -952,10 +978,12 @@ export class Chase {
       }
       let next=p.path.shift()
       if(next===undefined){
-        if(player){
-          const dir=p.intent&&p.until>=this.time?p.intent:toScreen(b.x-a.x,b.y-a.y)
+        if(player!==undefined){
+          // A swipe belongs to the next choice of streets, no matter the
+          // speed setting, how many bends lead there or how long a stun lasts.
+          const dir=p.intent??toScreen(b.x-a.x,b.y-a.y)
           next=this.roads.turn(p.b,p.a,dir)
-          if(exits[p.b].length>2)p.intent=undefined
+          if(exits[p.b].length!==2)p.intent=undefined
         }else{
           const choices=exits[p.b].filter(e=>e.to!==p.a)
           next=choices[Math.floor(this.rand()*choices.length)]?.to??p.a
@@ -964,6 +992,46 @@ export class Chase {
       p.a=p.b;p.b=next
       if(player)this.street(p as Girl)
     }
+  }
+  // Never give a distant rival a free pickup. If the nearest runner
+  // is close enough to race for it, let the crown take one short hop
+  // along the actual connecting street, including any corners.
+  private dropCrown(i:Seat){
+    const {x,y,a,b}=this.girls[i]
+    this.holder=-1;this.crown={x,y,a,b}
+    this.bounce=undefined
+    this.looseAt=seconds(this.time+.18)
+    let best=Infinity,path:Point[]=[],destination:Track|undefined
+    for(const j of this.seats){
+      const rival=this.girls[j]
+      if(j===i||!this.roads.within(this.crown,rival,45))continue
+      const route=this.roads.route(this.crown,rival)
+      const corners=route.slice(0,-1).map(id=>this.roads.nodes[id])
+      const line=[this.crown,...corners,rival]
+      const gap=line.reduce((d,p,k)=>k?d+distance(line[k-1],p):0,0)
+      if(gap<=15){best=0;break}
+      if(gap>=best)continue
+      best=gap
+      let left=Math.min(12,gap*.4),prev=route[0]===a?b:a
+      path=[pos(this.crown)]
+      for(let k=0;k<route.length;k++){
+        const from=line[k],to=line[k+1],len=distance(from,to)
+        if(len>=left){
+          const q={a:prev,b:route[k],x:from.x+(to.x-from.x)*left/len,y:from.y+(to.y-from.y)*left/len}
+          path.push(pos(q))
+          destination=q
+          break
+        }
+        if(len>.01)path.push(pos(to))
+        prev=route[k];left-=len
+      }
+    }
+    if(best>0&&destination){
+      this.crown=destination
+      this.looseAt=seconds(this.time+.45)
+      this.bounce={path,starts:this.time,ends:this.looseAt}
+    }
+    this.notice(i,'drop',this.bounce?{at:pos(this.crown)}:undefined)
   }
   private sweetHit(i:Seat){
     const p=this.girls[i]
@@ -986,9 +1054,7 @@ export class Chase {
       team.jelly={seat:i,until:seconds(this.time+4)}
     }
     if(this.holder===i){
-      this.holder=-1;this.looseAt=this.time+.18
-      this.crown={x:p.x,y:p.y,a:p.a,b:p.b}
-      this.notice(i,'drop')
+      this.dropCrown(i)
     }else this.notice(i,'hit')
     return true
   }
@@ -1022,6 +1088,47 @@ export class Chase {
       if(o.rest<=0&&this.roads.within(p,o,52))this.eat(i,o)
     }
   }
+  private runSpeed(i:number,p:Girl,ahead=0){
+    let speed=this.speed*(this.holder===i?.93:1.11)
+    const dash=p.burst>ahead
+    if(this.mode!=='classic'){
+      if((p.effects.chicken??0)>ahead)speed*=.68
+      if((p.effects.toot??0)>ahead&&!dash)speed*=1.94
+      if(this.active==='jelly')speed*=1.12+.38*Math.sin((this.time+ahead)*8)
+      if(this.active==='rush')speed*=1.7
+      if(!dash&&!this.huge(p)&&this.custard.some(q=>this.roads.within(p,q,7)))speed*=.35
+    }
+    if(!dash&&!this.huge(p)&&this.ice.some(o=>this.roads.within(p,o,5)))speed*=.55
+    return speed*(dash?2.25:p.boost>ahead?1.43:1)
+  }
+  private dashTip(i:number):Player['dashTip']{
+    const me=this.girls[i]
+    if(this.team||this.time<=0||this.done||me.burst||Math.max(me.cooldown,me.stun)>dashBuffer)return
+    const rival=this.holder>=0&&this.holder!==i?this.girls[this.holder]:undefined
+    // Simulate the direction the runner actually faces, including queued
+    // turns, stair-step bends and a moving target. Work entirely on copies:
+    // drawing the HUD must never advance an input, RNG or recorded score.
+    const runner={...me,path:me.path.slice(),waitAt:undefined,moving:true,burst:dashDuration}
+    const target=rival&&{...rival,path:rival.path.slice()}
+    const threats=[...this.pieces.slice(0,this.enemyCount),...this.bosses].filter(p=>
+      !p.rest&&distance(p,me)<=Math.max(16,this.speed*1.65))
+    if(!target&&!threats.length)return
+    const end=Math.min(dashDuration,this.jump||Infinity,DURATION-this.time)
+    // At the fastest pace a small timestep still catches a head-on pass.
+    const dt=this.speed>26?.025:.05
+    let smash=false
+    for(let t=0;t<end;t=seconds(t+dt)){
+      if(target&&this.roads.within(runner,target,(target.effects.bubble??0)>t?9:6.5)){
+        if(this.crownLock>t)return 'lock'
+        return target.shield>t?'shield':'steal'
+      }
+      if(!smash&&t<=.5&&threats.some(p=>this.roads.within(runner,p,7.5)))smash=true
+      if(!target&&(smash||t>=.5))break
+      this.move(runner,dt*this.runSpeed(i,runner,t),null)
+      if(target&&target.stun<=t)this.move(target,dt*this.runSpeed(this.holder,target,t),null)
+    }
+    return smash?'smash':target?'close':undefined
+  }
   private chooseLanding(){
     // Aim for a few seconds' run along real streets. Prefer somewhere two
     // runners can reach and a different road, but allow a single-lane map.
@@ -1031,6 +1138,20 @@ export class Chase {
     const fields=sources.map(p=>this.roads.distances(p))
     const desired=Math.min(92,Math.max(30,this.speed*3.6))
     const clear=Math.min(28,desired*.6)
+    // Compare travel time, including stuns and *remaining* boosts. Do not
+    // assume an unused Dash will be spent or that the runners will teleport
+    // across a hairpin. A successful steal never retargets this marker.
+    const arrival=this.girls.map((p,index)=>{
+      const pace=this.speed*(this.holder===index?.93:1.11)
+      const burst=Math.max(0,p.burst-p.stun)
+      const boost=Math.max(0,p.boost-p.stun-burst)
+      return (metres:number)=>{
+        const run=metres/pace
+        const dash=Math.min(burst,run/2.25)
+        const fruit=Math.min(boost,Math.max(0,run-2.25*dash)/1.43)
+        return p.stun+run-dash*1.25-fruit*.43
+      }
+    })
     const {a,b,x,y}=from
     let best=Infinity,landing:Track={a,b,x,y}
     for(const {a,b} of edges){
@@ -1042,9 +1163,13 @@ export class Chase {
         const [walk,...runners]=sources.map((p,i)=>sameRoad(q,p)?distance(q,p):
           Math.min(fields[i][a]+t*length,fields[i][b]+(1-t)*length))
         if(!runners.every(Number.isFinite))continue
-        runners.sort((u,v)=>u-v)
-        const cost=Math.abs(walk-desired)+Math.max(0,clear-clearance(q,[from]))*4+
-          Math.max(0,14-runners[0])*2+Math.min(30,runners[1]*.25)+(sameRoad(q,from)?10:0)
+        const [first,second]=runners.map((d,i)=>arrival[i](d)).sort((u,v)=>u-v)
+        // Prefer two close finishes within the warning window. Bound the
+        // penalty so an isolated runner never sends the crown miles away.
+        const contest=Math.min(54,this.speed*(Math.max(0,second-JUMP_WARNING+.35)*1.6+
+          Math.min(3,second-first)*.82))
+        const cost=Math.abs(walk-desired)+Math.max(0,clear-clearance(q,[from]))*5+
+          Math.max(0,15-Math.min(...runners))*4+contest+(sameRoad(q,from)?9:0)
         if(cost<best){best=cost;landing=q}
       }
     }
@@ -1087,7 +1212,6 @@ export class Chase {
       const moving=remaining(dt,p.stun)
       for(const key of ['boost','shield','stun','immune','cooldown'] as const)p[key]=remaining(p[key],dt)
       p.guard=p.shield>0
-      let speed=this.speed*(this.holder===i?.93:1.11)
       if(this.mode!=='classic'){
         for(const key of effects){
           if(!p.effects[key])continue
@@ -1095,16 +1219,8 @@ export class Chase {
           if(left)p.effects[key]=left
           else delete p.effects[key]
         }
-        if(p.effects.chicken)speed*=.68
-        if(p.effects.toot&&!p.burst)speed*=1.94
-        if(this.active==='jelly')speed*=1.12+.38*Math.sin(this.time*8)
-        if(this.active==='rush')speed*=1.7
-        if(!p.burst&&!this.huge(p)&&this.custard.some(q=>this.roads.within(p,q,7)))speed*=.35
       }
-      if(!p.burst&&!this.huge(p)&&this.ice.some(o=>this.roads.within(p,o,5)))speed*=.55
-      if(p.burst>0)speed*=2.25
-      else if(p.boost>0)speed*=1.43
-      if(moving>0)this.move(p,moving*speed,this.highlights[i])
+      if(moving>0)this.move(p,moving*this.runSpeed(i,p),this.highlights[i])
     }
     if(jump&&dt===jump){
       const previous=this.holder
@@ -1162,12 +1278,13 @@ export class Chase {
         this.dashContacts([])
       }
     }
+    if(!this.landing&&this.time>=this.looseAt)for(const p of this.girls)p.waitAt=undefined
     if(!this.landing&&this.jump>0&&this.jump<=JUMP_WARNING)this.landing=this.chooseLanding()
   }
   // Preview the same exits that move() takes, including bends before
   // a junction. Do not consume a buffered swipe or reveal a bot's path.
   private nextTurn(p:Girl){
-    if(!p.intent||p.path.length||this.time>p.until||!p.moving)return
+    if(!p.intent||p.path.length||!p.moving)return
     const {nodes,exits}=this.roads
     let a=p.a,b=p.b,d=0,at:Point=p
     const route:Point[]=[]
@@ -1191,11 +1308,15 @@ export class Chase {
     players.forEach((v,i)=>{
       const p=this.girls[i],turn=this.nextTurn(p)
       if(turn)v.turn=turn
+      const tip=this.dashTip(i)
+      if(tip)v.dashTip=tip
+      if(p.waitAt&&!p.stun&&distance(p,p.waitAt)<.01)v.ready=true
       if(p.revenge)v.revenge=true
       if(p.blocked!==undefined&&this.time-p.blocked<1)v.blocked=p.blocked
       if(p.peelsCleared)v.peelsCleared=p.peelsCleared
     })
     const extra:Partial<Frame>={}
+    if(this.bounce&&this.time<this.bounce.ends)extra.bounce=this.bounce
     if(this.crownLock>0)extra.crownLock=this.crownLock
     if(this.mode!=='classic'){
       players.forEach((p,i)=>{

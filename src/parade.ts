@@ -14,7 +14,7 @@ export function active(f:Frame|undefined,kind:Happening) {
   return f?.event?.kind===kind && f.event.starts<=f.time && f.time<f.event.ends
 }
 export const scaleOf=(p:Player,f:Frame)=>p.effects?.giant?1.69:active(f,'tiny')?1.37:active(f,'shrink')?.65:1
-export const floatOf=(p:Player,f:Frame)=>p.effects?.bubble?3.7+sin(f.time*4):0
+export const floatOf=(p:Player,f:Frame)=>p.effects?.bubble?3.7+sin(f.time*4):p.ready&&!p.stun&&!reducedMotion.matches?1.7*Math.abs(sin(f.time*8)):0
 export const royal=(f:Frame,i:number)=>i>=0&&f.holder===i&&f.mode==='chaos'?Math.floor((f.royal??0)/5):0
 export const attendants=(f:Frame)=>royal(f,f.holder)>=5?4:royal(f,f.holder)>=4?2:0
 

@@ -1,4 +1,4 @@
-import {toScreen,TILT,dashDuration,shieldDuration,type Player} from '../shared/play'
+import {toScreen,TILT,dashDuration,shieldDuration,type Player,type GameMode} from '../shared/play'
 import {defaultLook,seatColors} from '../shared/look'
 import type {Point,Town} from '../shared/types'
 import {runnerImage} from './portrait'
@@ -7,6 +7,7 @@ import {drawPower} from './effects'
 import {powerIcon} from './mayhem-art'
 import {coach} from './commentary'
 import {teamLesson} from './team-lesson'
+import {classicLesson} from './classic-lesson'
 import './practice.css'
 
 const corners=[{x:-24,y:24},{x:-24,y:-24},{x:24,y:-24},{x:24,y:24}]
@@ -39,7 +40,8 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 
 // Practice uses the game's street painter and runner portraits but only
 // local input. A lap is four streets, with a safe stop at each lesson.
-export function learn(team=false){
+export function learn(mode:GameMode='classic'){
+  const team=mode==='apocalypse'
   if(document.getElementById('streetLesson'))return
   const dialog=document.createElement('dialog')
   dialog.id='streetLesson'
@@ -94,14 +96,16 @@ export function learn(team=false){
     if(team)dialog.classList.toggle('sideHud',wide)
     const top=team&&!wide?35:0
     const room=w-(wide?90:0),high=h-(wide?0:60)-top
-    scale=Math.max(1,Math.min(room/86,high/68))
-    size=Math.min(81,Math.max(42,14*scale))
+    const compact=wide&&mode==='classic'
+    scale=Math.max(1,Math.min(room/86,high/(compact?78:68)))
+    size=Math.min(81,Math.max(compact?32:42,14*scale))
     x=room*.5;y=top+high*.5+size*.42
     board.width=Math.round(w*ratio);board.height=Math.round(h*ratio)
     c.setTransform(ratio,0,0,ratio,0,0)
     goal.style.width=Math.max(44,size*.96)+'px'
   }
-  const coOp=team?teamLesson({
+  const lesson:(ReturnType<typeof teamLesson>&{tapMarker?:(p:Point)=>boolean})|undefined=
+    mode==='chaos'?undefined:(team?teamLesson:classicLesson)({
     dialog,c,steps,title,hint,dash,goal,token,runners,spot,
     get seat(){return seat},
     get size(){return size},
@@ -109,9 +113,9 @@ export function learn(team=false){
       c.clearRect(0,0,board.width,board.height)
       drawFlat(c,tile,undefined,point,scale)
     }
-  }):undefined
+  })
   function show(){
-    if(coOp)return coOp.show()
+    if(lesson)return lesson.show()
     const finish=step===5,ready=!win&&!finish
     steps.innerHTML=items.map((src,i)=>'<span class="'+(i<step||i===step&&win?'done':i===step?'current':'')+'"><img alt="" src="'+src+'"></span>').join('')
     steps.setAttribute('aria-label',finish?'Finished':'Step '+(step+1)+' of 5')
@@ -133,7 +137,7 @@ export function learn(team=false){
     if(finish)again.focus()
   }
   function begin(n:number){
-    if(coOp)return coOp.start()
+    if(lesson)return lesson.start()
     step=n;age=0;win=0;stored=false;target=n+1
     destination=at
     if(!n)at=destination=elapsed=shield=boost=burst=big=0
@@ -153,17 +157,17 @@ export function learn(team=false){
   // Nearest equivalent point on the loop allows either direction.
   const near=(n:number)=>at+loop(n-at+2)-2
   function head(n:number){
-    if(coOp)return coOp.head(n)
+    if(lesson)return lesson.head(n)
     if(win||stored||step===5||burst)return
     destination=near(n)
   }
   function sprint(){
-    if(coOp)return coOp.sprint()
+    if(lesson)return lesson.sprint()
     if(dash.hidden||dash.disabled)return
     destination=near(target);burst=dashDuration;dash.disabled=true
   }
   function steer(dx:number,dy:number){
-    if(coOp)return coOp.steer(dx,dy)
+    if(lesson)return lesson.steer(dx,dy)
     if(win||stored||step===5||burst)return
     const p=spot(at),score=(q:Point)=>((q.x-p.x)*dx+(q.y-p.y)*dy)/(Math.hypot(q.x-p.x,q.y-p.y)||1)
     const forward=score(spot(at+.16))>score(spot(at-.16))
@@ -241,11 +245,12 @@ export function learn(team=false){
     if(!dialog.open)return
     const dt=Math.min(.08,(ms-(last||ms))/1000)
     last=ms
-    if(coOp)coOp.tick(dt)
+    if(lesson)lesson.tick(dt)
     else{travel(dt);draw(dt)}
     frame=requestAnimationFrame(tick)
   }
   function tap(p:Point){
+    if(lesson?.tapMarker?.(p))return
     let best=Infinity,n=at
     for(let i=0;i<200;i++){
       const q=spot(i/50),d=Math.hypot(p.x-q.x,p.y-q.y)
@@ -272,14 +277,20 @@ export function learn(team=false){
     const dir:Record<string,number[]>={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],
       KeyW:[0,-1],KeyS:[0,1],KeyA:[-1,0],KeyD:[1,0]}
     const v=dir[e.code]
-    if(!dialog.open||step===5||coOp?.finished||!v&&e.code!=='Space'&&e.code!=='KeyE')return
+    if(!dialog.open||step===5||lesson?.finished)return
+    if(e.code==='Enter'&&document.activeElement===board&&!goal.hidden){
+      e.preventDefault()
+      if(!e.repeat)goal.click()
+      return
+    }
+    if(!v&&e.code!=='Space'&&e.code!=='KeyE')return
     e.preventDefault()
     if(e.repeat)return
     if(v)steer(v[0],v[1])
     else if(e.code==='KeyE')use.click()
     else sprint()
   }
-  goal.onclick=()=>head(coOp?.goal??target)
+  goal.onclick=()=>head(lesson?.goal??target)
   dash.onclick=sprint
   use.onclick=()=>{if(stored)success()}
   pick.forEach((button,i)=>button.onclick=()=>{

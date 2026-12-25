@@ -36,15 +36,20 @@ export class Bot {
     const { roads, pieces, speed } = game
     const { nodes, exits } = roads
     const running = game.holder === this.seat
+    // Commit to the opening approach instead of reversing back to the
+    // start as soon as the human grabs the crown. Respect a marker tap,
+    // including the brief moment between landing and collection.
+    if(!coop&&game.time<2&&me.moving&&!running)return
+    if(me.waitAt&&distance(me,me.waitAt)<.01)return
     const crown = !coop && (game.landing ?? (game.holder < 0 ? game.crown : undefined))
     // One chance per close encounter. Measure along streets so a runner on
     // the other side of a block or bridge won't draw the bot into a chase.
-    const passing = !coop && !game.landing && game.holder === 1 - this.seat &&
-      roads.within(me,rival,Math.min(24,speed*1.1))
+    const rivalCrowned=!coop&&!game.landing&&game.holder===1-this.seat
+    const passing = rivalCrowned&&roads.within(me,rival,Math.min(28,speed*1.45))
     if (!passing) this.triedPass = false
     if (passing && !this.triedPass && game.time > 2 && !game.crownLock && !rival.guard && !me.cooldown) {
       this.triedPass = true
-      if (this.rand() < (leading ? .22 : .57)) {
+      if (this.rand() < (leading ? .22 : .65)) {
         const oldDirection = me.b
         game.input(this.seat, { type:'go', x:rival.x, y:rival.y })
         if (oldDirection !== me.b) this.lastTurn = game.time
@@ -52,9 +57,19 @@ export class Bot {
         return
       }
     }
-    // Otherwise collect supplies, grab a loose crown or race to its marker.
+    // Aim a second up the wearer's current street, never past their next
+    // turn. We only use visible movement, never the human's queued input.
+    // If the crown is locked or protected, take the chance to resupply.
+    let intercept:Track|undefined
+    if(rivalCrowned&&game.time>=2&&game.crownLock<.8&&rival.shield<1.4&&
+        roads.within(me,rival,8*speed)&&this.rand()<(leading?.25:.73)){
+      const ahead=nodes[rival.b],remaining=distance(rival,ahead)
+      const lead=rival.moving&&!rival.stun?Math.min(.97,speed/(remaining||1)):0
+      intercept={a:rival.a,b:rival.b,x:rival.x+(ahead.x-rival.x)*lead,y:rival.y+(ahead.y-rival.y)*lead}
+      if(!leading)this.delay=Math.min(this.delay,.47)
+    }
     const supplies = [...game.availablePowers,...pieces.filter(p=>!p.rest&&p.kind!=='choco'&&p.kind!=='candy')]
-    const target:Track = crown || supplies.sort((a,b)=>distance(me,a)-distance(me,b))[0] || me
+    const target:Track = crown || intercept || supplies.sort((a,b)=>distance(me,a)-distance(me,b))[0] || me
     const roaming = target===me
     if(me.queue.length&&!me.effects[me.queue[0]])game.input(this.seat,{type:'power'})
     if(coop){

@@ -74,14 +74,14 @@ export function hint(f:Frame,seat:Seat,dashed:boolean,labels:readonly string[]=n
     if(extra)return extra
   }
   if(me.stun>0)return 'A sweet got you! Wait for the stun to wear off.'
-  if(me.burst>0)return f.holder>=0&&!own?'Dash into the crown wearer!':'Smash through sweets!'
+  if(me.burst>0)return 'Smash through sweets!'
   if(me.shield>0&&me.shield<=2)return 'Shield fading! Grab more veg'
   if(f.time<1.5)return touch?'Swipe to steer · Tap a street to run':'Click a street or steer with arrows'
   if(me.shield>shieldDuration-3)return f.team?'Shield blocks one sweet':'Shield blocks one steal or sweet'
   if(f.holder>=0&&!own&&me.cooldown<=dashBuffer){
-    if(f.players[f.holder].guard)return 'Dash to break their shield!'
-    if(f.players[f.holder].effects?.bubble)return 'Dash into the bubble to steal the crown!'
-    return 'Dash into the wearer to steal the crown!'
+    if(me.dashTip==='smash')return 'Dash through the sweet!'
+    if(f.players[f.holder].effects?.bubble)return 'Get close to the bubble!'
+    return f.time%9<3?'Tap the wearer to run to their spot!':''
   }
   if(!dashed&&f.time<12)return touch?'Tap Dash to smash sweets!':'Press Space to smash sweets!'
   if(f.team){

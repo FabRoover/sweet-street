@@ -94,7 +94,26 @@ export function crownGuide(ctx:Brush,img:HTMLImageElement,at:Point,w:number,h:nu
   ctx.fillStyle=seconds&&seconds<=2?'#a60d4c':edge;ctx.fill()
   ctx.strokeStyle=edge;ctx.lineWidth=7;ctx.stroke()
   ctx.strokeStyle=gold;ctx.lineWidth=3;ctx.stroke()
-  if(img.naturalWidth)ctx.drawImage(img,seconds?-28:-13,-13,26,26)
+  if(seconds&&seconds<=3&&!reducedMotion.matches&&img.naturalWidth&&clear(x-15,y-54,31,41)&&!occupied(x-15,y-54)){
+    // The crown icon descends into its own timer. The real crown is
+    // still scoring for its wearer during all five seconds of warning.
+    ctx.save()
+    const fall=Math.min(1,seconds/2.8)
+    ctx.translate(-15+8*Math.sin(seconds*4)*fall,-53*fall)
+    ctx.rotate(.14*Math.sin(seconds*4))
+    ctx.save();ctx.scale(Math.min(1,seconds*3),Math.min(1,seconds*3))
+    ctx.lineWidth=1.7;ctx.strokeStyle=edge
+    for(const dx of [-22,-7,7,22]){
+      ctx.beginPath();ctx.moveTo(dx,-25);ctx.lineTo(dx*.38,-7);ctx.stroke()
+    }
+    ctx.beginPath();ctx.moveTo(-24,-24)
+    ctx.bezierCurveTo(-24,-52,24,-52,24,-24)
+    for(let i=0;i<3;i++)ctx.quadraticCurveTo(16-16*i,-30,8-16*i,-24)
+    ctx.fillStyle='#ff5887';ctx.fill();ctx.stroke()
+    ctx.beginPath();ctx.moveTo(-8,-24);ctx.bezierCurveTo(-7,-51,7,-51,8,-24)
+    ctx.quadraticCurveTo(0,-30,-8,-24);ctx.fillStyle=gold;ctx.fill();ctx.stroke()
+    ctx.restore();ctx.drawImage(img,-13,-13,26,26);ctx.restore()
+  }else if(img.naturalWidth)ctx.drawImage(img,seconds?-28:-13,-13,26,26)
   if(seconds){
     ctx.fillStyle=white
     ctx.font='19px "Lilita One",sans-serif';ctx.textAlign='center';ctx.textBaseline='middle'

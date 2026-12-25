@@ -9,6 +9,7 @@ import {View} from './view'
 import {DEFAULT_PACE,pace} from '../shared/pace'
 import {guide,hint} from './guide'
 import {teamNews} from './team-news'
+import {crownRace} from './crown-race'
 import {SoloRace} from './solo'
 import {myMaps,rankings,saveMap,refreshMap,type Board} from './extras'
 import {latestBuildings} from './saved-refresh'
@@ -1037,7 +1038,7 @@ function event(e:Notice,f:Frame){
     block:self?'Shield saved your crown!':e.target===seat?'Shield blocked your steal!':who+' blocked a steal!',
     collect:extraMessage(e,f,seat,labels),
     jump:'Crown landed! Race for it!',
-    drop:who+' dropped the crown!',hit:f.team?.jelly?.seat===e.who?'Stuck in jelly!':f.players[e.who].revenge?'Free Revenge Dash!':'Stunned by a sweet!',save:'Shield blocked a hit!',
+    drop:e.at?'Boing! Crown on the loose!':who+' dropped the crown!',hit:f.team?.jelly?.seat===e.who?'Stuck in jelly!':f.players[e.who].revenge?'Free Revenge Dash!':'Stunned by a sweet!',save:'Shield blocked a hit!',
     fruit:'Fruit! Faster for 4s',veg:'Shield up! '+shieldDuration+'s',dash:'',smash:count?['','POW!','Double crunch!','Sugar stampede!','Four in one Dash!','Dentist’s delight!'][Math.min(count,5)]:e.sweet==='choco'?'Chocolate smashed!':'Candy smashed!'
   }[e.what]
   if(e.what==='jump'){landing=f.time+1.1;view?.crownJump(e.who,f.time,e.at)}
@@ -1081,10 +1082,11 @@ function hud(f:Frame){
   for(const e of f.events)event(e,f)
   trophies?.track(f,seat)
   guide(f,seat,f.time<landing,labels)
+  const crownCueNow=crownRace(f,seat,labels)
   const lock=Math.ceil(f.crownLock??0)
   show('crownLock',lock>0)
   if(lock)el('crownLock').querySelector('b')!.textContent=lock+'s'
-  const priority=teamNews(f,seat,labels)
+  const priority=teamNews(f,seat,labels)||crownCueNow
   show('banner',!priority&&(!!lock||!!el('raceCall').textContent))
   title('hint',priority||(el('banner').hidden?hint(f,seat,dashed,labels):''))
 }
@@ -1259,10 +1261,10 @@ function rules(){
 btn('help').onclick=rules
 showTrophies()
 btn('learn').onclick=btn('practice').onclick=btn('teamPractice').onclick=async(event)=>{
-  const team=event.currentTarget===btn('practice')?
-    !!document.querySelector('[data-rule="apocalypse"][aria-pressed="true"]'):game==='apocalypse'
+  const lesson=event.currentTarget===btn('practice')?
+    document.querySelector<HTMLElement>('[data-rule][aria-pressed="true"]')?.dataset.rule as GameMode:game
   const {learn}=await import('./practice')
-  if(state==='home'||state==='preview'||modal==='rules')learn(team)
+  if(state==='home'||state==='preview'||modal==='rules')learn(lesson)
 }
 document.querySelectorAll<HTMLButtonElement>('.guide').forEach(b=>b.onclick=rules)
 btn('tryDash').onclick=()=>{

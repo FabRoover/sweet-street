@@ -20,7 +20,7 @@ Team survival time comes first, then total sweets smashed. The mint heart shows 
 
 Look for the boss portrait before the wave starts. Dodge the red lane, then Dash into the boss. When a friend lands a Dash, follow the gold ring and Dash into that same boss within 1.5 seconds. **Double Trouble** makes the second hit count twice. Beating each big boss restores one extra shared heart, up to full health. The little ones give healing points only.
 
-Choose **Learn to play** to practise steering, food, Dash, powers and stealing. In Chaos and Sweet Apocalypse, expand **Power-ups & special sweets** to replay the short demonstrations. Open **My trophies** to see eight challenges and wear a pin and a matching Dash trail. These cosmetics and country progress are local to this browser.
+Choose **Learn to play** in Classic to practise turns, smashing sweets, shielding, stealing and racing to the next crown. Tap the gold landing spot to run there and wait. Steer or Dash to take control again. The crown shows who has it now. The number-one medal marks the most crown time. In Chaos and Sweet Apocalypse, expand **Power-ups & special sweets** to replay the short demonstrations. Open **My trophies** to see eight challenges and wear a pin and a matching Dash trail. These cosmetics and country progress are local to this browser.
 
 Every round closes with a short celebration, a comment about the finish and a half-speed replay. Choose **Results** at either stage to skip straight to the scores or **Watch replay** to see the highlight again. With reduced motion enabled the celebration stays still and the replay waits for you to start it. Use **Settings** to switch the commentator on or off independently of the music and fanfare. The speaker button mutes all game audio.
 

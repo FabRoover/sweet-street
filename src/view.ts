@@ -498,8 +498,8 @@ export class View{
     if(this.destination){
       this.destinationAge+=dt
       const goal=this.destination
-      if(distance(p,goal)<3||this.destinationAge>9){this.destination=undefined;this.route=[];return}
-      if(this.route.length&&distance(p,this.route[0])<4)this.route.shift()
+      if(distance(p,goal)<3||p.ready){this.destination=undefined;this.route=[];return}
+      while(this.route.length&&distance(p,this.route[0])<5)this.route.shift()
       ctx.save();ctx.setLineDash([3,8]);ctx.lineCap='round';ctx.lineWidth=4
       ctx.strokeStyle=colours[this.seat]
       ctx.beginPath()

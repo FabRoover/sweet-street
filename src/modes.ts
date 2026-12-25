@@ -81,12 +81,13 @@ export function chooseMode(m:GameMode){
     const icon=b.querySelector('img')!
     if(!icon.hasAttribute('src'))icon.src=guest(b.dataset.game==='chaos'?'chicken':'donut')
   }
-  write(el('objective').querySelector('span')!,m==='apocalypse'?'Survive together!':brief[m])
-  el('teamPractice').hidden=m!=='apocalypse'
+  write(el('objective').querySelector('span')!,m==='apocalypse'?'Survive together!':m==='classic'?'Most crown time wins!':brief[m])
+  el('teamPractice').hidden=m==='chaos'
+  write(el('practiceMode'),m==='classic'?'Classic practice':'Team practice')
 }
 export function explain(m:GameMode){
   const team=m==='apocalypse'
-  write(el('practice').querySelector('span')!,team?'Team practice · Try a boss':'Learn to play · 30s')
+  write(el('practice').querySelector('span')!,team?'Team practice · Try a boss':m==='classic'?'Classic practice · Try a steal':'Learn to play · 30s')
   el('teamRules').hidden=!team
   el('dashTrial').hidden=team
   const goal=document.querySelector('.winRule')!

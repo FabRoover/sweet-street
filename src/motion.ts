@@ -39,7 +39,7 @@ export class Motion {
     this.last={crown:f.crown,height:owner?15*zoom*scaleOf(owner,f)+floatOf(owner,f):5*zoom}
     const a=this.flight
     if(a&&(f.holder!==(a.steal??-1)||f.time<a.start||f.time-a.start>=flightSeconds))this.flight=undefined
-    return !!this.flight
+    return !!this.flight||!!(f.bounce&&f.bounce.ends>f.time&&!reduced.matches)
   }
   trails(ctx:CanvasRenderingContext2D,project:Project,f:Frame,scale:number,inks:string[],seat:number){
     if(reduced.matches)return
@@ -151,6 +151,24 @@ export class Motion {
     }
   }
   crown(ctx:CanvasRenderingContext2D,project:Project,f:Frame,img:HTMLImageElement,actorScale:number,w:number,h:number){
+    if(f.bounce&&!reduced.matches&&img.naturalWidth){
+      const {path,starts,ends}=f.bounce
+      const u=Math.max(0,Math.min(1,(f.time-starts)/(ends-starts)))
+      const legs=path.slice(1).map((p,i)=>Math.hypot(p.x-path[i].x,p.y-path[i].y))
+      let left=u*legs.reduce((a,b)=>a+b,0),at=path[0]
+      for(const [i,length] of legs.entries()){
+        const q=path[i+1]
+        if(left<=length&&length>0){
+          at={x:at.x+(q.x-at.x)*left/length,y:at.y+(q.y-at.y)*left/length}
+          break
+        }
+        left-=length;at=q
+      }
+      const p=project(at,actorScale*(15-10*u))
+      ctx.save();ctx.translate(p.x,p.y-54*Math.sin(Math.PI*u))
+      ctx.rotate(u*Math.PI*2);ctx.drawImage(img,-23,-23,46,46);ctx.restore()
+      return
+    }
     if(!this.flight||!img.naturalWidth)return
     const {from,height,to,start}=this.flight
     const u=Math.max(0,Math.min(1,(f.time-start)/flightSeconds))
