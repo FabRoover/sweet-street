@@ -75,6 +75,62 @@ test('only a stack with dial panels gets an ornamental clock and the chamber rem
   assert.equal(landmarkShapes(t).get(4).dialPanel,true)
   assert.equal(check(t),68)
 })
+function hall(kind='theatre'){
+  const moved=(r,x)=>round(r).map(p=>({...p,x:p.x+x}))
+  return town([rect(0,0,67,80),rect(0,0,41,88),round(13),round(12),round(2.5,8),
+    rect(0,-24,37,20),moved(7,28),moved(6,28)],[
+    {height:18},{height:28},{base:26,height:35},{base:35,height:41},
+    {base:40,height:45,material:'metal'},{base:26,height:49},{height:23},{base:23,height:28,imageColour:0x48998c}
+  ].map(b=>({...b,group:0,kind})))
+}
+test('civic wings, drums, domes and raised ridges share a style without an address or a name',()=>{
+  for(const [kind,a] of [['museum',.43],['theatre',1.2],['courthouse',0],['town_hall',2.5]]){
+    const t=hall(kind)
+    t.buildings=t.buildings.map(r=>r.reverse().map(({x,y})=>({
+      x:x*Math.cos(a)-y*Math.sin(a)-51,y:y*Math.cos(a)+x*Math.sin(a)+12
+    })))
+    const profiles=t.buildings.map((_,i)=>architecture(t,i))
+    assert.deepEqual(profiles.map(p=>p.detail.hall),['wing','wing','drum','dome','lantern','ridge','pavilion','dome'])
+    assert.deepEqual(profiles.map(p=>p.form),['flat','mansard','flat','dome','dome','gabled','flat','dome'])
+    assert.equal(profiles[1].levels,2)
+    assert.equal(profiles[3].roof,profiles[7].roof)
+    assert.ok(profiles.every((p,i)=>p.top===t.buildingInfo[i].height&&p.eave>p.base&&p.eave<=p.top))
+    assert.ok(Math.abs(check(t)-49)<.18)
+  }
+})
+test('roof records, mixed uses and high-rise evidence override civic inferences',()=>{
+  const t=hall()
+  Object.assign(t.buildingInfo[1],{roofShape:'flat',levels:4})
+  Object.assign(t.buildingInfo[3],{roofShape:'dome',roofMaterial:'copper',roofRise:4})
+  Object.assign(t.buildingInfo[5],{roofShape:'gabled',roofRise:6})
+  assert.equal(architecture(t,1).form,'flat')
+  assert.equal(architecture(t,1).levels,4)
+  assert.equal(architecture(t,3).eave,37)
+  assert.notEqual(architecture(t,3).roof,architecture(t,7).roof)
+  assert.equal(architecture(t,5).eave,43)
+  for(const override of [{material:'glass'},{levels:26},{height:106}]){
+    const modern=hall()
+    Object.assign(modern.buildingInfo[0],override)
+    assert.ok(![...landmarkShapes(modern).values()].some(d=>d.hall))
+  }
+  const cropped=hall()
+  cropped.radius=44
+  assert.ok(![...landmarkShapes(cropped).values()].some(d=>d.hall))
+  assert.ok(![...landmarkShapes(hall('office')).values()].some(d=>d.hall))
+})
+test('a projecting symmetrical hall entrance needs matching returns and a suitable use',()=>{
+  const shape=[[-36,-21],[36,-21],[36,-13],[45,-13],[45,13],[36,13],[36,21],[-36,21]].map(([x,y])=>({x,y}))
+  const single=(ring,extra={})=>town([ring],[{height:34,kind:'library',...extra}])
+  const t=single(shape)
+  assert.equal(architecture(t,0).detail.hall,'wing')
+  assert.equal(architecture(t,0).form,'hipped')
+  assert.ok(Math.abs(check(t)-34)<.2)
+  for(const extra of [{material:'glass'},{kind:'office'},{holes:[rect(0,0,10,10)]},{levels:5},{survey:{height:22}}])
+    assert.equal(architecture(single(shape,extra),0).detail?.hall,undefined)
+  assert.equal(architecture(single(shape,{roofShape:'flat'}),0).form,'flat')
+  assert.equal(architecture(single(shape.with(5,{x:41,y:13})),0).detail?.hall,undefined)
+  assert.equal(architecture(single(rect(0,0,90,42)),0).detail?.hall,undefined)
+})
 test('old maps with no survey or part metadata stay playable',()=>{
   const t=town([rect(0,0,8,12)],undefined)
   assert.equal(landmarkShapes(t).size,0)

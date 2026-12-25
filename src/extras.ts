@@ -53,7 +53,7 @@ async function updateMap(id:string,patch:(current:Favourite)=>Partial<Favourite>
   return updated
 }
 const pending=new Map<string,Promise<Favourite|undefined>>()
-const buildingVersion=2+terrainVersion // include island contours in older saved maps
+const buildingVersion=3+terrainVersion // recheck missing landmark outlines on next open
 export async function refreshMap(board:Board,fetchUpdate:()=>Promise<SavedBoard|undefined>){
   const {saved:id,stamp,buildingCheck:check}=board
   if(!id)return

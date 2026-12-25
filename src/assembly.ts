@@ -16,6 +16,63 @@ function anonymous(b:BuildingInfo){
     !b.levels&&b.material!=='glass'&&b.material!=='steel'
 }
 const skipBoundary=(ring:Point[],r:number)=>ring.some(p=>Math.abs(p.x)>=r||Math.abs(p.y)>=r)
+type Box=ReturnType<typeof measure>
+
+// Estimate area, not the proportion of vertices. A rounded corner can have
+// more vertices than the entire rest of a building. Intersect the interior
+// spans on each scan line so concavities and narrow wings count correctly.
+function covered(ring:Point[],box:Box,other:Point[]){
+  function spans(shape:Point[],y:number){
+    const xs:number[]=[]
+    let a=shape[shape.length-1]
+    for(const b of shape){
+      if((a.y>y)!==(b.y>y))xs.push(a.x+(y-a.y)*(b.x-a.x)/(b.y-a.y))
+      a=b
+    }
+    return xs.sort((a,b)=>a-b)
+  }
+  let total=0,inside=0
+  for(let row=0;row<24;row++){
+    const y=box.minY+(row+.5)*(box.maxY-box.minY)/24
+    const a=spans(ring,y),b=spans(other,y)
+    for(let i=0,j=0;i<a.length;i+=2){
+      total+=a[i+1]-a[i]
+      while(j<b.length&&b[j+1]<=a[i])j+=2
+      for(let k=j;k<b.length&&b[k]<a[i+1];k+=2)
+        inside+=Math.max(0,Math.min(a[i+1],b[k+1])-Math.max(a[i],b[k]))
+    }
+  }
+  return total?inside/total:0
+}
+
+// A mapped multipart outline can exclude the tip of a projecting pavilion
+// or stair. Require a second, vertical join with a mapped part in that group.
+function stackedParts(town:Town,i:number,shell:Point[],boxes:(Box|undefined)[],candidates:number[]){
+  const {buildings,radius}=town,info=town.buildingInfo!,root=info[i]
+  if(shell.length<3||shell.length>1000||skipBoundary(shell,radius))return []
+  const bounds=measure(shell)
+  const siblings=info.flatMap((p,k)=>p?.group===i&&k!==i&&p.height&&boxes[k]&&
+    (p.landmark==null||p.landmark===root.landmark)&&!p.holes?.length&&!p.survey&&
+    buildings[k].length<=240&&!skipBoundary(buildings[k],radius)?[k]:[])
+  if(!siblings.length)return []
+  return candidates.filter(j=>{
+    const child=info[j],q=boxes[j]!,shape=buildings[j],height=child.height!,base=child.base??0
+    const pad=Math.min(8,Math.sqrt(q.area)*.1)
+    if(height<=root.height!+1||height<=base||q.area<4||q.area>bounds.area*.9||shape.length>240||
+      q.minX<bounds.minX-pad||q.maxX>bounds.maxX+pad||q.minY<bounds.minY-pad||q.maxY>bounds.maxY+pad||
+      skipBoundary(shape,radius)||covered(shape,q,shell)<.84||
+      root.holes?.some(h=>covered(shape,q,h)>.01))return false
+    const onRoot=base<=root.height!+1&&covered(shape,q,buildings[i])>=.6
+    return siblings.some(k=>{
+      const p=info[k],a=boxes[k]!,part=buildings[k]
+      // Either an elevated cap resting on its mapped support, or a wing
+      // sharing the main footprint and carrying an already mapped cap.
+      if(base>0&&Math.abs(base-p.height!)<=1&&covered(shape,q,part)>=.8)return true
+      return onRoot&&!!p.base&&p.height!>height&&Math.abs(p.base-height)<=Math.min(4,height*.15)&&
+        a.area>=q.area*.1&&a.area<=q.area*1.2&&covered(part,a,shape)>=.85
+    })
+  })
+}
 
 // Some providers export a low, visible footprint and detached roof volumes
 // instead of the hidden parent used by multipart buildings. Reconnect only
@@ -25,18 +82,30 @@ export function assemble(town:Town):Town{
   const info=town.buildingInfo
   if(!info?.some(b=>b&&masonry(b.kind??'')))return town
   const owners=new Map<number,number[]>(),claims=new Map<number,number>()
+  const stacked=new Set<number>()
   const halls=new Map<number,{height:number;peak:number;support:number}>()
   const exempt=pantheonPlan(town)?.parts
   const boxes=town.buildings.map(r=>r.length>=3?measure(r):undefined)
+  const labelled=new Set(town.landmarks?.map(m=>m.building))
+  for(const p of info)if(p?.group!=null)labelled.add(p.group)
   const candidates:number[]=[]
   for(const [i,b] of info.entries()){
-    if(b&&boxes[i]&&anonymous(b)&&!exempt?.has(i)&&b.height&&b.height>5)candidates.push(i)
+    if(b&&boxes[i]&&anonymous(b)&&!labelled.has(i)&&!exempt?.has(i)&&b.height&&b.height>5)candidates.push(i)
   }
   for(const [i,b] of info.entries()){
     if(!b||!masonry(b.kind??'')||b.base||b.survey||b.group!=null&&b.group!==i||
         !b.height||siteOf(town,b)||exempt?.has(i))continue
     const ring=town.buildings[i],box=boxes[i]
     if(!box||box.area<90||box.area>150000||ring.length>1000||skipBoundary(ring,town.radius))continue
+    const mark=town.landmarks?.[b.landmark??-1]
+    const shell=b.group===i&&mark?.building===i?mark.footprint:undefined
+    if(shell){
+      const parts=stackedParts(town,i,shell,boxes,candidates)
+      if(!parts.length)continue
+      stacked.add(i)
+      owners.set(i,parts)
+      continue
+    }
     const parent={ring,holes:b.holes}
     const matches:number[]=[]
     // A survey can give the entire church the maximum height of its spire.
@@ -95,12 +164,12 @@ export function assemble(town:Town):Town{
     const above=matches.filter(j=>info[j].height!>hall+1)
     if(!distinct||!above.length||above.length===1&&!info[above[0]].roofShape)continue
     owners.set(i,above)
-    for(const j of above)claims.set(j,claims.has(j)?-1:i)
   }
+  for(const [i,set] of owners)for(const j of set)claims.set(j,claims.has(j)?-1:i)
   let result:BuildingInfo[]|undefined
   for(const [i,set] of owners){
     const usable=set.filter(j=>claims.get(j)===i)
-    if(!usable.length||usable.length===1&&!info[usable[0]].roofShape)continue
+    if(!usable.length||usable.length===1&&!stacked.has(i)&&!info[usable[0]].roofShape)continue
     result??=info.slice()
     const parent=info[i]
     const hall=halls.get(i)

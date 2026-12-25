@@ -156,17 +156,6 @@ export function architecture(town:Town,index:number):Architecture {
     }else if(info.colour===0x5a81a0){
       style='glass';roof=0x7eb1c5;wall=0x82b5c6
     }
-  }else if(site==='garnier'){
-    // Garnier's domed side pavilions and auditorium, slate stage roof
-    // and small lantern have separate surveyed outlines and elevations.
-    wall=0xffdfab;roof=0x526277;style='opera'
-    if(ring.length>=12&&bottom>0&&rise<=10){
-      form='dome';roofRise=rise*.94;roof=0x4da699;style='vault'
-    }else if(ring.length===4&&bottom>23&&rise>=15){
-      form='gabled';roofRise=rise*.54;roof=0x617481
-    }else if(bottom>=48){
-      roof=0xefba4c;wall=0xe9ae5f;style='vault'
-    }else if(ring.length>=12&&bottom>=25)wall=0x72afa5
   }else if(site==='drury'){
     // Historic England 1357276, Catherine Street portico and Russell Street arcade.
     wall=info.colour??0xf5e6ca;roof=0x626987;style='civic'
@@ -209,6 +198,15 @@ export function architecture(town:Town,index:number):Architecture {
       if(form==='gabled'&&detail.use==='sanctuary')roof=0x687c90
       roofRise=detail.rise??roofRise
     }
+    if(detail.hall){
+      style='civic'
+      wall=tint(0xffe2b7,info.colour,.85)
+      roof=detail.capColour??(form==='dome'?0x6b9e9f:0x485c76)
+      if(detail.hall==='lantern'){
+        wall=tint(0xecaf4b,info.colour,.85)
+        roof=0xffc748
+      }
+    }
     if(detail.alabaster){
       wall=tint(0xfff2d9,info.colour,.82)
       roof=0xf4ecde
@@ -220,10 +218,11 @@ export function architecture(town:Town,index:number):Architecture {
     roofRise=info.roofRise
   wall=tint(wall,masonry[material],info.colour==null?.57:0)
   const sampled=(!site&&!info.roofMaterial&&(!detail||!base)&&!detail?.spire&&!detail?.alabaster&&!detail?.tracery)?info.imageColour:undefined
-  roof=tint(roof,info.roofColour??masonry[info.roofMaterial||'']??sampled,.88)
+  roof=tint(roof,info.roofColour??masonry[info.roofMaterial||'']??sampled,detail?.hall&&sampled!=null&&info.roofColour==null?.42:.88)
   const eave=form==='flat'?top:top-Math.min(rise*.98,roofRise)
-  const levels=Math.min(80,Math.max(1,Math.round(info.levels&&info.levels<=rise/2&&info.levels>=rise/6?
-    info.levels:(eave-base)/3.45)))
+  const typical=detail?.hall?Math.min(2,(eave-base)/8):(eave-base)/3.45
+  const levels=Math.min(80,Math.max(1,Math.round(info.levels&&(detail?.hall||info.levels<=rise/2&&info.levels>=rise/6)?
+    info.levels:typical)))
   const steps=form==='flat'?survey?.steps?.map(([u,v,w,d,h]):[number,number,number,number,number]=>
     [u,v,w,d,elevation(h)]):undefined
   return cache[index]={wall,roof,top,base,eave,form,style,site,levels,axis,steps,perimeter,detail}

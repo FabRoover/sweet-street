@@ -12,6 +12,7 @@ import { archways } from './archways'
 import { landmarkRoof, arcades, clockFace, drumFace } from './landmark-detail'
 import { drawShaft } from './structural-shafts'
 import { belfry,stem,keepFace,lancets } from './stonework'
+import { arcadeFace, arc, pilaster } from './civic'
 import { siteOf } from '../shared/roof-basis'
 import {frontages,shop,terrace,chimney,rail,dormers,type Accent} from './frontage'
 
@@ -75,11 +76,6 @@ function inset(ring:Point[],i:number,width:number) {
   return {x:b.x-k*(v/l+h/r),y:b.y+k*(u/l+w/r)}
 }
 
-function pilaster(g:Frame,x:number,z:number,w:number,y:number,h:number){
-  g.box(0xfbedd0,x,y+h*.5,z,w*.73,h,w*.73)
-  for(const k of [.04,.96])g.box(0xffefd4,x,y+h*k,z,w,h*.085,w)
-}
-
 function portico(f:Frame,{axis:{c,s,u0,u1,v0,v1},site,base}:Architecture) {
   const u=(u0+u1)/2,v=(v0+v1)/2
   const g=new Frame(f.batch,c*u-s*v,s*u+c*v,c,s)
@@ -113,20 +109,10 @@ function portico(f:Frame,{axis:{c,s,u0,u1,v0,v1},site,base}:Architecture) {
   }
 }
 
-function arc(g:Frame,x:number,y:number,z:number,w:number,h:number,ink:number,light:number){
-  const r=Math.min(w*.5,h*.44),mid=y+h-r
-  g.front(ink,x,(y+mid)/2,z,w,mid-y,light)
-  const center=g.vertex(x,mid,z,ink,light)
-  for(let i=0;i<=8;i++){
-    const theta=Math.PI*i/8
-    const n=g.vertex(x+w*.5*Math.cos(theta),mid+r*Math.sin(theta),z,ink,light)
-    if(i)g.batch.index.push(center,n-1,n)
-  }
-}
-
 function windows(g:Frame,len:number,profile:Architecture,top:number,light:number,detail:boolean,accent?:Accent){
   const {base,site,style,levels:floors}=profile
   const rise=top-base
+  if(profile.detail?.hall&&arcadeFace(g,len,profile,top,light))return
   if(len<2.65||rise<2.28||style==='portico'||style==='vault'||site==='eiffel')return
   if(profile.detail?.use==='monument'||profile.detail?.shaft||profile.detail?.colonnades)return
   if(profile.detail?.use==='keep')return keepFace(g,len,base,top,light)
@@ -189,19 +175,6 @@ function windows(g:Frame,len:number,profile:Architecture,top:number,light:number
     g.front(0x5086a0,0,base+rise/2,.041,len-.25,rise-.3,light)
     for(let i=0;i<n;i++)g.front(rib,dx*(i+.5-n*.5),base+rise/2,.074,style==='glass'?.19:dx*.38,rise,light)
     for(let i=1;i<floors;i++)g.front(ledge,0,base+i*rise/floors,.09,len,style==='glass'?.21:1.22,light)
-    return
-  }
-  if(site==='garnier'&&len>42&&base===0&&rise>20){
-    const bays=Math.max(5,Math.round(len/8)),step=(len-2)/bays
-    for(let k=0;k<bays;k++){
-      const x=(k+.5-bays*.5)*step
-      arc(g,x,.2,.07,step*.72,rise*.37,0xaf7942,light)
-      arc(g,x,.25,.12,step*.63,rise*.35,0x383649,light)
-      g.front(0x81533a,x,rise*.58,.12,step*.85,rise*.34,light)
-      for(const s of [-1,1])pilaster(g,x+s*step*.36,.38,1.09,rise*.4,rise*.37)
-      g.front(0xf6c645,x,rise*.84,.12,step*.8,1.08,light)
-    }
-    for(const level of [.38,.79,.91])g.box(ivory,0,level*rise,.3,len,.61,1.29)
     return
   }
   const market=site==='covent'
@@ -364,7 +337,7 @@ export function buildings(world:District,town:Town) {
         g.front(roof,0,top-.5*bevel,0,len,bevel,light)
       }else if(!crown)gable(f,a,b,profile,light)
       if(.44*dz-.9*dx>.01*len){
-        if(form==='mansard'&&boundary===ring)dormers(g,len,profile)
+        if(form==='mansard'&&boundary===ring&&!profile.detail?.hall)dormers(g,len,profile)
         const h=Math.min(.36,(cornice-base)*.23)
         g.front(profile.site==='eiffel'?0xd79e73:ivory,0,cornice-h*.5,.034,len,h,light*1.4)
         if(len>=6&&cornice-base>3&&profile.site!=='eiffel'){

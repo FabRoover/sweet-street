@@ -1,11 +1,11 @@
 import type {BuildingInfo,Landmark,Point} from '../shared/types.js'
-import {distance,roundPoint} from './maps-graph.js'
+import {distance,roundPoint,type Network} from './maps-graph.js'
 import {contains,measure} from '../shared/outlines.js'
 export {contains,measure} from '../shared/outlines.js'
 
 type Tags=Record<string,number|string|boolean>
 export type SourcePlace=Landmark&{id?:number}
-export type Outline={ring:Point[];holes?:Point[][];id?:number;facade?:BuildingInfo}
+export type Outline={ring:Point[];holes?:Point[][];id?:number;facade?:BuildingInfo;complete?:boolean}
 const colours:Record<string,number>={
   white:0xf8f5ed,black:0x363434,grey:0x999b9c,gray:0x999b9c,lightgrey:0xd6d7d7,lightgray:0xd6d7d7,
   darkgrey:0x62666a,brown:0x97654b,lightbrown:0xc1916a,darkbrown:0x77513a,redbrown:0xa75439,
@@ -119,7 +119,46 @@ function tower(marks:SourcePlace[],parts:Outline[],info:BuildingInfo[],outlines:
   return decks
 }
 
-export function identifyBuildings(parts:Outline[],shells:Outline[],info:BuildingInfo[],marks:SourcePlace[],radius:number){
+function near(p:Point,a:Point,b:Point,margin:number){
+  const x=b.x-a.x,y=b.y-a.y,u=p.x-a.x,v=p.y-a.y
+  const t=Math.max(0,Math.min(1,(x*u+y*v)/(x*x+y*y||1)))
+  return (u-t*x)**2+(v-t*y)**2<=margin**2
+}
+function straddles(a:Point,b:Point,p:Point,q:Point,margin:number){
+  const side=(s:Point)=>(b.x-a.x)*(s.y-a.y)-(b.y-a.y)*(s.x-a.x)
+  const x=side(p),y=side(q),pad=margin*distance(a,b)
+  return Math.min(x,y)<-pad&&Math.max(x,y)>pad
+}
+
+// Separate tile features can disagree by a fraction of a metre along a
+// shared wall. Reject real overlap in either direction, including long thin
+// parts crossing a hall without a single corner inside it.
+function occupied(shell:Outline,mark:Point,others:Outline[],graph:Network){
+  const box=measure(shell.ring)
+  // Treat neighbouring courtyards as reserved space too.
+  const inside=(s:Outline,p:Point)=>contains({ring:s.ring},p,0)&&
+    !s.ring.some((a,i,r)=>near(p,a,r[(i+1)%r.length],.25))
+  if(!inside(shell,mark))return true
+  // A coincident wall can put every corner on an edge.
+  const enters=(a:Point,b:Point,s:Outline)=>inside(s,a)||inside(s,{x:(a.x+b.x)/2,y:(a.y+b.y)/2})
+  const crossing=(a:Point,b:Point,width=0)=>shell.ring.some((p,i,r)=>{
+    const q=r[(i+1)%r.length],pad=width?0:.25
+    if(straddles(a,b,p,q,pad)&&straddles(p,q,a,b,pad))return true
+    return width>0&&(near(p,a,b,width/2)||near(a,p,q,width/2)||near(b,p,q,width/2))
+  })
+  for(const other of others){
+    if(other===shell)continue
+    const b=measure(other.ring)
+    if(box.minX>b.maxX||box.maxX<b.minX||box.minY>b.maxY||box.maxY<b.minY)continue
+    if(other.ring.some((p,i,r)=>enters(p,r[(i+1)%r.length],shell)||crossing(p,r[(i+1)%r.length]))||
+      shell.ring.some((p,i,r)=>enters(p,r[(i+1)%r.length],other)))return true
+  }
+  const road=(a:Point,b:Point,width=4)=>contains(shell,a)||contains(shell,b)||crossing(a,b,width)
+  return graph.edges.some(e=>road(graph.nodes[e.a],graph.nodes[e.b],e.width))||
+    graph.context.some(e=>road(e.a,e.b,e.width))
+}
+
+export function identifyBuildings(parts:Outline[],shells:Outline[],info:BuildingInfo[],marks:SourcePlace[],radius:number,graph:Network){
   const {boxes,outlines}=complexes(parts,shells,info)
   const decks=tower(marks,parts,info,outlines)
   const seen=new Set<string>()
@@ -166,6 +205,25 @@ export function identifyBuildings(parts:Outline[],shells:Outline[],info:Building
     if(!entry)continue
     const m=landmarks[entry.index]
     b.landmark=entry.index;b.name=m.name;b.kind=m.kind
+  }
+  // Some tiles suppress the parent for a few exterior steps or awnings,
+  // leaving the entire interior empty. Recover only an unclaimed, complete
+  // mapped volume. Never infer an outline from a label or a street block.
+  const used=new Set(outlines.values())
+  for(const [i,m] of landmarks.entries()){
+    const id=labels[i].id
+    if(m.building!==undefined||!id||!Number.isSafeInteger(id)||
+      !/^(theatre|arts_centre|museum|library|town_hall|courthouse|cinema|place_of_worship)$/.test(m.kind))continue
+    const matching=shells.filter(s=>s.id===id)
+    if(matching.length!==1||marks.filter(p=>p.id===id).length!==1||parts.some(p=>p.id===id))continue
+    const shell=matching[0],b=shell.facade
+    if(!shell.complete||used.has(shell)||!b?.height||b.height<=5||b.height>100||measure(shell.ring).area<90)continue
+    const worship=m.kind==='place_of_worship'&&/^(cathedral|church|mosque|synagogue|temple|chapel)$/.test(b.kind??'')
+    if(b.kind&&b.kind!==m.kind&&b.kind!=='public'&&b.kind!=='civic'&&!worship)continue
+    if(shells.some(s=>s!==shell&&contains(s,m))||occupied(shell,m,[...parts,...shells],graph))continue
+    m.building=parts.length
+    parts.push(shell)
+    info.push({...b,landmark:i,name:m.name,kind:m.kind})
   }
   return landmarks
 }

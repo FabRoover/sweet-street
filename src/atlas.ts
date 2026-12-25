@@ -2,6 +2,7 @@ import type {Town,Point} from '../shared/types'
 import {deadEnds, type DeadEnd} from '../shared/dead-ends'
 import {architecture,landmarkHeight} from './architecture'
 import {distance} from '../shared/roads'
+import {contains} from '../shared/outlines'
 import {sightlines} from './sightlines'
 import {pantheonPlan} from './pantheon'
 import {laneWidth} from './streets'
@@ -28,12 +29,20 @@ export class Atlas {
   constructor(private town:Town){
     this.signs=deadEnds(town)
     const temple=pantheonPlan(town)
-    this.places=(town.landmarks||[]).map((p,i)=>{
+    const marks=town.landmarks??[]
+    const complexes=marks.filter(m=>m.building!=null&&m.footprint?.length)
+    this.places=marks.map((p,i)=>{
       // Point to the far side of the dome, leaving the opening visible.
       if(temple&&p.building===temple.index)return {p:{...p,x:temple.x-5,y:temple.y-11},alt:44,rank:-19}
       if(p===temple?.fountain)return {p,alt:13,rank:6}
-      return {p,alt:landmarkHeight(town,p),
-        rank:i+Math.hypot(p.x,p.y)/town.radius*9+(p.building==null?12:architecture(town,p.building).site?-19:0)}
+      // A viewpoint or indoor venue can sit directly over the main roof.
+      // Keep its label available if the building label is off screen.
+      const parent=p.building==null?complexes.find(m=>contains({
+        ring:m.footprint!,holes:town.buildingInfo?.[m.building!]?.holes
+      },p,0))?.name:undefined
+      return {p,alt:landmarkHeight(town,p),parent,
+        rank:i+Math.hypot(p.x,p.y)/town.radius*9+(parent?marks.length+12:
+          p.building==null?12:architecture(town,p.building).site?-19:0)}
     }).sort((a,b)=>a.rank-b.rank)
     const totals=new Map<string,number>()
     const add=(name:string|undefined,a:Point,b:Point,width:number)=>{
@@ -123,8 +132,8 @@ export class Atlas {
       const size=small?11.5:preview||race?12:14
       ctx.font='900 '+size+'px Nunito, sans-serif'
       let count=0
-      for(const {p:m,alt} of this.places){
-        if(race&&m.building==null&&!alt)continue
+      for(const {p:m,alt,parent} of this.places){
+        if(parent&&used.has(parent)||race&&m.building==null&&!alt)continue
         const pt=project(m,alt),width=ctx.measureText(m.name).width+18
         if(width>Math.min(w*.67,242)||pt.x<0||pt.x>w||pt.y<top||pt.y>h-bottom)continue
         if(preview&&m.building==null&&this.places.some(l=>l.alt>65))continue
@@ -173,8 +182,11 @@ export class Atlas {
       used.add(c.name)
       if(++count>=(race?(small?3:7):preview?(small?3:8):42))break
     }
-    if(!race&&!pin&&this.places.some(({p,alt})=>alt>0&&Math.hypot(p.x,p.y)<10)){
-      // A full pin hides small structures such as a gate or triumphal arch.
+    if(!race&&!pin&&this.places.some(({p,alt})=>alt>0&&(Math.hypot(p.x,p.y)<10||
+        p.footprint?.length&&p.building!=null&&contains({
+          ring:p.footprint,holes:this.town.buildingInfo?.[p.building]?.holes
+        },{x:0,y:0},0)))){
+      // A full pin hides the roof when the pin lies inside the landmark.
       ctx.beginPath();ctx.arc(centre.x,centre.y,4,0,2*Math.PI)
       ctx.fillStyle='#ec345b';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='white';ctx.stroke()
     }else if(!race){

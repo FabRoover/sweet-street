@@ -79,7 +79,7 @@ export function landmarkRoof(f:Frame,ring:Point[],p:Architecture):boolean{
     const a=ring[i],b=ring[(i+1)%ring.length]
     const w=hypot(b.x-a.x,b.y-a.y),nx=(b.y-a.y)/w,nz=(a.x-b.x)/w
     const rib=pointed?Math.min(.98,min*.06,w*.16):Math.min(.48,min*.024,w*.13)
-    const trim=pointed?0xffdeae:spire?0x8babb9:0xc5d3d1
+    const trim=detail.gilded&&min>4&&i%2===0?0xf7c463:pointed?0xffdeae:spire?0x8babb9:0xc5d3d1
     const edge={x:a.x+(b.x-a.x)*rib/w,y:a.y+(b.y-a.y)*rib/w}
     for(let j=0;j<sections;j++){
       const A=pos(a,j),B=pos(b,j),C=pos(b,j+1),D=pos(a,j+1)

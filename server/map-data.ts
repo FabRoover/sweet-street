@@ -31,7 +31,7 @@ function surface(p:Tags):Street['surface']{
   if(p.surface==='paved'||p.surface==='unpaved')return p.surface
 }
 export function extract(tiles:Tile[],radius:number):Town{
-  const buildings:Point[][]=[],buildingInfo:BuildingInfo[]=[],parks:Point[][]=[],water:Point[][]=[],plazas:Point[][]=[]
+  const buildingInfo:BuildingInfo[]=[],parks:Point[][]=[],water:Point[][]=[],plazas:Point[][]=[]
   const waterHoles:NonNullable<Town['waterHoles']>={}
   const roads:Segment[]=[],labels:Segment[]=[],context:Segment[]=[],marks:SourcePlace[]=[]
   const parts:Outline[]=[],shells:Outline[]=[]
@@ -100,10 +100,18 @@ export function extract(tiles:Tile[],radius:number):Town{
               const holes=inner.map(h=>polygon(h.map(project).reverse(),box,240,2)).filter(h=>h.length)
               const outline={ring,holes,id:f.id}
               const info=architecture(p)
-              if(p.hide_3d){shells.push({...outline,facade:info});continue}
+              if(p.hide_3d){
+                // A cropped shell, courtyard or elevated structure cannot
+                // safely stand in for missing ground-level building parts.
+                const complete=!inner.length&&!p.bridge&&!p.brunnel&&Number(p.layer??0)===0&&
+                  Number(p.render_min_height??p.min_height??0)===0&&
+                  ![p.class,p.subclass,p.building,p['building:part'],p.man_made].some(v=>v==='bridge'||v==='roof')&&
+                  ring.every(q=>q.x>box.left+.06&&q.x<box.right-.06&&q.y>box.top+.06&&q.y<box.bottom-.06)
+                shells.push({...outline,facade:info,complete});continue
+              }
               parts.push(outline)
               if(holes.length)info.holes=holes
-              buildings.push(ring);buildingInfo.push(info)
+              buildingInfo.push(info)
             }else if(paved)plazas.push(ring)
             else if(key==='water'){
               // Oceans often span the whole tile. Their inner contours
@@ -121,10 +129,12 @@ export function extract(tiles:Tile[],radius:number):Town{
   // Keep the links to a park or a lane until the graph can tell which
   // crossings serve them and which merely duplicate a street.
   const graph=network(roads,labels)
-  const landmarks=identifyBuildings(parts,shells,buildingInfo,marks,radius)
   // Detached staircases, doorways and pavement fragments do not describe
   // the surrounding road layout. Keep real detached streets for coverage.
   const background=graph.context.filter(e=>e.width>=4||e.kind==='road'&&e.name)
-  return {...graph,context:[...contextLines(context,labels),...background],parks,plazas,water,buildings,buildingInfo,
+  graph.context=[...contextLines(context,labels),...background]
+  const landmarks=identifyBuildings(parts,shells,buildingInfo,marks,radius,graph)
+  const buildings=parts.map(p=>p.ring)
+  return {...graph,parks,plazas,water,buildings,buildingInfo,
     ...(Object.keys(waterHoles).length?{waterHoles}:{}),landmarks,radius,attribution}
 }

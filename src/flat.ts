@@ -12,6 +12,7 @@ import { guestImage, runnerImage } from './portrait'
 import { active, attendants, escort, floatOf, reducedMotion, royal, scaleOf } from './parade'
 import { drawWorld } from './mayhem-world'
 import { architecture, roofHeight } from './architecture'
+import { facets } from './roof'
 import { pantheonPlan, type Pantheon } from './pantheon'
 import { drawPantheon } from './flat-pantheon'
 import { drawPulls } from './bonuses'
@@ -289,6 +290,38 @@ function cutEdge(u: Point, v: Point, radius: number) {
     (Math.abs(u.y - v.y) < .05 && Math.abs(Math.abs(u.y) - radius) < .05)
 }
 
+// Keep the arcade and its upper gallery inside each real facade, including
+// the short returns on stepped wings. Coordinates run down from the eave.
+function hallGallery(ctx: Brush, width: number, height: number, gilded: boolean) {
+  const count = Math.min(32, Math.max(1, Math.round(width / 5)))
+  const pitch = width / count, ivory = '#fff2d2'
+  const band = (ink: string, y: number, h: number) => {
+    ctx.fillStyle = ink
+    ctx.fillRect(0, y * height, width, h * height)
+  }
+  band('#453949', .16, .41)
+  for (let i = 0; i < count; i++) {
+    const x = pitch * i, r = Math.min(pitch * .34, height * .16)
+    ctx.fillStyle = '#473845'
+    ctx.beginPath()
+    ctx.roundRect(x + pitch * .16, height * .64, pitch * .68, height * .36, [r, r, 0, 0])
+    ctx.fill()
+    ctx.fillStyle = '#806255'
+    ctx.fillRect(x + pitch * .24, height * .81, pitch * .52, height * .19)
+    for (const k of [.02, .85]) {
+      ctx.fillStyle = ivory
+      ctx.fillRect(x + pitch * k, height * .16, pitch * .13, height * .4)
+      ctx.fillStyle = '#cba988'
+      ctx.fillRect(x + pitch * (k + .1), height * .16, pitch * .03, height * .4)
+    }
+    oval(ctx, gilded ? '#e6a432' : '#b89374', x + pitch * .5, height * .08, pitch * .1, height * .03)
+  }
+  for (const y of [.13, .55]) {
+    band(ivory, y, .035)
+    band('#9a725d', y + .035, .022)
+  }
+}
+
 // Window bays, colonnades and glasswork follow the local coordinates of a
 // mapped facade. A raised portico header leaves a walkable space below it.
 function facade(ctx: Brush, a: Point, b: Point, width: number, rise: number, profile: Building) {
@@ -319,6 +352,16 @@ function facade(ctx: Brush, a: Point, b: Point, width: number, rise: number, pro
     oval(ctx,'#fff2be',0,0,r*.85,r*.85)
     ctx.strokeStyle='#24233b';ctx.lineWidth=r*.12;ctx.beginPath()
     ctx.moveTo(-r*.47,-r*.29);ctx.lineTo(0,0);ctx.lineTo(r*.55,-r*.36);ctx.stroke()
+    ctx.restore()
+    return
+  }
+  const hall = profile.detail?.hall
+  if (hall === 'dome' || hall === 'lantern') {
+    ctx.restore()
+    return
+  }
+  if (hall === 'wing' && levels === 2 && width >= 4 && Math.abs(dx) > 3 && height * rise > 6) {
+    hallGallery(ctx, width, height, !!profile.detail?.gilded)
     ctx.restore()
     return
   }
@@ -419,7 +462,19 @@ function roofPanels(ctx: Brush, block: Block, project: Project, scale: number, v
   const uSteps = form === 'dome' ? 10 : form === 'hipped' ? 6 : form === 'pyramidal' ? 2 : 1
   const vSteps = form === 'dome' || form === 'barrel' ? 10 : 2
   const panels: { depth: number, shade: number, face: Point[] }[] = []
-  for (let i = 0; i < uSteps; i++) {
+  const panel = (points: Point[], shade: number) => {
+    if (points.length < 3 || Math.abs(area(points)) < .001) return
+    panels.push({ depth: points.reduce((sum, p) => sum + project(p).y, 0) / points.length,
+      shade, face: points.map(roofPoint) })
+  }
+  if (form === 'mansard' && profile.detail?.hall) {
+    // A grid can miss the two pitches entirely on long narrow wings.
+    facets(profile, rings[0], face => {
+      const u = face.reduce((sum, p) => sum + length(p), 0) / face.length
+      const v = face.reduce((sum, p) => sum + across(p), 0) / face.length
+      panel(face, (v - v0) / (v1 - v0) - .5 + ((u - u0) / (u1 - u0) - .5) * .7)
+    })
+  } else for (let i = 0; i < uSteps; i++) {
     const left = u0 + (u1 - u0) * i / uSteps
     const right = left + (u1 - u0) / uSteps
     const strip = uSteps === 1 ? rings[0] : slice(slice(rings[0], length, left, 1), length, right, -1)
@@ -427,10 +482,8 @@ function roofPanels(ctx: Brush, block: Block, project: Project, scale: number, v
       const front = v0 + (v1 - v0) * j / vSteps
       const back = front + (v1 - v0) / vSteps
       const points = slice(slice(strip, across, front, 1), across, back, -1)
-      if (points.length < 3 || Math.abs(area(points)) < .001) continue
       const shade = (j + .5) / vSteps - .5 + ((i + .5) / uSteps - .5) * .55
-      panels.push({ depth: points.reduce((sum, p) => sum + project(p).y, 0) / points.length,
-        shade, face: points.map(roofPoint) })
+      panel(points, shade)
     }
   }
   ctx.save()
@@ -445,10 +498,27 @@ function roofPanels(ctx: Brush, block: Block, project: Project, scale: number, v
     ctx.fillStyle = shade > 0 ? 'rgba(51,43,72,' + shade * .6 + ')' : 'rgba(255,252,223,' + -shade * .74 + ')'
     ctx.fill()
   }
-  if (glass && scale > .6) {
+  const hall = profile.detail?.hall
+  if (hall === 'dome' && scale > .6) {
+    ctx.clip(hull)
+    ctx.beginPath()
+    const center = project(block, profile.top * vertical)
+    for (let i = 0; i < rings[0].length; i += 2) {
+      const p = rings[0][i]
+      ctx.moveTo(center.x, center.y)
+      for (let j = 1; j <= 8; j++) {
+        const t = Math.sin(j * Math.PI / 16)
+        const q = roofPoint({ x: block.x + t * (p.x - block.x), y: block.y + t * (p.y - block.y) })
+        ctx.lineTo(q.x, q.y)
+      }
+    }
+    ctx.lineWidth = Math.min(2, Math.max(.5, scale * .22))
+    ctx.strokeStyle = profile.detail?.gilded ? '#ffd878cc' : '#c5d3d1cc'
+    ctx.stroke()
+  } else if ((glass || hall === 'ridge' || hall === 'wing' && form === 'dome') && scale > .6) {
     ctx.clip(hull)
     ctx.lineWidth = Math.min(2, Math.max(.5, scale * .26))
-    ctx.strokeStyle = '#ecfff6d6'
+    ctx.strokeStyle = glass ? '#ecfff6d6' : '#52617aaa'
     ctx.beginPath()
     const ribs = Math.min(40, Math.ceil((u1 - u0) / 3.3))
     for (let i = 1; i < ribs; i++) {

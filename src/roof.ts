@@ -31,7 +31,7 @@ function hipPlanes(profile:Architecture):Distance[]{
 }
 
 const fold=7/22 // intersection of the upper and lower pitches in roofHeight
-function facets(profile:Architecture,triangle:Point[],emit:(p:Point[])=>void){
+export function facets(profile:Architecture,triangle:Point[],emit:(p:Point[])=>void){
   const {axis:{c,s,u0,u1,v0,v1},form}=profile
   const u=(p:Point)=>c*p.x+s*p.y, v=(p:Point)=>c*p.y-s*p.x
   if(form==='skillion'){emit(triangle);return}
@@ -82,12 +82,53 @@ function paint(f:Frame,points:Point[],profile:Architecture,ink:number,offset=0) 
   }
 }
 
+// Panel a broad metal roof one plane at a time. Both the standing seams
+// and the roof lights are clipped to the same triangles as the surface.
+// The ridge and hips meet even when a facade steps back between pavilions.
+function roofBays(f:Frame,poly:Point[],profile:Architecture){
+  const {c,s,u0,u1,v0,v1}=profile.axis
+  const u=(p:Point)=>c*p.x+s*p.y-u0,v=(p:Point)=>c*p.y-s*p.x-v0
+  const w=u1-u0,d=v1-v0
+  if(Math.min(w,d)<12)return
+  const planes=hipPlanes(profile)
+  const middle=poly.reduce((m,p)=>({x:m.x+p.x/poly.length,y:m.y+p.y/poly.length}),{x:0,y:0})
+  const edge=planes.reduce((a,b)=>a(middle)<b(middle)?a:b)
+  const cross=edge===planes[0]||edge===planes[1]
+  const along=cross?v:u,length=cross?d:w
+  const step=length/Math.min(34,Math.round(length/4.8))
+  function panel(a:Distance,l:number,r:number,ink:number,h:number,face=poly){
+    const points=clip(clip(face,p=>a(p)-l),p=>r-a(p))
+    if(points.length>=3)paint(f,points,profile,ink,h)
+  }
+  const foldLine=fold*d/2
+  const range=poly.map(along)
+  const first=Math.floor(Math.min(...range)/step),last=Math.ceil(Math.max(...range)/step)
+  const lower=profile.form==='hipped'||edge(middle)<foldLine
+  if(lower){
+    panel(edge,foldLine-.36,foldLine,0xb8cace,.085)
+    panel(edge,.05,.47,0x36475e,.08)
+  }
+  for(let j=first;j<=last;j++){
+    panel(along,j*step-.115,j*step+.115,lower?0x38455b:0x607188,.062)
+    if(!lower||j===last||j%2||j*step<foldLine*.65||length-j*step<foldLine*1.3)continue
+    const light=clip(clip(poly,p=>edge(p)-foldLine*.27),p=>foldLine*.78-edge(p))
+    if(light.length<3)continue
+    const x=(j+.5)*step
+    panel(along,x-1.26,x+1.26,0xc6d1cd,.084,light)
+    panel(along,x-1,x+1,0x34455e,.114,light)
+    panel(along,x-.75,x+.75,0x86b5c8,.145,light)
+    panel(along,x-.09,x+.09,0xf1dac0,.18,light)
+  }
+}
+
 export function pitchedRoof(f:Frame,vertices:Point[],triangles:number[][],profile:Architecture){
   const {axis:{c,s,u0,u1,v0,v1},roof,style}=profile
   const n=Math.max(2,Math.min(28,Math.round((u1-u0)/3.6)))
   for(const [i,j,k] of triangles)facets(profile,[vertices[i],vertices[j],vertices[k]],poly=>{
     paint(f,poly,profile,roof)
-    if(profile.detail?.hallHeight){
+    if(profile.detail?.hall==='wing'&&(profile.form==='mansard'||profile.form==='hipped'&&profile.detail.form==='hipped'))
+      roofBays(f,poly,profile)
+    if(profile.detail?.hallHeight||profile.detail?.hall==='ridge'||profile.detail?.hall==='wing'&&profile.form==='dome'){
       // Follow each slope of the hall with ribs, clipped to the actual
       // outline so the trim never bridges an alley or a courtyard.
       const bay=(u1-u0)/n
@@ -97,7 +138,7 @@ export function pitchedRoof(f:Frame,vertices:Point[],triangles:number[][],profil
       for(let r=first;r<=last;r++){
         const u=u0+bay*r
         const rib=clip(clip(poly,p=>c*p.x+s*p.y-u+.23),p=>u+.23-c*p.x-s*p.y)
-        if(rib.length>=3)paint(f,rib,profile,0xfce4b2,.09)
+        if(rib.length>=3)paint(f,rib,profile,profile.detail.hall?0x657790:0xfce4b2,.09)
       }
     }
     if(style!=='vault'&&profile.form!=='gabled')return

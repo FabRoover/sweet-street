@@ -9,7 +9,10 @@ import {structuralShafts} from './structural-shafts'
 // The rules refer to geometry and building use, never a list of addresses.
 export type Detail={
   use:'sanctuary'|'tower'|'monument'|'hall'|'keep'|'structure'
-  form?:'dome'|'pyramidal'|'gabled'|'barrel'|'hipped'
+  form?:'dome'|'pyramidal'|'gabled'|'barrel'|'hipped'|'mansard'
+  hall?:'wing'|'pavilion'|'drum'|'dome'|'lantern'|'ridge'
+  gilded?:boolean
+  capColour?:number
   rise?:number
   pointed?:boolean
   colonnades?:number[]
@@ -75,7 +78,71 @@ function taper(parts:Part[],result:Map<number,Detail>){
   }
 }
 
-function classify(parts:Part[],result:Map<number,Detail>){
+// Look for a family of related roofs, not just a cultural POI. A theatre
+// can occupy an office block. Require either a supported circular cap, or
+// several mapped traditional roof forms on a low, multi-wing complex.
+function civicHall(parts:Part[],result:Map<number,Detail>){
+  if(parts.length<3||parts.some(p=>p.top>80||(p.info.levels??0)>8||
+     (!p.base||p.width>10)&&/^(glass|steel|metal|concrete|curtain_wall)$/.test(p.info.material??'')))return
+  const roofs=parts.filter(p=>/^(gabled|hipped|mansard|pyramidal|dome|onion)$/.test(p.info.roofShape??''))
+  const supports=new Map<Part,Part>()
+  for(const p of parts){
+    if(!p.round||!p.base||p.width<5||result.get(p.i)?.form!=='dome')continue
+    const drum=parts.find(q=>q.round&&Math.abs(q.top-p.base)<1.5&&q.width>=p.width*.92&&
+      q.width<p.width*1.55&&coaxial(p,q))
+    if(drum)supports.set(p,drum)
+  }
+  const caps=[...supports.keys()]
+  const grand=caps.length>=2||roofs.some(p=>p.info.roofShape==='dome'&&p.width>12)
+  if(!caps.length&&!(roofs.length>=2&&
+      (grand||roofs.some(p=>/^(hipped|mansard|pyramidal)$/.test(p.info.roofShape!)))))return
+  const wings=parts.filter(p=>!p.base&&!p.round&&p.rise>=10&&p.top<=46&&p.width>=8&&p.length>=16)
+  if(!wings.some(p=>p.length>=24&&p.width>=12))return
+
+  // Prefer evidence shared by the caps to a coarse pixel that includes
+  // the main roof. Choose the largest eligible sample, independent of order.
+  const metal=caps.slice().sort((a,b)=>b.width-a.width||a.x-b.x||a.y-b.y)
+    .map(p=>p.info.roofColour??p.info.imageColour)
+    .find(c=>c!=null&&((c>>8)&255)>(c>>16)*1.2&&(c&255)>(c>>16)*1.12)
+  for(const p of parts){
+    const d=result.get(p.i),{info,base,rise,width,length}=p
+    if(!d||info.survey||info.holes?.length||(info.levels??0)>4)continue
+    const cap=caps.find(c=>supports.get(c)===p)
+    if(supports.has(p)){
+      d.hall='dome'
+      if(!info.roofMaterial&&info.roofColour==null&&metal!=null)d.capColour=metal
+    }else if(cap)d.hall=base?'drum':'pavilion'
+    else if(p.round&&base&&caps.some(c=>coaxial(c,p)&&width<c.width*.38&&
+        base>=c.top-c.rise*.25&&base<=c.top+width*1.5)){
+      d.hall='lantern'
+      if(!info.roofShape&&!hardEvidence(p)){
+        d.form='dome'
+        d.rise=Math.min(rise*.56,width*.35)
+      }
+    }else if(wings.includes(p)){
+      d.hall='wing'
+      // A long, upper wing nested within lower wings may carry several
+      // separate roofs. Fold its exposed edges within its measured height.
+      if(!info.roofShape&&!hardEvidence(p)&&grand&&length>width*1.35&&
+          parts.some(q=>q!==p&&!q.base&&q.width>width*1.1&&q.top<p.top)&&
+          caps.some(q=>q.width>width*.35&&distance(p,q)<width*.55)){
+        d.form='mansard'
+        d.rise=Math.min(width*.13,rise*.23)
+      }
+    }else if(grand&&base>=8&&p.n===4&&width>=9&&length>width*1.2&&rise>width*.18&&
+        rise<width*1.25&&(!info.roofShape||info.roofShape==='gabled')&&!hardEvidence(p)&&
+        wings.some(q=>Math.abs(q.top-base)<rise*.45&&distance(q,p)<q.length*.55)){
+      d.hall='ridge'
+      if(!info.roofShape){
+        d.form='gabled'
+        d.rise=Math.min(width*.4,rise*.55)
+      }
+    }
+    if(d.hall&&caps.length>=2)d.gilded=true
+  }
+}
+
+function classify(parts:Part[],result:Map<number,Detail>,town:Town){
   const root=parts.find(p=>p.i===p.info.group)
   const kind=root?.info.kind??parts.find(p=>p.info.kind)?.info.kind??''
   const high=Math.max(...parts.map(p=>p.top))
@@ -184,6 +251,8 @@ function classify(parts:Part[],result:Map<number,Detail>){
       if(decks.length>=4)detail.colonnades=decks
     }
   }
+  if(type==='hall'&&masonry(kind)&&!parts.some(p=>town.buildings[p.i].some(q=>
+      Math.max(Math.abs(q.x),Math.abs(q.y))>=town.radius)))civicHall(parts,result)
   if(sanctuary){
     if(cluster){
       taper(parts,result)
@@ -265,6 +334,36 @@ function towers(town:Town,result:Map<number,Detail>){
   }
 }
 
+// A lone footprint can still encode a public hall. Require a centered
+// entrance block projecting from a broader wing with two equal returns.
+// A rectangular block, courtyard, cropped plan or modern facade is not
+// enough to infer a monumental gallery.
+function entranceHall(ring:Point[],radius:number,info:BuildingInfo,d:Detail){
+  const h=info.height
+  if(d.use!=='hall'||!masonry(info.kind??'')||!h||info.base||h<15||h>60||
+     info.survey||info.levels||info.holes?.length||info.group!=null||info.roofMaterial==='glass'||
+     info.material&&!/^(stone|brick|marble|limestone|stucco|sandstone)$/.test(info.material)||
+     ring.length<8||ring.length>160||ring.some(p=>Math.max(Math.abs(p.x),Math.abs(p.y))>=radius))return
+  const {c,s,u0,u1,v0,v1}=basis(ring),w=v1-v0
+  if(w<18||u1-u0<w*1.15||u1-u0>4*w)return
+  const poly=ring.map(p=>({u:p.x*c+p.y*s,v:p.y*c-p.x*s}))
+  const n=poly.length
+  for(let i=0;i<n;i++){
+    const a=poly[i],b=poly[(i+1)%n],l=poly[(i+n-1)%n],r=poly[(i+2)%n]
+    const span=Math.abs(a.v-b.v),depth=Math.abs(a.u-l.u)
+    if(Math.min(Math.abs(a.u-u0),Math.abs(a.u-u1))>.8||Math.abs(a.u-b.u)>.8||
+       span<w*.35||span>w*.8||Math.abs(a.v+b.v-v0-v1)>w*.11||
+       depth<w*.08||depth>w*.38||Math.abs(l.u-r.u)>depth*.18||
+       Math.max(Math.abs(l.v-a.v),Math.abs(r.v-b.v))>.85)continue
+    d.hall='wing'
+    if(!info.roofShape){
+      d.form='hipped'
+      d.rise=Math.min(w*.39,h*.38)
+    }
+    break
+  }
+}
+
 export function landmarkShapes(town:Town){
   const known=cache.get(town)
   if(known)return known
@@ -288,7 +387,11 @@ export function landmarkShapes(town:Town){
     if(!groups.has(key))groups.set(key,[])
     groups.get(key)!.push(measure(i,ring,info))
   }
-  for(const group of groups.values())classify(group,result)
+  for(const group of groups.values()){
+    classify(group,result,town)
+    const p=group[0],detail=result.get(p.i)
+    if(group.length===1&&detail)entranceHall(town.buildings[p.i],town.radius,p.info,detail)
+  }
   towers(town,result)
   for(const [i,structure] of structuralShafts(town)){
     if(!result.get(i)?.form&&!result.get(i)?.shaft&&!pantheon?.parts.has(i))

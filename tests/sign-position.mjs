@@ -25,6 +25,24 @@ function signs(...occupied){
   return drawn
 }
 
+test('indoor labels yield to the visible landmark, but not to a hidden label or a neighbouring building',()=>{
+  const ring=[{x:-50,y:-50},{x:50,y:-50},{x:50,y:50},{x:-50,y:50}]
+  const map=new Atlas({...town,edges:[],buildings:[ring],buildingInfo:[{height:25}],landmarks:[
+    {x:33,y:27,name:'Balcony',kind:'viewpoint'},
+    {x:62,y:8,name:'Outside',kind:'museum'},
+    {x:-24,y:-16,name:'Concert hall',kind:'theatre',building:0,footprint:ring}
+  ]})
+  function draw(offset){
+    const names=[]
+    const ctx=new Proxy({measureText:name=>({width:name.length*6}),fillText:name=>names.push(name)},
+      {get:(t,k)=>t[k]??(()=>{})})
+    map.annotate(ctx,(p,h=0)=>({x:offset+p.x*4,y:325+p.y*4-h}),4,800,650,'model')
+    return names
+  }
+  assert.deepEqual(draw(400),['Concert hall','Outside'])
+  assert.deepEqual(draw(50),['Outside','Balcony'])
+})
+
 test('a warning moves to the opposite verge when the sign or post would cover a name',()=>{
   const [sign]=signs()
   const opposite={x:390-sign.x,y:sign.y}
