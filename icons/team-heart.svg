@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="jam" x2="0" y2="1">
+      <stop stop-color="#ff91b6"/><stop offset=".45" stop-color="#ff437d"/><stop offset="1" stop-color="#bf164c"/>
+    </linearGradient>
+    <path id="love" d="M64 111C55 107 9 73 9 43C9 11 46 4 64 27C82 4 119 11 119 43C119 73 73 107 64 111Z"/>
+  </defs>
+  <g stroke-linejoin="round">
+    <use href="#love" stroke="#331249" stroke-width="15" transform="translate(0 3)"/>
+    <use href="#love" fill="url(#jam)" stroke="#ffb127" stroke-width="10"/>
+    <use href="#love" fill="url(#jam)" stroke="#fff18e" stroke-width="6"/>
+  </g>
+  <path d="M23 42Q24 25 42 26" fill="none" stroke="#fff2dc" stroke-width="7" stroke-linecap="round"/>
+  <path d="M64 36L71 51L89 53L76 65L79 82L64 74L49 82L52 65L39 53L57 51Z" stroke="#7d2342" stroke-width="4" stroke-linejoin="round" fill="#ffea5a"/>
+</svg>
