@@ -45,7 +45,6 @@ input::placeholder{color:#776994;opacity:1}
 .mapButton,#mapActions{position:absolute;z-index:3;display:flex;align-items:center;gap:.44em}
 .mapButton{top:max(var(--edge),var(--safe));height:var(--round);font:400 clamp(15px,2.6vmin,23px)/1 var(--head);border-radius:40px}
 .mapButton{left:max(var(--edge),env(safe-area-inset-left));padding:0 .88em}
-#explore{background:linear-gradient(#6056cf,#392987);border:3px solid var(--ink);box-shadow:inset 0 3px #fff5,0 3px var(--ink)}
 #explore svg{color:#ffed8c}
 #backToBoard svg{transform:rotate(180deg)}
 #zoom{display:flex;flex-direction:column;gap:11px;position:absolute;right:max(var(--edge),env(safe-area-inset-right));bottom:max(49px,calc(env(safe-area-inset-bottom) + 35px));--round:clamp(40px,6vmin,53px)}
@@ -170,7 +169,6 @@ body[data-state=play] #tools{--round:43px}
   .side h2{font-size:21px}
 
   body:is([data-state=preview],[data-state=waiting]) #tools{right:auto;left:12px}
-  #explore{left:calc(12px + 2 * var(--round) + 18px);font-size:14px}
   #scores{font-size:14px}
   #hint{bottom:17%;font-size:12px}#street{font-size:11px}
 }
@@ -419,7 +417,6 @@ body:not([data-state=home]) #club{display:none}
 #placeActions button,#roomDesign,#seeRanks{display:inline-flex;align-items:center;gap:.32em;color:#acfaff;font:900 .89em/1.2 'Nunito';padding:.24em .15em;min-height:1.95em}
 #placeActions button.saved{color:#ffee80}
 .saved svg{fill:currentColor}
-#placeActions #change{margin:0;text-decoration:underline;text-underline-offset:.18em}
 
 #choices span,.pair span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:100%;min-width:0}
 
@@ -483,13 +480,8 @@ body:not([data-state=home]) #club{display:none}
   #postRace button.action,#pick{padding-block:.38em;min-height:40px;font-size:1.25em}
   #postRace #sendScore{padding:.38em .5em;gap:.42em}
 }
-@media(min-width:660px) and (max-height:670px){
-  .popup:has(#result:not([hidden])){display:grid;grid-template-columns:minmax(0,1.26fr) minmax(270px,1fr);align-items:center;
-    grid-template-rows:auto 1fr auto auto;width:min(96vw,890px);column-gap:1em;row-gap:.38em;font-size:15px}
-  #result{display:contents}
-  #resultCards{grid-column:1;grid-row:2/5;align-self:start}
-  #postRace{grid-column:2;grid-row:1/3}
-  #pick,#quitSolo{grid-column:2}
+@media(min-width:560px) and (max-height:670px){
+  .popup:has(#result:not([hidden])){width:min(96vw,890px);font-size:15px}
   #resultCards li{padding-block:.27em}
   .awardFace{width:2.85em}
   .awardTitle{font-size:1.13em}

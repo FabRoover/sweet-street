@@ -32,6 +32,8 @@ import './holder.css'
 import './room-map.css'
 import './menu-touch.css'
 import './play-controls.css'
+import './navigation.css'
+import {installBack,closeDialog} from './navigation'
 import {dragOrigin,dragDirection} from './touch-steering'
 
 type Mode='home'|'pin'|'preview'|'atlas'|'waiting'|'play'|'result'
@@ -79,6 +81,7 @@ let playerTotal=2
 let lastLobby:Lobby|undefined
 let mapPick:{previous:Board;from:Mode;heading:string;message:string}|undefined
 const mapVote=el('mapVote') as HTMLDialogElement
+const leaveCheck=el('leaveCheck') as HTMLDialogElement
 let posted:Entry[]|undefined
 let ticket=''
 const publicLook=()=>localLook?{...localLook,name:'Runner'}:null
@@ -203,33 +206,44 @@ function toast(s:string,hold=false){
   title('toast',s);show('toast',!!s)
   if(!hold)toastTimer=window.setTimeout(()=>show('toast',false),2800)
 }
+const panel=document.querySelector<HTMLElement>('.popup')!
+let returnFocus:HTMLElement|null=null
+function veil(open:boolean){
+  show('veil',open)
+  // Only the foreground menu can take focus. This includes the results
+  // screen where a hidden button behind the scores could replace the menu.
+  for(const id of ['pinBoard','home','tools','paceButton','credits','lessons','mapSetup','change','lobbyHome','waiting','atlas','play']){
+    el(id).inert=open
+  }
+}
 function close(){
-  modal='';show('veil',false);el('pinBoard').inert=false;el('home').inert=false;playing()
+  modal='';veil(false);playing()
+  returnFocus?.focus({preventScroll:true});returnFocus=null
 }
 function popup(what:string,heading:string,message='',canClose=true){
   if(solo||what==='result')quiet()
-  el('pinBoard').inert=true
-  el('home').inert=true
+  if(!modal)returnFocus=document.activeElement as HTMLElement
+  veil(true)
   modal=what;playing();title('heading',heading);title('message',message)
-  document.querySelector<HTMLElement>('.popup')!.dataset.popup=what
+  panel.dataset.popup=what
   if(state==='play')resetSteering()
   show('endRoom',what==='roomMenu')
   show('pauseSettings',what==='resume'||what==='roomMenu')
   if(what==='resume'||what==='roomMenu')set('pauseSettings',icons('gear')+(what==='resume'?'Speed & sound':'Sound settings'))
-  btn('pauseSettings').setAttribute('aria-expanded','false')
+  el('pacePanel').classList.toggle('soundOnly',state==='play'&&!solo)
   show('options',false)
   show('askMap',false)
   for(const id of ['loader','alternatives','places','enter','rules','about','result','cancel','confirm'])show(id,id===what)
-  const soloMenu=!!solo&&(what==='result'||what==='resume')
-  show('pick',soloMenu);show('quitSolo',soloMenu)
-  if(soloMenu)title('quitSolo',what==='resume'?'End race & exit':'Main menu')
+  show('resultActions',what==='result')
+  show('pick',what==='resume');show('quitSolo',what==='resume')
   show('resume',what==='resume');show('pauseGuide',what==='resume')
   show('pacePanel',what==='speed')
   show('speedDone',what==='speed')
   if(what==='speed'||what==='resume')setSpeed(raceSpeed)
   show('close',canClose)
-  show('veil')
-  document.querySelector<HTMLElement>('.popup')!.scrollTop=0
+  panel.scrollTop=0
+  for(const id of ['places','alternatives','about','pacePanel'])el(id).scrollTop=0
+  panel.focus({preventScroll:true})
   if(what==='enter')input('code').focus()
   if(what==='places'||what==='alternatives')el(what).querySelector('button')?.focus({preventScroll:true})
 }
@@ -238,12 +252,15 @@ function error(message:string){
   title('confirm','Okay');btn('confirm').onclick=close
 }
 function mode(next:Mode){
+  leaveCheck.close()
   if(state==='pin'&&next!=='pin'){releaseMap?.();releaseMap=undefined}
   if(next!=='play')resetSteering()
   state=next;document.body.dataset.state=state
   show('pinBoard',next==='pin')
   for(const id of ['preview','atlas','waiting','play'])show(id,id===next)
-  show('explore',next==='preview')
+  show('change',next==='preview');show('lobbyHome',next==='waiting')
+  show('atlasHome',!mapPick)
+  if(next==='preview')set('change',mapPick?icons('arrow')+'Other maps':icons('homeIcon')+'Main menu')
   const townVisible=next!=='home'&&next!=='pin'
   show('world',townVisible);show('attribution',townVisible);show('exit',next==='play')
   view?.invalidate()
@@ -258,10 +275,11 @@ function leave(){
   if(old){old.reconnection.enabled=false;void old.leave()}
   current=undefined;board=undefined;solo=undefined;paused=false;keys.clear();start=undefined;toast('')
   lastLobby=undefined;localLook=custom;playerTotal=2
-  wardrobe.close();seat=preferredSeat;mode('home')
+  for(const d of document.querySelectorAll<HTMLDialogElement>('dialog[open]'))closeDialog(d)
+  seat=preferredSeat;mode('home')
 }
 function dismiss(){
-  if(modal==='rules'&&solo&&state==='play'){pauseSolo();return}
+  if(state==='play'&&(modal==='speed'||modal==='rules')){btn('exit').click();return}
   if(modal==='loader'){session++;abort?.abort()}
   const previous=modal
   close()
@@ -602,13 +620,18 @@ function roster(looks:(Look|null)[],count:number,nicknames:string[]=[]){
   }
 }
 async function design(edit=false){
-  const sessionId=session
-  wardrobe.close()
+  const sessionId=session,from=state,fromWardrobe=wardrobe.open
+  const valid=()=>sessionId===session&&state===from&&(!fromWardrobe||wardrobe.open)
   try{
     const {createRunner}=await import('./creator')
+    if(!valid())return
     const changed=await createRunner(edit?(localLook??defaultLook(seat)):null,seat)
-    if(sessionId!==session)return
-    if(changed===undefined){refreshSetup();return}
+    if(!valid())return
+    if(changed===undefined){
+      if(wardrobe.open)showCharacters()
+      else refreshSetup()
+      return
+    }
     pickCharacter(changed??defaultLook(seat))
   }catch{toast('Couldn’t open the creator. Reload and try again.')}
 }
@@ -651,6 +674,7 @@ function nearbyName(town:Town){
   return name||'Current map'
 }
 function presentChoice(choice:NonNullable<Lobby['mapChoice']>){
+  leaveCheck.close()
   const voting=choice.stage==='vote'
   const mine=choice.by===seat
   const time=Math.floor(choice.seconds/60)+':'+String(choice.seconds%60).padStart(2,'0')
@@ -804,7 +828,7 @@ async function connect(code?:string){
     if(finished){
       room=undefined;btn('again').disabled=true;show('resultMap',false)
       title('again',other?'Friend left the room':'Room closed')
-      title('leaveRoom','Main menu')
+      leaveCheck.close()
       return
     }
     leave()
@@ -866,7 +890,7 @@ async function connect(code?:string){
   }
 }
 function begin(f:Frame){
-  document.getElementById('streetLesson')?.closest('dialog')?.close()
+  for(const d of document.querySelectorAll<HTMLDialogElement>('dialog[open]'))closeDialog(d)
   finale?.stop();finale=undefined
   replay?.stop();replay=undefined;lastFinish=undefined
   game=gameMode(f.mode);resetVoice()
@@ -983,10 +1007,10 @@ function endFinale(skip=false){
   if(!replay)revealResults()
 }
 function revealResults(){
-  show('veil');el('pinBoard').inert=true;modal='result'
+  veil(true);modal='result'
+  panel.scrollTop=el('result').scrollTop=0
+  panel.focus({preventScroll:true})
   announcePrize()
-  document.querySelector<HTMLElement>('.popup')!.scrollTop=0
-  ;(document.activeElement as HTMLElement)?.blur()
 }
 btn('finishSkip').onclick=()=>endFinale(true)
 btn('skipReel').onclick=endReplay
@@ -1035,13 +1059,12 @@ function finish(f:Finish){
   submitScore.disabled=!!limit
   title('postHint',limit||(coop&&!solo?'Optional · Team time, smashes and names go public when everyone agrees.':
     'Optional · Share '+(coop?'team time and smashes':'your score')+' publicly as '+labels[seat]+(coop?' with '+names[1-seat]+' (CPU)':'')+'.'))
-  show('leaveRoom',!solo)
-  title('leaveRoom',room?'Leave & close room':'Main menu')
+  show('resultSetup',!!solo)
   show('resultMap',!!room)
   btn('again').disabled=!solo&&!room
   title('again',solo?'Race again':room?'Request rematch':'Room closed')
   const auto=!!f.reel?.frames.length&&!matchMedia('(prefers-reduced-motion: reduce)').matches
-  show('veil',false)
+  veil(false)
   finale=new Finale(result,labels,faces,games[game],auto)
 }
 function event(e:Notice,f:Frame){
@@ -1143,6 +1166,7 @@ function editPin(edit:boolean){
   if(!view)return
   tapPin=undefined
   view.editingPin=edit
+  btn('backToBoard').querySelector('span')!.textContent=edit?'Cancel move':mapPick?'Back to map':'Back to setup'
   show('movePin',!edit&&!!board?.town.grid)
   for(const id of ['setPin','cancelPin','pinTip'])show(id,edit)
   view.invalidate()
@@ -1198,7 +1222,7 @@ const setupLayout=new ResizeObserver(()=>{
   if(state==='preview'){updateSetupJump();view?.invalidate()}
 })
 for(const section of [el('openPreview'),optionsPanel,...optionsPanel.children])setupLayout.observe(section)
-btn('backToBoard').onclick=()=>explore()
+btn('backToBoard').onclick=()=>view?.editingPin?btn('cancelPin').click():explore()
 btn('inward').onclick=()=>view?.magnify(1.5)
 btn('outward').onclick=()=>view?.magnify(1/1.5)
 btn('recenter').onclick=()=>view?.magnify(0)
@@ -1269,24 +1293,37 @@ window.addEventListener('blur',()=>{keys.clear();resetSteering();touches.clear()
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden&&solo&&state==='play'&&!modal)pauseSolo()
 })
+function goBack(){
+  if(finale){endFinale(true);return}
+  if(replay){endReplay();return}
+  if(modal==='result'){askToLeave();return}
+  if(modal){
+    const guide=el('ruleGuide') as HTMLDetailsElement
+    if(modal==='rules'&&guide.open)guide.open=false
+    else if(!el('close').hidden)dismiss()
+    return
+  }
+  if(state==='pin')btn('closeMap').click()
+  else if(state==='atlas')btn('backToBoard').click()
+  else if(state==='preview')btn('change').click()
+  else if(state==='waiting')askToLeave()
+  else if(state==='play')btn('exit').click()
+  else if(mapPick)keepCurrentMap()
+}
 window.addEventListener('keydown',e=>{
   if(document.querySelector('dialog[open]'))return
+  if(e.code==='Escape'){
+    e.preventDefault()
+    if(!e.repeat)goBack()
+    return
+  }
   if(state==='atlas'&&!modal){
-    if(e.code==='Escape')explore()
-    else if(e.key==='+'||e.key==='=')view?.magnify(1.3)
+    if(e.key==='+'||e.key==='=')view?.magnify(1.3)
     else if(e.key==='-')view?.magnify(1/1.3)
     else if(e.key==='0')view?.magnify(0)
     else if(e.key.startsWith('Arrow'))view?.pan(e.key==='ArrowRight'?-40:e.key==='ArrowLeft'?40:0,e.key==='ArrowDown'?-40:e.key==='ArrowUp'?40:0)
     else return
     e.preventDefault();return
-  }
-  if(e.code==='Escape'&&!e.repeat){
-    if(finale){endFinale(true);return}
-    if(replay){endReplay();return}
-    if(modal&&!el('close').hidden)dismiss()
-    else if(state==='pin'&&!modal)btn('closeMap').click()
-    else if(state==='play'&&!modal)btn('exit').click()
-    return
   }
   if(state!=='play'||modal)return
   if(e.code==='KeyE'){e.preventDefault();if(!e.repeat)btn('usePower').click()}
@@ -1326,19 +1363,27 @@ btn('exit').onclick=()=>{
     el('message').append(scores)
   }
 }
-btn('pauseSettings').onclick=()=>{
-  const open=el('pacePanel').hidden
-  show('pacePanel',open)
-  btn('pauseSettings').setAttribute('aria-expanded',String(open))
+btn('pauseSettings').onclick=()=>popup('speed',solo?'Speed & sound':'Sound settings')
+function askToLeave(setup=false){
+  const waiting=state==='waiting',playing=state==='play'
+  if(!playing&&(!room||(waiting&&!lastLobby?.seats.some((taken,i)=>taken&&i!==seat)))){
+    leave();return
+  }
+  const group=!!room&&!waiting
+  title('leaveTitle',waiting?'Leave this room?':group?'Close the room?':'End this race?')
+  title('leaveNote',waiting?'Your friends can stay. Use the room code to rejoin.':
+    group?(playing?'This ends the race for everyone.':'Everyone will leave and won’t be able to rematch.') :
+    'You’ll lose this run and its score.')
+  title('stayHere',waiting?'Stay in room':playing?'Keep racing':'Stay on results')
+  title('goHome',setup?'End race & change setup':group?'Close room for everyone':waiting?'Leave room':'End race & go home')
+  btn('goHome').onclick=()=>setup?pickAgain():leave()
+  leaveCheck.showModal()
 }
-btn('endRoom').onclick=()=>{
-  if(!room||state!=='play')return
-  popup('endRoom','End this game?','All '+playerTotal+' players will leave the room. The race is still running.')
-  show('cancel');show('confirm')
-  title('confirm','Yes, end for everyone')
-  btn('confirm').onclick=leave
-  btn('cancel').focus({preventScroll:true})
+btn('stayHere').onclick=()=>{
+  leaveCheck.close()
+  if(state==='play')dismiss()
 }
+for(const id of ['endRoom','quitSolo','lobbyHome','leaveRoom'])btn(id).onclick=()=>askToLeave()
 function rules(){
   explain(game)
   const demo=document.querySelector<HTMLImageElement>('.demoLane img')!
@@ -1352,8 +1397,9 @@ showTrophies()
 btn('learn').onclick=btn('practice').onclick=btn('teamPractice').onclick=async(event)=>{
   const lesson=event.currentTarget===btn('practice')?
     document.querySelector<HTMLElement>('[data-rule][aria-pressed="true"]')?.dataset.rule as GameMode:game
+  const from=state,previous=modal
   const {learn}=await import('./practice')
-  if(state==='home'||state==='preview'||modal==='rules')learn(lesson)
+  if(state===from&&modal===previous&&(state==='home'||state==='preview'||modal==='rules'))learn(lesson)
 }
 document.querySelectorAll<HTMLButtonElement>('.guide').forEach(b=>b.onclick=rules)
 btn('tryDash').onclick=()=>{
@@ -1371,10 +1417,11 @@ btn('audio').onclick=()=>setSound(silent)
 input('masterSound').onchange=()=>setSound(input('masterSound').checked)
 btn('close').onclick=dismiss
 document.querySelectorAll<HTMLButtonElement>('.dismiss').forEach(b=>b.onclick=dismiss)
-document.querySelectorAll<HTMLButtonElement>('.leave').forEach(b=>b.onclick=leave)
+btn('atlasHome').onclick=leave
 btn('change').onclick=()=>mapPick?mode('home'):leave()
 btn('solo').onclick=playSolo
-btn('pick').onclick=pickAgain
+btn('pick').onclick=()=>askToLeave(true)
+btn('resultSetup').onclick=pickAgain
 btn('create').onclick=()=>void connect()
 btn('join').onclick=()=>{input('code').value='';popup('enter','Join a game','Enter your friend’s six-character code.')}
 el('enter').onsubmit=e=>{
@@ -1425,3 +1472,4 @@ function enterFromLink(){
 }
 window.addEventListener('hashchange',enterFromLink)
 enterFromLink()
+installBack(goBack)

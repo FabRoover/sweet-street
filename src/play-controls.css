@@ -14,33 +14,28 @@ body[data-state=play] #tools {right:max(9px,env(safe-area-inset-right))}
   position:absolute;inset:18px;border-radius:50%;background:#fffb;
   border:2px solid #39227680;box-shadow:0 2px 5px #28174740
 }
-#veil .popup:is([data-popup=resume],[data-popup=roomMenu],[data-popup=endRoom]) {
+#veil .popup:is([data-popup=resume],[data-popup=roomMenu]) {
   width:min(94vw,450px);max-height:94dvh;gap:.64em;
   padding:1em 1.05em 1.2em;scrollbar-width:thin
 }
-#veil .popup:is([data-popup=resume],[data-popup=roomMenu],[data-popup=endRoom]) #heading {padding:.18em 38px}
+#veil .popup:is([data-popup=resume],[data-popup=roomMenu]) #heading {padding:.18em 38px}
 #veil .popup :is(#resume,#cancel,#confirm,#askMap,#pauseSettings,#pick) {font-size:1.22em;min-height:48px;padding-block:.45em}
-#veil .popup :is(#pauseGuide,#endRoom,#quitSolo) {
+#veil .popup #pauseGuide {
   background:#321c70;border:1px solid #8e7ad6;border-radius:24px;text-decoration:none;
   color:#bcffff;font:900 15px Nunito
 }
-#veil .popup :is(#endRoom,#quitSolo),#veil [data-popup=endRoom] #confirm {
-  color:#fff3f6;background:#632454;border:2px solid #ffaac8
-}
-#pauseSettings[aria-expanded=true] {background:#99f8ff}
-#veil [data-popup=roomMenu] .speedSettings {display:none}
-#veil [data-popup=roomMenu] #pacePanel {display:block}
-#veil [data-popup=roomMenu] .soundSettings {border:none;padding:0}
-#veil [data-popup=roomMenu] #soundLine {margin:0;padding:0;border:none}
+#pacePanel.soundOnly .speedSettings {display:none}
+#veil #pacePanel.soundOnly {display:block}
+#pacePanel.soundOnly .soundSettings {border:none;padding:0}
+#pacePanel.soundOnly #soundLine {margin:0;padding:0;border:none}
 .roomTimes {display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:9px}
 .roomTimes span {font-size:14px;background:#2d1b66;padding:5px;border-radius:12px;overflow-wrap:anywhere}
 @media (max-height:580px) and (min-width:530px){
-  #veil .popup:is([data-popup=resume],[data-popup=roomMenu]):not(:has(#pacePanel:not([hidden]))) {
+  #veil .popup:is([data-popup=resume],[data-popup=roomMenu]) {
     width:min(96vw,700px);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:.62em 1em 1em
   }
   #veil .popup:is([data-popup=resume],[data-popup=roomMenu])>* {grid-column:1/-1}
   #veil .popup:is([data-popup=resume],[data-popup=roomMenu]) :is(#resume,#cancel,#pauseSettings,#askMap,#endRoom,#pick,#pauseGuide) {
     grid-column:auto;font-size:16px
   }
-  #veil .popup[data-popup=resume]:has(#pacePanel:not([hidden])) {width:min(97vw,735px)}
 }

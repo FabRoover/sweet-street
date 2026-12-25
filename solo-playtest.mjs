@@ -67,6 +67,7 @@ try{
   await p.waitForFunction(t=>document.querySelector('#timer').textContent!==t,time)
   await hit('#exit')
   await hit('#pick')
+  await hit('#goHome')
   await stage('preview')
   await runner(1)
   // At the Covent Garden starting line the crown is just right of centre.
@@ -89,8 +90,8 @@ try{
     await stage('result',190000)
     await shot('result')
     console.log('Final scores',await p.locator('#result0').textContent(),await p.locator('#result1').textContent())
-    assert.equal(await p.locator('#leaveRoom').isVisible(),false)
-    assert.ok(await p.locator('#pick').isVisible())
+    await p.locator('#leaveRoom').waitFor({timeout:30000})
+    assert.ok(await p.locator('#resultSetup').isVisible())
     await hit('#again')
     await freshRound()
     assert.equal(await p.locator('#p1 small').textContent(),'Eloise · YOU')
@@ -100,6 +101,8 @@ try{
   await hit('#exit')
   if(process.env.INVITE==='1'){
     await hit('#pick')
+    await hit('#goHome')
+    await hit('[data-count="2"]')
     await hit('#create')
     await stage('waiting',140000)
     const b=await browser.newPage()
@@ -115,9 +118,13 @@ try{
     assert.equal(await b.locator('#p0 small').textContent(),'Clara · YOU')
     console.log('Switched to a real two-browser match with the same runner')
     await hit('#exit')
-    await hit('#confirm')
+    await hit('#endRoom')
+    await hit('#goHome')
     await b.locator('body[data-state=home]').waitFor()
-  }else await hit('#quitSolo')
+  }else{
+    await hit('#quitSolo')
+    await hit('#goHome')
+  }
   await stage('home')
   assert.deepEqual(errors,[])
   console.log('Solo tests passed')

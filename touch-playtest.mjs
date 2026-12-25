@@ -101,7 +101,8 @@ async function check(width,height,online){
   }
   if(online){
     await page.locator('#exit').tap()
-    await page.locator('#confirm').tap()
+    await page.locator('#endRoom').tap()
+    await page.locator('#goHome').tap()
     await friend.locator('#home').waitFor()
     await friend.close()
   }

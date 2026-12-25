@@ -104,7 +104,8 @@ try{
     console.log('Rematch started')
   }
   await b.locator('#exit').tap()
-  await b.getByRole('dialog').getByRole('button',{name:'End race for everyone',exact:true}).tap()
+  await b.locator('#endRoom').tap()
+  await b.locator('#goHome').tap()
   await Promise.all([stage(a,'home'),stage(b,'home')])
   await b.locator('#demo').tap();await stage(b,'preview');await shot(b,'phone-preview')
   assert.deepEqual(errors,[])

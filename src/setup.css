@@ -103,13 +103,13 @@ body[data-state=preview] #mapSetup {
 }
 #openPreview {width:100%;flex:1;min-height:0;transform:none}
 #openPreview:focus-visible {outline-offset:-5px}
-body[data-state=preview] :is(#paceButton,#explore,#tools) {
+body[data-state=preview] :is(#paceButton,#change,#tools) {
   top:var(--bar-top);left:auto;right:auto;font-size:clamp(14px,2vmin,18px);
   height:var(--round)
 }
 body[data-state=preview] #tools {right:calc(var(--map-right) + var(--gutter))}
 body[data-state=preview] #help {display:none}
-body[data-state=preview] #explore {left:max(10px,env(safe-area-inset-left));padding-inline:.8em}
+body[data-state=preview] #change {left:max(10px,env(safe-area-inset-left));padding-inline:.8em}
 body[data-state=preview] #paceButton {
   right:calc(var(--map-right) + var(--gutter) + var(--round) + 8px);padding-inline:.55em
 }
@@ -137,7 +137,7 @@ body[data-state=preview] #paceButton span {display:inline}
   color:#a6fffa;background:#311d78;border:1px solid #967aea;font:900 max(14px,.9em)/1.1 Nunito;
   padding:.4em .68em;border-radius:1.4em;min-height:44px;text-decoration:none
 }
-#placeActions #change {text-decoration:none;white-space:normal;max-width:5.1em}
+#placeActions #explore {text-decoration:none;white-space:normal;max-width:5.1em}
 #placeActions #saveMap {flex-direction:column;gap:.1em;padding:.2em .6em}
 #preview .setupLine {margin-bottom:.44em}
 #games {gap:.4em;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.18fr)}
@@ -202,7 +202,7 @@ body[data-state=preview] #paceButton span {display:inline}
   #scale {display:none}
   #preview .characterCard img {height:3em}
   #preview .nameLine label {max-width:3em}
-  #placeActions #change {padding-inline:.4em}
+  #placeActions #explore {padding-inline:.4em}
   .setupStart .action {font-size:1.12em;gap:.2em;padding-inline:.22em}
 }
 @media (max-width:350px), (orientation:landscape) and (max-width:695px) {
@@ -210,13 +210,13 @@ body[data-state=preview] #paceButton span {display:inline}
   #jumpSetup {padding-inline:.5em}
 }
 @media (orientation:landscape) and (min-width:465px) and (max-width:625px) {
-  body[data-state=preview] #explore {padding-inline:.54em;font-size:13px}
+  body[data-state=preview] #change {padding-inline:.54em;font-size:13px}
   body[data-state=preview] #tools {display:none}
   body[data-state=preview] #paceButton {right:calc(var(--map-right) + 6px)}
 }
 @media (orientation:landscape) and (min-width:465px) and (max-width:560px) {
   body[data-state=preview] {--sheet:min(62vw,320px)}
-  body[data-state=preview] #explore {font-size:12px;padding-inline:.38em}
+  body[data-state=preview] #change {font-size:12px;padding-inline:.38em}
   body[data-state=preview] #paceButton span {display:none}
   body[data-state=preview] #paceButton {width:44px;justify-content:center}
 }

@@ -42,6 +42,7 @@
     <path stroke="#fff9ad" d="M10 18h24"/>
     <path fill="#ff4577" stroke-width="1.9" d="M21 31c-3-3-8-5-6-9q2-4 6 0 5-4 7 0c2 3-4 7-7 9Z"/>
   </symbol>
+  <symbol id="homeIcon" viewBox="0 0 24 24"><path d="M2 11 12 2l10 9M5 9v12h5v-7h4v7h5V9"/></symbol>
   <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
   <symbol id="speedIcon" viewBox="0 0 28 28"><path d="M4 21a11.5 11.5 0 1 1 20 0Z" fill="#24134e" stroke-width="2.4"/><path d="M6 15h1m2-5 1 1m4-3v1m8 6h-1" stroke-width="2.3"/><path d="m14 17 5-7" stroke="#ffde50"/><circle cx="14" cy="17" r="2.1" stroke="none" fill="#ffd950"/></symbol>
   <symbol id="sound" viewBox="0 0 24 24"><path fill="currentColor" d="M3 9h4l5-4v14l-5-4H3z"/><path d="M16 8q4 4 0 8m3-11q6 7 0 14"/></symbol>
@@ -121,9 +122,11 @@
     </footer>
   </section>
 <div id="world" hidden><canvas id="town"></canvas><canvas id="overlay"></canvas></div>
-<button class="mapButton" id="explore" hidden><svg><use href="#boxIcon"/></svg>Explore 3D</button>
+<button class="mapButton gold homeButton" id="change" hidden><svg aria-hidden="true"><use href="#homeIcon"/></svg>Main menu</button>
+<button class="mapButton gold homeButton" id="lobbyHome" hidden><svg aria-hidden="true"><use href="#homeIcon"/></svg>Main menu</button>
 <section id="atlas" hidden aria-label="Explore the neighbourhood">
-  <button class="mapButton gold" id="backToBoard"><svg><use href="#arrow"/></svg>Back</button>
+  <button class="mapButton gold" id="backToBoard"><svg><use href="#arrow"/></svg><span>Back to setup</span></button>
+  <button class="mapButton ice homeButton" id="atlasHome"><svg aria-hidden="true"><use href="#homeIcon"/></svg>Main menu</button>
   <div id="zoom">
     <button class="round" id="inward" aria-label="Zoom in">+</button>
     <button class="round" id="outward" aria-label="Zoom out">−</button>
@@ -155,7 +158,7 @@
     <div id="setupOptions">
       <header class="setupPlace">
         <div><h2 id="placeName"></h2><p id="scale"></p></div>
-        <div id="placeActions"><button id="saveMap"><svg><use href="#heart"/></svg><span>Save</span></button><button id="change">Change map</button></div>
+        <div id="placeActions"><button id="saveMap"><svg><use href="#heart"/></svg><span>Save</span></button><button id="explore"><svg aria-hidden="true"><use href="#boxIcon"/></svg>Explore 3D</button></div>
       </header>
       <div id="mapDecision">
         <span class="mapTime"></span>
@@ -244,7 +247,6 @@
   <small class="nameError" id="roomNameError" role="alert" hidden></small>
   <button class="text" id="roomDesign"><svg><use href="#wand"/></svg> Choose a character</button>
   <button id="ready" class="action gold">I’m ready <svg><use href="#check"/></svg></button>
-  <button class="text leave">Leave room</button>
 </section>
 <section id="play" hidden>
   <div id="scores">
@@ -327,7 +329,7 @@
   <div id="reelCaption"><b></b><span></span><div><i></i></div></div>
 </div>
 <div id="veil" hidden>
-<section class="card popup" role="dialog" aria-modal="true" aria-labelledby="heading">
+<section class="card popup" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="heading">
   <button id="close" class="round" aria-label="Close"><svg><use href="#x"/></svg></button>
   <h2 id="heading"></h2>
   <div id="message" aria-live="polite"></div>
@@ -358,7 +360,7 @@
   <div id="places" hidden></div>
   <button class="action gold dismiss" id="resume" hidden>Resume <svg><use href="#arrow"/></svg></button>
   <button class="action gold dismiss" id="cancel" hidden>Back to race</button>
-  <button id="pauseSettings" class="action ice" aria-controls="pacePanel" aria-expanded="false" hidden><svg><use href="#gear"/></svg>Speed &amp; sound</button>
+  <button id="pauseSettings" class="action ice" aria-haspopup="dialog" hidden><svg><use href="#gear"/></svg>Speed &amp; sound</button>
   <section id="pacePanel" hidden>
     <div class="speedSettings">
       <label for="speed"><svg><use href="#speedIcon"/></svg> Movement speed <output id="paceValue" for="speed">0.8×</output></label>
@@ -431,20 +433,29 @@
       <small id="postHint" role="status"></small>
     </form>
     <button class="text" id="trophyResult">My trophies</button>
-    <button class="text" id="seeRanks"><svg><use href="#cup"/></svg> Global leaderboard</button>
-    <button class="action gold" id="again">Race again</button>
-    <button class="action ice" id="resultMap" hidden><svg><use href="#foldedMap"/></svg> Change map</button>
-    <button class="text leave" id="leaveRoom">Leave &amp; close room</button>
+    <button class="text" id="seeRanks" aria-label="Global leaderboard"><svg><use href="#cup"/></svg> Leaderboard</button>
     </div>
   </section>
+  <div id="resultActions" hidden>
+    <button class="action gold" id="again">Race again</button>
+    <button class="action ice" id="resultSetup">Change setup</button>
+    <button class="action ice" id="resultMap" hidden>Change map</button>
+    <button class="homeButton" id="leaveRoom"><svg aria-hidden="true"><use href="#homeIcon"/></svg>Main menu</button>
+  </div>
   <button class="text guide" id="pauseGuide" hidden>How to play</button>
-  <button class="action ice" id="pick" hidden>Set up a new game</button>
-  <button class="text leave" id="quitSolo" hidden>Main menu</button>
+  <button class="action ice" id="pick" hidden>Change setup</button>
+  <button class="homeButton" id="quitSolo" hidden><svg aria-hidden="true"><use href="#homeIcon"/></svg>Main menu</button>
   <button class="action ice" id="askMap" hidden><svg><use href="#foldedMap"/></svg> Vote to change map</button>
-  <button id="endRoom" class="text" hidden>End race for everyone…</button>
+  <button id="endRoom" class="homeButton" hidden><svg aria-hidden="true"><use href="#homeIcon"/></svg>Main menu</button>
   <button class="action ice" id="confirm" hidden>Okay</button>
 </section>
 </div>
+<dialog id="leaveCheck" class="card" aria-labelledby="leaveTitle" aria-describedby="leaveNote">
+  <h2 id="leaveTitle"></h2>
+  <p id="leaveNote"></p>
+  <button class="action gold" id="stayHere" autofocus>Stay here</button>
+  <button class="action" id="goHome">Leave room</button>
+</dialog>
 <dialog id="mapVote" class="card" aria-labelledby="voteTitle" aria-describedby="voteMessage">
   <svg aria-hidden="true"><use href="#foldedMap"/></svg>
   <h2 id="voteTitle"></h2>
