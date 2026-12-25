@@ -230,7 +230,7 @@ function fireworks(c:Pen,p:Point,age:number,r:number){
 }
 export function drawSurvival(c:Pen,f:Frame,project:(p:Point)=>Point,scale:number,seat?:Seat){
   const team=f.team
-  if(!team?.jelly&&!team?.cheer&&!team?.defeats?.length&&!f.bosses?.length&&!f.ice?.length)return
+  if(!f.chaosWin&&!team?.jelly&&!team?.cheer&&!team?.defeats?.length&&!f.bosses?.length&&!f.ice?.length)return
   const t=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches?0:f.time
   const r=Math.min(43,Math.max(24,scale*7.6))
   c.save()
@@ -259,6 +259,16 @@ export function drawSurvival(c:Pen,f:Frame,project:(p:Point)=>Point,scale:number
       oval(c,p.x+r,p.y,14,12,'#ffeb4a',ink,2)
       c.fillStyle=ink;c.font='15px "Lilita One",sans-serif';c.fillText('×2',p.x+r,p.y+1)
     }
+  }
+  if(t&&f.chaosWin){
+    const d=f.chaosWin,age=f.time-d.until+4,p=project(d)
+    if(age<.64){
+      const u=age/.64
+      c.save();c.translate(p.x+65*u,p.y-r-88*Math.sin(Math.PI*u));c.rotate(9*u)
+      c.scale((1-u)*r/34,(1-u)*r/34);villain(c,{kind:d.kind,charge:true},t);c.restore()
+    }
+    if(age<defeatLife)fireworks(c,p,age,r)
+    if(age>.24&&age<defeatLife+.24)fireworks(c,project(f.players[d.who]),age-.24,r*.8)
   }
   if(t)for(const d of team?.defeats??[])fireworks(c,project(d),f.time-d.until+defeatLife,r)
   if(team?.jelly)trapped(c,project(f.players[team.jelly.seat]),r,team.jelly.until-f.time,t)

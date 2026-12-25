@@ -1031,10 +1031,10 @@ function event(e:Notice,f:Frame){
   const self=e.who===seat
   const who=self?'You':labels[e.who]
   const text={
-    power:extraMessage(e,f,seat,labels),slip:'Banana spin!',splat:extraMessage(e,f,seat,labels),
+    fake:'Pffft! A cheeky fake!',power:extraMessage(e,f,seat,labels),slip:'Banana spin!',splat:extraMessage(e,f,seat,labels),
     heal:'Team heart restored!',wave:'Wave '+f.team?.wave+'!',
     grab:self?'You have it! Run!':who+' has the crown!',
-    steal:self?'You stole the crown!':e.target===seat?who+' stole your crown!':who+' stole the crown!',
+    steal:e.combo==='pop'?(self?'Pop! You stole the crown!':who+' burst in and stole it!'):self?'You stole the crown!':e.target===seat?who+' stole your crown!':who+' stole the crown!',
     block:self?'Shield saved your crown!':e.target===seat?'Shield blocked your steal!':who+' blocked a steal!',
     collect:extraMessage(e,f,seat,labels),
     jump:'Crown landed! Race for it!',
@@ -1060,7 +1060,7 @@ function event(e:Notice,f:Frame){
   if(e.what!=='smash'&&e.what!=='veg')view?.burst(e.at??f.players[e.who],tint)
 }
 function hud(f:Frame){
-  specials(f,seat)
+  specials(f,seat,labels)
   comment(f)
   antics(f,seat)
   for(let i=0;i<f.players.length;i++){

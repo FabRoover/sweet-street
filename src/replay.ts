@@ -5,6 +5,11 @@ import type {Point} from '../shared/types'
 import {describeReplay,quiet} from './commentary'
 
 const cap:Record<string,string>={
+  chaosBoss:'Two hits. One boss. One spectacular moustache.',
+  hen:'The first chicken in low Earth orbit!',rooster:'That chicken can see over the rooftops!',
+  guards:'Three enormous bodyguards. Zero tiny shoes.',
+  blast:'Peel propulsion! Clear the street!',pop:'A bubble burglary in broad daylight!',
+  fake:'A counterfeit crown! And it just blew a raspberry!',
   steal:'Dash steal! That crown just changed heads.',
   block:'Shield popped. Crown firmly attached!',
   double:'Two sweets. One runner. No crumbs left.',stomp:'The pavement would like a word.',
@@ -81,7 +86,12 @@ export class Replay{
       }
     }
     const a=frames[Math.max(0,this.index)],b=frames[this.index+1]
-    this.view.render(at,Math.min(ms,80),b?tween(a,b,at):a)
+    let frame=b?tween(a,b,at):a
+    if(frame.mode==='chaos'){
+      const events=frames.slice(0,this.index+1).flatMap(q=>q.events).filter(e=>e.when!==undefined&&at-e.when<1.15)
+      frame={...frame,events}
+    }
+    this.view.render(at,Math.min(ms,80),frame)
     bar.style.transform='scaleX('+Math.min(1,this.elapsed/this.length)+')'
     return this.elapsed>=this.length
   }

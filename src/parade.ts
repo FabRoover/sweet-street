@@ -15,7 +15,8 @@ export function active(f:Frame|undefined,kind:Happening) {
 }
 export const scaleOf=(p:Player,f:Frame)=>p.effects?.giant?1.69:active(f,'tiny')?1.37:active(f,'shrink')?.65:1
 export const floatOf=(p:Player,f:Frame)=>p.effects?.bubble?3.7+sin(f.time*4):p.ready&&!p.stun&&!reducedMotion.matches?1.7*Math.abs(sin(f.time*8)):0
-export const royal=(f:Frame,i:number)=>i>=0&&f.holder===i&&f.mode==='chaos'?Math.floor((f.royal??0)/5):0
+export const royal=(f:Frame,i:number)=>Math.max(f.chaosWin?.who===i&&f.time<f.chaosWin.until?3:0,
+  i>=0&&f.holder===i&&f.mode==='chaos'?Math.floor((f.royal??0)/5):0)
 export const attendants=(f:Frame)=>royal(f,f.holder)>=5?4:royal(f,f.holder)>=4?2:0
 
 function eyes(s:Sculpt,depth:number,panic:boolean,kind:Guest) {
@@ -245,6 +246,7 @@ export class Parade {
         b.scale.copy(a.scale);b.visible=a.visible
       }
       group.visible=true
+      if(q.giant&&!f.players[q.seat].effects?.giant)group.scale.multiplyScalar(1.69/scaleOf(f.players[q.seat],f))
       group.position.set(q.x,height(q.x,q.y)+.46,q.y);group.rotation.y=q.facing
     }
   }

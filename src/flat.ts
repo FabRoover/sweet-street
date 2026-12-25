@@ -865,7 +865,7 @@ export function drawFlat(ctx: Brush, town: Town, frame: Frame | undefined, proje
   if (!frame) return
   for(const q of frame.doubles??[]){
     const p=frame.players[q.seat],{x,y}=project(q)
-    const size=Math.max(32,scale*actorZoom*12)*scaleOf(p,frame)
+    const size=Math.max(32,scale*actorZoom*12)*(q.giant?1.69:scaleOf(p,frame))
     const img=p.effects?.chicken?guestImage('chicken'):runnerImage(looks?.[q.seat]??defaultLook(q.seat))
     ctx.drawImage(img,x-size/2,y-size*(.86+.04*Math.sin(17*frame.time+q.facing)),size,size)
   }

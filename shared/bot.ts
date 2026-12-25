@@ -41,6 +41,8 @@ export class Bot {
     // including the brief moment between landing and collection.
     if(!coop&&game.time<2&&me.moving&&!running)return
     if(me.waitAt&&distance(me,me.waitAt)<.01)return
+    // Use the same marked landing and compass as human runners. Decoys
+    // appear only after the public marker's five-second warning.
     const crown = !coop && (game.landing ?? (game.holder < 0 ? game.crown : undefined))
     // One chance per close encounter. Measure along streets so a runner on
     // the other side of a block or bridge won't draw the bot into a chase.
@@ -54,6 +56,16 @@ export class Bot {
         game.input(this.seat, { type:'go', x:rival.x, y:rival.y })
         if (oldDirection !== me.b) this.lastTurn = game.time
         game.input(this.seat, { type:'dash' })
+        return
+      }
+    }
+    // A nearby visitor is tempting between crown races. The computer
+    // gets the same two-hit opportunity, spending its normal Dash.
+    if(game.mode==='chaos'&&!crown&&!passing&&!me.cooldown){
+      const boss=game.bosses.find(b=>roads.within(me,b,speed*2))
+      if(boss&&this.rand()<(leading?.25:.58)){
+        game.input(this.seat,{type:'go',x:boss.x,y:boss.y})
+        game.input(this.seat,{type:'dash'})
         return
       }
     }

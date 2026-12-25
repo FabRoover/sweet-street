@@ -7,7 +7,7 @@ import { COUNTDOWN, DURATION, JUMP, JUMP_WARNING, dashBuffer, dashDelay, dashDur
   toScreen, type Seat, type Frame, type Notice, type Actor,
   type Move, type Player } from '../shared/play.js'
 import type { Point,Town } from '../shared/types.js'
-import type { GameMode, Power, Happening, Enemy } from '../shared/play.js'
+import type { GameMode, Power, Happening, Enemy, Combo } from '../shared/play.js'
 type Mover=Track & {kind:Actor; facing:number; rest:number; moving:boolean; path:number[]; intent?:Point; waitAt?:Track;
   enemy?:Enemy; panic?:boolean; charging?:boolean; rush?:number}
 type Girl=Mover & Player & {usedAt:number;stealSpent:boolean;effects:NonNullable<Player['effects']>;hits?:number}
@@ -21,7 +21,8 @@ const coopPowers:Power[]=['toot','giant','vacuum','clones']
 const partyPowers:Power[]=[...coopPowers,'banana','bubble','chicken']
 const roadEvents:Happening[]=['rain','jelly','duck','disco','custard','rush','pudding']
 const happenings:Happening[]=[...roadEvents,'frenzy','tiny','peas','mirage','rebellion','shrink','swap']
-const surprise=(kind:Happening,starts:number)=>({kind,starts,ends:starts+(kind==='rush'?6:kind==='boss'?12:10)})
+const guests:BossKind[]=['count','donut','ice','jelly']
+const surprise=(kind:Happening,starts:number)=>({kind,starts,ends:starts+(kind==='rush'||kind==='mirage'?6:kind==='boss'?12:10)})
 const veg=(p:Mover)=>p.kind==='broccoli'||p.kind==='carrot'
 const effects:(Power|'spin')[]=[...partyPowers,'spin']
 const powerLife:Record<Power,number>={toot:2.5,giant:6,vacuum:7,clones:7,banana:6,bubble:3,chicken:5}
@@ -175,6 +176,7 @@ export class Chase {
   private doubles:Clone[]=[]
   private schedule:NonNullable<Frame['event']>[]=[]
   private event?:Frame['event']
+  private chaosWin?:Frame['chaosWin']
   private active?:Happening
   private rolling:Mover[]=[]
   private custard:Track[]=[]
@@ -256,13 +258,15 @@ export class Chase {
       this.team={lives:max,max,wave:1,snacks:0,goal:waveGoal(1,this.girls.length),
         rescues:this.seats.map(()=>0),bossesBeaten:0}
     }else{
-      const choices=[...happenings]
+      let choices=[...happenings]
       const boss=this.rand()<.25
-      // One different surprise per quarter. Leave the last five seconds
-      // completely clear for the crown's own landing warning.
+      // Four surprises, with space between warnings. Clones replace
+      // one slot and share its upcoming jump, never the finish line.
       for(const starts of [11,41,71,101]){
+        if(starts>90)choices=choices.filter(kind=>kind!=='mirage')
         const kind=boss&&starts===71?'boss':choices.splice(Math.floor(this.rand()*choices.length),1)[0]
-        this.schedule.push(surprise(kind,starts))
+        const window=surprise(kind,kind==='mirage'?Math.ceil(starts/JUMP)*JUMP:starts)
+        this.schedule.push(kind==='boss'?{...window,bossKind:guests[Math.floor(this.rand()*guests.length)]}:window)
       }
     }
     const initial=coop?wavePopulation(1,this.girls.length):villains.length
@@ -313,12 +317,30 @@ export class Chase {
     }
     return {...choice,kind,rest:best<8?3:0,age:0}
   }
+  private rivals(i:number){
+    const me=this.girls[i]
+    return this.seats.filter(j=>j!==i).sort((a,b)=>distance(me,this.girls[a])-distance(me,this.girls[b]))
+  }
+  private peelBlast(i:Seat){
+    // Relaunch the existing trail along the runner's route, including
+    // buffered bends. The new trail replaces, never stacks with, old skins.
+    const me=this.girls[i],runner={...me,path:me.path.slice(),waitAt:undefined,moving:true}
+    this.peels=this.peels.filter(p=>p.owner!==i)
+    for(let n=0;n<4;n++){
+      this.move(runner,9,null)
+      if(this.peels.some(p=>p.owner===i&&this.roads.within(p,runner,6)))continue
+      const {a,b,x,y}=runner
+      this.peels.push({a,b,x,y,owner:i,until:seconds(this.time+5)})
+    }
+    this.nextPeel[i]=seconds(this.time+powerLife.banana)
+  }
   private activate(i:Seat,kind:Power){
     const me=this.girls[i]
     if(kind==='bubble'||kind==='chicken'){
       if(this.team)return
-      const rivals=this.seats.filter(j=>j!==i).sort((a,b)=>distance(me,this.girls[a])-distance(me,this.girls[b]))
-      for(const j of kind==='bubble'?rivals.slice(0,1):rivals){
+      const rivals=this.rivals(i)
+      const targets=kind==='bubble'?rivals.slice(0,1):rivals
+      for(const j of targets){
         const other=this.girls[j]
         other.effects[kind]=powerLife[kind]
         if(kind==='bubble'){
@@ -326,7 +348,12 @@ export class Chase {
           this.dashAt[j]=Infinity
         }
       }
-      this.notice(i,'power',{power:kind,...(kind==='bubble'?{target:rivals[0]}:{})})
+      const hen=targets.find(j=>this.girls[j].effects.bubble&&this.girls[j].effects.chicken)
+      const rooster=targets.find(j=>this.girls[j].effects.chicken&&this.girls[j].effects.giant)
+      const target=hen??rooster
+      this.notice(i,'power',{power:kind,...(target!==undefined?
+        {target,at:pos(this.girls[target]),combo:hen!==undefined?'hen':'rooster'}:
+        kind==='bubble'?{target:rivals[0]}:{})})
       return
     }
     me.effects[kind]=powerLife[kind]
@@ -350,7 +377,14 @@ export class Chase {
         this.move(enemy,20)
       }
     }
-    this.notice(i,'power',{power:kind})
+    let combo:Combo|undefined
+    if(this.mode==='chaos'){
+      if((kind==='banana'||kind==='toot')&&me.effects.banana&&me.effects.toot){
+        this.peelBlast(i);combo='blast'
+      }else if((kind==='clones'||kind==='giant')&&me.effects.clones&&me.effects.giant)combo='guards'
+      else if(kind==='giant'&&me.effects.chicken)combo='rooster'
+    }
+    this.notice(i,'power',{power:kind,...(combo?{combo,at:pos(me)}:{})})
   }
   private tricks(dt:number){
     for(const [j,p] of this.prizes.entries()){
@@ -378,7 +412,10 @@ export class Chase {
       }
     }
     this.doubles=this.doubles.filter(p=>this.girls[p.seat].effects.clones)
-    this.doubles.forEach((p,j)=>this.move(p,dt*this.speed*(.82+.21*(j%3))))
+    this.doubles.forEach((p,j)=>{
+      this.move(p,dt*this.speed*(.82+.21*(j%3)))
+      if(this.mode==='chaos'&&this.girls[p.seat].effects.giant)this.smashSweets(p.seat,p,12)
+    })
   }
   private clearTrails(i:Seat){
     if(!this.peels.length)return
@@ -445,7 +482,7 @@ export class Chase {
       this.encounter=key
       this.bosses=[];this.ice=[]
       if(key){
-        const kinds:BossKind[]=wave?waveBosses(wave):[this.rand()<.5?'donut':'jelly']
+        const kinds:BossKind[]=wave?waveBosses(wave):[this.event?.bossKind??'donut']
         kinds.forEach((kind,i)=>{
           const target=this.seats[(i+this.tie)%this.seats.length]
           const b=this.monster(kind,this.spawn(target),target)
@@ -479,6 +516,7 @@ export class Chase {
   }
   private bash(i:Seat){
     const p=this.girls[i],children:Monster[]=[]
+    if(!this.team&&!p.burst)return
     for(const b of this.bosses){
       if(this.time-b.hits[i]<=dashDuration||!this.roads.within(p,b,this.huge(p)?13:b.mini?7:10))continue
       const last=b.assist?.seat
@@ -487,13 +525,19 @@ export class Chase {
       b.hits[i]=this.time
       // Only a Dash opens a window. A teammate using Giant or Toot can
       // still do normal damage, without using up the other runner's chance.
-      if(p.burst>0)b.assist={seat:i,until:seconds(this.time+doubleTroubleWindow)}
-      else if(!this.team)delete b.assist
+      if(this.team&&p.burst>0)b.assist={seat:i,until:seconds(this.time+doubleTroubleWindow)}
       b.blink=this.time+.45
       this.notice(i,'smash',{at:pos(b),sweet:b.boss==='count'?'choco':'candy'})
       this.restore(i,2,b)
       if(both)this.cheer('Double Trouble',i,b,last)
       if(b.hp>0||b.mini)continue
+      if(!this.team){
+        // One two-hit visitor. No split, hearts or co-op combo in Chaos.
+        p.boost=Math.max(p.boost,4)
+        this.chaosWin={...pos(b),id:++this.gainId,who:i,kind:b.boss,until:seconds(this.time+4)}
+        this.ice=[]
+        continue
+      }
       if(this.team){
         const t=this.team
         t.bossesBeaten=(t.bossesBeaten??0)+1
@@ -634,7 +678,7 @@ export class Chase {
     }
     return selected
   }
-  private notice(who:Seat,what:Notice['what'],impact?:Pick<Notice,'at'|'sweet'|'snack'|'power'|'target'>){
+  private notice(who:Seat,what:Notice['what'],impact?:Pick<Notice,'at'|'sweet'|'snack'|'power'|'target'|'combo'>){
     const runner=this.girls[who]
     if(what==='smash')runner.hits=0
     if((what==='hit'||what==='drop')&&!runner.revenge){
@@ -648,7 +692,8 @@ export class Chase {
       this.crownLock=what==='steal'?stealProtection:0
       if(what!=='drop')this.bounce=undefined
     }
-    const event={id:++this.counter,who,what,...impact}
+    const event={id:++this.counter,who,what,...impact,
+      ...(impact?.combo||what==='fake'?{when:this.time}:{})}
     this.highlights[who].note(event,this.time)
     this.events.push(event)
     // Vacuum powers or dashes can collect many pieces between broadcasts.
@@ -707,15 +752,24 @@ export class Chase {
       this.notice(from,'block',{target:challenger,at:pos(wearer)})
     }else{
       this.holder=challenger
-      this.notice(challenger,'steal',{target:from,at:pos(wearer)})
+      const pop=wearer.effects.bubble
+      if(pop){
+        delete wearer.effects.bubble
+        wearer.stun=wearer.effects.spin??0
+        wearer.immune=.35
+      }
+      this.notice(challenger,'steal',{target:from,at:pos(wearer),...(pop?{combo:'pop'}:{})})
     }
   }
   private smash(i:Seat){
     if(this.team&&this.girls[i].burst)this.crackJelly(i)
     if(this.bosses.length)this.bash(i)
+    this.smashSweets(i,this.girls[i],this.huge(this.girls[i])?12:6.5)
+  }
+  private smashSweets(i:Seat,source:Track,reach:number){
     for(const o of this.pieces){
       if(o.rest>0||(o.kind!=='candy'&&o.kind!=='choco'))continue
-      if(!this.roads.within(this.girls[i],o,this.huge(this.girls[i])?12:6.5))continue
+      if(!this.roads.within(source,o,reach))continue
       if(this.team&&this.girls[i].burst)this.heroicRescue(i,o)
       this.retire(o,4)
       if(o.enemy==='mallow'){
@@ -797,7 +851,7 @@ export class Chase {
         this.schedule=[surprise(choices[Math.floor(this.rand()*choices.length)],starts)]
       }
     }
-    this.event=this.schedule.find(e=>this.time>=e.starts-4&&this.time<e.ends)
+    this.event=this.schedule.find(e=>this.time>=e.starts-(e.kind==='mirage'?JUMP_WARNING:4)&&this.time<e.ends)
     const active=this.event&&this.time>=this.event.starts?this.event.kind:undefined
     if(active!==this.active){
       if(active==='frenzy'||this.active==='frenzy'){
@@ -834,27 +888,23 @@ export class Chase {
       this.splat(this.duck,13)
     }
     if(this.rolling.length)this.roll(dt)
-    if(this.fakes.length)this.fakes=this.fakes.filter(q=>!this.girls.some(p=>this.roads.within(p,q,6)))
+  }
+  private crownClones(){
+    // The landing, compass and CPU use the same real crown. Only
+    // place decoys once the jump has happened, clear of waiting players.
+    for(const d of [30,43,57])for(const p of [this.crown,...this.girls]){
+      const from={...p}
+      for(let i=0;i<2;i++){
+        const q=this.ahead(from,d);swap(from)
+        if(clearance(q,[this.crown,...this.fakes])>16&&clearance(q,this.girls)>10)this.fakes.push(q)
+        if(this.fakes.length===2)return
+      }
+    }
   }
   private beginSurprise(kind?:Happening){
     this.rolling=[];this.custard=[];this.fakes=[]
     if(this.active==='rebellion')for(const p of this.pieces)if(veg(p))p.path=[]
     if(this.active==='swap'||kind==='swap'||kind==='rebellion')this.nextHunt=0
-    if(kind==='mirage'){
-      // Leave the real crown as the only target on the compass and the
-      // only one the server can award. Fakes wink and pop on contact.
-      const previous=this.holder
-      this.crown=this.chooseLanding()
-      this.holder=-1;this.looseAt=this.time+.18
-      this.notice((previous>=0?previous:0) as Seat,'jump',{at:pos(this.crown)})
-      for(const p of [...this.girls,this.crown]){
-        const from={...p}
-        for(let i=0;i<2;i++){
-          const q=this.ahead(from,i?37:29);swap(from)
-          if(clearance(q,[this.crown,...this.fakes])>16&&clearance(q,this.girls)>10)this.fakes.push(q)
-        }
-      }
-    }
     if(kind==='custard'){
       // Follow each street through its bends. One patch lasts roughly
       // one dash and contact is tested on the road graph, even at bridges.
@@ -1229,7 +1279,14 @@ export class Chase {
       this.holder=-1
       this.looseAt=this.time+.18
       this.notice((previous>=0?previous:0) as Seat,'jump',{at:pos(this.crown)})
+      if(this.active==='mirage')this.crownClones()
     }
+    if(this.fakes.length)this.fakes=this.fakes.filter(q=>{
+      const seat=this.seats.find(i=>this.roads.within(this.girls[i],q,6))
+      if(seat===undefined)return true
+      this.notice(seat,'fake',{at:pos(q)})
+      return false
+    })
     if(this.mode!=='classic')this.tricks(dt)
     if(this.time>=this.nextHunt)this.hunt()
     for(const [i,p] of this.pieces.entries()){
@@ -1322,6 +1379,9 @@ export class Chase {
       players.forEach((p,i)=>{
         p.effects={...this.girls[i].effects}
         p.smashes=this.highlights[i].count.smash
+        if(!this.team&&p.queue[0]==='bubble')p.bubbleTarget=this.rivals(i)[0]
+        if(!this.team&&p.queue[0]==='vacuum'&&!p.stun&&this.holder<0&&this.time>=this.looseAt&&
+            !this.done&&this.roads.within(this.girls[i],this.crown,52))p.vacuumCrown=true
       })
       extra.mode=this.mode;extra.done=this.done;extra.royal=this.royal
       if(this.team)extra.team={...this.team,rescues:this.team.rescues?.slice()}
@@ -1331,13 +1391,15 @@ export class Chase {
         ...(b.lane?{warning:seconds(b.strike-this.time),lane:b.lane}:{}),
         ...(b.end>this.time&&!b.lane?{charge:true}:{})}))
       if(this.ice.length)extra.ice=this.ice.map(pos)
-      if(this.event)extra.event={...this.event}
+      if(this.event&&(this.event.kind!=='boss'||!this.chaosWin))extra.event={...this.event}
+      if(this.chaosWin&&this.chaosWin.until>this.time)extra.chaosWin={...this.chaosWin}
       if(this.custard.length)extra.custard=this.custard.map(pos)
       if(this.fakes.length)extra.fakes=this.fakes.map(pos)
       if(this.rolling.length)extra.rolling=this.rolling.map(pos)
       if(this.duck)extra.duck=pos(this.duck)
       extra.rain=this.rain.map(q=>({...pos(q),impact:q.impact}))
-      extra.doubles=this.doubles.map(q=>({...pos(q),seat:q.seat,facing:q.facing}))
+      extra.doubles=this.doubles.map(q=>({...pos(q),seat:q.seat,facing:q.facing,
+        ...(!this.team&&this.girls[q.seat].effects.giant?{giant:true}:{})}))
       extra.peels=this.peels.map(pos)
       extra.powers=this.prizes.map(q=>({...pos(q),kind:q.kind,hidden:q.rest>0}))
     }

@@ -20,7 +20,10 @@ export class Director{
     const shot=(moment:string,weight:number,focus=e.who)=>this.feature(f,focus,moment,weight)
     const classic=!f.mode||f.mode==='classic'
     const giant=f.players[e.who].effects?.giant
+    if(e.combo)shot(e.combo,e.combo==='pop'?110:98,
+      e.combo==='hen'||e.combo==='rooster'?e.target??e.who:e.who)
     switch(e.what){
+      case 'fake':shot('fake',89);break
       case 'steal':shot('steal',f.time>115?106:99);break
       case 'block':shot('block',f.time>115?104:95);break
       case 'smash':
@@ -55,6 +58,7 @@ export class Director{
     while(this.recent.length>1&&f.time-this.recent[0].time>1.55)this.recent.shift()
     if(this.clip&&f.time-this.clip.at<=1.65)this.clip.frames.push(frame)
     if(!this.clip)this.feature(f,0,'start',0)
+    if(f.chaosWin)this.feature(f,f.chaosWin.who,'chaosBoss',105)
     const cheer=f.team?.cheer
     // A cheer lasts several frames. Equal weights never replace a clip,
     // so the replay stays centred on the first frame of the actual save.

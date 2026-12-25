@@ -82,7 +82,9 @@ test('any rival can dash into a floating crown holder, including the runner who 
     assert.equal(g.holder,0)
     dash(g,challenger);tick(g)
     assert.equal(g.holder,challenger)
-    assert.ok(wearer.effects.bubble>0&&wearer.immune>0&&wearer.stun>0)
+    assert.equal(contests(g)[0].combo,'pop')
+    assert.equal(wearer.effects.bubble,undefined)
+    assert.ok(wearer.immune>0&&wearer.stun===0)
     assert.equal(g.crownLock,stealProtection)
     assert.deepEqual(contests(g).map(e=>[e.what,e.who,e.target]),[['steal',challenger,0]])
   }
@@ -99,6 +101,7 @@ test('a bubble does not remove a shield or override a fresh steal lock',()=>{
     dash(g,1);tick(g,60)
     assert.equal(g.holder,0)
     assert.equal(wearer.guard,protectedBy==='lock')
+    assert.ok(wearer.effects.bubble>0&&wearer.stun>0)
     assert.deepEqual(contests(g).map(e=>e.what),protectedBy==='lock'?[]:['block'])
   }
 })

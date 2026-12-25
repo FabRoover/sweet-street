@@ -51,7 +51,7 @@ export function guide(f:Frame,seat:Seat,landing:boolean,labels:readonly string[]
   dash.classList.toggle('revenge',!!me.revenge)
   write(dashKey,status)
 
-  queueButton(f,seat,touch)
+  queueButton(f,seat,touch,labels)
   const remaining=me.shield||0
   shield.hidden=remaining<=0
   if(remaining>0){

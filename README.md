@@ -11,7 +11,7 @@ Choose **Classic**, **Chaos** or **Sweet Apocalypse**. Pick **Solo** for a compu
 If you join by link, QR code or room code, enter your name in the lobby before tapping **I’m ready**. Everyone can change their name there until they are ready. Use one nickname of up to 14 characters. The game remembers it on this device. Friends see your nickname during the game and in replays. Posting it to the global leaderboard is optional.
 
 - **Classic** · Wear the crown for the most time in two minutes to win.
-- **Chaos** · The same crown race adds seven powers, four special sweets and four different surprise events per game.
+- **Chaos** · The same crown race adds seven powers, four special sweets and four different surprise events per game. Open **Chaos playground** to practise using two powers in a row. Bubble names its target. Fake crowns wink. Dash into a boss twice for a four-second speed boost and a moustache.
 - **Sweet Apocalypse** · Survive endless 30-second waves together. Every fifth wave brings a boss, and from wave 10 the bosses arrive in pairs. Dodge the marked lanes and Dash into the bosses. The run ends when the last shared heart is gone. In solo, the computer is your teammate.
 
 Choose **Sweet Apocalypse → Team practice** to try healing, a High Five, a jelly rescue and a boss fight with a practice partner. You can retry a missed Dash as often as you like.

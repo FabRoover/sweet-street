@@ -5,6 +5,7 @@ import { drawPower,Impacts } from './effects'
 import { Pulls,updatePulls } from './bonuses'
 import { drawTarget, crownGuide, streetTarget, type Box } from './landing'
 import { makeFigure,disposeAvatar,type Kind } from './figures'
+import {chaosEffects} from './chaos-fx'
 import { active, dress, floatOf, guest, Parade, reducedMotion, royal, scaleOf } from './parade'
 import { drawWeather, powerColour, updateWorld } from './mayhem-world'
 import { drawPickups,pickupLayout,tappedPickup,type Pickup } from './pickups'
@@ -660,6 +661,7 @@ export class View{
     drawSurvival(ctx,f,this.screen,this.scale,this.seat)
     this.motion.trails(ctx,this.screen,f,this.scale,colours,this.seat)
     this.motion.party(ctx,this.screen,f,this.scale,this.actorScale())
+    chaosEffects(ctx,this.screen,f,this.seat,this.scale,this.actorScale(),!!this.replay)
     if(!this.replay)this.waypoints(f,dt)
     occupied.push({x:this.mx,y:this.my,w:this.mapSize/2,h:this.mapSize/2})
     occupied.push({x:this.w*.5,y:80,w:Math.min(this.w*.34,196),h:this.h<480?18:66})

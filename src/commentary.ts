@@ -34,6 +34,23 @@ let fanfare:Phaser.Sound.WebAudioSound|Phaser.Sound.HTML5AudioSound|undefined
 let voice:Phaser.Sound.BaseSound|undefined
 let effects:Phaser.Sound.BaseSound|undefined
 const noises=['panic','chicken','toot','slip','bubble','duck','jump','vacuum']
+let audio:AudioContext|undefined
+// Fluttering lips for the impostor crown. Share Phaser's unlocked audio context.
+function raspberry(){
+  if(!audio||audio.state!=='running')return
+  const ctx=audio,t=ctx.currentTime,g=ctx.createGain(),o=ctx.createOscillator()
+  o.type='sawtooth'
+  o.frequency.setValueAtTime(173,t)
+  for(let n=0;n<11;n++){
+    const at=t+n*.042
+    o.frequency.linearRampToValueAtTime(149-n*5,at+.017)
+    o.frequency.linearRampToValueAtTime(86-n*3,at+.04)
+    g.gain.setValueAtTime(0,at)
+    g.gain.linearRampToValueAtTime(effectVolume(.055),at+.012)
+    g.gain.linearRampToValueAtTime(0,at+.041)
+  }
+  o.connect(g);g.connect(ctx.destination);o.start();o.stop(t+.47)
+}
 let soundAt=-5
 let duckAt=-1
 let off=false,loading=false,started=false,last=-10
@@ -46,6 +63,7 @@ toggle.onchange=()=>{
 export function loadVoice(scene?:Phaser.Scene){
   if(voice||loading||!scene)return
   loading=true
+  if('context' in scene.sound)audio=scene.sound.context as AudioContext
   scene.load.once('filecomplete-audio-stadium',()=>{
     stadium=scene.sound.add('stadium')
     stadiumCalls.forEach((name,i)=>stadium!.addMarker({name,start:4*i,duration:3.78}))
@@ -183,7 +201,7 @@ function stadiumCue(f:Frame,e?:Notice){
     if(c.kind==='High Five'&&team!.wave===1)return 'highFive'
   }
   if(trap&&trap.until!==jellyAt){jellyAt=trap.until;return 'jellyHelp'}
-  if(!team&&f.bosses?.length&&bossWave!==0){
+  if(!team&&f.bosses?.length&&bossWave!==0&&f.mode!=='chaos'){
     bossWave=0
     return f.bosses.length>1?'pair':'boss'
   }
@@ -207,6 +225,8 @@ function callDuel(kind:Duel){
 }
 export function describeReplay(which:number,moment:string){
   quiet()
+  if(moment==='chaosBoss')return speak('moustache')
+  if(moment==='pop'&&callDuel('steal'))return true
   if((moment==='steal'||moment==='block')&&callDuel(moment))return true
   return speak(['replay','rewind','replay2'][which%3])
 }
@@ -214,6 +234,7 @@ export function antics(f:Frame,seat:number,e?:Notice){
   if(!f.mode||f.mode==='classic'||!effects||off||document.hidden||f.time<0)return
   let sound=''
   if(e){
+    if(e.what==='fake'){raspberry();return}
     if(e.what==='power'&&(e.who===seat||e.target===seat||e.power==='chicken'))sound=e.power||''
     if(e.what==='jump'||(e.who===seat&&e.what==='slip'))sound=e.what
   }else{
@@ -247,6 +268,18 @@ export function comment(f:Frame,e?:Notice){
   // the next gap in the commentary, without cutting a sentence in half.
   if(!off&&toggle.checked&&!document.hidden&&(e?.what==='steal'||e?.what==='block'))
     pending={kind:e.what,time:f.time}
+  if(f.mode==='chaos'&&!e){
+    const event=f.event
+    const warning=event&&f.time<=event.starts+.6
+    const key=f.chaosWin?'victory':warning?'surprise'+event.starts:''
+    if(key&&!heard.has(key)){
+      const kind=event?.kind
+      const cue=f.chaosWin?'moustache':kind==='shrink'?'tiny':kind==='tiny'?'tinyTown':
+        kind==='boss'&&event?.bossKind?'meet'+event.bossKind:kind
+      if(cue&&speak(cue)){heard.add(key);last=f.time;prizeCall=nextQuip=''}
+      return
+    }
+  }
   if(pending){
     if(f.time-pending.time>4)pending=undefined
     else{
@@ -273,7 +306,7 @@ export function comment(f:Frame,e?:Notice){
       const contenders=f.players.filter(p=>Math.hypot(p.x-f.landing!.x,p.y-f.landing!.y)<72)
       cue=f.time>DURATION-40?'lastJump':contenders.length>=2&&!heard.has('closeRun')?'closeRun':heard.has('parachute')?'target':'parachute'
     }
-    else if(f.event&&f.time>=f.event.starts&&f.time<f.event.starts+1&&f.event.kind!=='pudding'&&f.event.kind!=='boss')cue=f.event.kind
+    else if(f.mode!=='chaos'&&f.event&&f.time>=f.event.starts&&f.time<f.event.starts+1&&f.event.kind!=='pudding'&&f.event.kind!=='boss')cue=f.event.kind
     else if((f.royal??0)>=15&&(f.royal??0)<16)cue='royal'
   }else if(e.what==='power')cue=e.power||''
   else if(e.what==='save'&&e.who===f.holder)cue='bacon'

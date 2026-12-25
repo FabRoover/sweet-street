@@ -16,6 +16,7 @@ export type Seat = 0 | 1 | 2 | 3
 export type GameMode='classic'|'chaos'|'apocalypse'
 export const gameMode=(m:unknown):GameMode=>m==='chaos'||m==='apocalypse'?m:'classic'
 export type Power='banana'|'chicken'|'toot'|'giant'|'bubble'|'vacuum'|'clones'
+export type Combo='hen'|'blast'|'guards'|'pop'|'rooster'
 export type Happening='rain'|'frenzy'|'jelly'|'duck'|'tiny'|'disco'
   |'custard'|'peas'|'mirage'|'rush'|'pudding'|'rebellion'|'shrink'|'swap'|'boss'
 export type Enemy='baron'|'mallow'|'mini'|'lol'|'donut'
@@ -24,9 +25,11 @@ export type Actor = 'curl'|'bob'|'candy'|'choco'|'carrot'|'apple'|'broccoli'|'be
 export type Piece = Point & {kind:Actor; facing:number; hidden:boolean; enemy?:Enemy; panic?:boolean; charging?:boolean}
 export type Player = Piece & {score:number; boost:number; guard:boolean; shield:number; stun:number; immune:number; burst:number; cooldown:number; street:string; queue:Power[];effects?:Partial<Record<Power|'spin',number>>;smashes?:number
   dashTip?:'steal'|'shield'|'smash'|'close'|'lock'; ready?:boolean
+  bubbleTarget?:Seat; vacuumCrown?:boolean
   turn?:Point[]; revenge?:boolean; blocked?:number; peelsCleared?:number}
 export type Notice = {
-  id:number; who:Seat; what:'grab'|'steal'|'block'|'jump'|'drop'|'hit'|'save'|'fruit'|'veg'|'dash'|'smash'|'collect'|'power'|'slip'|'wave'|'heal'|'splat'
+  id:number; who:Seat; what:'grab'|'steal'|'block'|'jump'|'drop'|'hit'|'save'|'fruit'|'veg'|'dash'|'smash'|'collect'|'power'|'slip'|'wave'|'heal'|'splat'|'fake'
+  combo?:Combo; when?:number
   power?:Power;target?:Seat
   at?:Point; sweet?:'candy'|'choco'; snack?:'apple'|'berry'|'carrot'|'broccoli'
 }
@@ -37,8 +40,9 @@ export type Frame = {
   players:Player[]; pieces:Piece[]; events:Notice[]
   awards?:Award[]
   mode?:GameMode; powers?:(Point & {kind:Power;hidden:boolean})[]; peels?:Point[]
-  doubles?:(Point & {seat:Seat;facing:number})[]
-  event?:{kind:Happening;starts:number;ends:number}
+  doubles?:(Point & {seat:Seat;facing:number;giant?:boolean})[]
+  event?:{kind:Happening;starts:number;ends:number;bossKind?:import('./survival.js').BossKind}
+  chaosWin?:Point & {id:number;who:Seat;kind:import('./survival.js').BossKind;until:number}
   custard?:Point[]; fakes?:Point[]; rolling?:Point[]
   rain?:(Point & {impact:number})[]; duck?:Point
   team?:import('./survival.js').Team

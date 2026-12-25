@@ -300,7 +300,8 @@ test('world events are distinct, announced in advance and removed when their tim
     assert.equal(new Set(schedule.map(e=>e.kind)).size,4)
     for(const {starts,ends,kind} of schedule){
       seen.add(kind)
-      assert.ok(starts%30>4&&ends%30<25)
+      if(kind==='mirage')assert.ok([30,60,90].includes(starts)&&ends===starts+6)
+      else assert.ok(starts%30>4&&ends%30<25)
       if(kind==='rush')assert.equal(ends-starts,6)
     }
   }
@@ -308,13 +309,15 @@ test('world events are distinct, announced in advance and removed when their tim
   for(const kind of kinds){
     const g=setup()
     const shape=g.frame().pieces.map(p=>p.kind)
-    g.schedule=[{kind,starts:5,ends:15}]
+    const starts=kind==='mirage'?30:5,warning=kind==='mirage'?5:4
+    g.time=starts-warning-1
+    g.schedule=[{kind,starts,ends:starts+10}]
     run(g,.5)
     assert.equal(g.frame().event,undefined)
     run(g,.5)
     assert.equal(g.frame().event.kind,kind)
     assert.equal(g.active,undefined)
-    run(g,4)
+    run(g,warning)
     assert.equal(g.active,kind)
     const f=g.frame()
     assert.deepEqual(f.pieces.map(p=>p.kind),shape)
@@ -363,12 +366,17 @@ test('custard slows runners but dash bypasses it, sugar rush changes speed only'
   assert.ok(speed('rush')>speed('disco')*1.5)
 })
 test('winking crowns pop without awarding time, the giant crown is easier to grab',()=>{
-  const g=surprise('mirage')
+  const g=setup()
+  g.schedule=[{kind:'mirage',starts:30,ends:36}]
+  g.time=24
+  run(g,6)
   const f=g.frame()
   place(g.girls[0],f.fakes[0].x)
   run(g,.25)
   assert.equal(g.holder,-1)
   assert.equal(g.frame().fakes.length,f.fakes.length-1)
+  assert.deepEqual(g.events.at(-1).at,f.fakes[0])
+  assert.equal(g.events.at(-1).what,'fake')
   place(g.girls[0],f.crown.x)
   g.step(.025)
   assert.equal(g.holder,0)
