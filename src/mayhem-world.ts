@@ -4,6 +4,7 @@ import {ANGLE,TILT,toScreen,type Frame} from '../shared/play'
 import type {Point} from '../shared/types'
 import {art,type Art} from './mayhem-art'
 import {pickupSize} from './pickups'
+import {part} from './figures'
 export {powerColour,powerIcon} from './mayhem-art'
 export {drawWeather} from './mayhem-weather'
 
@@ -35,6 +36,12 @@ function street(f:Frame,scale:number,draw:Paint){
     }else draw('splat',drop,21+clamp(-left*42,0,6))
   }
   if(f.duck)draw('shadow',f.duck,28)
+  for(const p of f.custard??[])draw('custard',p,18)
+  for(const p of f.fakes??[]){
+    draw('decoy',p,clamp(14*scale,29,64)/scale,8+Math.sin(4*t+p.x)*.8)
+    draw('shadow',p,10)
+  }
+  for(const p of f.rolling??[])draw('shadow',p,f.event?.kind==='pudding'?28:17)
 }
 
 function duckTurn(f:Frame){
@@ -54,6 +61,12 @@ export function drawWorld(ctx:Brush,f:Frame,project:Project,scale:number){
     ctx.save();ctx.translate(p.x,p.y-Math.abs(Math.sin(t*7))*scale)
     ctx.scale(duckTurn(f),1);ctx.rotate(.1*Math.sin(t*7))
     ctx.drawImage(art('duck'),-s/2,-s/2,s,s);ctx.restore()
+  }
+  for(const [i,q] of (f.rolling??[]).entries()){
+    const pudding=f.event?.kind==='pudding',r=pudding?13:8,s=scale*r*2.5
+    const pose=rollPose(f.time,i,pudding),p=project(q,r+pose.bounce)
+    ctx.save();ctx.translate(p.x,p.y);ctx.rotate(-pose.angle)
+    ctx.drawImage(art(pudding?'pudding':'pea'),-s/2,-s/2,s,s);ctx.restore()
   }
   street(f,scale,(kind,p,width,height)=>{
     const at=project(p,height??.39),w=scale*width,h=height?w:w*floor
@@ -110,7 +123,43 @@ function texture(kind:Art){
   map.colorSpace=T.SRGBColorSpace
   return {map,transparent:true,depthTest:true,depthWrite:false,alphaTest:.03}
 }
-type StreetArt={floor:T.Group;billboards:T.Group;bird?:ReturnType<typeof rubberDuck>}
+function rollPose(time:number,i:number,pudding:boolean){
+  const angle=reduced.matches?0:time*(pudding?2.5:3.7)+i
+  return {angle,bounce:Math.abs(Math.sin(angle))*(pudding?1.1:2)}
+}
+// Bake the whole character into one mesh. The isometric camera looks
+// squarely at the face as the little sprout / cherry tumbles past it.
+function roller(parent:T.Group,pudding:boolean){
+  const root=new T.Group()
+  parent.add(root)
+  root.rotation.set(-TILT,ANGLE,0,'YXZ')
+  const ink=0x2d1339,white=0xfff8ce
+  const body=part(root,pudding?'pudding-avalanche':'giant-pea',[0,0,0],s=>{
+    s.oval(pudding?0xa9522d:0x91e125,0,0,0,1,1,1,0,0,0,22)
+    if(pudding){
+      s.oval(white,0,.65,0,.82,.41,.82,0,0,0,16)
+      for(let j=0;j<11;j++){
+        const a=j*Math.PI*2/11
+        s.oval(white,.8*Math.sin(a),.52,.8*Math.cos(a),.18,.2+(j%3)*.055,.18)
+      }
+      s.oval(0xf5204a,0,1.08,0,.24)
+      s.oval(white,-.07,1.17,.18,.055)
+      s.line(0x663721,.036,[[0,1.15,0],[.01,1.26,0],[.16,1.39,0]])
+    }
+    for(const side of [-1,1]){
+      if(pudding)s.oval(ink,.38*side,.18,.95,.21,.046,.06,.43*side)
+      else s.oval(0x3ebb31,.22*side,1,0,.36,.16,.15,.44*side)
+      s.oval(ink,.36*side,-.025,.94,.117,.157,.08)
+      s.oval(white,.36*side-.026,.035,1.01,.04)
+      s.oval(0xff8850,.56*side,-.2,.81,.13,.072,.046,0,0,side*.61)
+    }
+    s.oval(ink,0,-.29,.966,.18,.135,.054,0,.32)
+    s.oval(0xff5577,0,-.35,.991,.088,.048,.025,0,.32)
+  })
+  body.scale.setScalar(pudding?13:8)
+  return root
+}
+type StreetArt={floor:T.Group;billboards:T.Group;bird?:ReturnType<typeof rubberDuck>;peas:T.Group[];pudding:T.Group[]}
 // Recycle nodes between races. Use the town's depth buffer for hazards
 // and shadows, just as for the moving sweets and vegetables.
 export function updateWorld(group:T.Group,f:Frame,scale:number,height=level){
@@ -118,7 +167,7 @@ export function updateWorld(group:T.Group,f:Frame,scale:number,height=level){
   if(!group.visible)return
   let batch:StreetArt=group.userData.street
   if(!batch){
-    batch=group.userData.street={floor:new T.Group(),billboards:new T.Group()}
+    batch=group.userData.street={floor:new T.Group(),billboards:new T.Group(),peas:[],pudding:[]}
     group.add(batch.floor,batch.billboards)
   }
   if(f.duck){
@@ -127,6 +176,15 @@ export function updateWorld(group:T.Group,f:Frame,scale:number,height=level){
     batch.bird.root.position.y=height(f.duck.x,f.duck.y)
   }
   if(batch.bird)batch.bird.root.visible=!!f.duck
+  for(const pool of [batch.peas,batch.pudding])for(const model of pool)model.visible=false
+  for(const [i,q] of (f.rolling??[]).entries()){
+    const pudding=f.event?.kind==='pudding',pool=pudding?batch.pudding:batch.peas
+    const model=pool[i]??=roller(group,pudding)
+    const pose=rollPose(f.time,i,pudding)
+    model.visible=true
+    model.position.set(q.x,height(q.x,q.y)+(pudding?13:8)+pose.bounce,q.y)
+    model.children[0].rotation.z=pose.angle
+  }
   const {floor,billboards}=batch
   let b=0,g=0
   street(f,scale,(kind,p,width,h)=>{

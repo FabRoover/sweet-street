@@ -3,17 +3,19 @@ Play solo, race friends or team up
 
 Double-click Play Sweet Street.cmd on the Windows PC. This copy uses the Node.js installation already on the PC. Keep the PC awake during play.
 
-Choose a mode on the map preview. Classic is the crown race. Chaos adds seven powers, mischievous sweets and two surprise events. In Sweet Apocalypse, survive four waves together. Each sweet you smash adds one point to the team score. To restore a shared heart, collect eight healing points. Fruit and veg give one each and smashed sweets give two. In solo play the computer joins your team.
+Choose a mode on the map preview. Classic is the crown race. Chaos adds seven powers, mischievous sweets and four surprise events. In Sweet Apocalypse, survive endless 30-second waves together. Bosses arrive every fifth wave, in pairs from wave 10. Dash through jelly to rescue a friend. The team with the longest time wins, with total smashes breaking ties. A shared heart costs eight healing points at first. Fruit and veg give one each and smashed sweets give two. In solo play the computer joins your team.
 
 Open How to play for a guide to each mode. All three have commentary, a celebration and a replay. Tap Results to skip ahead. Settings lets you switch race music and commentary on or off separately. The speaker button mutes all sound.
 
 1. Enter a place, street address, postcode or coordinates. Including a town and country helps. You can also choose Drop a pin, tap a place on the world map and zoom into a street. Slide the map under the pin and tap Preview map. Try Covent Garden for a ready-made map without an internet connection.
 2. Open Settings to change movement speed from 0.5× to 1.5×. The default is 0.8×. Timers keep real time. Pause to adjust movement in solo. The host chooses the speed for everyone. Select Play solo or choose 2, 3 or 4 players including yourself. Tap “Create room & invite” and share the QR code, link or room code on your home network. Each player taps “I’m ready”.
 
-3. Follow the golden streets. Tap a street or the little map to run there. Swipe, use the arrow keys or use WASD to steer. Keep steering with your left thumb and tap Dash on the right or press Space just before a sweet hits you. For 1.5 seconds, you can smash through sweets without losing your shield or dropping the crown. Each smashed sweet stays away for four seconds. Dash recharges in five seconds. Blue no-through-road signs mark the entrances to dead ends. Use How to play to practise before racing.
+3. Follow the golden streets. Tap a street or the little map to run there. Swipe, use the arrow keys or use WASD to steer. Keep steering with your left thumb and tap Dash on the right or press Space just before a sweet hits you. For 1.5 seconds, you can smash through sweets without losing your shield or dropping the crown. Dash recharges in five seconds. Three hits without smashing a sweet give you a free Revenge Dash. Blue no-through-road signs mark the entrances to dead ends.
 4. In Classic and Chaos, wear the crown for the most time in two minutes. Run over it or Dash into the wearer to steal it, even in a bubble. You can’t steal for three seconds after a steal. The crown jumps to a street every 30 seconds. Tap the gold target when it appears five seconds early.
 5. Sweets stun you and knock the crown loose. Fruit speeds you up for four seconds. Vegetables give you an eight-second shield that blocks one sweet or one steal. The blue ring turns orange in the last two seconds.
 6. In Chaos and Sweet Apocalypse, collect powers on the street. Tap the power above Dash or press E to use it. The first one you collect goes first. The smaller picture shows what’s next.
+
+Use Learn to play to try the five-step lesson. The trophy button on the home screen shows eight challenges. Choose an earned pin and Dash trail there. Trophies are saved in this browser.
 
 Save map keeps the course on this device. Open a saved map online and its buildings and roofs update automatically in the background. You can play straight away. Updates that arrive during a race appear when you next open that map. In My maps, tap Open map to return to game setup. You can also favourite, rename or delete a course.
 

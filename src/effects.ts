@@ -78,7 +78,9 @@ export class Impacts{
     if(!this.hits.length)return
     this.hits=this.hits.filter(hit=>f.time-hit.start<.76)
     for(const hit of this.hits){
-      const u=Math.min(1,(f.time-hit.start)/.76)
+      // Hold the comic impact for a beat without pausing steering or the clock.
+      const age=Math.max(0,f.time-hit.start)
+      const u=Math.min(1,(age<.115?age*.22:.0253+age-.115)/.67)
       const pos=project(hit.at,5)
       const size=Math.min(49,Math.max(27,7.4*scale))
       const travel=reduced.matches?0:u

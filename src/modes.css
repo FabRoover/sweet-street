@@ -12,6 +12,43 @@
 #rules #newRules p{font-size:.94em}
 #rules #newRules img{width:3em;height:3em;object-fit:contain}
 #rules #newRules strong{color:#91fff2}
+#rules #newRules .demoButton{
+  display:grid;justify-items:center;flex:none;min-width:4.3em;gap:.15em;
+  padding:.2em .35em .4em;background:#4e33a1;border-radius:1.1em;
+  font:400 max(.84em,13px)/1 var(--head);color:#fff290;box-shadow:0 2px #211042,inset 0 2px #ffffff4a
+}
+.powerDemo{
+  box-sizing:border-box;padding:4px 4px .42em;border:2px solid var(--ink);border-radius:1.1em;
+  background:linear-gradient(150deg,#7042be,#3f257e);color:white;
+  font:400 clamp(13px,2vmin,17px)/1.06 var(--head);text-align:center;text-wrap:balance;
+  box-shadow:0 3px #30175b,inset 0 0 0 1px var(--glow);pointer-events:none
+}
+.powerDemo canvas{
+  width:100%;display:block;border-radius:.76em .76em .35em .35em;margin-bottom:.25em;
+  background:linear-gradient(170deg,#b6f6ff,#6ad5fc)
+}
+#newRules .powerDemo{justify-self:center;width:min(100%,184px);font-size:1em}
+#play>.powerDemo{
+  position:absolute;right:calc(var(--inset) - 5px);
+  bottom:calc(var(--low) + var(--power) + clamp(66px, var(--power)*.94,86px) + 34px);
+  width:clamp(102px,min(32vw,20vmin),154px)
+}
+#play>.powerDemo::after{
+  content:'';position:absolute;right:calc(var(--power)*.5);bottom:-.64em;
+  border:.4em solid transparent;border-top:.66em solid #462881;border-bottom:none
+}
+@media (prefers-reduced-motion:no-preference){
+  #play>.powerDemo{animation:demoPop .21s ease-out;transform-origin:66% bottom}
+  @keyframes demoPop{from{transform:scale(.78);opacity:.42}to{transform:scale(1);opacity:1}}
+}
+@media(min-height:511px){
+  #play:has(>.powerDemo) #powers{transform:translateY(calc(-3.3em - clamp(46px,9vmin,75px)))}
+}
+@media(max-height:349px), (max-height:430px) and (max-width:600px){
+  #play>.powerDemo{bottom:calc(var(--low) + var(--power) + 17px);right:calc(var(--inset) + var(--power) + 17px);width:104px}
+  #play>.powerDemo::after{right:-.62em;bottom:32%;transform:rotate(-90deg)}
+  #play:has(>.powerDemo) :is(#hint,#banner){left:calc(50% - 80px);max-width:calc(100% - 265px)}
+}
 #rules>*{flex-shrink:0}
 #talkLine small{display:block;font:800 .65em Nunito;color:var(--lilac);margin-top:.16em}
 
@@ -57,7 +94,8 @@ body[data-game=apocalypse] #jumpTrack i{background:#70ffd9}
   font-size:clamp(13px,2.1vmin,20px);padding:.4em 1em;background:#40227af0;color:#fff;border-radius:1.2em;border:2px solid var(--ink);
   box-shadow:0 3px 0 #271358aa,inset 0 2px #ffffff4d;max-width:58%;width:max-content;line-height:1.05}
 #eventFlag b{font:400 1.2em/1.15 var(--head);color:#fff184}
-#eventFlag span{font-size:.89em}
+#eventFlag span{font-size:.94em;line-height:1.14;text-wrap:balance}
+#eventFlag b{text-wrap:balance}
 #eventFlag.warning{background:#a61255;outline:2px solid var(--yellow)}
 #reel{position:absolute;z-index:5;inset:0;background:linear-gradient(180deg,#160841a8,transparent 24%,transparent 66%,#18073eaa);
   box-shadow:inset 0 0 0 4px #391163,inset 0 0 0 7px #ffcf45;pointer-events:none}

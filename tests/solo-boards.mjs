@@ -4,7 +4,7 @@ import {build} from 'esbuild'
 import {fileURLToPath} from 'node:url'
 import {example} from '../build/server/maps.js'
 import {COUNTDOWN,DURATION} from '../build/shared/play.js'
-import {replay,validRun} from '../build/shared/record.js'
+import {replay,replayFinish,validRun} from '../build/shared/record.js'
 
 // Compare the browser's actual score with the server's replay of its JSON.
 const {outputFiles}=await build({
@@ -26,14 +26,16 @@ for(const game of ['classic','chaos','apocalypse']){
     const {x,y}=race.frame().crown
     let fired=false
     race.input({type:'go',x,y})
-    for(let i=0;i<(COUNTDOWN+DURATION)*4;i++){
+    const cap=game==='apocalypse'?1800:DURATION
+    for(let i=0;i<(COUNTDOWN+cap)*4;i++){
       if(i===75){race.setSpeed(1.1);race.setSpeed(1.3)}
       if(i===147)race.setSpeed(.7)
       if(i%23===0)race.input({type:'dash'})
       if(game!=='classic' && i%3===0)race.input({type:'power'})
       const frame=race.advance(250)
-      if(frame&&frame.time<DURATION&&!frame.done)assert.equal(frame.reel,undefined)
+      if(frame&&!frame.done&&(game==='apocalypse'||frame.time<DURATION))assert.equal(frame.reel,undefined)
       if(frame?.events.some(e=>e.what==='power'&&e.who===1))fired=true
+      if(frame?.done)break
     }
     const f=race.frame(),record=JSON.parse(JSON.stringify(race.recording))
     assert.equal(record.game,game)
@@ -41,7 +43,12 @@ for(const game of ['classic','chaos','apocalypse']){
     assert.ok(validRun(record))
     if(game!=='classic')assert.ok(record.moves.some(([,m])=>m.type==='power'))
     assert.deepEqual(record.paces,[[0,.8],[750,1.3],[1470,.7]])
-    assert.equal(f.time,DURATION)
+    assert.equal(race.scoreLimit,'')
+    if(game==='apocalypse'){
+      assert.equal(f.done,true)
+      assert.equal(f.team.lives,0)
+      assert.ok(f.time>DURATION)
+    }else assert.equal(f.time,DURATION)
     assert.notEqual(f.reel.moment,'start')
     assert.ok(f.reel.frames.length>1&&f.reel.frames.length<=33)
     assert.ok(f.reel.frames.some(frame=>frame.time===f.reel.at))
@@ -50,7 +57,10 @@ for(const game of ['classic','chaos','apocalypse']){
     assert.equal(record.reel,undefined)
     if(game==='apocalypse'){
       assert.ok(f.players.every(p=>p.smashes>0))
-      assert.equal(await replay(town,record),f.players[0].smashes+f.players[1].smashes)
+      const verified=await replayFinish(town,record)
+      assert.equal(verified.time,f.time)
+      assert.deepEqual(verified.team,f.team)
+      assert.deepEqual(verified.players,f.players)
     }else{
       const points=Math.round(f.players[1].score*100)
       assert.ok(points>0)
@@ -62,10 +72,10 @@ for(const game of ['classic','chaos','apocalypse']){
 test('early team defeat scores both runners and rejects inputs after the last heart',async t=>{
   t.mock.method(crypto,'getRandomValues',values=>values.fill(2))
   const town=await example(),race=new SoloRace(town,0,1.5,'apocalypse')
-  for(let i=0;i<(COUNTDOWN+DURATION)*4;i++)race.advance(250)
+  for(let i=0;i<7200;i++)if(race.advance(250)?.done)break
   const f=race.frame()
   assert.equal(f.team.lives,0)
-  assert.ok(f.time<DURATION-1)
+  assert.ok(f.time>0&&f.time<DURATION)
   assert.ok(f.players[1].smashes>0)
   race.input({type:'dash'})
   race.setSpeed(.8)
@@ -73,7 +83,11 @@ test('early team defeat scores both runners and rejects inputs after the last he
   assert.deepEqual(r.moves,[])
   assert.deepEqual(r.paces,[[0,1.5]])
   assert.equal(await replay(town,r),f.players[0].smashes+f.players[1].smashes)
-  const after=(COUNTDOWN+DURATION)*40-1
+  const after=r.ticks
   await assert.rejects(replay(town,{...r,moves:[[after,{type:'dash'}]]}),/Invalid recording/)
   await assert.rejects(replay(town,{...r,paces:[...r.paces,[after,.6]]}),/Invalid recording/)
+  await assert.rejects(replay(town,{...r,ticks:r.ticks+1}),/Invalid recording/)
+  await assert.rejects(replay(town,{...r,ticks:r.ticks-1}),/Invalid recording/)
+  r.ticks=(COUNTDOWN+3600)*40+1
+  assert.match(race.scoreLimit,/Too long/)
 })

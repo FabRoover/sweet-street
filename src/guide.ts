@@ -1,4 +1,5 @@
 import {crownCue} from '../shared/cues'
+import {survivalHint} from './survival'
 import {powerHint,queueButton} from './modes'
 import {dashBuffer,dashDelay,dashDuration,shieldDuration,names,type Frame,type Seat} from '../shared/play'
 
@@ -25,10 +26,10 @@ export function guide(f:Frame,seat:Seat,landing:boolean,labels:readonly string[]
   chip.querySelector('img')!.hidden=!!team
   if(team)write(lives,'♥ '+team.lives+'/'+team.max)
   const cue=team?
-    {label:'Wave '+team.wave+'/4',seconds:0,progress:0,warning:team.lives<=2}:landing&&f.holder<0?
+    {label:'Wave '+team.wave,seconds:0,progress:0,warning:team.lives<=2}:landing&&f.holder<0?
     {label:'Crown landed!',seconds:0,progress:0,warning:true}:
     crownCue(f,seat,labels)
-  write(jumper,cue.label)
+  write(jumper,f.holder<0&&!f.landing&&cue.seconds?'Grab it! · Jumps in':cue.label)
   clock.hidden=!cue.seconds
   bar.hidden=!team&&!cue.seconds
   if(team)fill.style.transform='scaleX('+(team.lives===team.max?1:team.snacks/team.goal)+')'
@@ -42,10 +43,14 @@ export function guide(f:Frame,seat:Seat,landing:boolean,labels:readonly string[]
   const wait=Math.max(-f.time,me.cooldown,me.stun)
   const running=me.burst>0
   const ready=wait<=dashBuffer
+  if(ready&&dash.disabled&&f.time>0&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    dash.animate([{filter:'brightness(1.85)',scale:'1.14'},{filter:'brightness(1)',scale:'1'}],{duration:440,easing:'ease-out'})
+  }
   power(dash,!ready,running?me.burst/dashDuration:ready?1:1-wait/dashDelay)
   dash.classList.toggle('cooling',!ready&&!running)
   dash.classList.toggle('sprinting',running)
-  const status=running?countdown(me.burst):ready?(touch?'Tap':'Space'):me.stun>me.cooldown?'Stunned':countdown(wait)
+  const status=running?countdown(me.burst):ready?(me.revenge?'Revenge!':touch?'Tap':'Space'):me.stun>me.cooldown?'Stunned':countdown(wait)
+  dash.classList.toggle('revenge',!!me.revenge)
   write(dashKey,status)
 
   queueButton(f,seat,touch)
@@ -60,7 +65,12 @@ export function guide(f:Frame,seat:Seat,landing:boolean,labels:readonly string[]
 
 export function hint(f:Frame,seat:Seat,dashed:boolean,labels:readonly string[]=names){
   const me=f.players[seat],own=f.holder===seat
+  const warning=survivalHint(f,seat,labels)
+  if(warning)return warning
+  if(f.time-(me.blocked??-5)<1)return 'Crown locked! Wait for the lock to open'
+  if(me.revenge&&!me.stun)return 'Free Revenge Dash! Smash through the sweets'
   if(f.landing)return 'Tap the gold target to race there!'
+  if(!own&&f.crownLock)return 'Catch up! Steal when the lock opens'
   if(f.mode&&f.mode!=='classic'){
     const extra=powerHint(f,seat)
     if(extra)return extra
@@ -78,7 +88,7 @@ export function hint(f:Frame,seat:Seat,dashed:boolean,labels:readonly string[]=n
   if(!dashed&&f.time<12)return touch?'Tap Dash to smash sweets!':'Press Space to smash sweets!'
   if(f.team){
     if(f.team.lives<f.team.max)return 'Heal together · '+f.team.snacks+'/'+f.team.goal+' points · Snacks +1, smashes +2'
-    return f.time%15<6?'Dash to smash sweets · Veg shields you':'Shared hearts · Survive all 4 waves!'
+    return f.time%15<6?'Dash to smash sweets · Veg shields you':'Shared hearts · Survive as long as you can!'
   }
   if(f.holder<0)return 'Run over the crown to grab it'
   if(own&&!me.guard&&f.time%12<3)return 'Grab veg to block a Dash Steal!'

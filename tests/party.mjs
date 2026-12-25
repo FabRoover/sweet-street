@@ -164,7 +164,7 @@ async function race({key,client,api},mode,count){
   for(const p of group){
     assert.deepEqual(await until(()=>p.starts[0]),first)
     assert.deepEqual(p.lobby.nicknames,labels)
-    // Leave the cooperative team idle to exercise a loss before timeout.
+    // Leave the cooperative team idle to exercise a loss of all shared hearts.
     if(!coop)p.room.send('move',{type:'go',...first.crown})
   }
   for(const p of group)await until(()=>p.frames.length>=5)
@@ -178,11 +178,11 @@ async function race({key,client,api},mode,count){
     assert.ok(result.reel.frames.length>1)
     assert.ok(result.reel.frames.every(f=>f.mode===mode))
     if(coop){
-      assert.ok(result.team.lives===0||result.time===DURATION)
+      assert.equal(result.team.lives,0)
       assert.equal(result.holder,-1)
     }else{
       assert.equal(result.time,DURATION)
-      assert.equal(group[0].events.size,2)
+      assert.equal(group[0].events.size,4)
     }
     const {ticket:_,...shared}=result
     const combined=result.players.reduce((s,p)=>s+p.smashes,0)
@@ -206,10 +206,12 @@ async function race({key,client,api},mode,count){
     }
     assert.equal(tickets.size,count)
     if(coop){
-      const {entries}=await (await fetch(api+'ranks?game=apocalypse&mode='+count)).json()
+      const {entries}=await (await fetch(api+'ranks?game=apocalypse&endless=1&mode='+count)).json()
       assert.equal(entries.length,1)
       assert.deepEqual(entries[0].names,labels.slice(0,count))
       assert.equal(entries[0].points,combined)
+      assert.equal(entries[0].millis,Math.round(result.time*1000))
+      assert.equal(entries[0].wave,result.team.wave)
     }
     const originalLooks=group[0].lobby.looks
     assert.equal(originalLooks[0].hat,'wizard')

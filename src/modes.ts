@@ -1,6 +1,7 @@
 import {gameMode,type GameMode,type Frame,type Power,type Seat,type Enemy,type Happening,type Notice} from '../shared/play'
 import {guestImage} from './portrait'
 import {powerIcon,powerName} from './mayhem-art'
+import {demoButton,introducePower} from './power-demo'
 import './modes.css'
 
 const el=(id:string)=>document.getElementById(id)!
@@ -9,12 +10,12 @@ export const games={classic:'Classic',chaos:'Chaos',apocalypse:'Sweet Apocalypse
 const brief={
   classic:'Wear the crown the longest!',
   chaos:'Race for the crown with powers and surprises!',
-  apocalypse:'Share hearts and survive 4 waves together!'
+  apocalypse:'Share hearts. Survive together as long as you can!'
 }
 export const roomRules={
   classic:'Most crown time wins. Dash into the crown holder to steal it!',
   chaos:'Most crown time wins. Dash to steal and tap saved powers above Dash.',
-  apocalypse:'Survive 4 waves together. Smash sweets to score and collect snacks to heal!'
+  apocalypse:'Survive endless waves together. Smash sweets and collect snacks to refill shared hearts!'
 }
 const powers:Record<Power,string>={
   banana:'Drop peels for 6s. Dash through a rival’s peel to clear their whole trail.',
@@ -32,6 +33,7 @@ export function queueButton(f:Frame,seat:Seat,touch:boolean){
   const button=el('usePower') as HTMLButtonElement
   const enabled=f.mode==='chaos'||f.mode==='apocalypse'
   button.hidden=!enabled
+  introducePower(f,seat,button)
   if(!enabled)return
   const me=f.players[seat],queue=me.queue??[]
   const [kind,next]=queue
@@ -63,9 +65,14 @@ const villains:[Enemy,string,string][]=[
   ['donut','The Donut of Doom','Rolls faster and faster. Dodge or dash!']
 ]
 const events:Record<Happening,[string,string]>={
-  rain:['Chocolate rain','Dodge the landing spots!'],duck:['Giant duck crossing','Out of the way!'],
-  tiny:['Tiny town','Stomp the sweets!'],disco:['Disco disaster','Everybody dance!'],
-  jelly:['The great jellyquake','Hold on tight!'],frenzy:['Fruit frenzy','Snack time!']
+  rain:['Chocolate rain','Dodge the red targets!'],duck:['Giant duck','Dash past its beak!'],
+  tiny:['Tiny town','You’re giant! Stomp sweets!'],disco:['Disco disaster','Sweets pause on the beat!'],
+  jelly:['Jellyquake','Your speed wobbles!'],frenzy:['Fruit frenzy','Grab fruit for speed!'],
+  custard:['Custard streets','Dash across sticky custard!'],peas:['Giant peas','Follow the peas. They squash sweets!'],
+  mirage:['Crown clones','Find the real one. Fakes wink!'],rush:['Sugar rush','Super speed! Turn early!'],
+  pudding:['Pudding avalanche','Dash through the pudding!'],rebellion:['Veg rebellion','Veg hunt sweets. Follow them!'],
+  shrink:['Tiny runners','The giant crown is easier to grab!'],swap:['Sweet swap','Sweets flee! Run over them!'],
+  boss:['Boss attack','Dodge red lanes. Dash into the boss!']
 }
 const guest=(kind:Enemy|'chicken')=>guestImage(kind).toDataURL()
 export function chooseMode(m:GameMode){
@@ -80,8 +87,9 @@ export function explain(m:GameMode){
   const team=m==='apocalypse'
   const goal=document.querySelector('.winRule')!
   goal.querySelector('img')!.src=team?guest('donut'):'./icons/crown.png'
-  write(goal.querySelector('span')!,team?'Survive 4 waves together!':brief.classic)
-  write(el('sweetHit'),team?'stun you and cost a shared heart. Your team scores 1 per sweet smashed.':'stun you. You drop the crown.')
+  write(goal.querySelector('small')!,team?'Endless':'2 min')
+  write(goal.querySelector('span')!,team?'Survive endless waves together!':brief.classic)
+  write(el('sweetHit'),team?'cost a shared heart. A friend stuck in jelly? Dash through to free them!':'stun you. You drop the crown.')
   write(el('shieldRule'),team?'Stops one sweet':'Stops 1 hit or steal')
   el('healRule').hidden=!team
   el('powerRule').hidden=m==='classic'
@@ -101,19 +109,24 @@ export function explain(m:GameMode){
     const item=document.createElement(tag)
     item.textContent=text;panel.append(item)
   }
-  function row(url:string,title:string,description:string){
+  function row(url:string,title:string,description:string,power?:Power){
     const p=document.createElement('p'),image=document.createElement('img')
     image.src=url;image.alt=''
     const span=document.createElement('span'),name=document.createElement('strong')
     name.textContent=title
     span.append(name,' '+description)
-    p.append(image,span);panel.append(p)
+    p.append(power?demoButton(image,power,team):image,span);panel.append(p)
   }
-  if(!team)line('p','Watch for two surprise events. Keep the crown to unlock a cape, a moustache and a parade!')
+  if(team){
+    line('h3','Stay alive together')
+    line('p','Each wave lasts 30 seconds. The longest time wins. Team smashes break ties.')
+    line('p','Cross paths for a High Five speed boost. Dash through a sweet about to hit a friend for a Heroic Rescue and extra heart energy.')
+    line('p','Bosses arrive every fifth wave. Dodge red lanes and dash into the boss. Hit it together for Double Trouble damage!')
+  }else line('p','Watch for four surprises. Each warning gives you a tip. Keep the crown to unlock a cape, a moustache and a parade!')
   line('h3','Power-ups')
   for(const k of Object.keys(powers) as Power[]){
     if(team&&['bubble','banana','chicken'].includes(k))continue
-    row(powerIcon(k),powerName(k),powerDescription(k,team))
+    row(powerIcon(k),powerName(k),powerDescription(k,team),k)
   }
   line('h3','Special sweets')
   for(const [kind,name,desc] of villains)row(guest(kind),name,desc)
@@ -121,8 +134,8 @@ export function explain(m:GameMode){
 
 export function extraMessage(e:Notice,f:Frame,seat:Seat,labels:string[]){
   if(e.what==='heal')return 'Team heart restored!'
-  if(e.what==='wave')return 'Wave '+f.team?.wave+' of 4!'
-  if(e.what==='splat')return f.event?.kind==='duck'?'Flattened by a duck!':'Chocolate splat!'
+  if(e.what==='wave')return 'Wave '+f.team?.wave+'!'
+  if(e.what==='splat')return f.event?.kind==='duck'?'Flattened by a duck!':f.event?.kind==='pudding'?'Pudding pancake!':'Chocolate splat!'
   if(e.what==='slip')return 'Banana spin!'
   if(e.what==='collect'&&e.power)return powerName(e.power)+' saved!'
   if(e.what==='power'&&e.power){

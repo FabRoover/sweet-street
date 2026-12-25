@@ -1,4 +1,4 @@
-import type {SavedBoard,Entry} from '../shared/scores'
+import {compareRanks,survivalTime,type SavedBoard,type Entry} from '../shared/scores'
 import type {Place,Town} from '../shared/types'
 import type {GameMode} from '../shared/play'
 import {games} from './modes'
@@ -194,7 +194,7 @@ export async function myMaps(open:(board:Board,name:string)=>void){
   try{records=await library(s=>s.getAll());draw()}catch{search.hidden=true;info.textContent=trouble}
 }
 let openBoard:{box:HTMLDialogElement;update:(game:GameMode,mode:number,entries:Entry[])=>void}|undefined
-export function rankings(load:(mode:number,game:GameMode)=>Promise<Entry[]>,mode=1,posted?:Entry[],initialGame:GameMode='classic'){
+export function rankings(load:(mode:number,game:GameMode,endless:boolean)=>Promise<Entry[]>,mode=1,posted?:Entry[],initialGame:GameMode='classic'){
   // A teammate can finish posting while this player is already browsing.
   if(openBoard?.box.open){
     if(posted)openBoard.update(initialGame,mode,posted)
@@ -204,36 +204,43 @@ export function rankings(load:(mode:number,game:GameMode)=>Promise<Entry[]>,mode
   box.classList.add('rankBoard')
   const boards=node('div','','rankGames')
   const tabs=node('div','','rankTabs'),list=node('ol','','ranks')
+  const seasons=node('div','','rankSeasons')
   const desc=node('p','','note')
   boards.setAttribute('role','group');boards.ariaLabel='Game mode'
   tabs.setAttribute('role','group');tabs.ariaLabel='Players'
+  seasons.setAttribute('role','group');seasons.ariaLabel='Sweet Apocalypse scores'
   list.setAttribute('aria-live','polite')
-  let token=0,selected=initialGame,count=mode
+  let token=0,selected=initialGame,count=mode,archive=false
   async function choose(game:GameMode,category:number,data?:Entry[]){
     const id=++token
     const team=game==='apocalypse'
+    const endless=team&&!archive
     selected=game;count=category
-    desc.textContent=team?'Top 25 teams · Total sweets smashed together':'Top 25 · Most time wearing the crown'
+    seasons.hidden=!team
+    Array.from(seasons.children).forEach((t,i)=>t.setAttribute('aria-pressed',String(archive===(i===1))))
+    desc.textContent=endless?'Longest survival · Team smashes break ties':team?'Four waves · Most sweets smashed together':'Top 25 · Most time wearing the crown'
     list.classList.toggle('teamRanks',team)
-    list.ariaLabel=games[game]+(team?' · Team smashes':' · Crown time')
+    list.classList.toggle('survivalRanks',endless)
+    list.ariaLabel=games[game]+(endless?' · Survival time':team?' · Four-wave archive':' · Crown time')
     for(const option of boards.querySelectorAll('button'))option.setAttribute('aria-pressed',String(option.dataset.board===game))
     Array.from(tabs.children).forEach((t,i)=>t.setAttribute('aria-pressed',String(category===i+1)))
     list.replaceChildren(node('li','Loading scores…','emptyNote'))
     try{
-      const entries=data??await load(category,game)
+      const entries=data??await load(category,game,endless)
       if(id!==token||!box.open)return
       list.replaceChildren()
       if(!entries.length){
         const empty=node('li','','emptyNote')
         const image=node('img')
         image.src=team?'./icons/candy.png':'./icons/crown.png';image.alt=''
-        empty.append(image,node('h3',team?'Your team could be first!':'You could be first!'),
-          team?'Post your team score after a round of Sweet Apocalypse.':'Finish a '+games[game]+' race and post your time.')
+        if(team&&archive)empty.append(image,node('h3','No four-wave scores here'),'Try another player count or switch to Endless.')
+        else empty.append(image,node('h3',team?'Your team could be first!':'You could be first!'),
+          team?'Post your survival time after a round of Sweet Apocalypse.':'Finish a '+games[game]+' race and post your time.')
         list.append(empty)
       }
       let rank=1
       for(const [i,entry] of entries.entries()){
-        if(i&&entry.points!==entries[i-1].points)rank=i+1
+        if(i&&compareRanks(entry,entries[i-1]))rank=i+1
         const row=node('li')
         row.dataset.rank=String(rank)
         const players=node('div','','rankNames')
@@ -243,6 +250,12 @@ export function rankings(load:(mode:number,game:GameMode)=>Promise<Entry[]>,mode
           players.append(label)
         }
         const score=node('span',team?String(entry.points):(entry.points/100).toFixed(2)+'s')
+        if(endless&&entry.millis!==undefined){
+          score.textContent=survivalTime(entry.millis)
+          const detail=node('small','Wave '+entry.wave+' ')
+          detail.append(node('em',entry.points+' smashed'))
+          score.append(detail)
+        }
         row.append(node('b',String(rank)),players,score)
         list.append(row)
       }
@@ -264,9 +277,13 @@ export function rankings(load:(mode:number,game:GameMode)=>Promise<Entry[]>,mode
     boards.append(option)
   }
   ;['Solo','2 players','3 players','4 players'].forEach((s,i)=>tabs.append(button(s,()=>choose(selected,i+1))))
-  box.append(boards,tabs,desc,list)
+  ;['Endless','4-wave archive'].forEach((s,i)=>seasons.append(button(s,()=>{
+    archive=i===1
+    return choose('apocalypse',count)
+  })))
+  box.append(boards,tabs,seasons,desc,list)
   openBoard={box,update(game,category,entries){
-    if(game===selected&&category===count)void choose(game,category,entries)
+    if(game===selected&&category===count&&(game!=='apocalypse'||!archive))void choose(game,category,entries)
   }}
   box.addEventListener('close',()=>{if(openBoard?.box===box)openBoard=undefined})
   void choose(initialGame,mode,posted)

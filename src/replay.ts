@@ -14,6 +14,12 @@ const cap:Record<string,string>={
   banana:'A very questionable fruit delivery.',bubble:'Air traffic control has been notified.',
   vacuum:'The lunchbox has achieved lift-off.',slip:'Ten out of ten for the spin. Blame the banana.',
   duck:'Run over by a bath toy. A first for this sport!',splat:'The forecast did say heavy chocolate.',
+  pudding:'Somebody stop that dessert! It’s got no brakes!',
+  jellyRescue:'Friend rescued! The jelly is still wobbling.',
+  rescue:'A flying rescue, right under the sweet’s nose!',
+  bossDown:'Boss defeated! Bring in the giant dustpan!',
+  doubleTrouble:'Two dashes, one boss. Double Trouble!',
+  highFive:'High five! Did somebody put rockets in those trainers?',
   heal:'Emergency snacks save the day!',jump:'The hat has left the building!',
   grab:'A perfect fit. Practically made to measure!',
   hit:'A little too close to the sweet counter.',drop:'Royal headwear found in the road.',
@@ -26,7 +32,8 @@ const alternate:Record<string,string>={
   steal:'A royal robbery in broad daylight!',
   block:'That vegetable deserves a medal.',
   double:'That was a two-for-one special!',slip:'The judges give that pirouette a ten!',
-  duck:'Disqualified for using a very large duck.',splat:'A direct hit from the pudding department!',
+  duck:'Disqualified for using a very large duck.',splat:'Chocolate shower! Who forgot the umbrella?',
+  pudding:'A direct hit from the pudding department!',
   chicken:'The fastest eggs on two legs!',heal:'A snack a day keeps the sweets at bay.',
   giant:'Someone’s outgrown their trainers.',clones:'Four runners, one pair of clean socks.',
   bubble:'Ground control, we’ve lost a runner.',toot:'The wind has changed. Run!',
@@ -40,6 +47,8 @@ function tween(a:Frame,b:Frame,at:number):Frame{
   return {...a,time:at,players:a.players.map((p,i)=>mix(p,b.players[i])),
     pieces:a.pieces.map((p,i)=>p.hidden||b.pieces[i].hidden?p:mix(p,b.pieces[i])),
     doubles:a.doubles?.map((p,i)=>mix(p,b.doubles?.[i])),duck:a.duck&&mix(a.duck,b.duck),
+    rolling:a.rolling?.map((p,i)=>mix(p,b.rolling?.[i])),
+    bosses:a.bosses?.map((p,i)=>p.kind===b.bosses?.[i]?.kind?mix(p,b.bosses[i]):p),
     crown:a.holder===b.holder?mix(a.crown,b.crown):a.crown}
 }
 export class Replay{

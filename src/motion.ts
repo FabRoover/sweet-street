@@ -1,5 +1,6 @@
 import type {Point} from '../shared/types'
 import type {Frame} from '../shared/play'
+import {outfit,ribbons} from './trophies'
 import {floatOf,royal,scaleOf} from './parade'
 
 type Project=(p:Point,height?:number)=>Point
@@ -14,7 +15,9 @@ function trim(points:TrailPoint[],now:number,life:number){
 }
 
 export class Motion {
-  private flight?:{from:Point;height:number;to:Point;start:number}
+  private flight?:{from:Point;height:number;to:Point;start:number;steal?:number}
+  private previous=-1
+  private time=Infinity
   private last?:{crown:Point;height:number}
   private tracks:TrailPoint[][]=[]
   private clouds:TrailPoint[][]=[]
@@ -28,16 +31,23 @@ export class Motion {
   }
   flying(f:Frame,zoom:number){
     const owner=f.players[f.holder]
+    if(!reduced.matches&&this.last&&this.previous>=0&&owner&&this.previous!==f.holder&&f.crownLock&&
+      f.time>=this.time&&f.time-this.time<.5){
+      this.flight={from:this.last.crown,height:this.last.height,to:f.crown,start:f.time,steal:f.holder}
+    }
+    this.previous=f.holder;this.time=f.time
     this.last={crown:f.crown,height:owner?15*zoom*scaleOf(owner,f)+floatOf(owner,f):5*zoom}
     const a=this.flight
-    if(a&&(f.holder>=0||f.time<a.start||f.time-a.start>=flightSeconds))this.flight=undefined
+    if(a&&(f.holder!==(a.steal??-1)||f.time<a.start||f.time-a.start>=flightSeconds))this.flight=undefined
     return !!this.flight
   }
-  trails(ctx:CanvasRenderingContext2D,project:Project,f:Frame,scale:number,inks:string[]){
+  trails(ctx:CanvasRenderingContext2D,project:Project,f:Frame,scale:number,inks:string[],seat:number){
     if(reduced.matches)return
     for(const [i,g] of f.players.entries()){
       const trail=this.tracks[i]??=[]
-      trim(trail,f.time,.32)
+      const reward=seat===i?outfit():-1
+      const life=reward===-1?.4:.52
+      trim(trail,f.time,life)
       if(g.burst>0&&trail.at(-1)?.time!==f.time)trail.push({x:g.x,y:g.y,time:f.time})
       if(trail.length<2)continue
       // Store positions in the town so the trail follows turns as the camera pans.
@@ -45,10 +55,16 @@ export class Motion {
       ctx.lineCap='round'
       let p=project(trail[0],1)
       for(const step of trail.slice(1)){
-        const q=project(step,1),k=1-(f.time-step.time)/.32
+        const q=project(step,1),k=1-(f.time-step.time)/life
         ctx.globalAlpha=.85*k
         ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y)
-        ctx.strokeStyle=inks[i];ctx.lineWidth=Math.max(1,4.4*scale*k);ctx.stroke()
+        ctx.strokeStyle=reward===7?'hsl('+Math.floor(step.time*530)%360+',95%,63%)':ribbons[reward]??inks[i]
+        ctx.lineWidth=Math.max(1,5.6*scale*k);ctx.stroke()
+        if(reward>=0&&Math.floor(step.time*30)%3===0){
+          ctx.fillStyle=ctx.strokeStyle
+          ctx.font=Math.max(9,scale*3.3*k)+'px sans-serif'
+          ctx.fillText(['◆','♣','✦','✧','♥','ϟ','✈','✦'][reward],q.x+Math.sin(step.time*44)*12,q.y-(1-k)*23)
+        }
         ctx.strokeStyle='#fffdec';ctx.lineWidth=Math.max(1,1.8*scale*k);ctx.stroke()
         p=q
       }
@@ -140,7 +156,7 @@ export class Motion {
     const u=Math.max(0,Math.min(1,(f.time-start)/flightSeconds))
     const source=project(from,height)
     const a={x:Math.max(25,Math.min(w-25,source.x)),y:Math.max(h*.25,Math.min(h-48,source.y))}
-    const b=project(to,5*actorScale)
+    const b=this.flight.steal!==undefined&&this.last?project(f.crown,this.last.height):project(to,5*actorScale)
     const lift=Math.min(h*.19,Math.max(42,Math.min(a.y,b.y)-Math.min(h*.21,145)),155)
     const point=(t:number)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t-4*t*(1-t)*lift})
     ctx.save()

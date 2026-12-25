@@ -17,7 +17,7 @@ export class Bot {
   update(dt: number) {
     const game = this.chase
     if (game.time < 0 || game.done) return
-    const me = game.girls[this.seat], rival = game.girls[1 - this.seat]
+    const me = game.girls[this.seat], rival = game.girls[(this.seat+1)%game.girls.length]
     if(game.landing!==this.marker){
       this.marker=game.landing
       this.delay=Math.min(this.delay,.32)
@@ -52,6 +52,23 @@ export class Bot {
     const roaming = target===me
     if(me.queue.length&&!me.effects[me.queue[0]])game.input(this.seat,{type:'power'})
     if(coop){
+      const help=(p:Track)=>{
+        game.input(this.seat,{type:'go',x:p.x,y:p.y})
+        if(!me.cooldown&&roads.within(me,p,speed*2.45))game.input(this.seat,{type:'dash'})
+        this.delay=.25
+      }
+      const jelly=game.team?.jelly
+      if(jelly&&jelly.seat!==this.seat&&jelly.until>game.time+me.cooldown){
+        help(game.girls[jelly.seat])
+        return
+      }
+      if(!me.cooldown){
+        const boss=game.bosses.find(p=>roads.within(me,p,speed*2.3))
+        if(boss){help(boss);return}
+        const save=pieces.find(p=>p.enemy&&!p.rest&&roads.within(me,p,speed*2)&&
+          game.girls.some(q=>q!==me&&!q.immune&&!q.guard&&!q.burst&&roads.within(q,p,15)))
+        if(save){help(save);return}
+      }
       // Turn into a nearby sweet to rescue a teammate or help fill the shared heart.
       const threat=pieces.find(p=>p.enemy&&!p.rest&&roads.within(p,me,18))
       if(threat&&!me.cooldown&&this.rand()<.64){
@@ -68,7 +85,7 @@ export class Bot {
     const start = gap(me)
     const pace = speed * (running ? .93 : 1.11) * (me.boost > 0 ? 1.43 : 1)
     const horizon = 1.65 * pace
-    const nearby = pieces.filter(p => p.rest <= 0 && distance(p, me) <= horizon + 13)
+    const nearby = [...pieces,...game.bosses].filter(p => p.rest <= 0 && distance(p, me) <= horizon + 13)
     // When ahead, take more chances and get distracted by snacks.
     const watchful = this.rand() > (leading ? .69 : .31)
     const playful = this.rand() < (leading ? .54 : .24)

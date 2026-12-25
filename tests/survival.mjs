@@ -1,0 +1,198 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {Chase} from '../build/server/simulation.js'
+import {Bot} from '../build/shared/bot.js'
+import {waveAt,wavePace,hurtDelay,waveBosses,waveGoal} from '../build/shared/survival.js'
+
+const street={nodes:[{x:-300,y:0},{x:300,y:0}],edges:[{a:0,b:1}],radius:225}
+const seed=n=>()=>((n=Math.imul(n,1664525)+1013904223>>>0)/4294967296)
+const run=(g,s)=>{for(let tick=0;tick<40*s&&!g.done;tick++)g.step(.025)}
+function place(p,x){
+  return Object.assign(p,{a:0,b:1,x,y:0,rest:0,moving:false,path:[]})
+}
+function game(count=2,mode='apocalypse'){
+  const g=new Chase(street,seed(20),count,mode)
+  g.time=0;g.nextHunt=Infinity
+  place(g.girls[0],-95);place(g.girls[1],95)
+  for(const item of [...g.pieces,...g.prizes])item.rest=Infinity
+  return g
+}
+function jump(g,wave){
+  g.time=(wave-1)*30-.025
+  run(g,.025)
+  assert.equal(g.team.wave,wave)
+}
+
+test('wave clock keeps running past two minutes, ends only with the last heart and resets on restart',()=>{
+  for(const count of [2,3,4]){
+    const g=game(count)
+    const slots=g.pieces.length
+    jump(g,2)
+    run(g,1.95)
+    assert.ok(g.pieces.filter(p=>p.enemy).every(p=>p.rest>0))
+    run(g,.8)
+    assert.equal(g.pieces.filter(p=>p.enemy&&!p.rest).length,count+4)
+    jump(g,201)
+    assert.equal(g.done,false)
+    assert.equal(g.jump,0)
+    assert.equal(g.frame().awards,undefined)
+    assert.equal(g.pieces.length,slots)
+    assert.equal(g.team.goal,waveGoal(201,count))
+    assert.ok(g.team.goal>8)
+    g.girls[0].cooldown=.125
+    g.input(0,{type:'dash'})
+    run(g,.125)
+    assert.equal(g.girls[0].burst,1.5)
+    g.team.lives=1
+    place(g.pieces[0],g.girls[1].x)
+    run(g,.025)
+    const final=g.frame()
+    assert.ok(final.done)
+    assert.equal(final.team.lives,0)
+    assert.equal(final.awards.length,count)
+    assert.ok(final.time>6000)
+    g.step(.025)
+    assert.deepEqual(g.frame(),final)
+    assert.equal(game(count).team.wave,1)
+  }
+  for(const wave of [1,5,10,20,100,1000]){
+    assert.equal(waveAt(wave*30),wave+1)
+    assert.ok(wavePace(wave+1)>wavePace(wave))
+    assert.ok(hurtDelay(wave+1)<hurtDelay(wave))
+    assert.ok(wavePace(wave)<2&&hurtDelay(wave)>.8)
+  }
+})
+
+test('a High Five boosts both runners once per crossing, then Heroic Rescue gives extra heart energy',()=>{
+  const g=game()
+  const [a,b]=g.girls
+  place(a,-3).moving=true;place(b,3).moving=true
+  run(g,.025)
+  assert.equal(g.team.cheer.kind,'High Five')
+  assert.equal(a.boost,2.5)
+  assert.equal(b.boost,2.5)
+  run(g,3)
+  assert.equal(a.boost,0)
+  assert.equal(b.boost,0)
+  assert.equal(g.team.cheer,undefined)
+  g.team.lives--
+  const before=g.frame()
+  place(g.pieces[0],a.x)
+  g.input(0,{type:'dash'})
+  assert.equal(g.team.cheer.kind,'Heroic Rescue')
+  assert.deepEqual(g.team.rescues,[1,0])
+  assert.deepEqual(before.team.rescues,[0,0])
+  assert.equal(g.team.snacks,4)
+  assert.equal(g.team.lives,g.team.max-1)
+  assert.equal(g.frame().players[0].smashes,1)
+})
+
+function trapped(){
+  const g=game()
+  g.time=35;g.team.wave=2
+  place(g.girls[0],0);place(g.girls[1],20)
+  place(g.pieces[0],0)
+  run(g,.025)
+  assert.deepEqual(g.team.jelly,{seat:0,until:39.025})
+  assert.equal(g.girls[0].stun,4)
+  return g
+}
+test('a friend can Dash through jelly, the CPU helps, and the trap never lasts over four seconds',()=>{
+  const g=trapped()
+  const old=g.frame()
+  const bot=new Bot(g,1,seed(15))
+  for(let i=0;i<40;i++){bot.update(.025);g.step(.025)}
+  assert.equal(g.team.jelly,undefined)
+  assert.equal(g.team.cheer.kind,'Jelly Rescue')
+  assert.deepEqual(g.team.rescues,[0,1])
+  assert.equal(g.girls[0].stun,0)
+  assert.ok(g.girls[0].immune>0)
+  assert.equal(g.team.snacks,2)
+  assert.equal(old.team.jelly.seat,0)
+  const alone=trapped()
+  run(alone,4)
+  assert.equal(alone.team.jelly,undefined)
+  assert.equal(alone.girls[0].stun,0)
+  assert.equal(alone.team.lives,alone.team.max-1)
+})
+
+test('shields still intercept a sweet and a distant teammate never causes a jelly trap',()=>{
+  const g=game()
+  g.time=35;g.team.wave=2
+  g.girls[0].shield=7
+  place(g.pieces[0],g.girls[0].x)
+  run(g,.025)
+  assert.equal(g.team.lives,g.team.max)
+  assert.equal(g.girls[0].immune,2.4)
+  assert.equal(g.girls[0].shield,0)
+  run(g,2.5)
+  place(g.pieces[1],g.girls[0].x)
+  run(g,.025)
+  assert.equal(g.team.jelly,undefined)
+  assert.equal(g.girls[0].stun,.8)
+  assert.equal(g.team.lives,g.team.max-1)
+})
+
+test('boss warnings follow the actual lane, an attack cannot hit twice, Double Trouble splits the Count',()=>{
+  const g=game()
+  jump(g,5)
+  const old=g.frame()
+  const preview=old.bosses[0]
+  assert.equal(preview.kind,'count')
+  assert.equal(preview.warning,2)
+  assert.equal(preview.hp,3)
+  assert.equal(preview.lane[0].x,preview.x)
+  assert.ok(preview.lane.every(p=>p.y===0))
+  run(g,1.95)
+  assert.equal(g.frame().bosses[0].x,preview.x)
+  run(g,.1)
+  assert.ok(g.frame().bosses[0].charge)
+  const b=g.bosses[0]
+  place(g.girls[0],b.x)
+  g.input(0,{type:'dash'})
+  run(g,.025)
+  assert.equal(b.hp,2)
+  place(g.girls[1],b.x)
+  g.input(1,{type:'dash'})
+  assert.equal(g.team.cheer.kind,'Double Trouble')
+  assert.equal(g.team.bossesBeaten,1)
+  const children=g.frame().bosses
+  assert.equal(children.length,2)
+  assert.ok(children.every(c=>c.mini&&c.hp===1))
+  assert.equal(preview.hp,3)
+  jump(g,6)
+  assert.equal(g.frame().bosses,undefined)
+})
+
+test('later bosses come in pairs, ice slows unprotected runners, and encounters clear at wave end',()=>{
+  const g=game(4)
+  jump(g,10)
+  assert.deepEqual(g.frame().bosses.map(b=>b.kind),['donut','jelly'])
+  jump(g,15)
+  assert.ok(g.bosses.some(b=>b.boss==='ice'))
+  g.nextDamage=Infinity
+  run(g,5)
+  assert.ok(g.frame().ice.length>0&&g.ice.length<=8)
+  const ice=g.ice.at(-1)
+  const p=place(g.girls[0],ice.x)
+  p.moving=true
+  run(g,.025)
+  assert.ok(Math.abs(p.x-ice.x)<.7*g.speed*.025)
+  jump(g,16)
+  assert.equal(g.frame().bosses,undefined)
+  assert.equal(g.frame().ice,undefined)
+  assert.equal(waveBosses(5000).length,2)
+})
+
+test('an occasional Chaos boss uses its own event window and never creates team hearts',()=>{
+  const g=game(2,'chaos')
+  g.schedule=[{kind:'boss',starts:71,ends:83}]
+  g.time=70.975
+  run(g,.025)
+  assert.equal(g.team,undefined)
+  assert.equal(g.frame().bosses[0].warning,1.5)
+  assert.equal(g.frame().bosses[0].hp,2)
+  run(g,12)
+  assert.equal(g.frame().bosses,undefined)
+  assert.equal(g.done,false)
+})

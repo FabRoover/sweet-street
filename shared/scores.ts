@@ -1,7 +1,18 @@
 import type {Frame,GameMode} from './play.js'
 
-export type Entry={name:string;points:number;mode:number;names?:string[]}
+export type SurvivalResult={millis:number;wave:number}
+export type Entry={name:string;points:number;mode:number;names?:string[]}&Partial<SurvivalResult>
 export type ScoreReply={entries:Entry[];pending?:false}|{pending:true;joined:number;total:number;waiting:number[]}
+export function survivalResult(frame:Pick<Frame,'team'|'time'>):SurvivalResult|undefined{
+  if(frame.team)return {millis:Math.round(frame.time*1000),wave:frame.team.wave}
+}
+export function compareRanks(a:Entry,b:Entry){
+  return (b.millis??0)-(a.millis??0)||b.points-a.points
+}
+export function survivalTime(millis:number){
+  const seconds=String(Math.floor(millis/1000)%60).padStart(2,'0')
+  return Math.floor(millis/60000)+':'+seconds+'.'+String(millis%1000).padStart(3,'0')
+}
 export function boardPoints(f:Frame,seat:number){
   return f.team?f.players.reduce((total,p)=>total+(p.smashes??0),0):Math.round(f.players[seat].score*100)
 }

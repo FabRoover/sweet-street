@@ -1,0 +1,212 @@
+import type {Frame, Seat} from '../shared/play'
+import type {Point} from '../shared/types'
+import {bossNames,waveBosses,waveSeconds,type Boss,type Team} from '../shared/survival'
+
+type Pen=CanvasRenderingContext2D
+const ink='#391639', cream='#fff9e6', tau=Math.PI*2
+
+export function survivalHint(f:Frame,seat:Seat,labels:readonly string[]):string{
+  if(f.done||f.time<0)return ''
+  const t=f.team
+  if(t?.jelly){
+    const {seat:stuck,until}=t.jelly
+    return (stuck===seat?'In jelly! A friend can Dash you free':'Dash to free '+labels[stuck])+' · '+Math.ceil(until-f.time)+'s'
+  }
+  const boss=f.bosses?.find(b=>!b.mini&&b.warning)
+  if(boss)return bossNames[boss.kind]+' · Dodge the red lane!'
+  if(t?.cheer){
+    const {kind,who,other}=t.cheer
+    if(kind==='Double Trouble')return 'Double Trouble! Extra damage!'
+    if(kind==='High Five')return 'High Five! Speed boost for both!'
+    if(kind==='Boss Down')return 'Boss down! '+labels[who]+' did it!'
+    return labels[who]+' saved '+labels[other!]+'!'
+  }
+  if(t){
+    const left=t.wave*waveSeconds-f.time
+    if(left<=3){
+      const next=waveBosses(t.wave+1)
+      return (next.length===2?'Two bosses':next.length?bossNames[next[0]]:'Wave '+(t.wave+1))+' in '+Math.ceil(left)+'…'
+    }
+    if(t.wave>1&&left>waveSeconds-2)return 'Catch your breath! Wave '+t.wave
+  }
+  if(f.bosses?.length&&f.time%7<3){
+    if(f.bosses.some(b=>b.kind==='ice'))return 'Dash across ice to avoid slowing down!'
+    return t?'Dash into a boss together for extra damage!':'Dash into the boss to smash it!'
+  }
+  return ''
+}
+
+function fill(c:Pen,paint:string|CanvasGradient,line=ink,width=3){
+  c.fillStyle=paint;c.fill()
+  if(line){c.lineWidth=width;c.strokeStyle=line;c.stroke()}
+}
+function oval(c:Pen,x:number,y:number,w:number,h:number,paint:string|CanvasGradient,line='',width=3){
+  c.beginPath();c.ellipse(x,y,w,h,0,0,tau);fill(c,paint,line,width)
+}
+function box(c:Pen,x:number,y:number,w:number,h:number,r:number,paint:string|CanvasGradient,line='',width=3){
+  c.beginPath();c.roundRect(x,y,w,h,r);fill(c,paint,line,width)
+}
+function path(c:Pen,data:string,paint:string,line=ink,width=3){
+  const p=new Path2D(data)
+  if(paint){c.fillStyle=paint;c.fill(p)}
+  if(line){c.lineWidth=width;c.strokeStyle=line;c.stroke(p)}
+}
+function tint(c:Pen,top:string,mid:string,base:string){
+  const light=c.createLinearGradient(-8,-30,8,31)
+  light.addColorStop(0,top);light.addColorStop(.46,mid);light.addColorStop(1,base)
+  return light
+}
+function sprinkles(c:Pen){
+  for(let i=0;i<17;i++){
+    c.save();c.rotate(i*tau/17);c.translate(0,-25-(i%3));c.rotate(i*1.4)
+    box(c,-3,-1.5,6,3,1.5,['#ffdc43','#8affee','#faf0fa','#d41e66'][i%4])
+    c.restore()
+  }
+}
+// Every boss is drawn in a local 80px square with the same expressive
+// eyes and fangs. Only the doughnut rim rolls, so its face stays readable.
+function villain(c:Pen,b:Boss,clock:number){
+  if(b.kind==='count'){
+    path(c,'M-20 -9 L-39 -19 Q-33 -5 -39 29 Q-18 21 0 33 Q18 21 39 29 Q33 -5 39 -19 L20 -9Z','#ba104c')
+    box(c,-23,-32,46,61,6,tint(c,'#f8bc72','#ab503a','#52223a'),ink,3.5)
+    for(let i=-1;i<2;i++)for(let j=-1;j<2;j++){
+      box(c,i*14-6,j*18-10,12,16,2,'#64273a')
+      box(c,i*14-6,j*18-10,12,13,2,j===-1?'#be673e':'#9e402c')
+      box(c,i*14-5,j*18-9,9,2,1,'#ffbd80')
+    }
+    path(c,'M-23 14 L-3 25 L-16 32Z M23 14 L3 25 L16 32Z',cream,ink,2)
+    oval(c,0,26,6,6,'#ff3470','#ffd351',2.5)
+    path(c,'M-15 -26 L-20 -39 L-8 -33 L0 -43 L8 -33 L20 -39 L15 -26Z','#ffda4e')
+    oval(c,0,-33,3,3,'#eb2863')
+  }else if(b.kind==='donut'){
+    c.save();c.rotate(clock*(b.charge?9:2))
+    oval(c,0,0,34,34,tint(c,'#ffefa1','#ffad37','#b64027'),ink,4)
+    oval(c,0,-2,30,30,tint(c,'#ffd1e0','#ff73ac','#e82974'),'#cf235a',1.7)
+    oval(c,0,0,10,10,'#6b2838','#e43572',2)
+    sprinkles(c)
+    c.restore()
+    path(c,'M-16 -19 Q-10 -26 0 -25','','#fff4e8',3)
+  }else if(b.kind==='ice'){
+    path(c,'M-20 0 L0 37 L20 0Z','#f09b32')
+    path(c,'M-10 14 L3 2 M-4 25 L15 5 M8 18 L-7 3 M14 10 L6 1','','#ffdd83',2)
+    oval(c,0,-9,27,25,tint(c,'#f2fffb','#79e9f4','#5b63de'),ink,3.5)
+    path(c,'M-23 -22 Q-18 -32 0 -33 Q20 -34 24 -19 Q21 -12 14 -18 Q8 -10 0 -17 Q-7 -13 -14 -19 Q-23 -12 -23 -22Z','#fff4fc','#5b63de',1.5)
+    path(c,'M-18 2 Q-26 20 -16 17 Q-13 15 -12 7','#84ecef',ink,2)
+    path(c,'M-2 -33 Q1 -43 12 -42','','#4c9854',3)
+    oval(c,-1,-34,7,7,'#ef204b',ink,2);oval(c,-3,-36,2,2,cream)
+    c.translate(0,-5)
+  }else{
+    c.beginPath();c.moveTo(-31,16)
+    c.bezierCurveTo(-25,-18,-26,-29,0,-29);c.bezierCurveTo(26,-29,25,-18,31,16)
+    c.bezierCurveTo(37,27,21,35,14,25);c.bezierCurveTo(9,34,-9,34,-14,25)
+    c.bezierCurveTo(-21,35,-37,27,-31,16)
+    fill(c,tint(c,'#ffcbfe','#dd48ee','#8010ad'),ink,3.5)
+    path(c,'M-18 -11 Q-17 -21 -9 -21','','#ffedff',4)
+    path(c,'M-13 19 L0 25 L13 19 L13 30 L0 25 L-13 30Z','#47f4ca',ink,2)
+    oval(c,0,25,4,4,'#fff25c',ink,1.8)
+    path(c,'M-11 -26 L-16 -37 L-6 -32 L0 -41 L6 -32 L16 -37 L11 -26Z','#ffd035')
+  }
+  for(const sign of [-1,1]){
+    c.save();c.scale(sign,1)
+    oval(c,11,-4,10,9,cream,ink,2)
+    oval(c,8,-2,5,6,ink)
+    oval(c,10,-4,1.8,1.8,cream)
+    path(c,'M1 -7 L22 -15','',ink,4.5)
+    c.restore()
+  }
+  path(c,'M-12 9 Q0 5 12 9 Q0 25 -12 9Z',ink)
+  path(c,'M-11 9 L-5 9 L-7 15Z M11 9 L5 9 L7 15Z',cream,'')
+}
+function drawBoss(c:Pen,b:Boss,p:Point,r:number,t:number,crowded:boolean){
+  c.save();c.translate(p.x,p.y)
+  oval(c,0,0,r*.9,r*.33,'#51213855')
+  if(b.charge||b.warning)oval(c,0,0,r,r*.4,'#ff355033','#fff4be',2)
+  if(crowded)c.globalAlpha*=.57
+  c.translate(0,-r*.91-r*.045*Math.sin(t*6))
+  c.save()
+  c.scale(r/34,r/34)
+  if(b.blink)c.globalAlpha*=.55
+  if(b.kind==='jelly')c.scale(1+.07*Math.sin(t*7),1-.07*Math.sin(t*7))
+  c.rotate((b.warning?.07:.035)*Math.sin(t*(b.warning?24:4)))
+  villain(c,b,t)
+  c.restore()
+  if(!b.mini){
+    const width=Math.max(42,r*1.6),y=-r*1.36-6
+    box(c,-width/2-2,y-2,width+4,10,5,'#411431',cream,1.5)
+    const segment=(width+1)/b.max
+    for(let i=0;i<b.hp;i++)box(c,-width/2+i*segment,y,segment-1,6,2,'#ff4e67')
+    if(b.warning){
+      oval(c,width/2+5,y+3,10,10,'#f12b46',cream,2)
+      c.font='16px "Lilita One",sans-serif';c.fillStyle=cream;c.fillText('!',width/2+5,y+4)
+    }
+  }
+  c.restore()
+}
+function lane(c:Pen,points:Point[],scale:number,t:number){
+  c.save()
+  c.beginPath()
+  for(const p of points)c.lineTo(p.x,p.y)
+  c.strokeStyle='#ffefda99';c.lineWidth=scale*3.6;c.stroke()
+  c.strokeStyle='#f52744ac';c.lineWidth=scale*3;c.stroke()
+  c.setLineDash([5,11]);c.lineDashOffset=-42*t;c.strokeStyle='#fffef4';c.lineWidth=3;c.stroke()
+  c.setLineDash([])
+  const p=points.at(-1)!
+  oval(c,p.x,p.y,9,9,'#df1334',cream,2)
+  c.fillStyle=cream;c.font='16px "Lilita One",sans-serif';c.fillText('!',p.x,p.y+1)
+  c.restore()
+}
+function trapped(c:Pen,p:Point,r:number,left:number,t:number){
+  c.save();c.translate(p.x,p.y)
+  c.scale(r/34,r/34)
+  c.beginPath();c.moveTo(-32,-6)
+  c.bezierCurveTo(-30,-47,-21,-63,0,-63);c.bezierCurveTo(21,-63,30,-47,32,-6)
+  c.bezierCurveTo(35,5,-35,5,-32,-6);c.closePath()
+  fill(c,'#f53ec23d','#ad127c',5);c.strokeStyle='#ffbaf8';c.lineWidth=2.5;c.stroke()
+  path(c,'M-19 -45 Q-16 -55 -10 -55','','#fff1ff',4)
+  for(let i=0;i<3;i++)oval(c,18+i*4,-9-i*6+Math.sin(t*6+i),1.8,1.8,'#ffeafb')
+  box(c,-23,2,46,6,3,ink)
+  box(c,-21,3,Math.max(0,Math.min(42,42*left/4)),4,2,'#fd90fa')
+  c.restore()
+}
+function cheer(c:Pen,p:Point,event:NonNullable<Team['cheer']>,left:number,r:number,t:number){
+  c.save();c.translate(p.x,p.y-r*2.8)
+  if(t)c.translate(0,-15*(1-left/1.8))
+  c.globalAlpha*=Math.min(1,Math.max(0,left*3))
+  c.font='16px "Lilita One",sans-serif'
+  const w=c.measureText(event.kind).width/2+9
+  box(c,-w,-12,w*2,24,11,'#4c1764',cream,2)
+  c.fillStyle='#ffe359';c.fillText(event.kind,0,1)
+  for(let i=0;i<7;i++){
+    const x=Math.cos(tau*i/7),y=Math.sin(tau*i/7)
+    oval(c,x*(w+10),y*19,3,3,['#fb50ac','#37f1cc','#ffe761'][i%3],cream,1)
+  }
+  c.restore()
+}
+
+export function drawSurvival(c:Pen,f:Frame,project:(p:Point)=>Point,scale:number){
+  const team=f.team
+  if(!team?.jelly&&!team?.cheer&&!f.bosses?.length&&!f.ice?.length)return
+  const t=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches?0:f.time
+  const r=Math.min(43,Math.max(24,scale*7.6))
+  c.save()
+  c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';c.lineCap='round'
+  for(const spot of f.ice??[]){
+    const p=project(spot)
+    oval(c,p.x,p.y,scale*5,scale*3,'#68e6ff8b','#cdfffe',2)
+    c.save();c.translate(p.x,p.y)
+    path(c,'M-4 3 L1 -3 M1 3 L4 -1','','#fffdff',2)
+    c.restore()
+  }
+  for(const b of f.bosses??[])if(b.lane)lane(c,b.lane.map(q=>project(q)),scale,t)
+  for(const b of f.bosses??[]){
+    const p=project(b)
+    const close=f.players.some(q=>{
+      const v=project(q)
+      return Math.abs(v.x-p.x)<1.55*r&&Math.abs(v.y-p.y)<1.7*r
+    })
+    drawBoss(c,b,p,b.mini?r*.57:r,t,close)
+  }
+  if(team?.jelly)trapped(c,project(f.players[team.jelly.seat]),r,team.jelly.until-f.time,t)
+  if(team?.cheer)cheer(c,project(team.cheer),team.cheer,team.cheer.until-f.time,r,t)
+  c.restore()
+}

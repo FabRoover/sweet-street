@@ -17,11 +17,13 @@ export type GameMode='classic'|'chaos'|'apocalypse'
 export const gameMode=(m:unknown):GameMode=>m==='chaos'||m==='apocalypse'?m:'classic'
 export type Power='banana'|'chicken'|'toot'|'giant'|'bubble'|'vacuum'|'clones'
 export type Happening='rain'|'frenzy'|'jelly'|'duck'|'tiny'|'disco'
+  |'custard'|'peas'|'mirage'|'rush'|'pudding'|'rebellion'|'shrink'|'swap'|'boss'
 export type Enemy='baron'|'mallow'|'mini'|'lol'|'donut'
 export const playerCount=(value:unknown):2|3|4=>value===4||value===3?value:2
 export type Actor = 'curl'|'bob'|'candy'|'choco'|'carrot'|'apple'|'broccoli'|'berry'
 export type Piece = Point & {kind:Actor; facing:number; hidden:boolean; enemy?:Enemy; panic?:boolean; charging?:boolean}
-export type Player = Piece & {score:number; boost:number; guard:boolean; shield:number; stun:number; immune:number; burst:number; cooldown:number; street:string; queue:Power[];effects?:Partial<Record<Power|'spin',number>>;smashes?:number}
+export type Player = Piece & {score:number; boost:number; guard:boolean; shield:number; stun:number; immune:number; burst:number; cooldown:number; street:string; queue:Power[];effects?:Partial<Record<Power|'spin',number>>;smashes?:number
+  turn?:Point[]; revenge?:boolean; blocked?:number; peelsCleared?:number}
 export type Notice = {
   id:number; who:Seat; what:'grab'|'steal'|'block'|'jump'|'drop'|'hit'|'save'|'fruit'|'veg'|'dash'|'smash'|'collect'|'power'|'slip'|'wave'|'heal'|'splat'
   power?:Power;target?:Seat
@@ -35,8 +37,11 @@ export type Frame = {
   mode?:GameMode; powers?:(Point & {kind:Power;hidden:boolean})[]; peels?:Point[]
   doubles?:(Point & {seat:Seat;facing:number})[]
   event?:{kind:Happening;starts:number;ends:number}
+  custard?:Point[]; fakes?:Point[]; rolling?:Point[]
   rain?:(Point & {impact:number})[]; duck?:Point
-  team?:{lives:number;max:number;wave:number;snacks:number;goal:number}
+  team?:import('./survival.js').Team
+  bosses?:import('./survival.js').Boss[]
+  ice?:Point[]
   done?:boolean;royal?:number
 }
 export type MapChoice = {

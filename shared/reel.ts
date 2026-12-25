@@ -34,7 +34,7 @@ export class Director{
           e.power==='bubble'?e.target??e.who:e.power==='chicken'?((e.who+1)%f.players.length) as Seat:e.who)
         break
       case 'slip': shot('slip',96);break
-      case 'splat':shot(f.event?.kind==='duck'?'duck':'splat',97);break
+      case 'splat':shot(f.event?.kind==='duck'||f.event?.kind==='pudding'?f.event.kind:'splat',97);break
       case 'heal':shot('heal',63);break
       case 'grab':{
         // Prefer a grab that also shows the jump and the race to the landing.
@@ -55,6 +55,16 @@ export class Director{
     while(this.recent.length>1&&f.time-this.recent[0].time>1.55)this.recent.shift()
     if(this.clip&&f.time-this.clip.at<=1.65)this.clip.frames.push(frame)
     if(!this.clip)this.feature(f,0,'start',0)
+    const cheer=f.team?.cheer
+    // A cheer lasts several frames. Equal weights never replace a clip,
+    // so the replay stays centred on the first frame of the actual save.
+    if(cheer)switch(cheer.kind){
+      case 'Jelly Rescue':this.feature(f,cheer.who,'jellyRescue',99);break
+      case 'Heroic Rescue':this.feature(f,cheer.who,'rescue',98);break
+      case 'Boss Down':this.feature(f,cheer.who,'bossDown',100);break
+      case 'Double Trouble':this.feature(f,cheer.who,'doubleTrouble',102);break
+      case 'High Five':this.feature(f,cheer.who,'highFive',62);break
+    }
     if(f.holder>=0&&(f.royal??0)>=25)this.feature(f,f.holder as Seat,'royal',87)
     for(const e of events){this.last=e.id;this.notice(f,e)}
   }

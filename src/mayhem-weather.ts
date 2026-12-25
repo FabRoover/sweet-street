@@ -7,7 +7,9 @@ type Project=(p:Point,h?:number)=>Point
 const tau=Math.PI*2
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 const tones:Record<Happening,string>={
-  rain:'#7b3a34',disco:'#241165',frenzy:'#ffab10',jelly:'#ff50a6',tiny:'#60d4ff',duck:'#2ecbe6'
+  rain:'#7b3a34',disco:'#241165',frenzy:'#ffab10',jelly:'#ff50a6',tiny:'#60d4ff',duck:'#2ecbe6',
+  custard:'#ffcf2f',peas:'#8ebb23',mirage:'#bf65fc',rush:'#ff4583',pudding:'#90412a',
+  rebellion:'#2ab24c',shrink:'#ffbe20',swap:'#6852c7',boss:'#b00c38'
 }
 const frac=(n:number)=>n-Math.floor(n)
 function dot(c:C,x:number,y:number,r:number,colour:string){
@@ -143,7 +145,7 @@ function clouds(c:C,t:number,w:number,h:number){
     dot(c,x,y+r*1.29,r*.53,'#ffffffd6')
   }
 }
-function bath(c:C,t:number,w:number,h:number,duck?:Point){
+function bath(c:C,t:number,w:number,h:number){
   for(let i=0;i<17;i++){
     const r=5+8*frac(i*.31)
     const x=(i%2===0?0:w)+(i%2===0?1:-1)*(.022+.095*frac(.536*i))*w+7*Math.sin(i+t*2)
@@ -151,17 +153,37 @@ function bath(c:C,t:number,w:number,h:number,duck?:Point){
     dot(c,x,y,r,'#87eeff62');c.lineWidth=1.65;c.strokeStyle='#fff9';c.stroke()
     dot(c,x-r*.32,y-r*.4,r*.23,'#ffffffcb')
   }
-  if(!duck)return
-  const dx=duck.x-w*.5,dy=duck.y-h*.51
+}
+function direction(c:C,w:number,h:number,at:Point,kind:'duck'|'pudding'){
+  const dx=at.x-w*.5,dy=at.y-h*.51
   const k=Math.max(Math.abs(dx)/(w*.49),Math.abs(dy)/(h*.48))
   if(k<=1)return
-  // A little bath toy shows the direction while the giant one is away.
+  // Always show where the giant hazard is when it's off screen.
   const x=w*.5+dx*.72/k,y=h*.51+dy*.64/k
   c.save();c.translate(x,y);c.rotate(Math.atan2(dy,dx))
   c.beginPath();c.moveTo(22,0);c.lineTo(11,-9);c.lineTo(11,9);c.closePath()
   c.fillStyle='#ffd334';c.strokeStyle='#42205e';c.lineWidth=2;c.fill();c.stroke();c.restore()
   dot(c,x,y,14,'#321a66')
-  c.drawImage(art('duck'),x-15,y-15,30,30)
+  c.drawImage(art(kind),x-15,y-15,30,30)
+}
+function rush(c:C,t:number,w:number,h:number){
+  const colours=['#fffbde','#ffaddb','#d6feff']
+  c.save();c.translate(w*.5,h*.5)
+  for(let i=0;i<45;i++){
+    const a=i*tau/45,r=.4+.19*frac(i*.82+t*1.1)
+    const x=w*Math.cos(a),y=h*Math.sin(a)
+    c.beginPath();c.moveTo(r*x,r*y)
+    c.lineTo((r+.1)*x,(r+.1)*y)
+    c.strokeStyle=colours[i%3]+'ba';c.lineWidth=1+i%4;c.stroke()
+  }
+  c.restore()
+}
+function shimmer(c:C,t:number,w:number,h:number){
+  for(let i=0;i<18;i++){
+    const x=(i%2?0:w)+(i%2?1:-1)*(.02+.11*frac(.45*i))*w
+    const y=h*frac(i*.248-t*.071)
+    glint(c,x,y,5+4*Math.sin(i+t*4))
+  }
 }
 export function drawWeather(c:C,f:Frame,project:Project,_scale:number,w:number,h:number){
   const e=f.event
@@ -177,7 +199,17 @@ export function drawWeather(c:C,f:Frame,project:Project,_scale:number,w:number,h
   c.fillStyle=edge;c.fillRect(-1,-1,2,2);c.restore()
   switch(e.kind){
     case 'rain':chocolate(c,t,w,h);break
-    case 'duck':bath(c,t,w,h,f.duck?project(f.duck):undefined);break
+    case 'duck':bath(c,t,w,h);if(f.duck)direction(c,w,h,project(f.duck),'duck');break
+    case 'pudding':if(f.rolling?.[0])direction(c,w,h,project(f.rolling[0]),'pudding');break
+    case 'rush':rush(c,t,w,h);break
+    case 'shrink':case 'mirage':shimmer(c,t,w,h);break
+    case 'rebellion':
+      for(const p of f.pieces)if(!p.hidden&&(p.kind==='broccoli'||p.kind==='carrot')){
+        const q=project(p,9)
+        glint(c,q.x+9,q.y,5+2*Math.sin(t*6))
+        glint(c,q.x-9,q.y-6,4+2*Math.sin(t*6+2))
+      }
+      break
     case 'frenzy':juice(c,t,w,h);break
     case 'disco':disco(c,t,w,h);break
     case 'tiny':clouds(c,t,w,h);break

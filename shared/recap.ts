@@ -1,5 +1,5 @@
 import {DURATION} from './play.js'
-import {boardPoints} from './scores.js'
+import {boardPoints,survivalTime} from './scores.js'
 import type {Finish} from './reel.js'
 
 // Use the same hundredths as the results and leaderboards. All players get
@@ -15,8 +15,7 @@ export function recap(f:Finish){
     return {scores,best,winners,featured:scores.map((_,i)=>i),cue,
       heading:lives>0?'Town saved!':'Out of hearts!',
       stat:smashed+' sweet'+(smashed===1?'':'s')+' smashed',
-      line:lives<=0?'Made it to wave '+wave+' · '+Math.floor(f.time)+'s together':
-        lives===1?'Four waves and one heart to spare!':'All four waves survived together!'}
+      line:'Wave '+wave+' · '+survivalTime(Math.round(f.time*1000))+' together'}
   }
   const margin=best-Math.max(...scores.filter((_,i)=>i!==winners[0]))
   const tie=winners.length>1

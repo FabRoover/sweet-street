@@ -162,7 +162,46 @@ function puddle(c:C){
   path(c,'M-38 -38 Q-20 -35 -7 -59 M17 -57 L24 -50','','#f7b58b',8)
 }
 
-export type Art=Power|'peel'|'duck'|'bar'|'target'|'splat'|'shadow'
+function custard(c:C){
+  path(c,'M-88 -24 C-102 -54 -59 -77 -32 -66 Q-20 -99 33 -84 Q66 -80 62 -58 C102 -52 104 -4 82 9 Q97 50 58 53 C32 103 -18 99 -45 71 C-87 79 -102 31 -80 19 Q-112 6 -88 -24Z',shade(c,'#fffc98','#ffb019'),'#ce6b0d',7)
+  path(c,'M-70 -28 Q-67 -48 -31 -45 Q-17 -76 17 -67 M31 -65 L36 -63','',white,9)
+  path(c,'M-45 43 Q-27 66 4 59 M18 52 L22 49','','#f29500',8)
+  oval(c,42,-18,15,10,'#ffb50d')
+  oval(c,40,-22,12,8,'#fffdd2')
+  oval(c,60,12,6,5,white)
+}
+function decoy(c:C){
+  c.rotate(.1)
+  path(c,'M-74 49 L-90 -49 L-37 -15 L0 -74 L37 -15 L90 -49 L74 49 Q0 74 -74 49Z',shade(c,'#fff873','#ff8d0a'),ink,9)
+  for(const [x,y] of [[-90,-49],[0,-74],[90,-49]])oval(c,x,y,13,13,'#ffec4f',ink,6)
+  path(c,'M-74 46 Q0 64 74 46 L74 70 Q0 91 -74 70Z','#ffee4c',ink,7)
+  path(c,'M0 46 L14 64 L0 83 L-14 64Z','#7ae4ff',ink,5)
+  path(c,'M-55 59 L-42 62 M42 62 L55 59 M-74 -23 L-67 15','',white,8)
+  eye(c,-38,11,12)
+  path(c,'M45 -1 L26 9 L45 17 M-13 23 Q-4 40 14 23','',ink,8)
+}
+function roller(c:C,pudding:boolean){
+  const g=c.createRadialGradient(-35,-40,16,0,12,89)
+  const cols=pudding?['#e88354','#a54c31','#5d1d32']:['#eaff7c','#9ed724','#128345']
+  g.addColorStop(0,cols[0]);g.addColorStop(.72,cols[1]);g.addColorStop(1,cols[2])
+  c.translate(0,8);oval(c,0,0,87,87,g,ink,7)
+  if(pudding){
+    path(c,'M-84 -30 Q-72 -85 0 -87 Q75 -83 84 -30 Q69 -39 63 -22 Q54 -5 39 -20 Q34 -42 19 -27 Q9 -10 -4 -20 Q-21 -47 -36 -21 Q-57 -5 -63 -30 Q-66 -40 -84 -30Z',shade(c,white,'#ffd388'),ink,6)
+    path(c,'M0 -82 Q7 -109 28 -105','','#5f4e0a',6)
+    oval(c,0,-85,19,19,'#ff3151',ink,5);oval(c,-5,-93,5,5,white)
+    path(c,'M-52 -7 L-23 3 M23 3 L52 -7','',ink,8)
+  }else{
+    path(c,'M-14 -66 Q-52 -64 -58 -100 Q-12 -104 2 -77 Q15 -112 58 -100 Q51 -62 7 -67 Q1 -54 -14 -66Z','#54ce46',ink,6)
+    path(c,'M-57 -27 Q-54 -41 -36 -49','',white,9)
+  }
+  for(const side of [-1,1]){
+    eye(c,side*36,12,12)
+    oval(c,side*53,31,12,7,pudding?'#ff7556':'#ee8b58')
+  }
+  path(c,'M-17 30 Q0 38 17 30 Q15 62 0 59 Q-17 57 -17 30Z',ink,ink,5)
+  oval(c,0,49,9,6,'#ff6494')
+}
+export type Art=Power|'peel'|'duck'|'bar'|'target'|'splat'|'shadow'|'custard'|'decoy'|'pea'|'pudding'
 const images=new Map<Art,HTMLCanvasElement>()
 function illustration(kind:Art,caption:boolean){
   const canvas=document.createElement('canvas')
@@ -176,6 +215,9 @@ function illustration(kind:Art,caption:boolean){
     case 'bar':bar(c);break
     case 'target':bullseye(c);break
     case 'splat':puddle(c);break
+    case 'custard':custard(c);break
+    case 'decoy':decoy(c);break
+    case 'pea':case 'pudding':roller(c,kind==='pudding');break
     case 'shadow':oval(c,0,0,98,98,'#38163f50');break
     default:sticker(c,kind,caption)
   }

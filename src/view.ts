@@ -9,7 +9,9 @@ import { active, dress, floatOf, guest, Parade, reducedMotion, royal, scaleOf } 
 import { drawWeather, powerColour, updateWorld } from './mayhem-world'
 import { drawPickups,pickupLayout,tappedPickup,type Pickup } from './pickups'
 import { drawFlat } from './flat'
-import { actorWindows } from './actor-windows'
+import { drawSurvival } from './survival'
+import { footsteps, raceEffects, defenceBadge } from './feedback'
+import { actorWindows,hazardWindows } from './actor-windows'
 import { position } from '../shared/mercator'
 import { Atlas } from './atlas'
 import { joinLandmarkParts } from './join-landmarks'
@@ -34,10 +36,10 @@ function circle(x:number,y:number,r:number,fill:string,outline?:string,weight=2)
   ctx.beginPath();ctx.arc(x,y,r,0,tau);ctx.fillStyle=fill;ctx.fill()
   if(outline){ctx.lineWidth=weight;ctx.strokeStyle=outline;ctx.stroke()}
 }
-function label(x:number,y:number,text:string,size:number,bg:string,used:Box[],local:boolean,crowned:boolean){
+function label(x:number,y:number,text:string,size:number,bg:string,used:Box[],local:boolean,crowned:boolean,lock:number,shield:boolean,flash:boolean){
   ctx.font=size+'px "Lilita One", sans-serif';ctx.textAlign='center';ctx.textBaseline='middle'
   // Fit the complete nickname, including names with identical prefixes.
-  const badge=crowned?size*1.3:0
+  const badge=crowned?size*(lock||shield?2.5:1.3):0
   const limit=Math.max(size,Math.min(size*10,innerWidth*.4-badge))
   const width=Math.min(ctx.measureText(text).width,limit)+size*1.2+badge,h=1.55*size
   const r=width/2,pad=h/2+4
@@ -78,7 +80,8 @@ function label(x:number,y:number,text:string,size:number,bg:string,used:Box[],lo
   }
   if(crowned){
     const cx=x-r+h/2
-    circle(cx,y,h*.49,edge)
+    circle(cx,y,h*.49,edge,flash?'#ffe752':undefined,3)
+    if(lock||shield)defenceBadge(ctx,cx+size*1.24,y,size,lock)
     if(img.naturalWidth)ctx.drawImage(img,cx-h*.44,y-h*.46,h*.88,h*.88)
   }
   ctx.fillStyle=edge;ctx.fillText(text,x+badge/2,y+1,limit)
@@ -369,7 +372,7 @@ export class View{
       !mini&&distance(tap,this.screen(target))<21
     ))q=target
     else if(!mini){
-      const hits=[...(frame.holder<0&&!frame.team?[frame.crown]:[]),...frame.pieces.filter(f=>!f.hidden&&f.kind!=='choco'&&f.kind!=='candy')]
+      const hits=[...(frame.team?.jelly?[frame.players[frame.team.jelly.seat]]:[]),...(frame.bosses??[]),...(frame.holder<0&&!frame.team?[frame.crown]:[]),...frame.pieces.filter(f=>!f.hidden&&f.kind!=='choco'&&f.kind!=='candy')]
       const close=hits.find(h=>distance(tap,this.screen(h,5))<Math.max(18,this.scale*5))
       const power=tappedPickup(this.pickups,frame,tap)
       if(power)q=power
@@ -473,6 +476,12 @@ export class View{
     for(const b of f.powers??[])if(!b.hidden){
       const q=local(b);circle(q.x,q.y,3.4,powerColour[b.kind],'#fff',1)
     }
+    for(const boss of f.bosses??[]){
+      const m=local(boss);circle(m.x,m.y,boss.mini?4:6,'#d91b53','white',1.8)
+    }
+    if(f.team?.jelly){
+      const m=local(f.players[f.team.jelly.seat]);circle(m.x,m.y,9,'#cf5bfb','white',1.6)
+    }
     if(f.duck){const q=local(f.duck);circle(q.x,q.y,5,gold,edge,1)}
     for(const [i,p] of [...f.players.entries()].sort(([a],[b])=>Number(a===this.seat)-Number(b===this.seat))){
       const m=local(p)
@@ -498,7 +507,7 @@ export class View{
       ctx.stroke();ctx.restore()
       const pt=this.screen(goal)
       circle(pt.x,pt.y,8,colours[this.seat],'white',3)
-    }
+    }else if(p.turn)footsteps(ctx,this.screen,p,p.turn,colours[this.seat],f.time,this.scale)
     if(!this.touched&&Math.hypot(this.pointer.x,this.pointer.y)>0){
       const here=this.screen(p)
       ctx.save();ctx.translate(here.x,here.y);ctx.rotate(Math.atan2(this.pointer.y,this.pointer.x));ctx.translate(8*this.scale,0)
@@ -552,14 +561,22 @@ export class View{
         top=Math.min(top,rim-12)
       }
       const crowned=!f.team&&i===f.holder
-      const box=label(a.x,top,this.runnerNames[i]||names[i],Math.min(16,Math.max(12,this.scale*2.2)),colours[i],used,i===this.seat&&!this.replay,crowned)
+      const box=label(a.x,top,this.runnerNames[i]||names[i],Math.min(16,Math.max(12,this.scale*2.2)),colours[i],used,i===this.seat&&!this.replay,crowned,f.crownLock||0,g.guard,!!g.burst||!g.guard&&!f.crownLock&&this.openUntil>f.time)
       if(crowned&&box)this.holderTag={...box,seat:i}
     }
   }
+  private openUntil=0
+  private guarded=-1
   render(t:number,ms:number,f?:Frame){
     if(!this.town||(!this.dirty&&this.preview))return
     if(f&&this.replay)t=f.time
     if(this.dirty||this.w!==innerWidth||this.h!==innerHeight)this.resize()
+    if(f){
+      const guarded=f.crownLock||f.players[f.holder]?.guard
+      if(!guarded&&this.guarded>=0&&f.holder===this.guarded)this.openUntil=f.time+.7
+      if(f.time<0||guarded)this.openUntil=0
+      this.guarded=guarded?f.holder:-1
+    }
     const dt=ms/1000,flight=!!f&&!this.preview&&this.motion.flying(f,this.actorScale())
     if(f&&!this.preview){
       f=this.pulls.frame(f)
@@ -594,7 +611,7 @@ export class View{
         const zoom=this.actorScale()*(carried?scaleOf(f.players[f.holder],f):1)
         const ground=this.ground(x,z)
         c.group.position.set(x,(carried?13.2*zoom+(v!.y-.45):ground+2.6)+Math.sin(t*4)*.6,z)
-        c.group.scale.setScalar((carried?6.7:9.3)*zoom);c.animate(t,false)
+        c.group.scale.setScalar((carried?6.7:9.3)*zoom*(active(f,'shrink')?2:1));c.animate(t,false)
         c.group.visible=!flight&&!f.team
         c.shadow.visible=!carried&&!f.team;c.shadow.position.set(x,ground+.39,z)
       }
@@ -610,6 +627,7 @@ export class View{
         const frame=this.preview?undefined:f
         const actors=frame?actorWindows(frame.pieces,this.screen,this.scale*this.actorScale(),this.w,this.h,
           i=>this.units[frame.players.length+i].at):[]
+        if(frame)actors.push(...hazardWindows(frame,this.screen,this.scale))
         const height=frame&&active(frame,'tiny')?.23:frame&&active(frame,'jelly')&&!reducedMotion.matches?1+.13*Math.sin(frame.time*10):1
         updateOcclusion(this.model,frame?.players??[],this.scale,frame&&streetTarget(frame),frame?.powers,actors,this.seat,height)
       }
@@ -637,7 +655,8 @@ export class View{
     occupied.push(...this.pickups)
     if(f.landing)occupied.push({...this.screen(f.landing),w:58,h:65})
     drawWeather(ctx,f,this.screen,this.scale,this.w,this.h)
-    this.motion.trails(ctx,this.screen,f,this.scale,colours)
+    drawSurvival(ctx,f,this.screen,this.scale)
+    this.motion.trails(ctx,this.screen,f,this.scale,colours,this.seat)
     this.motion.party(ctx,this.screen,f,this.scale,this.actorScale())
     if(!this.replay)this.waypoints(f,dt)
     occupied.push({x:this.mx,y:this.my,w:this.mapSize/2,h:this.mapSize/2})
@@ -646,6 +665,7 @@ export class View{
     drawPickups(ctx,this.pickups)
     this.impacts.draw(ctx,this.screen,f,this.scale*this.actorScale())
     if(!this.replay)this.minimap(f)
+    raceEffects(ctx,this.screen,f,this.scale*this.actorScale(),this.seat)
     this.heads(f,t)
     if(flight)this.motion.crown(ctx,this.screen,f,img,this.actorScale(),this.w,this.h)
     for(const p of this.particles){

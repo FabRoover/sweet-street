@@ -11,12 +11,12 @@ Choose **Classic**, **Chaos** or **Sweet Apocalypse**. Pick **Solo** for a compu
 If you join by link, QR code or room code, enter your name in the lobby before tapping **I’m ready**. Everyone can change their name there until they are ready. Use one nickname of up to 14 characters. The game remembers it on this device. Friends see your nickname during the game and in replays. Posting it to the global leaderboard is optional.
 
 - **Classic** · Wear the crown for the most time in two minutes to win.
-- **Chaos** · The same crown race adds seven powers, four special sweets and two surprise events.
-- **Sweet Apocalypse** · Survive four 30-second waves together. Each unblocked sweet hit costs a shared heart. Lose the last one and the game ends. In solo, the computer is your teammate.
+- **Chaos** · The same crown race adds seven powers, four special sweets and four different surprise events per game.
+- **Sweet Apocalypse** · Survive endless 30-second waves together. Every fifth wave brings a boss, and from wave 10 the bosses arrive in pairs. Dodge the marked lanes and Dash into the bosses. The run ends when the last shared heart is gone. In solo, the computer is your teammate.
 
-**Team score** counts sweets smashed, one point each. **Healing** has its own meter. Eight points restore a heart. Each fruit or vegetable adds one point and each smashed sweet adds two.
+Team survival time comes first, then total sweets smashed. Healing has its own meter. Eight points restore a heart at first, rising after wave five. Each fruit or vegetable adds one point and each smashed sweet adds two. Cross paths to give each other a speed boost. Dash through a sweet threatening a friend or free a trapped teammate from jelly to earn extra healing. Hit the same boss within 1.5 seconds of your friend for extra damage.
 
-Open **How to play** to practise Dash. In Chaos and Sweet Apocalypse, expand **Power-ups & special sweets** for the illustrated guide.
+Choose **Learn to play** to practise steering, food, Dash, powers and stealing. In Chaos and Sweet Apocalypse, expand **Power-ups & special sweets** to replay the short demonstrations. Open **My trophies** to see eight challenges and wear a pin and a matching Dash trail. These cosmetics and country progress are local to this browser.
 
 Every round closes with a short celebration, a comment about the finish and a half-speed replay. Choose **Results** at either stage to skip straight to the scores or **Watch replay** to see the highlight again. With reduced motion enabled the celebration stays still and the replay waits for you to start it. Use **Settings** to switch the commentator on or off independently of the music and fanfare. The speaker button mutes all game audio.
 
@@ -64,7 +64,7 @@ Open **Leaderboard** from home. Choose Classic, Chaos or Sweet Apocalypse and th
 
 **Classic** and **Chaos** rank individual crown times to the hundredth of a second. Tap **Post score** at the finish to share the score under your game nickname.
 
-**Sweet Apocalypse** ranks teams by the total sweets smashed by everyone in the round. Each player can tap **Approve team score**. The counter shows how many have agreed. The leaderboard displays one score and all player names only when everyone agrees. In solo play, **Post score** includes the computer's smashes and labels its name with **CPU**. A team can post a score even if it ran out of hearts.
+**Sweet Apocalypse** ranks teams by survival time, with total smashes as the tiebreaker. The **4-wave archive** preserves earlier scores separately. Each player can tap **Approve team score**. The counter shows how many have agreed. The leaderboard displays one score and all player names only when everyone agrees. In solo play, **Post score** includes the computer's smashes and labels its name with **CPU**. Solo leaderboard verification supports up to one hour or 40,000 actions. The game itself keeps going until your team runs out of hearts.
 
 Posting is optional. The server checks solo moves and movement settings against the map, simulation and computer runner. Multiplayer scores come from the shared simulation. Incomplete team entries stay on the game server for up to an hour. Supabase stores the public nicknames, score, game, player count, submission date and an opaque run ID. No map coordinates, room codes, prompts or contact details are needed in the ranking database.
 
@@ -94,7 +94,7 @@ Open **Play Sweet Street.cmd** in the Windows game folder. Keep the PC awake. Ch
 <details>
 <summary>Extra race tips</summary>
 
-* Dash runs at 2.25× speed. A smashed sweet disappears for four seconds. A press up to 0.2 seconds before the start, recharge or recovery queues a Dash.
+* Dash runs at 2.25× speed. A press up to 0.2 seconds before the start, recharge or recovery queues a Dash. Three hits without a smash earn a free Revenge Dash. An ordinary sweet stuns you for 0.8s.
 * Your blue shield ring turns orange for the last two seconds. Another carrot or broccoli refreshes it.
 * In Chaos, Vacuum pulls in a loose crown. Dash to steal one that’s being worn.
 * During a race, tall buildings keep their shape and locally fade above nearby routes, players, sweets, food and powers. Tap a power on the street to run to it. The wide golden routes keep their original distances and junctions. Pavement edges, crossings, plazas, bridge decks and shorelines help you recognise the area.

@@ -17,11 +17,12 @@ import type {Finish} from '../shared/reel'
 import {Replay} from './replay'
 import {Finale} from './finale'
 import {recap} from '../shared/recap'
-import {antics,comment,effectVolume,loadVoice,quiet,resetVoice,silence} from './commentary'
+import {TrophyRun,showTrophies,announcePrize} from './trophies'
+import {antics,comment,dashCount,effectVolume,loadVoice,quiet,resetVoice,silence} from './commentary'
 import {games,explain,roomRules,specials,chooseMode,extraMessage} from './modes'
 import {cleanLook,defaultLook,seatColors,lookKey,presetIndex,type Look} from '../shared/look'
 import {face,characterCard,choicesFor,privateLook,takenInRoom} from './characters'
-import {boardPoints,displayName,type Entry,type ScoreReply} from '../shared/scores'
+import {boardPoints,survivalTime,displayName,type Entry,type ScoreReply} from '../shared/scores'
 import coventGarden from '../server/maps-example.json'
 import './nicknames.css'
 import './setup.css'
@@ -42,6 +43,7 @@ const serverOrigin=new URL((import.meta.env.VITE_RACE_URL||location.origin).repl
 const client=new Client(serverOrigin)
 let board:Board|undefined,seat:Seat=0,view:View|undefined,room:Room|undefined,current:Frame|undefined
 let solo:SoloRace|undefined
+let trophies:TrophyRun|undefined
 let state:Mode='home',session=0,modal='',paused=false,turnAt=0
 let notice=0,invite='',toastTimer=0,silent=muted()
 let lastCount='',hideBanner=0,duelUntil=0
@@ -275,6 +277,7 @@ async function post<T>(path:string,data:unknown){
   try{
     await online(controller.signal)
     const res=await fetch(serverOrigin+'/api/'+path,{method:'POST',body:JSON.stringify(data),headers:{'Content-Type':'application/json'},signal:controller.signal})
+    if(path==='score'&&res.status===413)throw Error('Too much map and race data to post this score.')
     const payload=await res.json()
     if(!res.ok)throw Error(payload.error||'Please try again.')
     return payload as T
@@ -842,6 +845,7 @@ function begin(f:Frame){
   finale?.stop();finale=undefined
   replay?.stop();replay=undefined;lastFinish=undefined
   game=gameMode(f.mode);resetVoice()
+  trophies=new TrophyRun(board?.town)
   loadVoice(engine)
   document.body.dataset.game=game
   document.body.dataset.replay='false'
@@ -896,10 +900,10 @@ function pauseSolo(){
   keys.clear();start=undefined;view?.steering(0,0)
   popup('resume','Race paused','You’re '+labels[seat]+'. The computer is '+names[1-seat]+'.')
 }
-async function loadBoard(mode:number,kind:GameMode){
+async function loadBoard(mode:number,kind:GameMode,endless=false){
   const signal=AbortSignal.timeout(116000)
   await online(signal)
-  const r=await fetch(serverOrigin+'/api/ranks?mode='+mode+'&game='+kind,{signal,cache:'no-store'})
+  const r=await fetch(serverOrigin+'/api/ranks?mode='+mode+'&game='+kind+(endless?'&endless=1':''),{signal,cache:'no-store'})
   if(!r.ok)throw Error()
   return (await r.json() as {entries:Entry[]}).entries
 }
@@ -927,7 +931,7 @@ el('sendScore').onsubmit=async e=>{
       if(!stillHere())return
     }
     posted=reply.entries
-    title('postHint',game==='apocalypse'?'Team score posted! '+points+' smashed together.':'Score posted as '+name+'!')
+    title('postHint',game==='apocalypse'?'Posted! '+survivalTime(Math.round(result.time*1000))+' · '+points+' smashed.':'Score posted as '+name+'!')
     submitScore.textContent='Posted!'
     if(!replay&&!document.querySelector('dialog[open]:not(.rankBoard)'))rankings(loadBoard,solo?1:playerTotal,posted,game)
   }catch(e){
@@ -954,24 +958,29 @@ function endFinale(skip=false){
 }
 function revealResults(){
   show('veil');el('pinBoard').inert=true;modal='result'
+  announcePrize()
   document.querySelector<HTMLElement>('.popup')!.scrollTop=0
   ;(document.activeElement as HTMLElement)?.blur()
 }
 btn('finishSkip').onclick=()=>endFinale(true)
 btn('skipReel').onclick=endReplay
 btn('watchReel').onclick=watch
+function raceClock(seconds:number){
+  return Math.floor(seconds/60)+':'+String(Math.floor(seconds)%60).padStart(2,'0')
+}
 function finish(f:Finish){
   if(state==='result'&&current)return
   lastFinish=f
+  void trophies?.complete(f,seat)
   ticket=f.ticket||''
   current=f;keys.clear();mode('result')
   const result=recap(f)
   const {scores,best,winners}=result
   const coop=f.team
   const won=coop?coop.lives>0:winners.includes(seat)
-  const heading=coop?(won?'Town saved!':'Out of hearts!'):winners.length>1?'It’s a tie!':won?'You won!':labels[winners[0]]+' wins!'
+  const heading=coop?'Wave '+coop.wave+' reached!':winners.length>1?'It’s a tie!':won?'You won!':labels[winners[0]]+' wins!'
   const smashes=coop?boardPoints(f,seat):0
-  const summary=coop?(won?'All 4 waves survived!':'Wave '+coop.wave+' · '+Math.floor(f.time)+'s')+' · Team score '+smashes:game==='chaos'?'Chaos · Time wearing the crown':''
+  const summary=coop?'Survived '+survivalTime(Math.round(f.time*1000))+' · '+smashes+' sweets smashed together':game==='chaos'?'Chaos · Time wearing the crown':''
   popup('result',heading,summary,false)
   show('sendScore',!!solo||!!ticket);show('seeRanks')
   show('watchReel',!!f.reel?.frames.length)
@@ -981,6 +990,7 @@ function finish(f:Finish){
     const card=template.cloneNode(true) as HTMLElement
     card.id='resultCard'+i
     card.className=['pink','blue','purple','orange'][i]
+    card.classList.toggle('localAward',i===seat)
     card.classList.toggle('won',coop?won:t===best)
     card.querySelector('img')!.src=faces[i]
     card.querySelector('span')!.textContent=labels[i]+(i===seat?' · YOU':solo?' · CPU':'')
@@ -995,9 +1005,10 @@ function finish(f:Finish){
   })
   el('resultCards').replaceChildren(...cards.sort((a,b)=>b.t-a.t).map(s=>s.card))
   submitScore.textContent=coop&&!solo?'Approve team score':'Post score'
-  submitScore.disabled=false
-  title('postHint',coop&&!solo?'Optional · Your team score and all player names go public when everyone agrees.':
-    'Optional · Share '+(coop?'the team score':'your score')+' publicly as '+labels[seat]+(coop?' with '+names[1-seat]+' (CPU)':'')+'.')
+  const limit=solo?.scoreLimit
+  submitScore.disabled=!!limit
+  title('postHint',limit||(coop&&!solo?'Optional · Team time, smashes and names go public when everyone agrees.':
+    'Optional · Share '+(coop?'team time and smashes':'your score')+' publicly as '+labels[seat]+(coop?' with '+names[1-seat]+' (CPU)':'')+'.'))
   show('leaveRoom',!solo)
   title('leaveRoom',room?'Leave & close room':'Main menu')
   show('resultMap',!!room)
@@ -1010,20 +1021,22 @@ function finish(f:Finish){
 function event(e:Notice,f:Frame){
   if(e.id<=notice)return
   notice=e.id
+  const count=dashCount(e,f)
+  if(count&&e.who===seat)trophies?.track(f,seat,count)
   comment(f,e)
   antics(f,seat,e)
   const self=e.who===seat
   const who=self?'You':labels[e.who]
   const text={
     power:extraMessage(e,f,seat,labels),slip:'Banana spin!',splat:extraMessage(e,f,seat,labels),
-    heal:'Team heart restored!',wave:'Wave '+f.team?.wave+' of 4!',
+    heal:'Team heart restored!',wave:'Wave '+f.team?.wave+'!',
     grab:self?'You have it! Run!':who+' has the crown!',
     steal:self?'You stole the crown!':e.target===seat?who+' stole your crown!':who+' stole the crown!',
     block:self?'Shield saved your crown!':e.target===seat?'Shield blocked your steal!':who+' blocked a steal!',
     collect:extraMessage(e,f,seat,labels),
     jump:'Crown landed! Race for it!',
-    drop:who+' dropped the crown!',hit:'Stunned by a sweet!',save:'Shield blocked a hit!',
-    fruit:'Fruit! Faster for 4s',veg:'Shield up! '+shieldDuration+'s',dash:'',smash:e.sweet==='choco'?'Chocolate smashed!':'Candy smashed!'
+    drop:who+' dropped the crown!',hit:f.team?.jelly?.seat===e.who?'Stuck in jelly!':f.players[e.who].revenge?'Free Revenge Dash!':'Stunned by a sweet!',save:'Shield blocked a hit!',
+    fruit:'Fruit! Faster for 4s',veg:'Shield up! '+shieldDuration+'s',dash:'',smash:count?['','POW!','Double crunch!','Sugar stampede!','Four in one Dash!','Dentist’s delight!'][Math.min(count,5)]:e.sweet==='choco'?'Chocolate smashed!':'Candy smashed!'
   }[e.what]
   if(e.what==='jump'){landing=f.time+1.1;view?.crownJump(e.who,f.time,e.at)}
   if(e.what==='dash'&&self)dashed=true
@@ -1037,7 +1050,7 @@ function event(e:Notice,f:Frame){
       (big||hit||f.time>=duelUntil)){
     if(duel)duelUntil=f.time+1.8
     el('banner').dataset.call=e.what
-    title('raceCall',text);hideBanner=f.time+(duel?2.05:e.what==='jump'?2.25:e.what==='smash'?.95:1.45)
+    title('raceCall',text);hideBanner=f.time+(duel?2.05:e.what==='jump'?2.25:e.what==='smash'?(count>1?1.5:.9):hit?.8:1.45)
     fx(hit?'hit':'pickup',big?1:1.25)
   }
   const tint=e.what==='block'?'#63edff':hit?'#ff684b':big?'#ffdf35':seatColors[e.who]
@@ -1054,9 +1067,9 @@ function hud(f:Frame){
     if(a.querySelector('b')!.textContent!==score)a.querySelector('b')!.textContent=score
   }
   const me=f.players[seat]
-  const left=Math.ceil(DURATION-Math.max(0,f.time))
-  el('timer').classList.toggle('final',left<=10)
-  title('timer',Math.floor(left/60)+':'+String(left%60).padStart(2,'0'))
+  const left=f.team?Math.max(0,f.time):Math.max(0,Math.ceil(DURATION-Math.max(0,f.time)))
+  el('timer').classList.toggle('final',!f.team&&left<=10)
+  title('timer',raceClock(left))
   const count=f.time<0?String(Math.ceil(-f.time)):f.time<.65?'GO!':''
   title('count',count)
   if(count&&count!==lastCount)fx('pickup',count==='GO!'?1.55:.84)
@@ -1064,6 +1077,7 @@ function hud(f:Frame){
   if(f.time>hideBanner)title('raceCall','')
   title('street',me.street)
   for(const e of f.events)event(e,f)
+  trophies?.track(f,seat)
   guide(f,seat,f.time<landing,labels)
   const lock=Math.ceil(f.crownLock??0)
   show('crownLock',lock>0)
@@ -1240,6 +1254,11 @@ function rules(){
   popup('rules','How to play')
 }
 btn('help').onclick=rules
+showTrophies()
+btn('learn').onclick=btn('practice').onclick=async()=>{
+  const {learn}=await import('./practice')
+  if(state==='home'||modal==='rules')learn()
+}
 document.querySelectorAll<HTMLButtonElement>('.guide').forEach(b=>b.onclick=rules)
 btn('tryDash').onclick=()=>{
   const runner=el('dashTrial')
@@ -1294,7 +1313,7 @@ class Street extends Phaser.Scene{
       if(f){
         current=f;hud(f)
         // Let the finish sequence take over the screen and camera.
-        if(f.done||f.time>=DURATION){finish(f);return}
+        if(f.done||!f.team&&f.time>=DURATION){finish(f);return}
       }
     }
     if(state!=='home'&&state!=='pin'&&view)view.render(t/1000,Math.min(80,ms),current)

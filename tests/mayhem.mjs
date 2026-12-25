@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {Chase} from '../build/server/simulation.js'
 import {Bot} from '../build/shared/bot.js'
 import {DURATION} from '../build/shared/play.js'
+import {Director} from '../build/shared/reel.js'
 
 const street={nodes:[{x:-300,y:0},{x:300,y:0}],edges:[{a:0,b:1}],radius:225}
 const seed=n=>()=>((n=Math.imul(n,1664525)+1013904223>>>0)/4294967296)
@@ -291,10 +292,20 @@ test('all four named sweets have stable slots, panic and charge reactions, and m
 })
 
 test('world events are distinct, announced in advance and removed when their timers expire',()=>{
-  const demo=setup()
-  assert.equal(demo.schedule.length,2)
-  assert.notEqual(demo.schedule[0].kind,demo.schedule[1].kind)
-  for(const kind of ['rain','frenzy','jelly','duck','tiny','disco']){
+  const kinds=['rain','frenzy','jelly','duck','tiny','disco','custard','peas','mirage','rush','pudding','rebellion','shrink','swap','boss']
+  const seen=new Set()
+  for(let i=0;i<100;i++){
+    const {schedule}=new Chase(street,seed(i*823),2,'chaos')
+    assert.equal(schedule.length,4)
+    assert.equal(new Set(schedule.map(e=>e.kind)).size,4)
+    for(const {starts,ends,kind} of schedule){
+      seen.add(kind)
+      assert.ok(starts%30>4&&ends%30<25)
+      if(kind==='rush')assert.equal(ends-starts,6)
+    }
+  }
+  assert.deepEqual(seen,new Set(kinds))
+  for(const kind of kinds){
     const g=setup()
     const shape=g.frame().pieces.map(p=>p.kind)
     g.schedule=[{kind,starts:5,ends:15}]
@@ -309,6 +320,11 @@ test('world events are distinct, announced in advance and removed when their tim
     assert.deepEqual(f.pieces.map(p=>p.kind),shape)
     if(kind==='frenzy')assert.equal(f.pieces.filter(p=>!p.hidden).length,20)
     if(kind==='duck')assert.ok(f.duck)
+    if(kind==='pudding')assert.equal(f.rolling.length,1)
+    if(kind==='peas')assert.equal(f.rolling.length,2)
+    if(kind==='mirage')assert.ok(f.fakes.length>=2)
+    if(kind==='custard')assert.ok(f.custard.length>=5)
+    if(kind==='boss')assert.ok(f.bosses.length)
     if(kind==='rain'){
       assert.equal(f.rain.length,2)
       assert.ok(f.rain[0].impact>g.time)
@@ -323,8 +339,94 @@ test('world events are distinct, announced in advance and removed when their tim
     run(g,11)
     assert.equal(g.frame().event,undefined)
     assert.equal(g.frame().duck,undefined)
+    for(const list of ['rolling','custard','fakes','bosses'])assert.ok(!g.frame()[list]?.length)
     assert.ok(!g.frame().rain.length)
   }
+})
+
+function surprise(kind){
+  const g=setup()
+  g.schedule=[{kind,starts:0,ends:10}]
+  g.step(.025)
+  return g
+}
+test('custard slows runners but dash bypasses it, sugar rush changes speed only',()=>{
+  function speed(kind,burst=0){
+    const g=surprise(kind),p=place(g.girls[0],-32)
+    p.moving=true;p.burst=burst
+    run(g,.125)
+    assert.equal(g.time,.15)
+    return (p.x+32)/.125
+  }
+  assert.ok(speed('custard')<speed('disco')*.5)
+  assert.equal(speed('custard',1),speed('disco',1))
+  assert.ok(speed('rush')>speed('disco')*1.5)
+})
+test('winking crowns pop without awarding time, the giant crown is easier to grab',()=>{
+  const g=surprise('mirage')
+  const f=g.frame()
+  place(g.girls[0],f.fakes[0].x)
+  run(g,.25)
+  assert.equal(g.holder,-1)
+  assert.equal(g.frame().fakes.length,f.fakes.length-1)
+  place(g.girls[0],f.crown.x)
+  g.step(.025)
+  assert.equal(g.holder,0)
+  const tiny=surprise('shrink')
+  place(tiny.girls[0],tiny.crown.x+9)
+  tiny.step(.025)
+  assert.equal(tiny.holder,0)
+})
+test('giant peas and rebellious vegetables squash sweets, pudding spins runners, frightened sweets flee and can be caught',()=>{
+  const peas=surprise('peas')
+  const sweet=place(peas.pieces[0],peas.rolling[0].x)
+  peas.step(.025)
+  assert.ok(sweet.rest>0)
+  const veg=surprise('rebellion')
+  const carrot=place(veg.pieces.find(p=>p.kind==='carrot'),0)
+  const victim=place(veg.pieces[0],18)
+  veg.nextHunt=0
+  run(veg,.75)
+  assert.ok(carrot.x>0&&victim.rest>0)
+  for(const dash of [0,1]){
+    const pud=surprise('pudding')
+    place(pud.girls[0],pud.rolling[0].x).burst=dash
+    pud.step(.025)
+    assert.equal(!!pud.girls[0].effects.spin,!dash)
+  }
+  const swap=surprise('swap')
+  const scared=place(swap.pieces[0],-45)
+  swap.step(.025)
+  assert.ok(scared.panic&&scared.x>-45)
+  place(swap.girls[0],scared.x)
+  swap.step(.025)
+  assert.equal(swap.frame().players[0].smashes,1)
+  assert.equal(swap.girls[0].stun,0)
+})
+test('later waves get bounded street surprises away from boss waves',()=>{
+  const g=setup('apocalypse')
+  for(let wave=1;wave<=25;wave++){
+    g.time=(wave-1)*30+11
+    g.step(.025)
+    assert.equal(!!g.event,wave>=6&&wave%2===0&&wave%5!==0)
+    assert.ok(g.schedule.length<=1)
+    if(g.event)assert.ok(['rain','jelly','duck','disco','custard','rush','pudding'].includes(g.event.kind))
+  }
+})
+
+test('replays distinguish a runaway pudding from chocolate rain and celebrate a jelly rescue',()=>{
+  for(const [kind,moment] of [['pudding','pudding'],['duck','duck'],['rain','splat']]){
+    const f=surprise(kind).frame(),d=new Director()
+    d.capture({...f,events:[{id:1,what:'splat',who:0}]})
+    assert.equal(d.clip.moment,moment)
+  }
+  const d=new Director(),f=setup('apocalypse').frame()
+  f.team.cheer={who:1,other:0,kind:'Jelly Rescue'}
+  d.capture(f)
+  d.capture({...f,time:.1})
+  assert.equal(d.clip.moment,'jellyRescue')
+  assert.equal(d.clip.focus,1)
+  assert.equal(d.clip.at,0)
 })
 
 test('shared hearts, team healing, no crown, no friendly fire and a final result on early defeat',()=>{
@@ -354,22 +456,23 @@ test('shared hearts, team healing, no crown, no friendly fire and a final result
   g.input(0,{type:'dash'});run(g,1)
   assert.deepEqual(g.frame(),end)
 })
-test('four survival waves share the original timer and pool, and the bot helps a solo runner',()=>{
+test('endless waves reuse a fixed pool past two minutes, and the bot helps a solo runner',()=>{
   const g=new Chase(street,seed(1),2,'apocalypse')
   const bot=new Bot(g,1,seed(43))
   const shape=g.frame().pieces.map(p=>p.kind)
   g.time=0
   g.nextDamage=Infinity
-  for(let tick=0;tick<4800;tick++){
+  for(let tick=0;tick<12000;tick++){
     bot.update(.025);g.step(.025)
     assert.equal(g.jump,0)
     assert.equal(g.landing,undefined)
-    const wave=Math.min(4,1+Math.floor((tick+1)/1200))
+    const wave=1+Math.floor((tick+1)/1200)
     assert.equal(g.team.wave,wave)
     if(tick%1200===0)assert.deepEqual(g.frame().pieces.map(p=>p.kind),shape)
   }
-  assert.ok(g.done)
-  assert.equal(g.time,DURATION)
+  assert.equal(g.done,false)
+  assert.equal(g.time,300)
+  assert.equal(g.team.wave,11)
   assert.equal(g.holder,-1)
   assert.ok(g.highlights[1].metres>100&&g.highlights[1].count.smash>0)
 })

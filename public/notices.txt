@@ -1,3 +1,10 @@
+------------------- Natural Earth -------------------
+
+Made with Natural Earth. Public domain.
+https://www.naturalearthdata.com/about/terms-of-use/
+Simplified Admin 0 Countries 5.1.1 at 1:10m.
+https://naturalearth.s3.amazonaws.com/10m_cultural/ne_10m_admin_0_countries.zip
+
 ------------------- three -------------------
 
 The MIT License

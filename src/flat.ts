@@ -16,7 +16,7 @@ import { drawPantheon } from './flat-pantheon'
 import { drawPulls } from './bonuses'
 import { streetTarget } from './landing'
 import { pickupWindow } from './pickups'
-import { actorWindows,pieceSize,type ActorWindow } from './actor-windows'
+import { actorWindows,hazardWindows,pieceSize,type ActorWindow } from './actor-windows'
 
 type Brush = CanvasRenderingContext2D
 type Project = (p: Point, h?: number) => Point
@@ -821,6 +821,7 @@ function landscape(ctx: Brush, town: Town, frame: Frame | undefined, project: Pr
     const goal=streetTarget(frame)
     const prizes=frame.powers?.filter(p=>!p.hidden).map(p=>project(p))??[]
     const actors=actorWindows(frame.pieces,project,scale*actorZoom,w,h)
+    actors.push(...hazardWindows(frame,project,scale))
     fadeScenery(ctx, frame.players.map(p => project(p)), scale, goal&&project(goal),prizes,actors)
     revealLanes(ctx,town,project(frame.players[seat]),anchor,scale)
     // Work from the camera towards the ground. Opaque walls hide street
@@ -874,7 +875,7 @@ export function drawFlat(ctx: Brush, town: Town, frame: Frame | undefined, proje
     const carried = frame.holder >= 0
     const p=frame.players[frame.holder],zoom=actorZoom*(carried?scaleOf(p,frame):1)
     const at = project(frame.crown, carried ? 15.6*zoom+floatOf(p,frame) : 5.2*zoom)
-    icon(ctx, 'crown', at.x, at.y, Math.max(19, scale * zoom * (carried ? 6.7 : 8.8)))
+    icon(ctx, 'crown', at.x, at.y, Math.max(19, scale * zoom * (carried ? 6.7 : 8.8))*(active(frame,'shrink')?2:1))
     ctx.restore()
   }
 }

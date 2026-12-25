@@ -238,7 +238,7 @@ class Match extends Room{
           const end=this.match.frame()
           this.director.capture(end)
           const teamId=this.mode==='apocalypse'?randomUUID():undefined
-          this.tickets=end.players.map((_,seat)=>finishTicket(boardPoints(end,seat),this.maxClients,this.mode,seat,teamId,this.nicknames[seat]))
+          this.tickets=end.players.map((_,seat)=>finishTicket(boardPoints(end,seat),this.maxClients,this.mode,seat,teamId,this.nicknames[seat],end))
           this.clients.forEach(c=>this.result(c))
           this.lobby()
           break

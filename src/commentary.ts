@@ -10,6 +10,11 @@ const toggle=document.getElementById('talk') as HTMLInputElement
 const music=document.getElementById('music') as HTMLInputElement
 const extras=['photo','tie','bow','whistle','lastGasp','oneHeart','bananas','pudding','carrots','dentists',
   'legs','target','springs','tuesday','bacon','loose','ten','glove','banana','rewind']
+const stadiumCalls=['coach0','coach1','coach2','coach3','coach4','coach5','double','triple','four','five','revenge','boss','pair','bossDown','jellyHelp','rescue','highFive','trophy','tenWaves','swap']
+let stadium:Phaser.Sound.BaseSound|undefined
+let prizeCall='',prizeAt=0,cheerAt=-1,jellyAt=-1,bossWave=-1
+let smashRun:number[]=[],dashTime:number[]=[],nextQuip='',playQuipAt=Infinity
+let coachStep=-1
 let pressbox:Phaser.Sound.BaseSound|undefined
 let heist:Phaser.Sound.BaseSound|undefined
 type Duel='steal'|'block'
@@ -31,6 +36,13 @@ toggle.onchange=()=>{
 export function loadVoice(scene?:Phaser.Scene){
   if(voice||loading||!scene)return
   loading=true
+  scene.load.once('filecomplete-audio-stadium',()=>{
+    stadium=scene.sound.add('stadium')
+    stadiumCalls.forEach((name,i)=>stadium!.addMarker({name,start:4*i,duration:3.78}))
+    stadium.on('complete',restoreMusic)
+    if(coachStep>=0)coach(coachStep)
+  })
+  scene.load.audio('stadium','./stadium.mp3')
   scene.load.once('filecomplete-audio-heist',()=>{
     heist=scene.sound.add('heist')
     for(let i=0;i<12;i++)heist.addMarker({name:'duel'+i,start:4*i,duration:3.52})
@@ -60,7 +72,7 @@ export function loadVoice(scene?:Phaser.Scene){
   scene.load.audio('mischief','./mischief.mp3')
   scene.load.start()
 }
-const speaking=()=>voice?.isPlaying||pressbox?.isPlaying||heist?.isPlaying
+const speaking=()=>stadium?.isPlaying||voice?.isPlaying||pressbox?.isPlaying||heist?.isPlaying
 function restoreMusic(){
   if(speaking())return
   duckMusic(false)
@@ -68,7 +80,7 @@ function restoreMusic(){
 }
 function stopSpeaking(){
   pending=undefined
-  voice?.stop();pressbox?.stop();heist?.stop();restoreMusic()
+  stadium?.stop();voice?.stop();pressbox?.stop();heist?.stop();restoreMusic()
 }
 export function quiet(){fanfare?.stop();effects?.stop();stopSpeaking()}
 export function celebrate(){
@@ -83,14 +95,60 @@ export function silence(mute:boolean){
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)quiet()})
 export function resetVoice(){
+  smashRun=[];dashTime=[];prizeCall=nextQuip='';cheerAt=jellyAt=bossWave=-1;playQuipAt=Infinity
   quiet();last=-10;heard.clear();started=false;soundAt=-5;duckAt=-1
 }
 function speak(name:string){
-  const mic=name.startsWith('duel')?heist:extras.includes(name)?pressbox:voice
+  const mic=name.startsWith('duel')?heist:stadiumCalls.includes(name)?stadium:extras.includes(name)?pressbox:calls.includes(name)?voice:undefined
   if(!mic||off||!toggle.checked||document.hidden||speaking())return false
   if(!mic.play(name,{volume:1}))return false
   duckMusic(true)
   return true
+}
+export function coach(step:number){
+  coachStep=step
+  stopSpeaking()
+  if(step>=0)speak('coach'+step)
+}
+export function trophyCall(){speak('trophy')}
+// Give the biggest smash in a single dash one call. A larger chain
+// supersedes its previous call while the commentator is still waiting.
+export function dashCount(e:Notice,f:Frame){
+  const i=e.who
+  if(e.what==='dash'){
+    dashTime[i]=f.time;smashRun[i]=0
+  }
+  if(e.what!=='smash'||f.time-(dashTime[i]??-10)>1.6)return 0
+  const run=++smashRun[i]
+  if(run>=2&&run<=5){
+    nextQuip=stadiumCalls[4+run]
+    playQuipAt=run>=5?f.time:dashTime[i]+1.56
+  }
+  return run
+}
+function stadiumCue(f:Frame,e?:Notice){
+  const team=f.team,c=team?.cheer,trap=team?.jelly
+  if(e){
+    if((e.what==='hit'||e.what==='drop')&&f.players[e.who].revenge)return 'revenge'
+    return ''
+  }
+  if(c&&c.until!==cheerAt){
+    cheerAt=c.until
+    if(c.kind==='Boss Down')return 'bossDown'
+    if(c.kind==='Heroic Rescue'||c.kind==='Jelly Rescue')return 'rescue'
+    if(c.kind==='High Five'&&team!.wave===1)return 'highFive'
+  }
+  if(trap&&trap.until!==jellyAt){jellyAt=trap.until;return 'jellyHelp'}
+  if(f.bosses?.length&&bossWave!==(team?.wave??0)){
+    bossWave=team?.wave??0
+    return f.bosses.length>1?'pair':'boss'
+  }
+  if(team?.wave===11&&f.time%30<.35&&!heard.has('tenWaves'))return 'tenWaves'
+  if(nextQuip&&f.time>=playQuipAt){
+    const quip=nextQuip;nextQuip=''
+    if(f.time-playQuipAt<1)return quip
+  }
+  return ''
 }
 export function effectVolume(normal:number){
   return speaking()?normal*.25:normal
@@ -125,7 +183,7 @@ export function antics(f:Frame,seat:number,e?:Notice){
   }
 }
 export function comment(f:Frame,e?:Notice){
-  if(f.time<0||f.done||f.time>=DURATION)return
+  if(f.time<0||f.done||!f.team&&f.time>=DURATION)return
   // A steal can coincide with a smash or a snack. Give the latest duel
   // the next gap in the commentary, without cutting a sentence in half.
   if(!off&&toggle.checked&&!document.hidden&&(e?.what==='steal'||e?.what==='block'))
@@ -137,26 +195,41 @@ export function comment(f:Frame,e?:Notice){
       return
     }
   }
+  const stadiumCueNow=stadiumCue(f,e)
+  if(stadiumCueNow&&!off&&toggle.checked&&!document.hidden){
+    prizeAt=f.time;prizeCall=stadiumCueNow
+  }
+  if(prizeCall){
+    if(f.time-prizeAt>2.1)prizeCall=''
+    else if(f.time-last>=3.8&&speak(prizeCall)){
+      last=f.time;heard.add(prizeCall);prizeCall='';return
+    }else return
+  }
   let cue=''
   if(!e){
     if(!started&&f.time<3)cue=f.team?'team':f.mode==='chaos'?'go':'legs'
-    else if(f.time>=DURATION-10&&f.time<DURATION-9)cue='ten'
+    else if(!f.team&&f.time>=DURATION-10&&f.time<DURATION-9)cue='ten'
     else if(f.landing&&f.jump<=JUMP_WARNING&&f.jump>JUMP_WARNING-.65)cue='target'
-    else if(f.event&&f.time>=f.event.starts&&f.time<f.event.starts+1)cue=f.event.kind
+    else if(f.event&&f.time>=f.event.starts&&f.time<f.event.starts+1&&f.event.kind!=='pudding'&&f.event.kind!=='boss')cue=f.event.kind
     else if((f.royal??0)>=15&&(f.royal??0)<16)cue='royal'
   }else if(e.what==='power')cue=e.power||''
   else if(e.what==='save'&&e.who===f.holder)cue='bacon'
   else if(e.what==='drop'&&f.holder<0)cue='loose'
   else if(e.what==='grab'&&e.who===f.holder)cue='glove'
-  else if(e.what==='smash')cue=heard.has('smash')?'tuesday':'smash'
+  else if(e.what==='smash'&&!f.players[e.who].burst)cue=heard.has('smash')?'tuesday':'smash'
+  else if(e.what==='smash'&&!nextQuip&&smashRun[e.who]===1&&!heard.has('smash')){
+    nextQuip='smash';playQuipAt=dashTime[e.who]+1.56
+  }
   else if(e.what==='jump')cue=heard.has('jump')?'springs':'jump'
+  else if(e.what==='wave'&&f.team&&(f.team.wave%5===0||f.team.wave===11))return
   else if(['slip','heal','wave'].includes(e.what))cue=e.what
+  if(f.team&&e?.what==='wave'&&f.team.wave%3===1)heard.clear()
   if(!cue||heard.has(cue))return
   // Leave space for a world event or the next wave. Avoid talking over every
   // pickup or repeating a line when two players trigger the same joke.
   const priority=cue==='wave'||cue===f.event?.kind||cue==='target'||cue==='ten'
   const untilNext=f.team?30-f.time%30:(f.event?.starts??Infinity)-f.time
   if(f.time-last<(priority?4:8)||(!priority&&untilNext>0&&untilNext<4)||
-    (!priority&&f.time>DURATION-14&&f.time<DURATION-10)||f.time>DURATION-4)return
+    !f.team&&((!priority&&f.time>DURATION-14&&f.time<DURATION-10)||f.time>DURATION-4))return
   if(speak(cue)){last=f.time;heard.add(cue);started=true}
 }

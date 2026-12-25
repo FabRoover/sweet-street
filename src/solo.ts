@@ -1,4 +1,4 @@
-import { recordedRace,maxMoves,type Recording } from '../shared/record'
+import { recordedRace,moveLimit,validRun,type Recording } from '../shared/record'
 import { DEFAULT_PACE, RaceClock } from '../shared/pace'
 import { type Move, type Seat, type GameMode } from '../shared/play'
 import {Director,type Finish} from '../shared/reel'
@@ -15,8 +15,11 @@ export class SoloRace {
   constructor(town:Town, private seat:Seat, speed:number=DEFAULT_PACE,mode:GameMode='classic') {
     const seed=crypto.getRandomValues(new Uint32Array(1))[0]
     this.run=recordedRace(town,seat,seed,mode)
-    this.recording={game:mode,seat,seed,moves:[],paces:[]}
+    this.recording={game:mode,seat,seed,moves:[],paces:[],ticks:0}
     this.setSpeed(speed)
+  }
+  get scoreLimit(){
+    return this.match.done&&!validRun(this.recording)?'What a run! Too long for the solo leaderboard.':''
   }
   setSpeed(n:number) {
     if(this.match.done)return
@@ -29,7 +32,8 @@ export class SoloRace {
   }
   input(move:Move) {
     if(this.match.done)return
-    if(this.recording.moves.length<=maxMoves)this.recording.moves.push([this.tick,move])
+    // Keep one excess action as the signal to skip optional upload.
+    if(this.recording.moves.length<=moveLimit(this.recording.game))this.recording.moves.push([this.tick,move])
     this.match.input(this.seat,move)
   }
   frame():Finish {
@@ -43,7 +47,7 @@ export class SoloRace {
     if(!steps)return
     for(let i=0;i<steps&&!this.match.done;i++){
       this.run.step()
-      this.tick++
+      this.recording.ticks=++this.tick
       if(this.tick%4===0||this.match.done)this.director.capture(this.match.frame())
     }
     return this.frame()

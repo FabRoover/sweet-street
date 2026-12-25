@@ -86,3 +86,50 @@ revoke all on function street_private.party_record(text,text,integer,text,text[]
 revoke all on function public.street_party_ranks(text,text,integer,text,text[],integer) from public,authenticated,anon;
 grant execute on function street_private.party_record(text,text,integer,text,text[],integer) to anon;
 grant execute on function public.street_party_ranks(text,text,integer,text,text[],integer) to anon;
+
+-- Endless survival. Apply just this block on an existing installation.
+-- The original four-wave scores and both previous RPCs remain untouched.
+create table street_private.survival_runs(
+  id text primary key check(length(id) between 32 and 64),
+  mode integer not null check(mode between 1 and 4),
+  names text[] not null,
+  millis bigint not null check(millis > 0),
+  wave integer not null check(wave > 0),
+  points integer not null check(points >= 0),
+  created_at timestamptz not null default now(),
+  check(array_ndims(names)=1 and array_lower(names,1)=1 and array_position(names,null) is null),
+  check(cardinality(names)=greatest(2,mode)),
+  check('' <> all(names) and char_length(array_to_string(names,'')) <= cardinality(names)*14)
+);
+alter table street_private.survival_runs enable row level security;
+revoke all on street_private.survival_runs from public,authenticated,anon;
+create index survival_by_time on street_private.survival_runs(mode,millis desc,points desc,created_at,id);
+
+create function street_private.survival_record(passcode text,category integer,run_id text,roster text[],elapsed_ms bigint,wave_no integer,smashes integer)
+returns table(name text,names text[],points integer,mode integer,millis bigint,wave integer)
+language plpgsql security definer set search_path='' as $$
+begin
+  if not exists(select from street_private.settings where key_hash=pg_catalog.sha256(pg_catalog.convert_to(passcode,'UTF8'))) then
+    raise insufficient_privilege using message='Game server only';
+  end if;
+  if run_id is not null then
+    insert into street_private.survival_runs(id,mode,names,millis,wave,points)
+      values(run_id,category,roster,elapsed_ms,wave_no,smashes) on conflict(id) do nothing;
+    delete from street_private.survival_runs where id in
+      (select r.id from street_private.survival_runs r where r.mode=category
+       order by r.millis desc,r.points desc,r.created_at,r.id offset 500 limit 50);
+  end if;
+  return query select pg_catalog.array_to_string(r.names,' & '),r.names,r.points,r.mode,r.millis,r.wave
+    from street_private.survival_runs r where r.mode=category
+    order by r.millis desc,r.points desc,r.created_at,r.id limit 25;
+end;
+$$;
+create function public.street_survival_ranks(passcode text,category integer,run_id text,roster text[],elapsed_ms bigint,wave_no integer,smashes integer)
+returns table(name text,names text[],points integer,mode integer,millis bigint,wave integer)
+language sql security invoker set search_path='' as $$
+  select * from street_private.survival_record(passcode,category,run_id,roster,elapsed_ms,wave_no,smashes);
+$$;
+revoke all on function street_private.survival_record(text,integer,text,text[],bigint,integer,integer) from public,authenticated,anon;
+revoke all on function public.street_survival_ranks(text,integer,text,text[],bigint,integer,integer) from public,authenticated,anon;
+grant execute on function street_private.survival_record(text,integer,text,text[],bigint,integer,integer) to anon;
+grant execute on function public.street_survival_ranks(text,integer,text,text[],bigint,integer,integer) to anon;
