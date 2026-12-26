@@ -37,6 +37,7 @@ import {waiting,rematch,people,smallerRoom,chooseGame,closeChoices} from './loun
 import {installSetup,openSetup,updateSetup} from './setup-choices'
 import {startLoading,stopLoading,mapStage} from './loading'
 import {homePicks,rememberRun} from './home-picks'
+import {mountDestinations,type DestinationFrame} from './destinations'
 import {installBack,closeDialog} from './navigation'
 import {dragOrigin,dragDirection} from './touch-steering'
 
@@ -446,15 +447,7 @@ btn('closeMap').onclick=()=>{mode('home');btn('openMap').focus()}
 btn('openMap').onclick=btn('altMap').onclick=()=>void chooseOnMap()
 btn('options').onclick=()=>alternatives('The map and these landmarks work without address search.')
 btn('morePlaces').onclick=()=>alternatives('')
-btn('demo').onclick=btn('london').onclick=()=>void build()
-btn('quickParis').onclick=btn('paris').onclick=()=>void build({label:'Eiffel Tower, Paris',lat:48.8584,lon:2.2945})
-btn('quickNewYork').onclick=btn('newYork').onclick=()=>void build({label:'Washington Square Arch, New York',lat:40.731234,lon:-73.997104})
-btn('tokyo').onclick=()=>void build({label:'Tokyo Station, Tokyo',lat:35.6813,lon:139.7671})
-btn('sydney').onclick=()=>void build({label:'The Rocks, Sydney',lat:-33.86,lon:151.21})
-btn('operaHouse').onclick=()=>void build({label:'Sydney Opera House, Sydney',lat:-33.8568,lon:151.2153})
-btn('nottingHill').onclick=()=>void build({label:'All Saints, Notting Hill',lat:51.51653,lon:-.20288})
-btn('garnier').onclick=()=>void build({label:'Palais Garnier, Paris',lat:48.8719,lon:2.3315})
-btn('rio').onclick=()=>void build({label:'Copacabana, Rio de Janeiro',lat:-22.9687,lon:-43.1865})
+mountDestinations(build)
 el('postcodeForm').onsubmit=async e=>{
   e.preventDefault()
   const value=input('postcode').value
@@ -480,9 +473,9 @@ async function keyedBoard(data:Board){
   if(data.stamp)return {...data,...await post<MapReply>('restore',{town:data.town,stamp:data.stamp}),refreshAt:Date.now()+540000}
   return {...data,...await fetchBoard(data.place)}
 }
-function displayTown(town:Town,keepCamera=false){
+function displayTown(town:Town,keepCamera=false,frame?:DestinationFrame){
   view??=new View()
-  view.setTown(town,keepCamera)
+  view.setTown(town,keepCamera,frame)
   const sources=town.scenery?.sources??[]
   const names={sentinel:'Sentinel-2',canopy:'Tree cover',ea:'LiDAR',ign:'IGN aerial',usgs:'USGS aerial',dem:'Terrain',mapterhorn:'Mapterhorn',bdtopo:'IGN 3D',overture:'Overture Maps Foundation'}
   const credit=el('imageCredit') as HTMLAnchorElement
@@ -490,7 +483,7 @@ function displayTown(town:Town,keepCamera=false){
   credit.href='./imagery.html?layers='+sources.join(',')+'&date='+encodeURIComponent(town.scenery?.date??'')
   credit.title='Map sources and credits'
 }
-async function build(place?:Place){
+async function build(place?:Place,frame?:DestinationFrame){
   const id=++session
   const name=place?.label.split(',')[0]
   popup('loader','Building your town…',name&&name.length<=50&&name!=='Dropped pin'?'Finding streets around '+name+'…':'Finding streets, rooftops and trees around your pin.')
@@ -503,7 +496,7 @@ async function build(place?:Place){
       await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())))
       if(session!==id)return
     }
-    preview(data,place?.label.split(',').slice(0,2).map(s=>s.trim()).join(', ')||'Covent Garden, London')
+    preview(data,place?.label.split(',').slice(0,2).map(s=>s.trim()).join(', ')||'Covent Garden, London',frame)
   }catch(e){
     if(session!==id)return
     error(readable(e).replace('the example map','the London map'))
@@ -513,7 +506,7 @@ async function build(place?:Place){
     }
   }
 }
-function preview(data:Board,label:string){
+function preview(data:Board,label:string,frame?:DestinationFrame){
   if(solo&&mapPick){
     clearMapChoice();solo=undefined;current=undefined;lastFinish=undefined
     countChoice=1
@@ -521,7 +514,7 @@ function preview(data:Board,label:string){
   if(!mapPick)ownMap=true
   board=data
   searchCredit(el('sourceCredit'),data.place?.via??data.town.via)
-  displayTown(board.town)
+  displayTown(board.town,false,frame)
   title('placeName',label.length>54?label.slice(0,52)+'…':label)
   titleMapButton()
   const routes=new Set(data.town.edges.map(e=>e.name).filter(Boolean)).size

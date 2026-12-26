@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type {DestinationFrame} from './destinations'
 import { makeTownView, updateOcclusion } from './town'
 import { Motion } from './motion'
 import {DuckFlock} from './duck-flock'
@@ -143,6 +144,7 @@ export class View{
   private hudState=-1
   private hudBottom=0
   private tokens:T.Group=new T.Group()
+  private destinationFrame?:DestinationFrame
   private previewSlot?:DOMRect
   private preview=true
   private replay=false
@@ -188,9 +190,10 @@ export class View{
     surface.addEventListener('webglcontextrestored',()=>this.dirty=true)
     document.fonts.ready.then(()=>this.dirty=true)
   }
-  setTown(town:Town,keepCamera=false){
+  setTown(town:Town,keepCamera=false,frame?:DestinationFrame){
     town=joinLandmarkParts(town)
     this.preview=true;this.dirty=true;this.streetActors.visible=this.tokens.visible=false
+    this.destinationFrame=frame
     if(!keepCamera)this.explore()
     if(this.town===town)return
     this.town=town;this.roads=new Roads(town)
@@ -365,6 +368,14 @@ export class View{
           Math.min(3.7*across,this.islandScale(slot.width,slot.height)))
         this.cx=slot.left+slot.width/2
         this.cy=slot.top+slot.height*.55+Math.min(slot.height*.19,extra*this.scale*.5)
+        if(this.destinationFrame){
+          // Leave some streets around the landmark. Fit the entire silhouette
+          // even when the setup controls leave only a shallow strip of map.
+          const [x,y,width]=this.destinationFrame
+          this.target={x,y}
+          this.scale=Math.min(slot.width,slot.height/.66)/width
+          this.cy=slot.top+slot.height*.5
+        }
       }else{
         const side=document.querySelector<HTMLElement>('.side:not([hidden])')?.getBoundingClientRect()
         const availableW=w>h?(side?.left||w*.6):w,availableH=w>h?h-24:(side?.top||h*.55)
@@ -763,6 +774,8 @@ export class View{
       }
     }else drawFlat(ctx,this.town,this.preview?undefined:f,this.screen,this.scale,flight,this.looks,this.actorScale(),this.seat,flockBoxes)
     if(this.preview){
+      // The selected landmark is named on the setup card. Explore 3D restores all labels and the pin.
+      if(this.destinationFrame&&!this.exploring&&this.previewSlot)return
       this.atlas!.annotate(ctx,this.screen,this.scale,this.cx*2,this.exploring?this.h:(this.previewSlot?.bottom??this.cy*2),this.exploring?'model':'preview',
         this.previewSlot?[{x:this.cx,y:0,w:this.cx,h:this.previewSlot.top}]:[],
         this.editingPin?{x:this.cx,y:this.cy}:undefined)
