@@ -7,10 +7,10 @@
   <meta name="referrer" content="no-referrer">
   <title>Sweet Street · Crown races and co-op for 1–4 players</title>
   <link rel="icon" href="./icons/crown.png"/>
-  <script type="module" crossorigin src="./assets/index--v50HNy1.js"></script>
+  <script type="module" crossorigin src="./assets/index-Dd4qp-v6.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/phaser-Dk_jDRwk.js">
-  <link rel="modulepreload" crossorigin href="./assets/three-CP6978Bi.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-G46gSWG6.css">
+  <link rel="modulepreload" crossorigin href="./assets/three-B-rMk2_b.js">
+  <link rel="stylesheet" crossorigin href="./assets/index-UGRkVgV1.css">
 </head>
 <body data-state="home">
 <svg aria-hidden="true" style="display:none" xmlns="http://www.w3.org/2000/svg">
@@ -127,7 +127,25 @@
       </div>
     </footer>
   </section>
-<div id="world" hidden><canvas id="town"></canvas><canvas id="overlay"></canvas></div>
+<div id="world" hidden>
+  <section id="bossIntro" hidden aria-label="Boss introduction">
+    <div id="bossArena" aria-hidden="true"><i></i></div>
+    <div id="bossTitle" role="status" aria-atomic="true">
+      <span id="bossRound"></span>
+      <strong id="bossName"></strong>
+      <span id="bossMove"></span>
+    </div>
+    <div id="bossPlan">
+      <div id="bossTactic">
+        <span>Dodge the red lane!</span>
+        <strong><svg aria-hidden="true"><use href="#bolt"/></svg>Dash into the boss!</strong>
+        <span id="bossHits"></span>
+      </div>
+      <div id="bossClock" aria-hidden="true"><span></span><i><b></b></i></div>
+    </div>
+  </section>
+  <canvas id="town"></canvas><canvas id="overlay"></canvas>
+</div>
 <button class="mapButton gold homeButton" id="change" hidden><svg aria-hidden="true"><use href="#homeIcon"/></svg>Main menu</button>
 <button class="mapButton gold homeButton" id="lobbyHome" hidden><svg aria-hidden="true"><use href="#homeIcon"/></svg>Main menu</button>
 <section id="atlas" hidden aria-label="Explore the neighbourhood">
@@ -448,6 +466,10 @@
       <label id="ambienceLine" for="ambience"><span>Map sounds<small>Birds, streets, water &amp; wind</small></span><input id="ambience" type="checkbox" checked></label>
       <label id="talkLine" for="talk"><span>Commentator<small>Race calls, finishes &amp; replays</small></span><input id="talk" type="checkbox" checked></label>
     </div>
+    <button id="mathsSettings" aria-haspopup="dialog" hidden>
+      <img src="./icons/berry-buddy.svg" alt=""><span>Maths before play<small></small></span>
+      <svg aria-hidden="true"><use href="#arrow"/></svg>
+    </button>
   </section>
   <button id="speedDone" class="action gold dismiss" hidden>Done <svg><use href="#check"/></svg></button>
   <section id="rules" hidden>
@@ -486,7 +508,7 @@
     <p>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap contributors</a> · <a href="https://openmaptiles.org/" target="_blank">OpenMapTiles</a> · <a href="https://openfreemap.org/" target="_blank">OpenFreeMap</a></p>
     <p>Optional UK postcode lookup via <a href="https://postcodes.io/docs/licences/" target="_blank">Postcodes.io</a>. Contains Ordnance Survey, National Statistics and NRS data © Crown copyright and database right 2025 and Royal Mail data © Royal Mail copyright and database right 2025.</p>
     <p>Your nickname, trophy progress and country codes for the travel trophy are saved on this device. Friends in your room see it when you play together. Leave it blank to use the default runner name. Posting a score makes your nickname, score, game and player count public. Sweet Apocalypse posts one team score when everyone opts in. In solo co-op the computer is labelled CPU. We send the map and moves to the server to verify solo scores. Only you see saved map labels, custom character names and design prompts. Up to six recent maps and the last game setup stay on this device. Clear them in My maps. Your friends see how your character looks.</p>
-    <p>Music · Crown Hop and the victory fanfare. Original music, commentary and comedy effects made with Sound. Classic effects from <a href="https://elevenlabs.io/sound-effects" target="_blank">ElevenLabs</a> · <a href="./notices.txt" target="_blank">Software &amp; fonts</a></p>
+    <p>Music · Strawberry Strut, the Chaos theme, Disco Defenders and the victory fanfare. Original music, commentary and comedy effects made with Sound. Classic effects from <a href="https://elevenlabs.io/sound-effects" target="_blank">ElevenLabs</a> · <a href="./notices.txt" target="_blank">Software &amp; fonts</a></p>
     <button class="action ice dismiss">Back</button>
   </section>
   <section id="result" hidden>
@@ -541,5 +563,15 @@
   <button class="action ice" id="keepMap">Keep current map</button>
 </dialog>
 <div id="toast" role="status" hidden></div>
+<dialog id="maths" aria-labelledby="mathsHeading">
+  <section class="mathsCard">
+    <header>
+      <button id="mathsBack" aria-label="Go back"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+      <h2 id="mathsHeading">Berry Maths</h2>
+      <div id="mathsTimer" role="timer" aria-label="Elapsed time"></div>
+    </header>
+    <div id="mathsPage"></div>
+  </section>
+</dialog>
 </body>
 </html>
