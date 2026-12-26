@@ -32,7 +32,9 @@ Every round closes with a short celebration, a comment about the finish and a ha
 
 **Drop a pin** opens the world map with no address lookup. Tap a region, pinch or use **Zoom here** to get closer, then tap or slide a street under the pin and choose **Preview map** to set up the game. You can also start from a city shortcut. If there are too few roads, move the pin and try again. The picker uses [Leaflet](https://leafletjs.com/) with [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) tiles. Your browser requests the areas you view. Only the selected point goes to the game server when you confirm it.
 
-**More places** includes Tokyo Station, The Rocks in Sydney and Copacabana in Rio, alongside the three Quick picks. It also offers a UK postcode lookup via Postcodes.io. Select **Find area** to send just the postcode. The pin starts near the centre of that postcode. This works independently of the usual address search.
+Open **More places** to browse 72 preset maps. Tap **All maps** and choose **New maps** for the 36 latest additions, or choose a region. Each card shows a view from the game. London is bundled for offline play. Other presets load their streets online when you pick them.
+
+You can also look up a UK postcode via Postcodes.io. Select **Find area** to send just the postcode. The pin starts near the centre of that postcode. This works independently of the usual address search.
 
 ## Explore your neighbourhood
 

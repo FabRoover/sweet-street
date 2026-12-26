@@ -5,7 +5,7 @@ import {transform} from 'esbuild'
 
 const src=readFileSync(new URL('../src/destinations.ts',import.meta.url),'utf8')
 const {code}=await transform(src,{loader:'ts',format:'esm'})
-const {destinations,quickPicks,regions}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'))
+const {destinations,quickPicks,regions,collectionsFor}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'))
 const places=destinations.flatMap(group=>group.places)
 
 test('every suggested course has a distinct button, pin and local game view',()=>{
@@ -34,4 +34,20 @@ test('each featured map belongs to one region and every region has a choice of m
     assert.ok(regions.includes(p.region),p.city)
   }
   for(const name of regions)assert.ok(places.filter(p=>p.region===name).length>=3,name)
+})
+
+test('new maps are easy to find together and in their own region',()=>{
+  const filtered=key=>collectionsFor(key).flatMap(g=>g.places)
+  const added=filtered('new')
+  assert.deepEqual(filtered(''),places)
+  assert.equal(added.length,36)
+  assert.equal(places.length,72)
+  assert.equal(new Set(added).size,added.length)
+  for(const region of regions){
+    assert.ok(added.some(p=>p.region===region),region)
+    assert.deepEqual(filtered(region),places.filter(p=>p.region===region))
+  }
+  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8')
+  const reserved=new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]))
+  for(const {id} of places)assert.ok(!reserved.has(id),id+' clashes with another control')
 })
