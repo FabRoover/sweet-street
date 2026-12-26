@@ -10,7 +10,7 @@ const accent:Record<Trip['kind'],string>={
   gold,gather:'#50e8ff',picnic:'#b8ff61',chest:gold,infestation:mint,landmark:'#ff9fc3',zone:gold,escape:'#ff899b'
 }
 const icons:Partial<Record<Trip['kind'],string>>={
-  gold:'gold-duck.svg',gather:'duck.svg',picnic:'apple.png',zone:'crown.png',escape:'candy.png'
+  gold:'golden-berry.svg',gather:'berry-buddy.svg',picnic:'apple.png',zone:'crown.png',escape:'candy.png'
 }
 const pictures=new Map<string,HTMLImageElement>()
 
@@ -59,8 +59,8 @@ function icon(c:Pen,trip:Trip,x:number,y:number,size:number,arrow=false){
 
 export function tripLabel(trip:Trip,f:Frame){
   switch(trip.kind){
-    case 'gold':return ['Gold duck','5 pts']
-    case 'gather':return ['Duck party','Collect']
+    case 'gold':return ['Gold berry','5 pts']
+    case 'gather':return ['Berry bunch','Collect']
     case 'picnic':return ['Picnic','Eat up']
     case 'chest':return ['Treasure','2 powers']
     case 'zone':return ['Gold street',trip.active?'Scoring ×2':'Crown ×2']
@@ -210,7 +210,7 @@ export class TripGuide{
     const pulsing=1+.08*Math.sin(6*t)
     for(const p of goal.trail?.length?goal.trail:[goal]){
       const q=project(p),r=scale*(goal.kind==='picnic'?5:7.7)*pulsing
-      // Show only the front rim so the circle never crosses a duck's
+      // Show only the front rim so the circle never crosses a berry’s
       // eyes or the face of a snack, even on the smallest screen.
       c.beginPath();c.ellipse(q.x,q.y,r,r*.61,0,-.17,Math.PI+.17)
       c.lineCap='round'

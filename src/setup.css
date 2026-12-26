@@ -22,8 +22,8 @@
 #placeActions #saveMap svg {color:#ff9acf}
 #placeActions #saveMap.saved svg {fill:currentColor}
 .setupLink {color:#a6fffa;display:flex;align-items:center;gap:.3em;font:900 max(.86em,12px) Nunito;min-height:1.9em}
-#games,.runnerShelf,#party {display:grid;gap:.56em}
-#games button,.characterCard,#design {
+#games,.runnerShelf,#party {display:grid;gap:.48em}
+.characterCard,#design {
   position:relative;display:flex;flex-direction:column;justify-content:center;
   align-items:center;min-width:0;gap:.1em;padding:.27em .2em .44em;
   border:2px solid var(--ink);border-radius:1em;
@@ -32,17 +32,8 @@
   background:linear-gradient(#6751ba,#442b94);
   box-shadow:inset 0 2px #ffffff53,inset 0 -3px #24176c66,0 3px #241646;
 }
-#games [data-game=chaos]:not([aria-pressed=true]) {background:linear-gradient(#ba54ca,#782291)}
-#games [data-game=apocalypse]:not([aria-pressed=true]) {background:linear-gradient(#2cabac,#106882)}
-#games button[aria-pressed=true] img {filter:drop-shadow(0 1px 0 #51255a) drop-shadow(0 -1px 0 #51255a)}
-#games button[aria-pressed=true],#party button[aria-pressed=true] {
-  background:linear-gradient(#fff88d,#ffd943 57%,#ffc127 59%);color:var(--ink);
-  text-shadow:0 1px #fffbb2;box-shadow:inset 0 2px #fff9cd,inset 0 -3px #f68e17,0 3px #281747
-}
-#party {grid-template-columns:1.57fr repeat(3,1fr);padding:.22em;border-radius:1.35em;background:#2b175f;box-shadow:inset 0 2px #1d1043;gap:.25em}
-#party button {display:flex;justify-content:center;align-items:center;gap:.3em;background:#533cad;font:400 1.2em var(--head);border-radius:1.15em;padding:.35em .25em .42em}
-.runnerShelf {grid-template-columns:repeat(2,minmax(0,1fr)) minmax(7.2em,1.2fr);gap:.56em;padding:.16em .13em .33em}
-.runnerShelf.hasCustom {grid-template-columns:repeat(3,minmax(0,1fr)) minmax(7.2em,1.2fr)}
+.runnerShelf {grid-template-columns:repeat(2,minmax(0,1fr));gap:.65em;padding:.2em}
+.runnerShelf.hasCustom {grid-template-columns:repeat(3,minmax(0,1fr))}
 #choices {display:contents}
 .characterCard {background:linear-gradient(var(--top),var(--base));box-shadow:inset 0 2px #ffffffa8,inset 0 -4px var(--deep),0 3px #261448;text-shadow:0 2px var(--deep)}
 .characterCard img {height:3.46em;width:100%;object-fit:contain;filter:drop-shadow(0 2px 1px #2b0e6359)}
@@ -116,6 +107,7 @@ body[data-state=preview] #paceButton span {display:inline}
   scrollbar-color:#bfb0ff #472b9d;scroll-padding:10px;overflow-anchor:none
 }
 #setupOptions>* {flex:none;min-width:0}
+#preview #setupOptions:has(.setupToggle[aria-expanded=true]) {padding-block:6px}
 #preview #placeName {font-size:1.27em;overflow-wrap:anywhere}
 #scale {font-size:max(.8em,12px);line-height:1.15}
 #placeActions {flex-direction:row;gap:.4em}
@@ -130,34 +122,47 @@ body[data-state=preview] #paceButton span {display:inline}
 #preview .nameLine {padding:.35em .42em .35em .65em}
 #preview .suggestNick {padding:.28em;max-width:5em;border-radius:1em;background:#4a3094}
 #preview .nameLine input {font-size:16px}
-#runnerTools {display:grid;grid-template-rows:1fr 1fr;gap:.35em}
+#runnerTools {grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:.45em}
 #preview #runnerTools button {
   min-height:44px;justify-content:center;flex-direction:row;
   font-size:1em;gap:.25em;padding:2px 4px;line-height:1.1;border-radius:1em
 }
 #runnerPanel .nameLine {margin-top:.5em}
 #playerNameError {display:block;margin-top:.5em}
-#chooseMode {--icon-bg:#663676;--accent:#ffe26e}
-#choosePlayers {--icon-bg:#2d4599;--accent:#79fff9}
-#chooseRunner {--icon-bg:#802577;--accent:#ffbce7}
+.setupGame {--icon-bg:#663676;--accent:#ffe26e}
+.setupParty {--icon-bg:#2d4599;--accent:#79fff9}
+.setupRunner {--icon-bg:#802577;--accent:#ffbce7}
 .setupToggle {
   display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:.65em;
   width:100%;min-height:56px;padding:.55em .7em;text-align:left;font-size:1em;
   background:linear-gradient(155deg,#4a309a,#311f76);border:2px solid #2b175f;
   box-shadow:0 2px #291151,inset 0 2px #ffffff29;border-radius:1.12em
 }
-.setupToggle[aria-expanded=true] {position:sticky;top:0;z-index:1;border-color:var(--accent)}
-.setupToggle[aria-expanded=true]::after {
-  content:'Done';color:#29184b;background:var(--accent);
-  padding:.4em .53em;border-radius:1em;font:400 1em/1 var(--head)
+.toggleAction {display:flex;align-items:center;gap:.2em;color:#c7baff}
+.toggleAction svg {width:1.22em;height:1.22em;stroke-width:3.1}
+.setupToggle[aria-expanded=false] :is(.toggleAction>span,.prompt),
+.setupToggle[aria-expanded=true] :is(.setupValue>span>span:first-child,strong,small) {display:none}
+.setupChoice:has(.setupToggle[aria-expanded=true]) {
+  border-radius:1.12em;border:2px solid var(--accent);background:#2c196a;
+  box-shadow:0 3px #24144f
 }
+#preview .setupToggle[aria-expanded=true] {
+  position:sticky;top:0;z-index:1;background:var(--accent);color:var(--ink);
+  min-height:44px;border:none;border-radius:.91em .91em 0 0;padding:.3em .55em .4em;
+  box-shadow:none;transform:none;filter:none;gap:.46em
+}
+.setupToggle[aria-expanded=true] .setupValue {display:block;color:inherit}
+.setupToggle[aria-expanded=true] .toggleAction {
+  padding:.39em .55em;color:white;background:#341c74;border-radius:1em;
+  font:400 1em/1 var(--head);box-shadow:0 2px #251347
+}
+.setupToggle[aria-expanded=true] .toggleAction svg {width:1em;height:1em;transform:rotate(180deg)}
 .setupToggle>:first-child {
   width:2.56em;height:2.56em;padding:.12em;object-fit:contain;border-radius:50%;
   color:var(--accent);background:var(--icon-bg);border:1.5px solid var(--accent)
 }
 .setupToggle .partyIcon {padding:.36em}
-.setupToggle>svg:last-child {width:1.22em;height:1.22em;stroke-width:3.1;color:#c7baff}
-.setupToggle[aria-expanded=true]>svg:last-child {display:none}
+.setupToggle[aria-expanded=true]>:first-child {width:2.18em;height:2.18em}
 .setupValue {
   display:grid;grid-template-columns:auto minmax(0,1fr);align-items:baseline;
   color:#fff;font:400 1.2em/1.14 var(--head);gap:.18em .32em
@@ -174,18 +179,35 @@ body[data-state=preview] #paceButton span {display:inline}
 #setupSummary :is(#summaryMode,#summaryPlayers) {flex:none}
 #setupSummary #summaryRunner {color:#ffeb87;flex:none;max-width:23%}
 #setupSummary #summaryPlace {color:#90fffa}
-#runnerPanel,#modePanel,#party {margin-top:.63em}
-#games {grid-template-columns:minmax(0,1fr);gap:.52em}
-#preview #games button {
-  display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr) auto;
-  text-align:left;font-size:1.13em;min-height:3.26em;gap:.52em;padding:.4em .6em .52em
+#runnerPanel,#modePanel,#party {padding:.58em .56em .67em}
+@media (prefers-reduced-motion:no-preference) {
+  .setupToggle[aria-expanded=true]+div {animation:unfoldChoices .16s ease-out}
+  @keyframes unfoldChoices {from{opacity:.45;transform:translateY(-.38em)}}
 }
-#games img {width:2em;height:2em;object-fit:contain;filter:drop-shadow(0 2px 1px #371452aa)}
-#games small {display:block;font:800 max(13px,.77em)/1.12 Nunito;margin-top:.17em}
-#games b {font:400 .88em/1 var(--head);padding:.43em .54em;background:#1f12458c;border-radius:1em}
-#games [aria-pressed=true] b {background:#fff3b4}
+#party {grid-template-columns:repeat(2,minmax(0,1fr))}
+#games button,#party button {
+  display:grid;align-items:center;grid-template-columns:minmax(0,1fr) auto;
+  min-height:48px;gap:.45em;padding:.4em .56em .48em;border-radius:.9em;
+  color:white;background:linear-gradient(#6549bd,#4c3196);border:1.5px solid #a28be4;
+  font:400 1.12em/1.04 var(--head);text-align:left;text-shadow:0 1.5px #2c1457;
+  box-shadow:inset 0 -2px #3d2189,0 2px #211049
+}
+#games button {grid-template-columns:auto minmax(0,1fr) auto auto}
+#games img {width:2.06em;height:2.06em;object-fit:contain;filter:drop-shadow(0 2px 1px #371452aa)}
+#games small,#party small {display:block;font:800 max(13px,.78em)/1.1 Nunito;margin-top:.16em}
+#games b {font:400 .82em/1 var(--head);padding:.36em .44em;background:#2f1c7099;border-radius:1em}
+.setupChoice .tick {
+  width:1.32em;height:1.32em;border:2px solid #d1c9fb;padding:2px;border-radius:50%;
+  background:#372075;color:transparent;stroke-width:4px
+}
+#games button[aria-pressed=true],#party button[aria-pressed=true] {
+  color:var(--ink);background:linear-gradient(#fff9bd,#ffe468);border-color:#ffdd47;
+  box-shadow:inset 0 -2px #ffc332,0 2px #23114c;text-shadow:none
+}
+.setupChoice [aria-pressed=true] .tick {color:#fff;border-color:var(--ink);background:var(--ink)}
+#games [aria-pressed=true] b {background:#ffcd49}
 #preview #objective:has(#teamPractice:not([hidden])) {
-  margin-top:.72em;gap:.4em;display:grid;grid-template-columns:1fr 1.15fr
+  margin-top:.54em;gap:.4em;display:grid;grid-template-columns:1fr 1.15fr
 }
 #preview #objective button {justify-content:center;line-height:1.1;min-height:44px;padding:.4em .5em}
 .setupStart {
@@ -269,27 +291,38 @@ body[data-state=preview] #paceButton span {display:inline}
 @media (max-height:720px) and (orientation:portrait) {
   #preview {max-height:70%}
 }
-@media (orientation:landscape) and (min-width:465px) and (max-height:385px) {
+@media (orientation:landscape) and (min-width:465px) and (max-height:460px) {
   body[data-state=preview] #mapSetup {padding-bottom:max(12px,env(safe-area-inset-bottom))}
   #openPreview {margin-bottom:28px}
   #preview .setupStart:has(#create:not([hidden])) {grid-template-columns:1.45fr 1fr;align-items:center}
   #setupSummary {grid-column:1/-1}
 }
-@media (max-height:720px) and (orientation:portrait),(max-height:445px) and (orientation:landscape) {
-  #games {grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
-  #preview #games button {
-    display:flex;flex-direction:column;justify-content:space-between;
-    text-align:center;gap:3px;padding:4px 1px 6px;font-size:15px
-  }
-  #games img {width:24px;height:24px}
-  #games button>span {display:grid;grid-template-rows:2em 2em;align-items:center}
-  #games small {margin:0;font-size:12px;line-height:1.08}
-  #games small::first-letter {text-transform:uppercase}
-  #games .setupWide {display:none}
-  #games b {padding:.25em .48em;font-size:13px}
-  #modePanel {margin-top:5px}
-  #chooseMode[aria-expanded=true] #modeHint {display:none}
-  #chooseMode[aria-expanded=true] .setupValue {align-items:center}
+/* Let an open question use more of the screen without shrinking the
+   map in the normal setup view. Keep Play clear of the choices. */
+@media (orientation:portrait) and (max-width:699px), (max-aspect-ratio:4/5) {
+  #preview:has(.setupToggle[aria-expanded=true]) {max-height:87%}
+}
+@media (orientation:portrait) and (max-height:640px) {
+  #preview:has(.setupToggle[aria-expanded=true]) {max-height:89%}
+  #preview:has(#create:not([hidden])) #setupSummary {display:none}
+}
+@media (max-width:365px), (max-height:720px) and (orientation:portrait), (max-height:460px) and (orientation:landscape) {
+  #runnerPanel,#modePanel,#party {padding:.39em .38em .46em}
+  #preview .setupToggle[aria-expanded=true] {padding:3px 6px 5px}
+  #games,#party {gap:5px}
+  #games button,#party button {min-height:44px;font-size:15px;gap:.34em;padding:4px 6px 5px}
+  #games img {width:1.85em;height:1.85em}
+  #games small,#party small {margin-top:1px;font-size:12px}
+  #games b {padding:.26em .34em;font-size:12px}
+  #preview #objective:has(#teamPractice:not([hidden])) {margin-top:6px}
   #preview .characterCard img {height:2.6em}
-  #runnerPanel {margin-top:.4em}
+}
+@media (orientation:landscape) and (max-height:460px) {
+  #preview:has(.setupToggle[aria-expanded=true]) :is(#mapSwitch,#setupSummary) {display:none}
+  #preview:has(.setupToggle[aria-expanded=true]) .setupStart {padding-block:5px 10px}
+}
+@media (max-width:335px) {
+  #games button {gap:4px;font-size:14px}
+  #games img {width:1.65em;height:1.65em}
+  #games b {padding-inline:.2em}
 }

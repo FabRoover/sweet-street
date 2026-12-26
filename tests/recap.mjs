@@ -4,7 +4,7 @@ import {recap} from '../build/shared/recap.js'
 import {Director} from '../build/shared/reel.js'
 
 const race=(...scores)=>({players:scores.map(score=>({score}))})
-test('Duck Duck Dash counts whole points and replays a finish-line delivery',()=>{
+test('Berry Bonkers counts whole points and replays a finish-line delivery',()=>{
   const round={...race(12,13),mode:'ducks',holder:-1}
   const director=new Director()
   director.capture({...round,time:7,events:[{id:1,what:'snatch',count:2,who:0,target:1}]})

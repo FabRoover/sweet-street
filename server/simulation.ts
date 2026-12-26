@@ -267,8 +267,11 @@ export class Chase {
           picks=>this.winner(picks),(i,what,info)=>this.notice(i,what,info),this.pos)
       }
       for(let i=0;i<others.length;i++){
-        const p=mover(this.spawn(i),others[i])
-        // A first invitation to the pool before the sweets join the race.
+        // Only apples give speed in Berry Bonkers. Every berry on the
+        // street belongs to a line or can be collected for a smoothie.
+        const kind=others[i]
+        const p=mover(this.spawn(i),this.ducks&&kind==='berry'?'apple':kind)
+        // A first invitation to the stand before the sweets join the race.
         if(this.ducks&&i<this.enemyCount)p.rest=3.75
         this.pieces.push(p)
       }

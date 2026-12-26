@@ -2,7 +2,7 @@
 
 [**Play Sweet Street**](https://fabroover.github.io/sweet-street/)
 
-Herd ducklings, race for the crown or team up against the sweets in real neighbourhoods. Choose a public landmark, postcode, address or coordinates, or try the built-in Covent Garden map.
+Collect berries, race for the crown or team up against the sweets in real neighbourhoods. Choose a public landmark, postcode, address or coordinates, or try the built-in Covent Garden map.
 
 ## Choose a game
 
@@ -14,11 +14,11 @@ The home screen remembers up to six maps you played on this device, excluding ma
 
 If you join by link, QR code or room code, enter your name in the lobby before tapping **I’m ready**. Tap **Undo** before everyone is ready to change your name or character. Use one nickname of up to 14 characters. The game remembers it on this device. Friends see your nickname during the game and in replays. Posting it to the global leaderboard is optional.
 
-- **Duck Duck Dash** · Score the most points in two minutes. Run near ducklings to form a line. Lead them into any paddling pool for 1 point each or 5 for a golden duckling. Grab veg to protect the flock!
+- **Berry Bonkers** · Score the most points in two minutes. Run near berries to form a line. Lead them to any smoothie stand for 1 point each or 5 for a golden berry. Apples boost your speed. Grab veg to protect your line!
 - **Chaos** · Wear the crown longest in two minutes. Race with seven powers, four special sweets and four different surprise events per game. Open **Chaos playground** to practise using two powers in a row. Bubble names its target. Fake crowns wink. Dash into a boss twice for a four-second speed boost and a moustache.
 - **Sweet Apocalypse** · Survive endless 30-second waves together. Every fifth wave brings a boss, and from wave 10 the bosses arrive in pairs. Dodge the marked lanes and Dash into the bosses. The run ends when the last shared heart is gone. In solo, the computer is your teammate.
 
-Choose **Duck practice** to try collecting, shielding, smashing sweets, stealing and scoring. A carrot or broccoli shields your whole line for up to eight seconds. The shield stops one sweet or steal, then pops. Dash through a rival’s line to take the duckling you touch and all those behind it. Tap a **Pool** sign to run there. You can steer to change course. Once you reach the pool, your points are safe. Ducks still following you at the whistle score nothing.
+Choose **Berry practice** to try collecting, shielding, smashing sweets, stealing and scoring. A carrot or broccoli shields your whole line for up to eight seconds. The shield stops one sweet or steal, then pops. Dash through a rival’s line to take the berry you touch and all those behind it. Tap a **Stand** sign to run there. You can steer to change course. Once you reach the stand, your points are safe. Berries still following you at the whistle score nothing. A hit from a sweet scatters the back half of your line. Anyone can collect them when the red exclamation marks turn into green ticks after 1½ seconds.
 
 Choose **Sweet Apocalypse → Team practice** to try healing, a High Five, a jelly rescue and a boss fight with a practice partner. You can retry a missed Dash as often as you like.
 
@@ -32,13 +32,13 @@ Every round closes with a short celebration, a comment about the finish and a ha
 
 **Drop a pin** opens the world map with no address lookup. Tap a region, pinch or use **Zoom here** to get closer, then tap or slide a street under the pin and choose **Preview map** to set up the game. You can also start from a city shortcut. If there are too few roads, move the pin and try again. The picker uses [Leaflet](https://leafletjs.com/) with [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) tiles. Your browser requests the areas you view. Only the selected point goes to the game server when you confirm it.
 
-Open **More places** to browse 72 preset maps. Tap **All maps** and choose **New maps** for the 36 latest additions, or choose a region. Each card shows a view from the game. London is bundled for offline play. Other presets load their streets online when you pick them.
+Open **More places** to browse 72 preset maps. Tap **All maps** and choose **Latest** for the 36 most recent additions, or choose a region. Each card shows a view from the game. London is bundled for offline play. Other presets load their streets online when you pick them.
 
 You can also look up a UK postcode via Postcodes.io. Select **Find area** to send just the postcode. The pin starts near the centre of that postcode. This works independently of the usual address search.
 
 ## Explore your neighbourhood
 
-Choose **Explore 3D** to inspect the neighbourhood before racing. Drag to pan, pinch or scroll to zoom, and use the target button to return to your pin. On a keyboard, use the arrows, +, −, 0 and Escape. To correct an approximate search result, choose **Move pin**, tap the building or junction, then choose **Use this pin**. This opens a new preview around that spot.
+Choose **Explore map** to inspect the neighbourhood before racing. Drag to pan, pinch or scroll to zoom, and use the target button to return to your pin. On a keyboard, use the arrows, +, −, 0 and Escape. To correct an approximate search result, choose **Move pin**, tap the building or junction, then choose **Use this pin**. This opens a new preview around that spot.
 
 Golden roads show where you can run. Blue no-through-road signs mark turns leading into dead ends, including where the course stops at its outer edge. Zoom in for street names and landmarks. Tap **Back** to return to game setup. The buildings follow mapped footprints. Selected landmarks have distinctive architectural details. The source link along the bottom shows which layers loaded for this map.
 
@@ -46,13 +46,13 @@ The server samples [open satellite, aerial and elevation data](public/imagery.ht
 
 ## Play solo
 
-Tap **Play solo** and the computer takes the other runner. It rounds up ducklings in Duck Duck Dash, competes for the crown in Chaos and helps you recover hearts in Sweet Apocalypse. You can steer during the countdown to get a head start. Pause with the pause button or Escape. Choose **Change game** to return to the same map and choose the mode, player count, character and name. If you do this while paused, the current race ends. After a race, **Play again** starts immediately with the same choices.
+Tap **Play solo** and the computer takes the other runner. It rounds up berries in Berry Bonkers, competes for the crown in Chaos and helps you recover hearts in Sweet Apocalypse. You can steer during the countdown to get a head start. Pause with the pause button or Escape. Choose **Change game** to return to the same map and choose the mode, player count, character and name. If you do this while paused, the current race ends. After a race, **Play again** starts immediately with the same choices.
 
 Solo races run entirely in the browser once the map is ready. Covent Garden is included with the game. Custom maps and multiplayer use the free server, which can take a minute to wake up.
 
 ## Play with friends online
 
-Choose **2**, **3** or **4** players and tap **Invite**. Tap **Invite via WhatsApp**, choose a friend, send the message and return to the game. Opening the link takes them straight to the same room. **Share**, **Copy link**, the QR code and the six-character code also work. Share privately. Anyone with the code can take an open seat and see the map and its exact centre. The countdown starts when every seat is filled and everyone is ready. If a seat is empty and at least two players have joined, you can choose to play with the smaller group.
+Choose **2**, **3** or **4** players and tap **Invite**. Tap **Invite via WhatsApp**, choose a friend, send the message and return to the game. Opening the link takes them straight to the same room. **Share**, **Copy link**, the QR code and the six-character code also work. Share privately. Anyone with the code can take an open seat and see the map and its exact centre. The host can change the room size between 2 and 4 players without sending a new link. With at least two players present, **Start with…** closes empty seats and marks the host ready. Everyone who joined must be ready before the countdown begins. A host alone can switch to solo play.
 
 After a race, tap **Play again** and wait for everyone to join the rematch. **Change game** brings the group back to setup in the same room. **Change map** opens the map picker. **Main menu** lets you leave.
 
@@ -76,15 +76,15 @@ Choose **Save map** on a preview. **My maps** lists snapshots in this browser, i
 
 Each race ends with a different title for every runner, including the computer in solo play. The results show everyone's title and what earned it. Smash several sweets in one dash or scoop up a loose crown in the final five seconds. Titles stay in the race and reset for a rematch.
 
-Open **Leaderboard** from home. Choose Duck Duck Dash, Chaos or Sweet Apocalypse and the number of human players. Each board shows the top 25 results in each category. Equal scores share a rank.
+Open **Leaderboard** from home. Choose Berry Bonkers, Chaos or Sweet Apocalypse and the number of human players. Each board shows the top 25 results in each category. Equal scores share a rank.
 
-**Duck Duck Dash** ranks points scored at pools. **Chaos** ranks individual crown times to the hundredth of a second. Tap **Post score** at the finish to share your score under your game nickname.
+**Berry Bonkers** ranks points scored at smoothie stands. **Chaos** ranks individual crown times to the hundredth of a second. Tap **Post score** at the finish to share your score under your game nickname.
 
 **Sweet Apocalypse** ranks teams by survival time, with total smashes as the tiebreaker. The **4-wave archive** preserves earlier scores separately. Each player can tap **Approve team score**. The counter shows how many have agreed. The leaderboard displays one score and all player names only when everyone agrees. In solo play, **Post score** includes the computer's smashes and labels its name with **CPU**. Solo leaderboard verification supports up to one hour or 40,000 actions. The game itself keeps going until your team runs out of hearts.
 
 Posting is optional. The server checks solo moves and movement settings against the map, simulation and computer runner. Multiplayer scores come from the shared simulation. Incomplete team entries stay on the game server for up to an hour. Supabase stores the public nicknames, score, game, player count, submission date and an opaque run ID. No map coordinates, room codes, prompts or contact details are needed in the ranking database.
 
-Duck Duck Dash, Chaos and Sweet Apocalypse each have an original OpenAI Sound score. In **Settings**, use **Race music** for the score and musical cues, **Map sounds** for water, hills, parks or city streets, and **Commentator** for spoken calls. Music, scenery and effects dip automatically under the voice. The main **Sound** switch mutes everything without changing your choices.
+Berry Bonkers, Chaos and Sweet Apocalypse each have an original OpenAI Sound score. In **Settings**, use **Race music** for the score and musical cues, **Map sounds** for water, hills, parks or city streets, and **Commentator** for spoken calls. Music, scenery and effects dip automatically under the voice. The main **Sound** switch mutes everything without changing your choices.
 
 GitHub Pages serves the browser game. A separate Render Free web service in Frankfurt runs map lookup, multiplayer and score verification. The online leaderboard uses a separate free Supabase project. No player sign-in is required. Free services can sleep or become unavailable if their allowance runs out.
 
@@ -96,21 +96,21 @@ Open **Play Sweet Street.cmd** in the Windows game folder. Keep the PC awake. Ch
 
 Tap a timed sign on the street or mini-map to run there. Steer to change your mind. The game looks for reachable places along actual streets, so the opportunities vary by map.
 
-* **Duck Duck Dash** · Follow a flock or a golden duck. Your first delivery to each pool marked **+2** earns two extra points. Your friends have their own bonuses.
+* **Berry Bonkers** · Follow a bunch or a golden berry. Your first delivery to each stand marked **+2** earns two extra points. Your friends have their own bonuses.
 * **Chaos** · The first player to the chest banks two powers. Wear the crown on a glowing gold street for double crown time during the 15-second bonus.
 * **Sweet Apocalypse** · Collect picnic snacks together. Dash into a fleeing boss. When a swarm threatens a red street, follow the green arrow to escape.
-* **Landmarks** · First there wins two duck points or two crown seconds. In Sweet Apocalypse the team gets two healing points, or four seconds of speed at full health.
+* **Landmarks** · First there wins two berry points or two crown seconds. In Sweet Apocalypse the team gets two healing points, or four seconds of speed at full health.
 
 | Action | How it works |
 | --- | --- |
 | Steer | Swipe, use the arrow keys or WASD, or tap a street or the mini-map. |
-| Score in Duck Duck Dash | Run near ducklings and lead them into a pool. Each scores 1 point, gold scores 5. |
-| Steal ducklings | Dash through a rival’s line. Aim near the front to take more ducks. |
+| Score in Berry Bonkers | Run near berries and lead them to a smoothie stand. Each scores 1 point, gold scores 5. |
+| Steal berries | Dash through a rival’s line. Aim near the front to take more berries. |
 | Grab the crown in Chaos | Run over it. It jumps at 30, 60 and 90 seconds. Tap the gold target when it appears 5–7 seconds early. |
 | Dash | Tap **Dash** or press **Space**. Smash through sweets for 1.5 seconds. Dash is ready again five seconds after you start it. |
 | Steal the crown in Chaos | Look for the crown beside the player’s name and the gold score card. Dash into the wearer, even in a bubble. A shield blocks one steal. After a steal the crown is safe from rivals for three seconds. |
 | Clear banana peels | Dash through one peel to clear that rival’s whole trail and stop any more drops from that use. |
-| Dodge sweets | A hit can scatter ducklings in Duck Duck Dash, knock the crown loose in Chaos or cost a shared heart in Sweet Apocalypse. |
+| Dodge sweets | A hit can scatter berries in Berry Bonkers, knock the crown loose in Chaos or cost a shared heart in Sweet Apocalypse. |
 | Eat fruit or veg | Fruit speeds you up for four seconds. Veg gives you an eight-second shield that breaks to stop one sweet or steal. |
 | Use a power | In Chaos and Sweet Apocalypse, tap the picture above **Dash** or press **E**. The oldest saved power goes first. The smaller picture shows what’s next. |
 

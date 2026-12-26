@@ -29,34 +29,42 @@ try{
 let engine:Phaser.Scene|undefined
 let announcer:Phaser.Sound.BaseSound|undefined
 let streetVoice:Phaser.Sound.BaseSound|undefined
+export const loadingLineCount=8
 let exploreVoice:Phaser.Sound.BaseSound|undefined
 let lastDirection=''
-let pond:AudioBuffer|undefined,duckVoice:Phaser.Sound.BaseSound|undefined
-let loadingPond=false,quacked=-1
+let berries:AudioBuffer|undefined,berryVoice:Phaser.Sound.BaseSound|undefined
+let loadingBerries=false,lastPop=-1,pickups=0
+// Shorter takes release the music as soon as the last word has finished.
+// Each edited call starts at a four-second boundary in berry-booth.mp3.
+const berryLengths=[
+  .78,3.85,3.85,1.57,2.82,3.85,3.34,2,.99,1.38,2.23,1.81,1.74,1.19,
+  3.85,3.85,1.73,3.85,3.85,1.65,3.85,3.85,2.17,3.85,3.33,3.34,2.02,3.85
+]
+const tripLengths:Record<number,number>={0:2.82,1:1.38,2:1.83,3:3.34,4:2.32,5:1.65,22:1.54}
 const calls:Record<string,number[]>={
   start:[6,7],follow:[8,9],golden:[10,11],deliver:[12,13,14,15],snatch:[16,17,18,19],
   protect:[20,21],scatter:[22,23],last:[24],duckWin:[25],duckTie:[26],parade:[27]
 }
-function loadPond(){
+function loadBerries(){
   const scene=engine
-  if(!scene||loadingPond)return
-  loadingPond=true
-  scene.load.once('filecomplete-audio-duck-booth',()=>{
-    const mic=duckVoice=scene.sound.add('duck-booth')
-    for(let i=0;i<28;i++)mic.addMarker({name:'pond'+i,start:i*4,duration:3.92})
+  if(!scene||loadingBerries)return
+  loadingBerries=true
+  scene.load.once('filecomplete-audio-berry-booth',()=>{
+    const mic=berryVoice=scene.sound.add('berry-booth')
+    berryLengths.forEach((duration,i)=>mic.addMarker({name:'berries'+i,start:i*4,duration}))
     mic.on('complete',restoreMusic)
     if(coachStep>=22&&coachStep<=27)coach(coachStep)
   })
-  scene.load.audio('duck-booth','./sound/duck-booth.mp3')
+  scene.load.audio('berry-booth','./sound/berry-booth.mp3')
   if(audio){
-    scene.load.once('filecomplete-audio-pond',()=>{pond=scene.cache.audio.get('pond')})
-    scene.load.audio('pond','./sound/pond.mp3')
+    scene.load.once('filecomplete-audio-berries',()=>{berries=scene.cache.audio.get('berries')})
+    scene.load.audio('berries','./sound/berries.mp3')
   }
   scene.load.start()
 }
-function sayDuck(cue:string){
-  if(!canTalk()||!duckVoice||speaking())return false
-  const tag='pond-'+cue
+function berryCall(cue:string){
+  if(!canTalk()||!berryVoice||speaking())return false
+  const tag='berries-'+cue
   let bag=takes.get(tag)
   if(!bag?.length){
     bag=calls[cue].slice()
@@ -64,7 +72,7 @@ function sayDuck(cue:string){
   }
   const options=bag.length>1?bag.filter(i=>i!==previous.get(tag)):bag
   const take=options[Math.floor(Math.random()*options.length)]
-  if(!duckVoice.play('pond'+take,{volume:1}))return false
+  if(!berryVoice.play('berries'+take,{volume:1}))return false
   bag.splice(bag.indexOf(take),1);previous.set(tag,take);duckMusic(true)
   return true
 }
@@ -120,16 +128,16 @@ export function loadVoice(scene?:Phaser.Scene){
   scene.load.audio('booth','./sound/booth.mp3?v=2')
   scene.load.once('filecomplete-audio-streets',()=>{
     const voice=streetVoice=scene.sound.add('streets')
-    for(let i=0;i<8;i++)voice.addMarker({name:'street'+i,start:i*4,duration:3.93})
+    for(let i=0;i<loadingLineCount;i++)voice.addMarker({name:'street'+i,start:i*4,duration:3.93})
     voice.on('complete',restoreMusic)
   })
   scene.load.audio('streets','./sound/streets.mp3')
   scene.load.once('filecomplete-audio-explore',()=>{
     const mic=exploreVoice=scene.sound.add('explore')
-    for(const id of Object.values(directions).flat())mic.addMarker({name:'trip'+id,start:id*4,duration:3.92})
+    for(const id of Object.values(directions).flat())mic.addMarker({name:'trip'+id,start:id*4,duration:tripLengths[id]??3.92})
     mic.on('complete',restoreMusic)
   })
-  scene.load.audio('explore','./sound/explore.mp3')
+  scene.load.audio('explore','./sound/explore.mp3?v=2')
   if(audio){
     scene.load.once('filecomplete-audio-arcade',()=>setArcade(scene.cache.audio.get('arcade')))
     scene.load.audio('arcade','./sound/arcade.mp3')
@@ -139,7 +147,7 @@ export function loadVoice(scene?:Phaser.Scene){
   scene.load.start()
   if(coachStep>=0)coach(coachStep)
 }
-const speaking=()=>announcer?.isPlaying||lesson?.isPlaying||streetVoice?.isPlaying||duckVoice?.isPlaying||exploreVoice?.isPlaying
+const speaking=()=>announcer?.isPlaying||lesson?.isPlaying||streetVoice?.isPlaying||berryVoice?.isPlaying||exploreVoice?.isPlaying
 export function loadingLine(index:number){
   if(canTalk()&&!speaking()&&streetVoice?.play('street'+index,{volume:1}))duckMusic(true)
 }
@@ -151,14 +159,14 @@ function restoreMusic(){
 }
 function stopSpeaking(){
   pending=undefined;prizeCall=nextQuip=''
-  announcer?.stop();lesson?.stop();streetVoice?.stop();duckVoice?.stop();exploreVoice?.stop();restoreMusic()
+  announcer?.stop();lesson?.stop();streetVoice?.stop();berryVoice?.stop();exploreVoice?.stop();restoreMusic()
 }
 export function quiet(){stopEffects();stopSpeaking()}
 export function celebrate(){if(!off)accent('victory')}
 export function verdict(cue:string){
   if(cue==='duckWin'||cue==='duckTie'){
-    if(sayDuck(cue))return true
-    // The separate duck commentary may still be downloading.
+    if(berryCall(cue))return true
+    // The separate Berry Bonkers commentary may still be downloading.
     return speak(cue==='duckTie'?'tie':'whistle')
   }
   return speak(cue)
@@ -171,7 +179,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)quiet()})
 export function resetVoice(){
   introduction='';lastDirection='';defeat=announcedWave=0;front=-1
   smashRun=[];dashTime=[];prizeCall=nextQuip='';cheerAt=jellyAt=bossWave=-1;playQuipAt=Infinity;nextDouble=0
-  coachStep=-1;quacked=-1;pendingDuck=undefined
+  coachStep=-1;lastPop=-1;pickups=0;pendingBerry=undefined
   quiet();last=-10;heard.clear();started=false;soundAt=-5;duckAt=-1
 }
 function speak(name:string){
@@ -211,8 +219,8 @@ export function coach(step:number){
   coachStep=step
   stopSpeaking()
   if(step>=22&&step<28){
-    loadPond()
-    if(canTalk()&&duckVoice?.play('pond'+(step-22),{volume:1}))duckMusic(true)
+    loadBerries()
+    if(canTalk()&&berryVoice?.play('berries'+(step-22),{volume:1}))duckMusic(true)
     return
   }
   const scene=engine,pack=lessons.find(([,a,b])=>step>=a&&step<b)
@@ -301,7 +309,7 @@ const teamReplay:Record<string,string>={
 }
 export function describeReplay(which:number,moment:string){
   quiet()
-  if(['deliver','snatch','scatter','protect','golden','follow'].includes(moment)&&sayDuck(moment))return true
+  if(['deliver','snatch','scatter','protect','golden','follow'].includes(moment)&&berryCall(moment))return true
   if(teamReplay[moment]&&speak(teamReplay[moment]))return true
   if(moment==='chaosBoss')return speak('moustache')
   if(moment==='pop'&&speak('steal'))return true
@@ -325,18 +333,18 @@ export function antics(f:Frame,seat:number,e?:Notice){
     soundAt=f.time
   }
 }
-// Rapidly joining ducks get short local quacks. Save the commentary
-// for deliveries, golden ducklings and steals, with room between calls.
-let pendingDuck:{cue:string;at:number;priority:number}|undefined
-let previousDuck=''
-function duckComment(f:Frame,e?:Notice){
+// A quick run of pickups gets short pops. Leave gaps in the commentary
+// for stand deliveries, golden berries and steals.
+let pendingBerry:{cue:string;at:number;priority:number}|undefined
+let previousBerry=''
+function berryComment(f:Frame,e?:Notice){
   if(f.time<0||f.done||f.time>=DURATION-4)return
   if(f.time>=DURATION-14){
-    if(!e&&f.time>=DURATION-10&&!heard.has('last')&&sayDuck('last'))heard.add('last')
+    if(!e&&f.time>=DURATION-10&&!heard.has('last')&&berryCall('last'))heard.add('last')
     return
   }
   if(!started&&f.time<3){
-    if(!e&&sayDuck('start')){started=true;last=f.time}
+    if(!e&&berryCall('start')){started=true;last=f.time}
     return
   }
   if(e){
@@ -344,26 +352,28 @@ function duckComment(f:Frame,e?:Notice){
     const cue=e.what==='follow'?e.gold?'golden':count>=7?'parade':'follow':e.what
     const priority=cue==='snatch'?6:cue==='protect'?5:cue==='deliver'?4:cue==='golden'?3:
       cue==='scatter'?2:cue==='parade'?1:cue==='follow'?0:-1
-    if(priority<0||priority<2&&heard.has(cue)||priority<(pendingDuck?.priority??0))return
-    if(cue===previousDuck&&f.time-last<12||f.time-last<(priority>=5?2.2:4.5))return
-    pendingDuck={cue,at:f.time,priority}
+    if(priority<0||priority<2&&heard.has(cue)||priority<(pendingBerry?.priority??0))return
+    if(cue===previousBerry&&f.time-last<12||f.time-last<(priority>=5?2.2:4.5))return
+    pendingBerry={cue,at:f.time,priority}
   }
-  if(!pendingDuck)return
-  if(f.time-pendingDuck.at>2.3){pendingDuck=undefined;return}
-  if(f.time-last<(pendingDuck.priority>=5?4.2:6.4))return
-  if(sayDuck(pendingDuck.cue)){
-    previousDuck=pendingDuck.cue
-    heard.add(previousDuck);last=f.time;pendingDuck=undefined
+  if(!pendingBerry)return
+  if(f.time-pendingBerry.at>2.3){pendingBerry=undefined;return}
+  if(f.time-last<(pendingBerry.priority>=5?4.2:6.4))return
+  if(berryCall(pendingBerry.cue)){
+    previousBerry=pendingBerry.cue
+    heard.add(previousBerry);last=f.time;pendingBerry=undefined
   }
 }
-export function pondEffect(e:Notice,seat:number,time:number){
-  if(!pond||off||document.hidden||e.who!==seat&&e.target!==seat)return false
+export function berryEffect(e:Notice,seat:number,time:number){
+  if(!berries||off||document.hidden||e.who!==seat&&e.target!==seat)return false
   const index=e.what==='follow'?(e.gold?1:0):e.what==='snatch'?2:e.what==='deliver'?3:
     e.what==='scatter'?4:e.what==='protect'?5:-1
   if(index<0)return false
-  if(index<2&&time-quacked<.28)return true
-  quacked=time
-  return effect(pond,index===0?.58:.84,index===0?1+(e.id%5)*.045:1,index*2,1.45)
+  // Never swallow a rare golden berry's sparkle during a chain of pickups.
+  if(index===0&&time-lastPop<.28)return true
+  if(index<2)lastPop=time
+  const slot=index===0&&pickups++%4===0?6:index
+  return effect(berries,index===0?.58:.84,index===0?1+(e.id%5)*.045:1,slot*2,1.65)
 }
 // A marker only speaks while it is useful. If another line is finishing,
 // try again on the next frame without adding stale directions to a queue.
@@ -371,19 +381,20 @@ function explainTrip(f:Frame,seat:Seat,e?:Notice){
   if(!exploreVoice||!canTalk())return false
   const call=travelCall(f,seat,e)
   if(!call||lastDirection===call.key||heard.has('trip-'+call.cue))return false
+  if(call.cue==='pool'&&!f.flock?.lines[seat].length)return false
   if(speaking()||f.time-last<4)return false
   const bag=directions[call.cue],tag='directions-'+call.cue
   const i=((previous.get(tag)??-1)+1)%bag.length
   if(!exploreVoice.play('trip'+bag[i],{volume:1}))return false
   previous.set(tag,i);lastDirection=call.key;last=f.time
   if(call.cue==='bank'||call.cue==='pool'||call.cue==='chestWon')heard.add('trip-'+call.cue)
-  pendingDuck=undefined;prizeCall=nextQuip=''
+  pendingBerry=undefined;prizeCall=nextQuip=''
   duckMusic(true)
   return true
 }
 export function comment(f:Frame,e?:Notice,seat:Seat=0){
   if(explainTrip(f,seat,e))return
-  if(f.flock){loadPond();duckComment(f,e);return}
+  if(f.flock){loadBerries();berryComment(f,e);return}
   if(f.time<0||f.done||!f.team&&f.time>=DURATION-3.5)return
   // Leave the end of each sentence clear of the whistle. Reserve the
   // ten-second call even if a steal and a smash happen together.

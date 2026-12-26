@@ -34,8 +34,8 @@ export function travelHint(f:Frame){
   if(t.kind==='infestation'&&f.time<(t.warningUntil??0))return 'Sweets incoming! Tap the green arrow'
   if(f.time-t.starts>4)return ''
   switch(t.kind){
-    case 'gather':return 'Tap the flock to round them up!'
-    case 'gold':return 'Gold duck! Get it home for 5 points'
+    case 'gather':return 'Tap the bunch to collect the berries!'
+    case 'gold':return 'Golden berry! 5 points at a stand'
     case 'chest':return 'First to the chest gets 2 powers!'
     case 'zone':return 'Wear the crown on gold for double time!'
     case 'picnic':return 'Follow the food trail to help heal'

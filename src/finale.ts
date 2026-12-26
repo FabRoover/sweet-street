@@ -31,7 +31,7 @@ export class Finale{
     const title=heading||names[featured[0]]+' wins!'
     screen.dataset.outcome=team?'team':ducks?'ducks':'crown'
     const badge=get('finalCrown') as HTMLImageElement
-    badge.src='./icons/'+(team?'team-heart.svg':ducks?'gold-duck.svg#podium':'crown.png')
+    badge.src='./icons/'+(team?'team-heart.svg':ducks?'golden-berry.svg#podium':'crown.png')
     call.textContent=team?'Out of hearts!':'Time’s up!'
     call.hidden=reduced.matches
     get('finalMode').textContent=mode

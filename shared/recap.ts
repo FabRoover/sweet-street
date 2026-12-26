@@ -24,8 +24,8 @@ export function recap(f:Finish){
     return {scores,best,winners,featured:winners,cue:tie?'duckTie':'duckWin',
       heading:tie?'It’s a tie!':'',
       stat:best+' point'+(best===1?'':'s')+' banked',
-      line:tie?best?'The judges can’t split the flock!':'Lead ducklings to a pool to score!':
-        last?'A splash in the final five seconds!':margin===1?'One tiny duck in it!':'Won by '+margin+' points'}
+      line:tie?best?'The judges are in a jam!':'Take berries to a smoothie stand!':
+        last?'A smoothie in the final five seconds!':margin===1?'One tiny berry in it!':'Won by '+margin+' points'}
   }
   const late=f.reel&&(f.reel.moment==='grab'||f.reel.moment==='steal')&&f.reel.at>DURATION-5&&f.reel.focus===winners[0]&&margin<=500
   const cue=tie?'tie':margin<=100?'photo':late?'lastGasp':best>=6000?'bow':'whistle'

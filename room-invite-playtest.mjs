@@ -60,13 +60,25 @@ try{
   await both(pages,async p=>{
     await p.locator('#paired').waitFor()
     assert.equal(await p.textContent('#roomCode'),code)
-    assert.match(await p.textContent('#roomGame'),/Duck Duck Dash/)
+    assert.match(await p.textContent('#roomGame'),/Berry Bonkers/)
     assert.equal(new URL(p.url()).searchParams.has('join'),false)
   })
-  await both(pages,p=>tap(p,'#ready'))
+  assert.ok(!await guest.isVisible('#roomCapacity'))
+  for(const n of [4,3,4]){
+    await tap(host,'#roomCapacity [data-size="'+n+'"]')
+    await both(pages,p=>p.waitForFunction(n=>document.getElementById('waitingTitle').textContent==='2 of '+n+' players',n))
+    assert.equal(await host.innerText('#roomCode'),code)
+  }
+  assert.equal(await host.innerText('#shrinkRoom'),'Start with 2')
+  assert.ok(!await guest.isVisible('#shrinkRoom'))
+  if(process.env.STREET_TEST_SHOTS)await host.screenshot({path:process.env.STREET_TEST_SHOTS+'/start-with-two.png'})
+  await tap(host,'#shrinkRoom')
+  await both(pages,p=>p.locator('#paired').waitFor())
+  await host.waitForFunction(()=>document.getElementById('ready').textContent==='Undo ready')
+  await tap(guest,'#ready')
   await both(pages,p=>p.locator('body[data-state=play] #dash').waitFor())
   await both(pages,p=>p.waitForFunction(()=>document.querySelector('#timer')?.textContent==='1:49'))
   if(process.env.STREET_TEST_SHOTS)await host.screenshot({path:process.env.STREET_TEST_SHOTS+'/flock.png'})
   assert.deepEqual(errors,[])
-  console.log('Room deep link, share, copy, same lobby and multiplayer start passed. No messages or scores sent.')
+  console.log('Invite, host resize, Start with 2, guest Ready and Berry Bonkers passed. No messages or scores sent.')
 }finally{await browser.close()}

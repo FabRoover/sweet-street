@@ -356,20 +356,20 @@ export class DuckRace{
     for(const i of this.seats){
       const s=this.stats[i],h=highlights[i]
       const add=(weight:number,title:string,reason:string)=>picks.push({seat:i,weight,title,reason})
-      const ducks=(n:number)=>n+(n===1?' duckling':' ducklings')
-      if(s.last>DURATION-3)add(150,'The Photo Finish Flipper','Splashed home in the last three seconds!')
-      if(s.stolen)add(114+Math.min(28,s.stolen*3),'The Quack Burglar','Pinched '+ducks(s.stolen)+' by Dash!')
-      if(s.protected)add(108+Math.min(29,s.protected*2),'The Broccoli Bouncer','Veg shields guarded '+ducks(s.protected)+'!')
-      if(s.biggest>=4)add(117+s.biggest,'Captain Splashdown',ducks(s.biggest)+' in one enormous splash!')
-      if(s.gold)add(112+4*s.gold,'Sir Golden Waddle','Brought '+s.gold+' golden '+(s.gold===1?'duck':'ducks')+' home!')
-      if(s.longest>=3)add(92+s.longest,'Conga Line Conductor','Led a parade of '+ducks(s.longest)+'!')
-      if(s.delivered)add(80+s.delivered,'Chief Puddle Pilot','Escorted '+ducks(s.delivered)+' to safety!')
-      if(h.count.smash)add(68+3*h.count.smash,'The Bonbon Lifeguard','Smashed '+h.count.smash+' sweets on pool patrol!')
-      if(h.count.veg)add(60+3*h.count.veg,'The Salad Submarine','Dived into the vegetables!')
-      if(h.count.dash)add(55+h.count.dash,'The Turbo Tadpole','Kept those webbed feet flying!')
-      if(s.longest)add(50,'The Duck Whisperer','Had ducklings waddling after them!')
-      for(const title of ['Poolside Inspector','The Wellington Boot','The Rubber Duck Detective','Puddle Diplomat']){
-        add(1,title,h.metres?'Patrolled the streets for stray beaks!':'Kept watch at the starting line!')
+      const berries=(n:number)=>n+(n===1?' berry':' berries')
+      if(s.last>DURATION-3)add(150,'The Last Straw','Served a smoothie in the last three seconds!')
+      if(s.stolen)add(114+Math.min(28,s.stolen*3),'The Jam Bandit','Pinched '+berries(s.stolen)+' by Dash!')
+      if(s.protected)add(108+Math.min(29,s.protected*2),'The Broccoli Bouncer','Veg shields guarded '+berries(s.protected)+'!')
+      if(s.biggest>=4)add(117+s.biggest,'Blender Overlord','Packed '+berries(s.biggest)+' into one smoothie!')
+      if(s.gold)add(112+4*s.gold,'The Golden Slurper','Delivered '+s.gold+' golden '+(s.gold===1?'berry':'berries')+'!')
+      if(s.longest>=3)add(92+s.longest,'Conga Line Conductor','Led a parade of '+berries(s.longest)+'!')
+      if(s.delivered)add(80+s.delivered,'Smoothie Operator','Delivered '+berries(s.delivered)+' to the stands!')
+      if(h.count.smash)add(68+3*h.count.smash,'The Bonbon Blender','Smashed '+h.count.smash+' sweet'+(h.count.smash===1?'':'s')+' into sprinkles!')
+      if(h.count.veg)add(60+3*h.count.veg,'The Salad Snatcher','Kept the broccoli on its toes!')
+      if(h.count.dash)add(55+h.count.dash,'Raspberry Rocket','Nearly ran out of road!')
+      if(s.longest)add(50,'The Berry Whisperer','Had berries bouncing after them!')
+      for(const title of ['Smoothie Inspector','Deputy of Jam','The Missing Straw','Chief Taster']){
+        add(1,title,h.metres?'Patrolled the streets for stray berries!':'Guarded the starting line!')
       }
     }
     const titles=new Set<string>(),result:Award[]=[]

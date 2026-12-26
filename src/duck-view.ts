@@ -1,16 +1,32 @@
-import {ANGLE,type Duckling,type Flock,type Frame,type Seat} from '../shared/play'
+import {ANGLE,type Duckling,type Flock,type Frame,type Notice,type Seat} from '../shared/play'
 import {distance,sameRoad,type Roads,type Track} from '../shared/roads'
 import type {Point} from '../shared/types'
 import type {Box} from './landing'
 import {defenceBadge} from './feedback'
 import {seatColors} from '../shared/look'
-import {duckSize} from './duck-flock'
+import {berryIcon,duckSize} from './duck-flock'
 import type {ActorWindow} from './actor-windows'
 
 type Project=(p:Point,h?:number)=>Point
 type Brush=CanvasRenderingContext2D
 const edge='#261749',white='#fffef3',gold='#ffdf22',aqua='#39eaf7'
 const tau=2*Math.PI
+// DuckRace.scare gives a scattered berry 1.5 seconds before it can rejoin.
+const escapeTime=1.5
+const danger='#e1214d',ready='#07834f'
+type Loss={at:Point;start:number;from:Seat;to:Seat|-1;count:number;ids:number[]}
+
+export function berryCall(e:Notice,seat:Seat,names:readonly string[]){
+  const n=e.count??1,berries=n+(n===1?' berry':' berries')
+  if(e.who!==seat&&e.target!==seat)return ''
+  if(e.what==='snatch'&&e.target!==undefined)return e.who===seat?
+    'Your Dash stole '+berries+' from '+names[e.target]+'!':
+    names[e.who]+' dashed through your line and stole '+berries+'!'
+  if(e.what==='scatter')return 'A sweet hit you! '+berries+' scattered. Catch on green!'
+  if(e.what==='protect')return e.target===seat?'Their shield blocked your Dash!':
+    e.target===undefined?'Shield blocked a sweet!':'Shield stopped '+names[e.target]+' from stealing!'
+  return ''
+}
 const icons=new Map<string,HTMLImageElement>()
 function icon(name:string){
   let img=icons.get(name)
@@ -43,7 +59,7 @@ export function flockWindows(f:Flock,project:Project,scale:number,zoom:number,w:
     if(x+radius<0||x-radius>w||y+radius<0||y-radius>h)return
     actors.push({x,y,at,radius,lift})
   }
-  for(const p of f.pools)add(p,scale*12.3,scale*1.4)
+  for(const p of f.pools)add(p,scale*13.5,scale*5)
   const duck=(d:Duckling,loose:boolean)=>{
     const s=duckSize(loose,!!d.gold,zoom)*scale
     add(d,s*1.04,s*.48)
@@ -53,14 +69,14 @@ export function flockWindows(f:Flock,project:Project,scale:number,zoom:number,w:
   return actors
 }
 // In the canvas fallback, actors are layered behind the cutouts, in front
-// of the ground. Paint the closest ducks first under destination-over.
+// of the ground. Paint the closest berries first under destination-over.
 export function flatFlock(c:Brush,f:Flock,project:Project,s:number,zoom:number,t:number){
   const cast:{owner?:number;duck:Duckling;at:Point}[]=[]
   for(const [i,line] of f.lines.entries())for(const d of line)cast.push({owner:i,duck:d,at:project(d)})
   for(const d of f.loose)cast.push({duck:d,at:project(d)})
   for(const {duck:d,owner,at} of cast.sort((a,b)=>b.at.y-a.at.y)){
     const size=duckSize(owner===undefined,!!d.gold,zoom)*s
-    const img=icon(d.gold?'gold-duck':'duck')
+    const img=icon(berryIcon(d))
     const wave=t?Math.sin(t*12+d.id):0
     if(img.naturalWidth){
       c.save()
@@ -78,8 +94,8 @@ export function flatFlock(c:Brush,f:Flock,project:Project,s:number,zoom:number,t
     c.fillStyle='#471a4766';c.fill()
   }
   for(const p of f.pools){
-    const {x,y}=project(p,1),img=icon('pool')
-    if(img.naturalWidth)c.drawImage(img,x-s*8.6,y-s*6.7,s*17.2,s*12.7)
+    const {x,y}=project(p,1),img=icon('smoothie')
+    if(img.naturalWidth)c.drawImage(img,x-s*8.6,y-s*12.3,s*17.2,s*17.2)
     else dot(c,x,y,s*7,aqua,white,3)
   }
 }
@@ -87,7 +103,7 @@ export function miniFlock(c:Brush,f:Flock,local:Project,seat:Seat){
   for(const d of f.loose){
     const p=local(d)
     if(d.gold){dot(c,p.x,p.y,4.5,gold,edge,1);sparkle(c,p.x,p.y,4.5)}
-    else dot(c,p.x,p.y,1.8,'#ffe958',edge,.8)
+    else dot(c,p.x,p.y,2.1,'#ff71ad',edge,.8)
   }
   for(const [i,line] of f.lines.entries()){
     for(const d of line){
@@ -120,23 +136,48 @@ export class DuckGuide {
   private checked=-Infinity
   private score:{at:Point;start:number;pts:number;bonus?:boolean}[]=[]
   private ripples:{at:Point;start:number;ink:string;shield:boolean}[]=[]
+  private losses:Loss[]=[]
   private last=0
-  constructor(private roads:Roads){}
-  // Room snapshots arrive at 20 Hz. Follow each bird by ID, not by its
+  constructor(private roads:Roads,private displayed?:(i:Seat)=>Point|undefined){}
+  // Room snapshots arrive at 20 Hz. Follow each berry by ID, not by its
   // place in the queue, and use one display pose for the model, cutout,
   // shield and minimap. Leave the race frame and replay samples untouched.
   frame(f:Frame,ms:number):Frame{
     const flock=f.flock
-    if(!flock||f.time<this.drawnAt||f.time-this.drawnAt>.3)this.poses.clear()
+    if(!flock||f.time<this.drawnAt){
+      this.poses.clear();this.last=0;this.losses=[];this.score=[];this.ripples=[]
+    }
+    const smooth=f.time-this.drawnAt<=.3
     this.drawnAt=f.time
     if(!flock)return f
+    // Match an actual cut or hit to the berries that changed hands on that
+    // update. A stand also empties a line, but never counts as a loss.
+    const changes:Loss[]=[]
+    for(const e of f.events??[]){
+      if(e.id<=this.last)continue
+      this.last=e.id
+      const at=e.at??f.players[e.who],start=e.when??f.time
+      if(e.what==='deliver')this.score.push({at,start,pts:e.points??e.count??1,bonus:e.poolBonus})
+      else if(e.what==='scatter'||e.what==='snatch'&&e.target!==undefined){
+        changes.push({at,start,from:e.target??e.who,to:e.what==='scatter'?-1:e.who,count:e.count??1,ids:[]})
+      }else if(e.what==='protect'||e.what==='follow'){
+        const shield=e.what==='protect'
+        this.ripples.push({at,start,ink:shield?aqua:e.gold?gold:seatColors[e.who],shield})
+      }
+    }
+    this.losses=this.losses.filter(a=>f.time-a.start<(a.to<0?escapeTime+1.6:1.5))
     const move=1-Math.exp(-ms/46),turn=1-Math.exp(-ms/84)
     const pose=(d:Duckling,owner:number)=>{
       const prev=this.poses.get(d.id)
+      if(prev&&prev.owner!==owner){
+        // Stop highlighting immediately on pickup, delivery or another theft.
+        for(const a of this.losses)a.ids=a.ids.filter(id=>id!==d.id)
+        changes.find(a=>a.from===prev.owner&&a.to===owner)?.ids.push(d.id)
+      }
       const at={...d}
       // Delivery, a change of owner, or a new gathering spot can put
-      // the same duck on a different street in a single tick.
-      if(prev?.owner===owner&&distance(prev.at,d)<=(owner<0?6:20)){
+      // the same berry on a different street in a single tick.
+      if(smooth&&prev?.owner===owner&&distance(prev.at,d)<=(owner<0?6:20)){
         const p=prev.at,a=d.facing-p.facing
         at.x=p.x+(d.x-p.x)*move
         at.y=p.y+(d.y-p.y)*move
@@ -145,15 +186,16 @@ export class DuckGuide {
       this.poses.set(d.id,{at,owner})
       return at
     }
-    return {...f,flock:{...flock,loose:flock.loose.map(d=>pose(d,-1)),
-      lines:flock.lines.map((line,i)=>line.map(d=>pose(d,i)))}}
+    const loose=flock.loose.map(d=>pose(d,-1)),lines=flock.lines.map((line,i)=>line.map(d=>pose(d,i)))
+    this.losses.unshift(...changes)
+    return {...f,flock:{...flock,loose,lines}}
   }
   private visibleDuck(d:Duckling){
     const pose=this.poses.get(d.id)
     return pose?.owner===-1?pose.at:d
   }
   private nearest(f:Flock,p:Point,time:number,seat:Seat){
-    // The nearest pool is measured by street length. A pool just over a
+    // The nearest stand is measured by street length. A stand just over a
     // river might take much longer to reach than one a block down the road.
     if(!this.pools.length){
       this.pools=f.pools.map((at,index)=>{
@@ -185,8 +227,11 @@ export class DuckGuide {
     }
     let goal:Point|undefined,closest=Infinity
     for(const q of flock.pools){
-      const d=distance(project(q,1),tap)
-      if(d<= (mini?10:Math.max(24,s*8))&&d<closest){closest=d;goal=q}
+      // The drink and canopy sit well above the delivery pad. Tapping
+      // either goes to the same street, including in the flat renderer.
+      const at=project(q,1),pad=distance(at,tap)
+      const d=mini?pad:Math.min(pad,Math.hypot(at.x-tap.x,at.y-8*s-tap.y))
+      if(d<=(mini?10:Math.max(24,s*8))&&d<closest){closest=d;goal=q}
     }
     if(mini){
       for(const d of flock.loose){
@@ -196,7 +241,6 @@ export class DuckGuide {
       }
       return goal
     }
-    if(goal)return goal
     for(const q of flock.loose){
       const d=distance(project(this.visibleDuck(q),3),tap)
       if(d<=Math.max(17,s*4.4)&&d<closest){closest=d;goal=q}
@@ -209,14 +253,38 @@ export class DuckGuide {
     this.badges=[]
     const flock=f.flock
     if(!flock)return
+    // One golden berry counts as one stolen berry, even though it scores five.
+    const loss=this.losses.find(a=>a.from===seat||a.to===seat)
+    if(loss&&f.time-loss.start<1.5){
+      const won=loss.to===seat,me=project(this.displayed?.(seat)??f.players[seat])
+      const x=Math.min(w-35,Math.max(35,me.x))
+      const size=Math.max(scale,5.4),side=6*size+38
+      const spots=[{x:x-side,y:me.y+13},{x:x+side,y:me.y+13},{x,y:me.y+4*size+25}]
+      const spot=spots.find(p=>p.x>=33&&p.x<=w-33&&p.y<h-18&&p.y>18&&
+        !occupied.some(b=>Math.abs(p.x-b.x)<b.w+32&&Math.abs(p.y-b.y)<b.h+17))
+      if(spot){
+        occupied.push({...spot,w:32,h:17})
+        c.save();c.translate(spot.x,spot.y)
+        c.beginPath();c.roundRect(-30,-14,60,28,14)
+        c.strokeStyle=edge;c.lineWidth=3;c.stroke()
+        c.fillStyle=won?ready:danger;c.fill()
+        const img=icon('berry-buddy')
+        if(img.naturalWidth)c.drawImage(img,3,-11,22,22)
+        c.fillStyle=white;c.font='19px "Lilita One",sans-serif'
+        c.textAlign='center';c.textBaseline='middle'
+        c.fillText((won?'+':'−')+loss.count,img.naturalWidth?-11:0,1,30)
+        c.restore()
+      }
+    }
     const best=flock.lines[seat]?.length?this.nearest(flock,f.players[seat],f.time,seat):undefined
     // A bonus belongs to the local player. Keep a small tappable price
-    // tag beside every visible eligible pool except the one with an arrow.
+    // tag beside every visible eligible stand except the one with an arrow.
     for(const [i,goal] of flock.pools.entries()){
       if(!flock.poolBonus?.[seat]?.[i]||i===best?.index)continue
-      const p=project(goal,1),gap=Math.max(27,scale*6)
+      const p=project(goal,1),gap=Math.max(28,scale*7)
       if(p.x<0||p.y<0||p.x>w||p.y>h)continue
-      const at=[{x:p.x,y:p.y-gap},{x:p.x,y:p.y+gap},{x:p.x+gap+11,y:p.y},{x:p.x-gap-11,y:p.y}]
+      // The striped awning and the drink rise above the scoring pad.
+      const at=[{x:p.x,y:p.y-14*scale-15},{x:p.x,y:p.y+gap+9},{x:p.x+gap+16,y:p.y},{x:p.x-gap-16,y:p.y}]
         .find(q=>q.x>22&&q.x<w-22&&q.y>22&&q.y<h-22&&
           !occupied.some(b=>Math.abs(q.x-b.x)<22+b.w&&Math.abs(q.y-b.y)<20+b.h))
       if(!at)continue
@@ -236,12 +304,12 @@ export class DuckGuide {
     const clear=(x:number,y:number)=>x>50&&x<w-50&&y>33&&y<h-33&&!(x<w*.42&&y>h*.65)&&
       !occupied.some(b=>Math.abs(b.x-x)<b.w+45&&Math.abs(b.y-y)<b.h+26)
     let x=at.x,y=at.y
-    // When the pool is visible, keep the button beside the rim. Otherwise
+    // When the stand is visible, keep the button beside the rim. Otherwise
     // follow the sightline back to the nearest clear spot beside the HUD.
     const reach=Math.max(42,scale*9)
     const candidates:Point[]=[]
     if(x>=0&&x<=w&&y>=0&&y<=h){
-      candidates.push({x,y:y-reach-12},{x,y:y+reach+12},{x:x+reach+45,y},{x:x-reach-45,y})
+      candidates.push({x,y:y-14*scale-30},{x,y:y+reach+12},{x:x+reach+45,y},{x:x-reach-45,y})
     }
     const k=Math.min(1,dx>0?(w-52-me.x)/dx:(me.x-52)/(-dx||1),
       dy>0?(h-34-me.y)/dy:(me.y-34)/(-dy||1))
@@ -271,18 +339,75 @@ export class DuckGuide {
     c.beginPath();c.moveTo(12,-11);c.lineTo(33,0);c.lineTo(12,11);c.closePath();c.stroke();c.fill()
     c.restore()
     c.beginPath();c.roundRect(-39,-17,78,34,17);c.stroke();c.fill()
-    const img=icon('pool')
+    const img=icon('smoothie')
     if(bonus){
       dot(c,22,0,14,gold,edge,1.5)
       c.fillStyle=edge;c.textAlign='center';c.textBaseline='middle';c.font='17px "Lilita One",sans-serif'
-      c.fillText('Pool',-14,1)
+      c.fillText('Stand',-14,1,38)
     }else if(img.naturalWidth)c.drawImage(img,-35,-12,26,24)
     c.font='17px "Lilita One",sans-serif';c.fillStyle=edge
-    c.textAlign='center';c.textBaseline='middle';c.fillText(bonus?'+2':'Pool',bonus?22:12,1)
+    c.textAlign='center';c.textBaseline='middle';c.fillText(bonus?'+2':'Stand',bonus?22:13,1,bonus?24:44)
     c.restore()
   }
 
-  effects(c:Brush,f:Frame,project:Project,scale:number,zoom:number,flat:boolean,still:boolean){
+  private separation(c:Brush,f:Frame,project:Project,scale:number,zoom:number,still:boolean,occupied:Box[]){
+    for(const {at,to,start,ids} of this.losses){
+      const age=f.time-start
+      c.save()
+      c.lineCap='round';c.lineJoin='round'
+      if(to!==-1){
+        // Keep the exact break in the line on the street. The moving
+        // arrow leads to the runner who now owns the highlighted ducks.
+        const p=project(at,2),q=project(this.displayed?.(to)??f.players[to],2)
+        const length=distance(p,q)
+        if(length>48){
+          c.save();c.translate(p.x,p.y);c.rotate(Math.atan2(q.y-p.y,q.x-p.x))
+          const end=length-26
+          c.beginPath();c.moveTo(0,0);c.lineTo(end,0)
+          c.strokeStyle=edge;c.lineWidth=6;c.stroke()
+          c.setLineDash([6,7]);c.lineDashOffset=still?0:-age*42
+          c.strokeStyle=seatColors[to];c.lineWidth=4;c.stroke()
+          c.setLineDash([])
+          c.beginPath();c.moveTo(end-5,-7);c.lineTo(end+8,0);c.lineTo(end-5,7);c.closePath()
+          c.fillStyle=seatColors[to];c.fill();c.strokeStyle=edge;c.lineWidth=2;c.stroke()
+          c.restore()
+        }
+        occupied.push({...p,w:14,h:14})
+        dot(c,p.x,p.y,10,danger,edge,2)
+        c.beginPath()
+        for(const side of [-1,1]){c.moveTo(p.x-4,p.y+4*side);c.lineTo(p.x+4,p.y-4*side)}
+        c.strokeStyle=white;c.lineWidth=3;c.stroke()
+      }
+      for(const id of ids){
+        const pose=this.poses.get(id)
+        if(!pose||pose.owner!==to)continue
+        const {x,y}=project(pose.at)
+        const size=duckSize(to===-1,!!pose.at.gold,zoom)*scale
+        const free=age>=escapeTime,ink=to===-1?(free?ready:danger):seatColors[to]
+        c.beginPath();c.ellipse(x,y,size*.68,size*.37,0,0,tau)
+        c.strokeStyle=white;c.lineWidth=5;c.stroke()
+        c.strokeStyle=ink;c.lineWidth=3;c.stroke()
+        if(to!==-1)continue
+        // A symbol as well as colour distinguishes escaping from catchable.
+        const top=y-size*1.22-5
+        // A nearby stand sign or nameplate can otherwise hide the moment
+        // the berry becomes catchable, especially at a crowded junction.
+        occupied.push({x,y:top,w:12,h:12})
+        dot(c,x,top,9,ink,white,2)
+        c.strokeStyle=white;c.lineWidth=2.5;c.beginPath()
+        if(free){
+          c.moveTo(x-4,top);c.lineTo(x-1,top+3);c.lineTo(x+4,top-3)
+        }else{
+          c.moveTo(x,top-4);c.lineTo(x,top)
+          c.moveTo(x,top+4);c.lineTo(x+.1,top+4)
+        }
+        c.stroke()
+      }
+      c.restore()
+    }
+  }
+
+  effects(c:Brush,f:Frame,project:Project,scale:number,zoom:number,flat:boolean,still:boolean,occupied:Box[]=[]){
     if(!f.flock)return
     c.save()
     const t=still?0:f.time
@@ -314,19 +439,9 @@ export class DuckGuide {
     }
     for(const d of f.flock.loose)decorate(d)
     for(const [i,line] of f.flock.lines.entries())for(const d of line)decorate(d,i)
-    for(const e of f.events){
-      if(e.id<=this.last)continue
-      this.last=e.id
-      const at=e.at??f.players[e.who]
-      if(e.what==='deliver')this.score.push({at,start:f.time,pts:e.points??e.count??1,bonus:e.poolBonus})
-      else if(!still&&['protect','snatch','scatter','follow'].includes(e.what)){
-        const shield=e.what==='protect'
-        const ink=shield?aqua:e.what==='scatter'?'#ff6426':e.gold?gold:seatColors[e.who]
-        this.ripples.push({at,start:f.time,ink,shield})
-      }
-    }
+    this.separation(c,f,project,scale,zoom,still,occupied)
     this.ripples=this.ripples.filter(a=>f.time-a.start<.5)
-    for(const ripple of this.ripples){
+    if(!still)for(const ripple of this.ripples){
       const {x,y}=project(ripple.at,3)
       const k=(f.time-ripple.start)*2
       c.save()
@@ -349,7 +464,7 @@ export class DuckGuide {
       if(!still)for(let j=0;j<16;j++){
         const a=j*2.4
         dot(c,x+(12+32*k)*Math.cos(a),y+11*Math.sin(a)-Math.sin(k*Math.PI)*((j%4)*9+14),
-          (1-k)*3.5,[aqua,white,'#008dff'][j%3])
+          (1-k)*3.5,['#ff4591',white,'#9348ee','#ffce33'][j%4])
       }
       c.fillStyle=gold;c.strokeStyle=edge;c.lineWidth=5;c.lineJoin='round'
       c.font='25px "Lilita One",sans-serif';c.textAlign='center';c.textBaseline='middle'
@@ -358,7 +473,7 @@ export class DuckGuide {
       c.strokeText('+'+reward.pts,x,by);c.fillText('+'+reward.pts,x,by)
       if(reward.bonus){
         c.font='15px "Lilita One",sans-serif';c.fillStyle=white
-        c.strokeText('New pool!',x,by+21);c.fillText('New pool!',x,by+21)
+        c.strokeText('New stand!',x,by+21);c.fillText('New stand!',x,by+21)
       }
       c.restore()
     }

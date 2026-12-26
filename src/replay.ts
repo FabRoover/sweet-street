@@ -5,9 +5,9 @@ import type {Point} from '../shared/types'
 import {describeReplay,quiet} from './commentary'
 
 const cap:Record<string,string>={
-  deliver:'Everybody in! What a splash!',snatch:'Grand theft duck! Look at that getaway!',
-  protect:'That vegetable deserves a medal!',scatter:'Feathers everywhere! Quick, come back!',
-  follow:'A very small fan club.',golden:'Five points on two tiny legs!',
+  deliver:'One smoothie, extra giggles!',snatch:'Berry burglary! Look at that getaway!',
+  protect:'That vegetable deserves a medal!',scatter:'The berries have legged it!',
+  follow:'A very small fan club.',golden:'Five points in one golden berry!',
   chaosBoss:'Two hits. One boss. One spectacular moustache.',
   hen:'The first chicken in low Earth orbit!',rooster:'That chicken can see over the rooftops!',
   guards:'Three enormous bodyguards. Zero tiny shoes.',

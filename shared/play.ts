@@ -71,7 +71,7 @@ export type MapChoice = {
 }
 export type Lobby = {
   seats:boolean[]; ready:boolean[]; paused:boolean; speed?:number; looks?:(Look|null)[];nicknames?:string[];mode?:GameMode
-  mapVersion?:number; mapChoice?:MapChoice
+  mapVersion?:number; mapChoice?:MapChoice; host?:Seat
   bots?:boolean[]
 }
 // Explicit opt-in keeps old recordings' screen directions unchanged.

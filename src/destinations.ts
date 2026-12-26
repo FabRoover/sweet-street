@@ -161,20 +161,15 @@ export function mountDestinations(open:(place:Place|undefined,destination:Destin
     return button
   }
   const filter=document.getElementById('regionFilter') as HTMLSelectElement
-  filter.add(new Option('New maps','new'))
+  filter.add(new Option('Latest','new'))
   for(const region of regions)filter.add(new Option(region,region))
 
   function render(){
     list.replaceChildren()
-    for(const {title,places,recent} of collectionsFor(filter.value)){
+    for(const {title,places} of collectionsFor(filter.value)){
       const group=document.createElement('section')
       const heading=document.createElement('h3')
       heading.textContent=title
-      if(recent&&!filter.value){
-        const badge=document.createElement('span')
-        badge.textContent='New'
-        heading.prepend(badge)
-      }
       const grid=document.createElement('div')
       grid.className='cityPicks'
       for(const place of places)grid.append(card(place))

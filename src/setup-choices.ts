@@ -8,17 +8,42 @@ const headers={mode:'chooseMode',players:'choosePlayers',runner:'chooseRunner'}
 type Section=keyof typeof headers
 const keys=Object.keys(headers) as Section[]
 
-// Keep the title and the options that belong to it together. Short landscape
-// screens have enough room for only one section at a time.
+// Open one choice at a time. Leave the other headings in place if they fit,
+// and keep the whole selection visible on short screens.
 export function openSetup(active?:Section){
   for(const key of keys){
     const header=el(headers[key])
     header.setAttribute('aria-expanded',String(key===active))
     el(header.getAttribute('aria-controls')!).hidden=key!==active
   }
+  fitChoices()
+}
+
+// Size the scrolling area to whole rows. Otherwise the fixed Play bar can
+// cut a row in half, or a previous heading can peek out above the open one.
+function fitChoices(){
   const panel=el('setupOptions')
-  const top=active?el(headers[active]).parentElement!.getBoundingClientRect().top-panel.getBoundingClientRect().top:0
-  panel.scrollTop=active?panel.scrollTop+top-10:0
+  panel.style.maxHeight=''
+  panel.scrollTop=0
+  const active=panel.querySelector('.setupToggle[aria-expanded=true]')?.parentElement
+  if(!active||!panel.clientHeight||panel.scrollHeight<=panel.clientHeight)return
+  const rows=Array.from(panel.querySelectorAll('.setupChoice'))
+  const area=panel.getBoundingClientRect()
+  const boxes=rows.map(row=>row.getBoundingClientRect())
+  let start=rows.indexOf(active),end=start
+  const pad=6
+  while(end+1<boxes.length&&boxes[end+1].bottom-boxes[start].top+2*pad<=area.height)end++
+  while(start>0&&boxes[end].bottom-boxes[start-1].top+2*pad<=area.height)start--
+  panel.style.maxHeight=Math.ceil(boxes[end].bottom-boxes[start].top+2*pad)+'px'
+  panel.scrollTop=boxes[start].top-area.top-pad
+}
+
+export function collapseChoice(){
+  const open=el('setupOptions').querySelector<HTMLButtonElement>('.setupToggle[aria-expanded=true]')
+  if(!open)return false
+  openSetup()
+  open.focus({preventScroll:true})
+  return true
 }
 
 function nameHint(){
@@ -31,6 +56,9 @@ export function installSetup(){
     const header=el(headers[key])
     header.onclick=()=>openSetup(header.getAttribute('aria-expanded')==='true'?undefined:key)
   }
+  window.addEventListener('resize',()=>{
+    if(el('setupOptions').querySelector('[aria-expanded=true]')&&document.activeElement!==el('playerName'))fitChoices()
+  })
   el('playerName').addEventListener('input',nameHint)
   el('playerName').addEventListener('focus',()=>{
     const error=el('playerNameError')
@@ -56,4 +84,5 @@ export function updateSetup(mode:GameMode,count:number,look:Look){
   el('summaryPlace').textContent=place
   el('setupSummary').title=[look.name,games[mode],players,place].join(' · ')
   if(count>1)el('inviteCount').textContent=count===2?'Invite 1 friend':'Invite '+(count-1)+' friends'
+  if(el('setupOptions').querySelector('.setupToggle[aria-expanded=true]'))fitChoices()
 }

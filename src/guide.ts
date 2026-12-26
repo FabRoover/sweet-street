@@ -42,13 +42,13 @@ export function guide(f:Frame,seat:Seat,landing:boolean,labels:readonly string[]
   const team=f.team
   const badge=chip.querySelector('img')!
   badge.hidden=!!team
-  const icon=f.flock?'./icons/duck.svg':'./icons/crown.png'
+  const icon=f.flock?'./icons/berry-buddy.svg':'./icons/crown.png'
   if(badge.getAttribute('src')!==icon)badge.src=icon
   hearts(f)
   const left=team?Math.max(0,team.wave*waveSeconds-Math.max(0,f.time)):0
   const line=f.flock?.lines[seat],value=line?.reduce((sum,d)=>sum+(d.gold?5:1),0)??0
   const cue=line?
-    {label:!line.length?'Pick up ducklings':line.length+' following · '+value+(value===1?' pt':' pts'),seconds:0,progress:0,warning:!!line.length&&f.time>=110}:
+    {label:!line.length?'Collect berries':line.length+' following · '+value+(value===1?' pt':' pts'),seconds:0,progress:0,warning:!!line.length&&f.time>=110}:
     team?
     {label:'Wave '+team.wave,seconds:Math.ceil(left),progress:Math.min(1,left/waveSeconds),warning:team.lives<=2}:
     f.time>=0&&landing&&f.holder<0?
@@ -81,7 +81,7 @@ export function guide(f:Frame,seat:Seat,landing:boolean,labels:readonly string[]
   write(dashTitle,label)
   write(dashKey,status)
   const tip=!team&&!start&&ready&&!running&&!me.stun&&!me.revenge?me.dashTip:''
-  if(!team)dashAction(tip==='snatch'?'Steal ducks!':tip==='steal'?'Steal!':tip==='shield'?'Break shield':tip==='smash'?'Smash!':'',tip)
+  if(!team)dashAction(tip==='snatch'?'Steal berries!':tip==='steal'?'Steal!':tip==='shield'?'Break shield':tip==='smash'?'Smash!':'',tip)
 
   queueButton(f,seat,touch,labels)
   const remaining=me.shield||0
@@ -110,14 +110,15 @@ export function hint(f:Frame,seat:Seat,dashed:boolean){
   if(f.flock){
     const ducks=f.flock.lines[seat]
     if(me.shield>shieldDuration-2)return 'Veg blocks one hit or theft'
-    if(me.dashTip==='snatch')return 'Dash across their line!'
-    if(ducks.length&&f.time>109)return 'Quick! Get to a pool!'
+    if(me.dashTip==='snatch')return 'Dash to steal this berry and all behind it!'
+    if(ducks.length&&f.time>109)return 'Quick! Get to a stand!'
     if(ducks.length&&f.time<10&&f.flock.poolBonus?.[seat]?.some(Boolean))
-      return (touch?'Tap':'Click')+' a new pool for +2!'
+      return (touch?'Tap':'Click')+' a new stand for +2!'
     if(f.time<6||ducks.length&&me.score===0&&f.time%12<4)
-      return ducks.length?'Tap Pool to score!':'Run to a duckling, then a pool'
-    if(f.time>=10&&f.time<14)return 'Dash across a rival’s line to steal ducks'
-    if(f.time>=18&&f.time<21)return 'Veg shields your whole flock'
+      return ducks.length?(touch?'Tap':'Click')+' Stand to score!':'Lead berries to a smoothie stand'
+    if(f.time>=10&&f.time<14)return 'Dash through their first berry to take the lot!'
+    if(f.time>=14&&f.time<18)return 'A sweet hit scares off the back half of your line'
+    if(f.time>=18&&f.time<21)return 'Veg shields your whole line'
     return ''
   }
   if(me.shield>shieldDuration-2)return f.team?'Shield blocks a sweet':'Shield blocks a hit or steal'

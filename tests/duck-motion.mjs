@@ -5,21 +5,22 @@ import {build} from 'esbuild'
 
 const {outputFiles}=await build({
   stdin:{resolveDir:fileURLToPath(new URL('../src/',import.meta.url)),contents:`
-    export {DuckGuide,flockWindows} from './duck-view'
+    export {DuckGuide,flockWindows,berryCall} from './duck-view'
     export {DuckFlock} from './duck-flock'
     export {Group,Matrix4} from 'three'`},
   bundle:true,write:false,format:'esm',platform:'node',
+  banner:{js:'class Image { naturalWidth=22 }'},
   plugins:[{name:'omit-hud',setup(b){
     b.onResolve({filter:/feedback$/},()=>({path:'feedback',namespace:'mock'}))
     b.onLoad({filter:/.*/,namespace:'mock'},()=>({contents:'export function defenceBadge(){}'}))
   }}]
 })
-const {DuckGuide,flockWindows,DuckFlock,Group,Matrix4}=await import(
+const {DuckGuide,flockWindows,berryCall,DuckFlock,Group,Matrix4}=await import(
   'data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'))
 const duck=(id,x,road=5,facing=3.12)=>({id,x,y:0,road,facing})
 const snapshot=(time,loose,lines=[])=>({time,flock:{loose,lines,pools:[]}})
 
-test('loose and following ducklings advance between 20 Hz snapshots, including turns',()=>{
+test('loose and following berries advance between 20 Hz snapshots, including turns',()=>{
   for(const hz of [60,120]){
     const guide=new DuckGuide()
     let prior=guide.frame(snapshot(0,[duck(0,0)],[[duck(1,0)]]),0).flock
@@ -41,7 +42,7 @@ test('loose and following ducklings advance between 20 Hz snapshots, including t
   }
 })
 
-test('ducklings keep their own poses when reordered and reset on pickup, delivery and rewind',()=>{
+test('berries keep their own poses when reordered and reset on pickup, delivery and rewind',()=>{
   const guide=new DuckGuide()
   guide.frame(snapshot(1,[duck(0,0),duck(1,4)]),16)
   const next=guide.frame(snapshot(1.05,[duck(1,5),duck(0,1)]),16).flock
@@ -54,7 +55,7 @@ test('ducklings keep their own poses when reordered and reset on pickup, deliver
   }
 })
 
-test('building cutouts and tap targets follow the visible duck, aiming at its current race position',()=>{
+test('building cutouts and tap targets follow the visible berry, aiming at its current race position',()=>{
   const guide=new DuckGuide()
   const pair=(time,x)=>snapshot(time,[duck(0,x),duck(1,5-x)].map(d=>({...d,gold:true})))
   guide.frame(pair(0,0),10)
@@ -71,5 +72,88 @@ test('building cutouts and tap targets follow the visible duck, aiming at its cu
     assert.equal(windows[i].at.y,matrix.elements[14])
     assert.equal(guide.tap(project(d,3),raw,project,false,4),raw.loose[i])
     assert.equal(guide.tap(project(d),raw,project,true,4),raw.loose[i])
+  }
+})
+
+test('the smoothie stand pad, awning and cup share a street target without masking nearby berries',()=>{
+  const guide=new DuckGuide(),stand={x:102,y:160},berry=duck(0,122)
+  berry.y=130
+  const flock={pools:[stand],lines:[],loose:[berry]},project=p=>p
+  for(const y of [160,128,106])assert.equal(guide.tap({x:102,y},flock,project,false,4),stand)
+  assert.equal(guide.tap(berry,flock,project,false,4),berry)
+  assert.equal(guide.tap({x:102,y:106},flock,project,true,4),undefined)
+})
+
+test('berry calls name the cause and show the right side of a steal or shield block',()=>{
+  const names=['Clara','Eloise','Pip']
+  const call=(e,seat=0)=>berryCall(e,seat,names)
+  const theft={what:'snatch',who:1,target:0,count:1,points:5}
+  assert.match(call(theft),/Eloise dashed through your line and stole 1 berry!/)
+  assert.match(call(theft,1),/Your Dash stole 1 berry from Clara!/)
+  assert.equal(call(theft,2),'')
+  assert.match(call({what:'scatter',who:0,count:2}),/sweet hit you! 2 berries.*green/)
+  assert.match(call({what:'protect',who:0}),/blocked a sweet/)
+  assert.match(call({what:'protect',who:0,target:1}),/stopped Eloise/)
+  assert.match(call({what:'protect',who:0,target:1},1),/blocked your Dash/)
+})
+
+// Observe the canvas marks rather than relying on internal tracking state.
+function draw(guide,time,loose,lines,events,still=false){
+  const rings=[],arcs=[],dashes=[],occupied=[]
+  const c={
+    save(){},restore(){},beginPath(){},stroke(){},fill(){},closePath(){},lineTo(){},moveTo(){},
+    translate(){},rotate(){},fillText(){},strokeText(){},
+    ellipse(x){rings.push(x)},arc(x,y,r){if(r===9)arcs.push(x)},
+    setLineDash(values){if(values.length)dashes.push(values)}
+  }
+  const players=[{x:0,y:0},{x:170,y:0}]
+  const shown=guide.frame({...snapshot(time,loose,lines),players,events},16)
+  guide.effects(c,shown,p=>p,4,1,false,still,occupied)
+  return {rings,arcs,dashes,ink:c.fillStyle,offset:c.lineDashOffset,occupied}
+}
+
+test('a sweet marks only the scattered berries, changes the signal at 1.5s and clears on recapture',()=>{
+  const guide=new DuckGuide(),[a,b,c,d]=[1,2,3,4].map(id=>duck(id,20*id))
+  draw(guide,1,[a],[[b,c,d],[]],[])
+  const events=[{id:1,what:'scatter',who:0,count:2}]
+  const show=t=>draw(guide,t,[a,c,d],[[b],[]],events,true)
+  const start=show(1.25)
+  assert.deepEqual(start.arcs,[60,80])
+  assert.deepEqual(start.occupied.map(b=>b.x),start.arcs,'stand signs must leave room for the catch markers')
+  assert.deepEqual(show(2.74),start)
+  assert.notEqual(show(2.75).ink,start.ink)
+  assert.deepEqual(draw(guide,2.8,[a,d],[[b],[c]],events,true).arcs,[80])
+  assert.deepEqual(show(4.4).arcs,[])
+})
+
+test('a Dash links the cut to the new owner and a delivery never creates scattered berries',()=>{
+  const guide=new DuckGuide(),a=duck(0,20),b=duck(1,40)
+  draw(guide,1,[],[[a,b],[]],[])
+  const events=[{id:1,what:'snatch',who:1,target:0,count:1,at:b}]
+  const stolen=duck(1,130)
+  const shown=draw(guide,1.05,[],[[a],[stolen]],events)
+  assert.deepEqual(shown.rings,[130])
+  assert.equal(shown.occupied[0].x,b.x,'keep the cut visible')
+  assert.equal(shown.dashes.length,1)
+  assert.notEqual(shown.offset,0)
+  assert.equal(draw(guide,1.1,[],[[a],[stolen]],events,true).offset,0)
+  const bank=draw(guide,1.2,[stolen],[[a],[]],[...events,{id:2,who:1,what:'deliver',points:1}],true)
+  assert.deepEqual(bank.rings,[])
+  assert.deepEqual(bank.arcs,[])
+  assert.deepEqual(draw(guide,0,[],[[a,b],[]],[]).dashes,[])
+})
+
+test('the local badge follows the displayed runner and counts berries, including a five-point golden one',()=>{
+  for(const [w,h,scale] of [[360,780,3.2],[844,390,3.4],[1440,960,7.38]]){
+    const me={x:w/2,y:h/2},guide=new DuckGuide(undefined,()=>me)
+    const e={what:'snatch',id:1,who:1,target:0,count:1,points:5,at:me}
+    const f=guide.frame({...snapshot(1,[],[[],[duck(0,10)]]),events:[e],players:[{x:0,y:0}]},16)
+    const s=Math.max(5.4,scale),boxes=[{x:me.x,y:me.y-4*s,w:6*s,h:8*s}]
+    const labels=[]
+    const c={save(){},restore(){},translate(){},beginPath(){},roundRect(){},
+      stroke(){},fill(){},drawImage(){},fillText(label){labels.push(label)}}
+    guide.point(c,f,0,p=>p,boxes,w,h,scale)
+    assert.deepEqual(labels,['−1'])
+    assert.ok(Math.abs(boxes[1].x-me.x)<90&&Math.abs(boxes[1].y-me.y)<60)
   }
 })

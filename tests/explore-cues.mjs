@@ -23,7 +23,7 @@ test('WhatsApp and native sharing carry just the private room link, with a manua
 test('all ten travel mechanics direct a player to the right reward while it is available',()=>{
   assert.deepEqual(Object.values(directions).flat().sort((a,b)=>a-b),Array.from({length:24},(_,i)=>i))
   const frame={time:41,mode:'chaos'}
-  for(const [kind,text] of Object.entries({chest:/2 powers/,zone:/double time/,picnic:/heal/,escape:/Dash/,infestation:/green arrow/,gold:/5 points/,gather:/flock/})){
+  for(const [kind,text] of Object.entries({chest:/2 powers/,zone:/double time/,picnic:/heal/,escape:/Dash/,infestation:/green arrow/,gold:/5 points/,gather:/collect the berries/})){
     const f={...frame,trip:{kind,starts:40,ends:53,warningUntil:46}}
     assert.equal(travelCall(f,0).cue,kind)
     assert.match(travelHint(f),text)

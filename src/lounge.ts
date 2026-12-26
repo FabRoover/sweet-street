@@ -32,19 +32,28 @@ export function chooseGame(active:GameMode,pick:(mode:GameMode)=>void){
   button('keepGame').onclick=()=>modeBox.close()
   if(!modeBox.open)modeBox.showModal()
 }
-export function smallerRoom(m:Lobby,agree:()=>void){
-  write('shrinkTitle','Play with '+people(m)+' players?')
+export function confirmSolo(agree:()=>void){
   button('keepSize').onclick=()=>sizeBox.close()
   button('useSize').onclick=()=>{sizeBox.close();agree()}
   sizeBox.showModal()
 }
 export function waiting(m:Lobby,seat:Seat,labels:string[]){
   const count=m.seats.length,total=people(m),full=total===count,ready=m.ready[seat]
-  const missing=count-total
+  const missing=count-total,host=m.host===seat
+  const early=host&&!full&&total>1
+  get('roomCapacity').hidden=!host
+  for(const b of get('roomCapacity').querySelectorAll<HTMLButtonElement>('[data-size]')){
+    const size=Number(b.dataset.size)
+    b.setAttribute('aria-pressed',String(size===count))
+    b.disabled=m.paused||size<total
+  }
   const names=labels.filter((_,i)=>m.seats[i]&&!m.ready[i]&&i!==seat)
   const remaining=names.length>1?names.slice(0,-1).join(', ')+' and '+names.at(-1):names[0]
   write('waitingTitle',full?'Ready to play?':total+' of '+count+' players')
-  write('roomStatus',m.paused?'Reconnecting…':missing?'Waiting for '+missing+(missing===1?' friend':' friends'):
+  write('roomStatus',m.paused?'Reconnecting… Everyone keeps their spot.':
+    early?(names.length?'Start with '+total+' or invite more. Friends still tap Ready.':'Friends ready! Start now or invite more.'):
+    missing&&total>1&&m.host!==undefined?labels[m.host]+' can start with '+total+' or invite more.':
+    missing?'Waiting for '+missing+(missing===1?' friend':' friends'):
     !names.length?'Everyone else is ready!':(ready?'Waiting for ':'Getting ready · ')+remaining)
   for(let i=0;i<count;i++){
     const card=get('statusCard'+i)
@@ -55,11 +64,16 @@ export function waiting(m:Lobby,seat:Seat,labels:string[]){
   }
   get('invite').hidden=full
   get('paired').hidden=!full
-  get('shrinkRoom').hidden=total<2||full
-  write('shrinkRoom','Play with just '+total+' players')
+  get('shrinkRoom').hidden=!host||full
+  button('shrinkRoom').disabled=m.paused
+  write('shrinkRoom',total===1?'Play solo':'Start with '+total)
+  for(const [id,primary] of [['shrinkRoom',early],['ready',!early]] as const){
+    get(id).classList.toggle('gold',primary)
+    get(id).classList.toggle('ice',!primary)
+  }
   button('ready').disabled=m.paused
   button('ready').classList.toggle('undo',ready)
-  write('ready',ready?'✓ Ready  ·  Undo':'I’m ready!')
+  write('ready',ready?'Undo ready':early?'Ready for '+count:host&&full&&!names.length?'Start game!':'I’m ready!')
 }
 export function rematch(m:Lobby,seat:Seat,labels:string[]){
   const count=people(m)

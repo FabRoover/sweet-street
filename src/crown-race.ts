@@ -51,7 +51,7 @@ export function crownRace(f:Frame,seat:Seat,labels:readonly string[]){
   }
   for(const prize of awards){
     prize.node.classList.toggle('rival',!f.team&&rival===prize.seat)
-    const desc=f.flock?'Most duck points':'Most crown time'
+    const desc=f.flock?'Most berry points':'Most crown time'
     if(prize.medallion.ariaLabel!==desc)prize.medallion.ariaLabel=desc
     const active=leader===prize.seat
     if(prize.medallion.hidden===active)prize.medallion.hidden=!active

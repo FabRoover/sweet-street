@@ -75,26 +75,36 @@ class Match extends Room{
     this.looks[seat]=look?{...look,name:names[seat]}:null
     return true
   }
+  // Preserve join order through seat changes and temporary disconnects.
+  // If the original host leaves, the longest-standing guest takes over.
+  private get host(){return this.seats.values().next().value}
   private lobby(){
     const seats=this.ready.map(()=>false)
     for(const i of this.seats.values())seats[i]=true
-    this.broadcast('lobby',{seats,ready:this.ready,looks:this.looks,nicknames:this.nicknames,
+    this.broadcast('lobby',{seats,host:this.host,ready:this.ready,looks:this.looks,nicknames:this.nicknames,
       paused:this.absent.size>0,speed:this.speed,mode:this.mode,mapVersion:this.mapVersion,
       ...(this.bots.size?{bots:seats.map((_,i)=>this.bots.has(i as Seat))}:{}),
       ...(this.mapChoice?{mapChoice:this.mapChoice}:{})})
   }
   // A round never renumbers runners. Between rounds a smaller party can
   // stay together, retaining each person's original character and name.
-  private compact(){
-    const indices=[...this.seats.values()].sort((a,b)=>a-b)
+  private resize(count:number){
+    const joined=[...this.seats.values()].sort((a,b)=>a-b)
+    // Only move a player when their seat falls outside the new capacity.
+    // For example, going from 4 to 3 with seats 0 and 3 taken leaves a
+    // third open spot without ever dropping the player who joined last.
+    const pack=joined.some(i=>i>=count)
+    const indices=Array.from({length:count},(_,i)=>pack?joined[i]:i as Seat)
     this.looks=indices.map((old,i)=>{
+      if(old===undefined)return null
       const look=this.looks[old]
-      return i===old?look:{...(look??defaultLook(old)),name:names[i]}
+      return i===old?look??null:{...(look??defaultLook(old)),name:names[i]}
     })
-    this.nicknames=indices.map(old=>this.nicknames[old])
-    this.ready=indices.map(old=>this.ready[old])
+    this.nicknames=indices.map(old=>this.nicknames[old]??'')
+    this.ready=indices.map(old=>this.ready[old]??false)
     this.bots.clear()
-    this.maxClients=indices.length
+    this.maxClients=count
+    this.idle=Date.now()
     this.mapVersion++
     for(const c of this.clients){
       const old=this.seats.get(c.sessionId)
@@ -137,10 +147,28 @@ class Match extends Room{
       this.ready[seat]=false
       this.lobby()
     })
+    const canResize=(client:Client,version?:number)=>{
+      if(this.phase!=='waiting'||!editable(client,version)||this.seats.get(client.sessionId)!==this.host)return false
+      if(this.clients.some(c=>!this.welcomed.has(c))){
+        client.send('roomError',{message:'A friend is joining. Try again in a moment.'})
+        return false
+      }
+      return true
+    }
+    this.onMessage('changePlayers',(client,data:{mapVersion:number;count:unknown})=>{
+      const count=data?.count
+      if(!canResize(client,data?.mapVersion)||(count!==2&&count!==3&&count!==4)||
+        count<this.seats.size||count===this.maxClients)return
+      // Never launch on a size edit. The host can still invite or resize
+      // again, and their friends don't need to tap Ready a second time.
+      this.ready[this.seats.get(client.sessionId)!]=false
+      this.resize(count)
+      this.lobby()
+    })
+    // Existing cached clients still have the former close-empty-places button.
     this.onMessage('shrinkRoom',(client,data:{mapVersion?:number})=>{
-      if(this.phase!=='waiting'||!editable(client,data?.mapVersion)||this.seats.size<2||
-        this.seats.size>=this.maxClients||this.clients.some(c=>!this.welcomed.has(c)))return
-      this.compact()
+      if(!canResize(client,data?.mapVersion)||this.seats.size<2||this.seats.size>=this.maxClients)return
+      this.resize(this.seats.size)
       this.ready.fill(false)
       this.lobby()
     })
@@ -157,6 +185,53 @@ class Match extends Room{
         if(this.phase==='live')this.vote(by,true)
         else this.resetSetup(by)
       }
+    })
+    type Ready={nickname?:unknown;look?:unknown;mapVersion?:number}
+    const ready=(client:Client,data:Ready,startWith=false)=>{
+      if(this.phase==='closed'||this.phase==='live'||this.absent.size||this.mapChoice)return
+      if((data?.mapVersion??0)!==this.mapVersion)return
+      const seat=this.seats.get(client.sessionId)
+      if(seat===undefined||this.ready[seat]&&!startWith||this.phase==='waiting'&&!this.welcomed.has(client))return
+      // Commit the final edit in the same lobby snapshot as Ready. Rematches
+      // use the original roster, even if a late edit is still in flight.
+      if(this.phase==='waiting'&&!this.ready[seat]){
+        const name=displayName(data?.nickname)
+        if(data?.nickname!==undefined&&!name)return
+        if(data?.look!==undefined){
+          const look=cleanLook(data.look)
+          if((data.look!==null&&!look)||!this.choose(seat,look)){
+            client.send('lookTaken',{look:this.looks[seat]})
+            this.lobby()
+            return
+          }
+        }
+        if(name)this.nicknames[seat]=name
+      }
+      this.ready[seat]=true
+      if(startWith)this.resize(this.seats.size)
+      const full=this.seats.size===this.maxClients
+      const start=(full||this.phase==='finished')&&[...this.seats.values()].every(i=>this.ready[i])
+      if(start&&!full)this.resize(this.seats.size)
+      this.lobby()
+      if(start){
+        this.phase='live'
+        this.ready=Array(this.maxClients).fill(false)
+        this.match=new Chase(this.town,Math.random,this.maxClients,this.mode)
+        this.director=new Director()
+        this.match.setSpeed(this.speed)
+        this.raceClock.reset();this.tick=0
+        this.broadcast('start',this.match.frame())
+      }
+    }
+    this.onMessage('ready',(client,data:Ready)=>ready(client,data))
+    this.onMessage('startWith',(client,data:Ready&{count:number})=>{
+      if(!canResize(client,data?.mapVersion)||this.seats.size!==data?.count||this.seats.size>=this.maxClients)return
+      if(this.seats.size===1){
+        // Commit the switch on the server before leaving the room. A late
+        // join wins the race above and cannot be abandoned by this action.
+        this.phase='closed'
+        client.send('roomSolo',{stamp:stamp(this.town)})
+      }else ready(client,data,true)
     })
   }
   private vote(by:Seat,setup=false){
@@ -264,41 +339,6 @@ class Match extends Room{
       if((!name&&data?.nickname!=='')||name===this.nicknames[seat])return
       this.nicknames[seat]=name
       this.lobby()
-    })
-    this.onMessage('ready',(client,data:{nickname?:unknown;look?:unknown;mapVersion?:number})=>{
-      if(this.phase==='closed'||this.phase==='live'||this.absent.size||this.mapChoice)return
-      if((data?.mapVersion??0)!==this.mapVersion)return
-      const seat=this.seats.get(client.sessionId)
-      if(seat===undefined||this.ready[seat]||this.phase==='waiting'&&!this.welcomed.has(client))return
-      // Commit the final edit in the same lobby snapshot as Ready. Rematches
-      // use the original roster, even if a late edit is still in flight.
-      if(this.phase==='waiting'){
-        const name=displayName(data?.nickname)
-        if(data?.nickname!==undefined&&!name)return
-        if(data?.look!==undefined){
-          const look=cleanLook(data.look)
-          if((data.look!==null&&!look)||!this.choose(seat,look)){
-            client.send('lookTaken',{look:this.looks[seat]})
-            this.lobby()
-            return
-          }
-        }
-        if(name)this.nicknames[seat]=name
-      }
-      this.ready[seat]=true
-      const full=this.seats.size===this.maxClients
-      const start=(full||this.phase==='finished')&&[...this.seats.values()].every(i=>this.ready[i])
-      if(start&&!full)this.compact()
-      this.lobby()
-      if(start){
-        this.phase='live'
-        this.ready=Array(this.maxClients).fill(false)
-        this.match=new Chase(this.town,Math.random,this.maxClients,this.mode)
-        this.director=new Director()
-        this.match.setSpeed(this.speed)
-        this.raceClock.reset();this.tick=0
-        this.broadcast('start',this.match.frame())
-      }
     })
     this.onMessage('move',(client,move:Move)=>{
       const seat=this.seats.get(client.sessionId)

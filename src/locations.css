@@ -310,15 +310,6 @@
   text-shadow: 0 2px var(--ink);
   margin: 0 0 .4em;
 }
-#destinations h3 span {
-  color: var(--ink);
-  background: #91fff1;
-  padding: .24em .55em;
-  border-radius: 1em;
-  font: 900 .64em/1 Nunito, sans-serif;
-  text-transform: uppercase;
-  text-shadow: none;
-}
 #destinations h3::after { content: ""; flex: 1; border-top: 2px solid #ffffff42 }
 #destinations .cityPicks { --gutter: .46em; --line: 2px; overflow-wrap: anywhere }
 #destinations img { height: auto; aspect-ratio: 384/227 }

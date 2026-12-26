@@ -28,11 +28,13 @@ function isolated(map=street){
 const at=(g,p,t)=>Object.assign(p,g.roads.point(0,1,t))
 const duck=(g,id,t)=>({...g.roads.point(0,1,t),id,wildUntil:0,facing:0})
 
-test('each starting lane has its own duck and a real shared first pool, with no crown clock',()=>{
+test('each lane has a berry and a real shared smoothie stand, with no crown clock',()=>{
   for(const map of [town,street])for(const count of [2,3,4]){
     const g=new Chase(map,seeded(6),count,'ducks')
     const d=g.ducks,f=g.frame()
     assert.ok(f.flock.pools.length>=2)
+    assert.ok(f.pieces.some(p=>p.kind==='apple'))
+    assert.ok(!f.pieces.some(p=>p.kind==='berry'),'berries are followers, apples are speed boosts')
     assert.ok(f.flock.loose.some(b=>b.gold))
     assert.equal(f.holder,-1);assert.equal(f.jump,0)
     assert.equal(f.powers,undefined)
@@ -172,7 +174,7 @@ test('four bots deliver, keep every duck unique, and earn four distinct titles i
   assert.ok(frame.awards.every(a=>a.title&&!/crown/i.test(a.title+a.reason)))
 })
 
-test('solo Duck Duck Dash replays the same inputs and scores, even at changed speeds',async()=>{
+test('solo Berry Bonkers replays the same inputs and scores, even at changed speeds',async()=>{
   const {match,step}=recordedRace(town,1,77,'ducks')
   const run={seed:77,seat:1,game:'ducks',paces:[[0,.8],[800,1.4]],moves:[],ticks:0}
   for(let n=0;n<(DURATION+COUNTDOWN)*40;n++){

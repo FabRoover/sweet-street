@@ -30,7 +30,7 @@ function stage(){
 }
 
 test('all podiums wait out hidden tabs, absorb stalls and announce once before replay',()=>{
-  for(const [mode,cue,badge] of [['ducks','duckWin','gold-duck'],['chaos','bow','crown'],['apocalypse','pudding','team-heart']]){
+  for(const [mode,cue,badge] of [['ducks','duckWin','golden-berry'],['chaos','bow','crown'],['apocalypse','pudding','team-heart']]){
     const {api,document,node,played,connect}=stage()
     const ending=new api.Finale({cue,heading:'Finished',featured:[0],stat:'',line:''},['Clara'],['face'],mode,mode,true)
     document.hidden=true

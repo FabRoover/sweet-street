@@ -257,7 +257,7 @@ export function rankings(load:(mode:number,game:GameMode,endless:boolean)=>Promi
     seasons.hidden=!team
     Array.from(seasons.children).forEach((t,i)=>t.setAttribute('aria-pressed',String(archive===(i===1))))
     const ducks=game==='ducks'
-    desc.textContent=ducks?'Most points banked · Gold ducklings score 5':endless?'Longest survival · Team smashes break ties':team?'Four waves · Most sweets smashed together':'Top 25 · Most time wearing the crown'
+    desc.textContent=ducks?'Most points banked · Golden berries score 5':endless?'Longest survival · Team smashes break ties':team?'Four waves · Most sweets smashed together':'Top 25 · Most time wearing the crown'
     list.classList.toggle('teamRanks',team)
     list.classList.toggle('survivalRanks',endless)
     list.ariaLabel=games[game]+(ducks?' · Points':endless?' · Survival time':team?' · Four-wave archive':' · Crown time')
@@ -271,10 +271,10 @@ export function rankings(load:(mode:number,game:GameMode,endless:boolean)=>Promi
       if(!entries.length){
         const empty=node('li','','emptyNote')
         const image=node('img')
-        image.src=ducks?'./icons/duck.svg':team?'./icons/candy.png':'./icons/crown.png';image.alt=''
+        image.src=ducks?'./icons/berry-buddy.svg':team?'./icons/candy.png':'./icons/crown.png';image.alt=''
         if(team&&archive)empty.append(image,node('h3','No four-wave scores here'),'Try another player count or switch to Endless.')
         else empty.append(image,node('h3',team?'Your team could be first!':'You could be first!'),
-          ducks?'Bank ducklings at pools and post your points after the race.':team?'Post your survival time after a round of Sweet Apocalypse.':'Finish a '+games[game]+' race and post your time.')
+          ducks?'Lead berries to smoothie stands and post your points after the race.':team?'Post your survival time after a round of Sweet Apocalypse.':'Finish a '+games[game]+' race and post your time.')
         list.append(empty)
       }
       let rank=1
@@ -310,7 +310,7 @@ export function rankings(load:(mode:number,game:GameMode,endless:boolean)=>Promi
     const option=button(games[game],()=>choose(game,count))
     option.dataset.board=game
     const icon=node('img')
-    icon.src=game==='ducks'?'./icons/duck.svg':guestImage(game==='chaos'?'chicken':'donut').toDataURL()
+    icon.src=game==='ducks'?'./icons/berry-buddy.svg':guestImage(game==='chaos'?'chicken':'donut').toDataURL()
     icon.alt=''
     option.prepend(icon)
     boards.append(option)

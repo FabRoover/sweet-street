@@ -6,11 +6,11 @@ The four bosses are original animated models in `src/boss-figures.ts` and `src/b
 
 ## Audio
 
-The recordings in `public/sound` were made for Sweet Street with OpenAI Sound. They include three original race scores, four outdoor ambiences, an arcade effects and musical cue reel, and the original Sweet Street announcer with eight loading lines, twenty-eight Duck Duck Dash voice lines, six pond effects and earlier catalogue voice recordings. The files play locally in the browser. No game data, names or locations go to a sound generation service.
+The recordings in `public/sound` were made for Sweet Street with OpenAI Sound. They include three original race scores, four outdoor ambiences, an arcade effects and musical cue reel, eight loading lines and earlier catalogue voice recordings. The files play locally in the browser. No game data, names or locations go to a sound generation service.
 
 The commentary combines a continuation of the original Sweet Street session, reactions from the game's earlier recordings and remastered performances of the newer scripts. The double-splat calls draw on complete reactions and stand-alone phrases from the archive. The game stores the remaining double-splat choices and last choice on the device.
 
-The 24 exploration calls in `explore.mp3` continue the original map-loading announcer's session in OpenAI Sound. The four-second slots are levelled individually and play through the same commentary controls as the earlier calls.
+Berry Bonkers uses 28 practice and race calls in `berry-booth.mp3`, edited from the original Sweet Street commentary and lessons. The 24 exploration calls in `explore.mp3` include excerpts from the same recordings. Each voice slot starts on a four-second boundary. The seven effects in `berries.mp3` include two lengths of the cartoon giggle and bounce, a sparkle, a swoosh, a smoothie glug, scattering pops and the original shield sound.
 
 The offsets in `src/booth.ts` and `src/arcade.ts` refer to the edited MP3s in seconds. Speech is levelled to about −15 LUFS. Gameplay, scenery and music use separate gain controls that automatically dip under speech. Practice retains the instructional recordings in `stadium.mp3`, `teammates.mp3` and `royal-mic.mp3`. The eight comedy effects in `mischief.mp3` were also created with Sound.
 

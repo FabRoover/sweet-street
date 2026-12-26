@@ -20,18 +20,18 @@ export function duckLesson(ui:Parameters<typeof teamLesson>[0]){
   const {dialog,c,title,hint,dash,goal,steps,token,runners,spot}=ui
   dialog.classList.add('duckLesson')
   const get=(q:string)=>dialog.querySelector<HTMLElement>(q)!
-  get('#lessonTitle').textContent='Duck practice'
+  get('#lessonTitle').textContent='Berry practice'
   get('.lessonGiant').hidden=true
   const dashKey=get('.lessonDash small'),dashLabel=dashKey.textContent!
   const tap=matchMedia('(pointer:coarse)').matches?'Tap':'Click'
-  const duck=icon('duck.svg'),gold=icon('gold-duck.svg'),pool=icon('pool.svg')
+  const berry=icon('berry-buddy.svg'),blue=icon('berry-blue.svg'),gold=icon('golden-berry.svg'),stand=icon('smoothie.svg')
   const choco=icon('choco.png'),veg=icon('broccoli.png')
   const meter=document.createElement('div')
   meter.className='duckMeter'
-  meter.innerHTML='<img alt="" src="'+duck.src+'"><span></span><img alt="" src="'+pool.src+'"><strong></strong>'
+  meter.innerHTML='<img alt="" src="'+berry.src+'"><span></span><img alt="" src="'+stand.src+'"><strong></strong>'
   get('.lessonStreet').append(meter)
-  const signs=[duck,veg,choco,gold,pool]
-  const targets=['Collect a duckling','Collect broccoli','Aim at the chocolate','Aim at the first duckling','Run to the pool']
+  const signs=[berry,veg,choco,gold,stand]
+  const targets=['Collect a berry','Collect broccoli','Aim at the chocolate','Aim at the first berry','Run to the smoothie stand']
   const rival=()=>names[1-ui.seat]
   const ends=[1.43,2.5,3.88,5.28,6.74]
   const finished=()=>step===ends.length
@@ -47,26 +47,26 @@ export function duckLesson(ui:Parameters<typeof teamLesson>[0]){
     if(second!==hint.textContent)hint.textContent=second
   }
   function message(){
-    if(finished())return say('Duck chauffeur!','7 points safely home! In a race, score the most points in two minutes to win.')
+    if(finished())return say('Smoothie superstar!','7 points banked! In a race, score the most points in two minutes to win.')
     if(won)return say(...([
-      ['You’ve got company!','Run near more ducklings to grow your line.'],
-      ['Safe and sound!','Veg shields the whole flock for up to '+shieldDuration+' seconds. One hit or steal pops it.'],
-      ['Chocolate smashed!','Dash lasts '+dashDuration+'s and recharges in '+dashDelay+'s. Fruit gives you speed!'],
-      ['Two new followers!','You stole the duck you touched and the golden one behind it!'],
-      ['Splash! +7 points','Two ducklings worth 1 each, plus 5 for the golden one!']
+      ['You’ve got company!','Run near more berries to grow your line.'],
+      ['Safe and sound!','Veg shields the whole line for up to '+shieldDuration+' seconds. One hit or steal pops it.'],
+      ['Chocolate smashed!','Dash lasts '+dashDuration+'s and recharges in '+dashDelay+'s. Apples boost speed!'],
+      ['Two new followers!','You stole the berry you touched and the golden one behind it!'],
+      ['Smoothie! +7 points','Two berries worth 1 each, plus 5 for the golden one!']
     ] as [string,string][])[step])
-    if(retry)return say('Try again!',step===2?'Sweets scare your ducks away. Dash before you reach the chocolate.':
-      'Dash through the ducklings to steal them.')
-    if(shield)return say('Here comes trouble!','Watch the broccoli shield protect your flock!')
-    if(step===0)return say('Meet your first duck!',tap+' the duckling or steer along the dotted line.')
-    if(step===1)return say('Broccoli to the rescue!',tap+' the broccoli to shield your duckling.')
-    if(step===4)return say('To the pool!',tap+' the Pool sign to run there and score!')
-    const aim=step===2?'the chocolate':'the first duckling'
+    if(retry)return say('Try again!',step===2?'A sweet scatters half your berries. Dash before you reach the chocolate.':
+      'Dash through the berries to steal them.')
+    if(shield)return say('Here comes trouble!','Watch the broccoli shield protect your berries!')
+    if(step===0)return say('Meet your first berry!',tap+' the berry or steer along the dotted line.')
+    if(step===1)return say('Broccoli to the rescue!',tap+' the broccoli to shield your berry.')
+    if(step===4)return say('To the smoothie stand!',tap+' the Stand sign to run there and score!')
+    const aim=step===2?'the chocolate':'the first berry'
     if(burst)return say('Dashing!',step===2?'Smash that chocolate!':'Cut through '+rival()+'’s line!')
     if(dir)return dir*delta(target)>0&&Math.abs(delta(target))<1.7?
-      say('Dash now!',step===2?'Smash through the chocolate!':'Steal both ducks from '+rival()+'!'):
+      say('Dash now!',step===2?'Smash through the chocolate!':'Steal both berries from '+rival()+'!'):
       say('Turn around!',tap+' '+aim+' to aim, then Dash.')
-    say(step===2?'Smash the chocolate!':'Steal the flock!',tap+' '+aim+' to aim, then Dash through it.')
+    say(step===2?'Smash the chocolate!':'Steal the bunch!',tap+' '+aim+' to aim, then Dash through it.')
   }
   function buttons(){
     dash.hidden=!challenge()
@@ -89,7 +89,7 @@ export function duckLesson(ui:Parameters<typeof teamLesson>[0]){
     if(!goal.hidden){
       goal.classList.toggle('cut',step===3)
       goal.classList.toggle('pool',step===4)
-      token.src=step===3?duck.src:signs[step].src
+      token.src=step===3?blue.src:signs[step].src
       goal.ariaLabel=targets[step]
     }
     buttons();message()
@@ -189,7 +189,7 @@ export function duckLesson(ui:Parameters<typeof teamLesson>[0]){
       const other=1-ui.seat
       actor(target-.54,other,t)
       follower(spot(target+.38),gold,other,t+.1)
-      follower(q,duck,other,t)
+      follower(q,blue,other,t)
     }
     if(shield&&choco.naturalWidth){
       const m=spot(at+.88*shield/1.5)
@@ -197,11 +197,11 @@ export function duckLesson(ui:Parameters<typeof teamLesson>[0]){
     }
     if(delivered()){
       const centre=spot(target-.35)
-      if(pool.naturalWidth)c.drawImage(pool,centre.x-s,centre.y-s,2*s,1.65*s)
-      for(let j=-1;j<=1;j++)follower({x:centre.x+j*s*.49,y:centre.y-s*.11},j===0?gold:duck,ui.seat,t+j)
+      if(stand.naturalWidth)c.drawImage(stand,centre.x-s,centre.y-s*1.36,2*s,2*s)
+      for(let j=-1;j<=1;j++)follower({x:centre.x+j*s*.49,y:centre.y-s*.11},j===0?gold:j<0?berry:blue,ui.seat,t+j)
       actor(at+.29,ui.seat,t)
     }else{
-      for(let i=following();i>0;i--)follower(spot(at-heading*(.15+.24*i)),i===3?gold:duck,ui.seat,t+i)
+      for(let i=following();i>0;i--)follower(spot(at-heading*(.15+.24*i)),i===3?gold:i===2?blue:berry,ui.seat,t+i)
       actor(at,ui.seat,t)
     }
     if(won||finished()){

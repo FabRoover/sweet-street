@@ -10,9 +10,9 @@ import './quick-guide.css'
 
 const el=(id:string)=>document.getElementById(id)!
 const write=(node:Element,text:string)=>{if(node.textContent!==text)node.textContent=text}
-export const games={ducks:'Duck Duck Dash',chaos:'Chaos',apocalypse:'Sweet Apocalypse',classic:'Classic'}
+export const games={ducks:'Berry Bonkers',chaos:'Chaos',apocalypse:'Sweet Apocalypse',classic:'Classic'}
 export const roomRules={
-  ducks:'Lead ducks to pools. Gold scores 5. Try a +2 pool for two extra points!',
+  ducks:'Lead berries to smoothie stands. Score 1 per berry, 5 for gold. Visit each +2 stand for a bonus!',
   classic:'Most crown time wins. Dash into the crown holder to steal it!',
   chaos:'Most crown time wins. Dash to steal. Wear it on the gold street for double time!',
   apocalypse:'Survive endless waves together. Smash sweets and collect snacks to refill shared hearts!'
@@ -88,7 +88,7 @@ export const events:Record<Happening,[string,string]>={
   boss:['Boss attack','Dodge red lanes. Dash into the boss!']
 }
 const guest=(kind:Enemy|'chicken')=>guestImage(kind).toDataURL()
-const lessonName=(m:GameMode)=>m==='chaos'?'Chaos playground':m==='apocalypse'?'Team practice':'Duck practice'
+const lessonName=(m:GameMode)=>m==='chaos'?'Chaos playground':m==='apocalypse'?'Team practice':'Berry practice'
 export function chooseMode(m:GameMode){
   if(m==='classic')m='ducks'
   for(const b of document.querySelectorAll<HTMLButtonElement>('#games [data-game]')){

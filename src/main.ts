@@ -8,6 +8,7 @@ import {lookup} from '../shared/places'
 import {extractPostcode,lookupPostcode} from '../shared/postcode'
 import {DURATION,names,shieldDuration,type Seat,type Frame,type Lobby,type Move,type Notice} from '../shared/play'
 import {View} from './view'
+import {berryCall} from './duck-view'
 import {DEFAULT_PACE,pace} from '../shared/pace'
 import {guide,hint} from './guide'
 import {teamNews} from './team-news'
@@ -24,7 +25,7 @@ import {Replay} from './replay'
 import {Finale} from './finale'
 import {recap} from '../shared/recap'
 import {TrophyRun,showTrophies,announcePrize} from './trophies'
-import {antics,comment,pondEffect,dashCount,loadVoice,quiet,resetVoice,silence} from './commentary'
+import {antics,comment,berryEffect,dashCount,loadVoice,quiet,resetVoice,silence} from './commentary'
 import {games,explain,roomRules,specials,chooseMode,extraMessage} from './modes'
 import {cleanLook,defaultLook,seatColors,lookKey,presetIndex,type Look} from '../shared/look'
 import {face,characterCard,choicesFor,privateLook,takenInRoom} from './characters'
@@ -37,8 +38,8 @@ import './room-map.css'
 import './menu-touch.css'
 import './play-controls.css'
 import './navigation.css'
-import {waiting,rematch,people,smallerRoom,chooseGame,closeChoices} from './lounge'
-import {installSetup,openSetup,updateSetup} from './setup-choices'
+import {waiting,rematch,people,confirmSolo,chooseGame,closeChoices} from './lounge'
+import {installSetup,openSetup,updateSetup,collapseChoice} from './setup-choices'
 import {startLoading,stopLoading,mapStage} from './loading'
 import {homePicks,rememberRun} from './home-picks'
 import {mountDestinations,type Destination,type DestinationFrame} from './destinations'
@@ -671,6 +672,7 @@ function refreshSetup(){
   if(state!=='preview')return
   const soloGame=countChoice===1
   const opponent=names[1-seat]
+  title('soloOpponent',(game==='apocalypse'?'With ':'Race ')+opponent)
   title('opponent',soloGame?(game==='apocalypse'?'Team up with ':'Race against ')+opponent+' (CPU)':'One device per player')
   input('playerName').placeholder=myDefault()
   chooseMode(game)
@@ -898,12 +900,24 @@ function chooseRoomGame(){
   chooseGame(game,mode=>room?.send('changeGame',{mode,mapVersion}))
 }
 btn('roomMode').onclick=chooseRoomGame
+for(const b of document.querySelectorAll<HTMLButtonElement>('#roomCapacity [data-size]')){
+  b.onclick=()=>{
+    const m=lastLobby,count=Number(b.dataset.size)
+    if(!m||paused||m.mapChoice||m.host!==seat||count===m.seats.length||count<people(m))return
+    room?.send('changePlayers',{count,mapVersion:m.mapVersion??0})
+  }
+}
 btn('shrinkRoom').onclick=()=>{
   const m=lastLobby
-  if(!m||paused||m.mapChoice)return
-  smallerRoom(m,()=>{
-    if(lastLobby&&people(lastLobby)===people(m))room?.send('shrinkRoom',{mapVersion:m.mapVersion??0})
-  })
+  if(!m||paused||m.mapChoice||m.host!==seat)return
+  const count=people(m)
+  const start=()=>{
+    if(!lastLobby||paused||lastLobby.mapChoice||lastLobby.mapVersion!==m.mapVersion||people(lastLobby)!==count)return
+    const name=confirmName('roomName')
+    if(name)room?.send('startWith',{count,mapVersion:m.mapVersion??0,nickname:name,look:publicLook()})
+  }
+  if(count===1)confirmSolo(start)
+  else start()
 }
 btn('askGame').onclick=btn('resultSetup').onclick=()=>{
   if(solo){pickAgain();openSetup('mode');return}
@@ -947,7 +961,7 @@ btn('applyMap').onclick=async()=>{
 function lobby(m:Lobby){
   if(paused!==m.paused)setPaused(m.paused)
   const previous=lastLobby
-  if(previous&&(people(m)!==people(previous)||previous.mapVersion!==m.mapVersion))closeChoices()
+  if(m.paused||previous&&(people(m)!==people(previous)||previous.mapVersion!==m.mapVersion))closeChoices()
   if(previous&&people(m)!==people(previous)&&leaveCheck.open)leaveCheck.close()
   lastLobby=m
   if(m.mapChoice){presentChoice(m.mapChoice);return}
@@ -1047,6 +1061,24 @@ async function connect(code?:string){
     })
     r.onMessage('lobby',(m:Lobby)=>{if(room===r)lobby(m)})
     r.onMessage('seatChanged',({seat:i}:{seat:Seat})=>{if(room===r){localLook??=defaultLook(seat);seat=i}})
+    r.onMessage('roomError',({message}:{message:string})=>{if(room===r)toast(message)})
+    r.onMessage('roomSolo',({stamp}:{stamp:string})=>{
+      if(room!==r||!board||state!=='waiting')return
+      // A host can have inherited the room from a friend and be playing
+      // from seat 3 or 4. Keep their character in the two-seat solo game.
+      const chosen=localLook??defaultLook(seat),preset=presetIndex(chosen)
+      seat=preset===1?1:preset===0?0:seat===1?1:0
+      localLook=preset===seat?null:chosen
+      const owned=ownMap
+      const label=owned&&el('placeName').textContent||nearbyName(board.town)
+      if(lastLobby?.speed)setSpeed(lastLobby.speed)
+      room=undefined;lastLobby=undefined
+      r.reconnection.enabled=false;void r.leave()
+      countChoice=1;input('playerName').value=nickname
+      showPreview({data:{...board,stamp},label,origin:{kind:'home'}})
+      ownMap=owned
+      playSolo()
+    })
     r.onMessage('setupChanged',({mapVersion}:{mapVersion:number})=>{
       if(room!==r||!board)return
       resetRoom(mapVersion)
@@ -1119,7 +1151,7 @@ function begin(f:Frame){
   set('exit',icons(solo?'pause':'roomMenu'))
   btn('exit').ariaLabel=btn('exit').title=solo?'Pause game':'Room menu'
   title('raceCall','');duelUntil=0;show('banner',false);mode('play')
-  btn('dash').title=game==='ducks'?'Dash through a rival’s duck line to steal the tail or smash sweets (Space)':game==='apocalypse'?'Dash through sweets (Space)':'Dash through sweets or into a rival to steal the crown (Space)'
+  btn('dash').title=game==='ducks'?'Dash through a rival’s berry line to steal berries or smash sweets (Space)':game==='apocalypse'?'Dash through sweets (Space)':'Dash through sweets or into a rival to steal the crown (Space)'
   ;(document.activeElement as HTMLElement)?.blur()
   view!.start(f,seat)
   hud(f)
@@ -1228,13 +1260,13 @@ function finish(f:Finish){
   const heading=coop?'Wave '+coop.wave+' reached!':winners.length>1?'It’s a tie!':won?'You won!':labels[winners[0]]+' wins!'
   const smashes=coop?boardPoints(f,seat):0
   const survived=coop?'Survived '+survivalTime(Math.round(f.time*1000)):''
-  const summary=coop?survived+' · '+smashes+' sweets smashed together':game==='chaos'?'Chaos · Time wearing the crown':game==='ducks'?'Duck Duck Dash · Points banked at pools':''
+  const summary=coop?survived+' · '+smashes+' sweets smashed together':game==='chaos'?'Chaos · Time wearing the crown':game==='ducks'?'Berry Bonkers · Points at smoothie stands':''
   popup('result',heading,summary,false)
   show('sendScore',!!solo||!!ticket);show('seeRanks')
   show('watchReel',!!f.reel?.frames.length)
   el('result').classList.toggle('coop',!!coop)
   const template=(el('awardCard') as HTMLTemplateElement).content.firstElementChild!
-  el('resultCards').ariaLabel=f.flock?'Duck points and titles':coop?'Smashes and titles':'Race titles and crown times'
+  el('resultCards').ariaLabel=f.flock?'Berry points and titles':coop?'Smashes and titles':'Race titles and crown times'
   const cards=scores.map((t,i)=>{
     const card=template.cloneNode(true) as HTMLElement
     card.id='resultCard'+i
@@ -1247,7 +1279,7 @@ function finish(f:Finish){
     const time=card.querySelector('b')!
     if(f.flock){
       const badge=card.querySelector('.awardScore img')! as HTMLImageElement
-      badge.src='./icons/duck.svg';badge.alt='Duck points'
+      badge.src='./icons/berry-buddy.svg';badge.alt='Berry points'
     }
     time.id='result'+i
     time.textContent=coop?(f.players[i].smashes??0)+' smashed':f.flock?t+' pt'+(t===1?'':'s'):(t/100).toFixed(2)+'s'
@@ -1278,18 +1310,16 @@ function event(e:Notice,f:Frame){
   const count=dashCount(e,f)
   if(count&&e.who===seat)trophies?.track(f,seat,count)
   comment(f,e,seat)
-  const sounded=!!f.flock&&pondEffect(e,seat,f.time)||playNotice(e,seat)
+  const sounded=!!f.flock&&berryEffect(e,seat,f.time)||playNotice(e,seat)
   antics(f,seat,e)
   const self=e.who===seat
   const who=self?'You':labels[e.who]
-  const number=e.count??1, ducks=number+' duck'+(number===1?'':'s')
+  const number=e.count??1,berryMessage=f.flock?berryCall(e,seat,labels):''
   const text={
-    follow:e.gold?'Golden duck! Worth 5 at the pool!':'',
-    deliver:(self?'Splash! ':who+' banked ')+(e.points??number)+' pt'+((e.points??number)===1?'':'s')+'!'+(e.poolBonus?' (includes +2)':''),
+    follow:e.gold?'Golden berry! Worth 5 at a stand!':'',
+    deliver:(self?'Smoothie! +':who+' banked ')+(e.points??number)+' pt'+((e.points??number)===1?'':'s')+'!'+(e.poolBonus?' (includes +2)':''),
     travel:travelReward(f,e,who),
-    snatch:who+' stole '+ducks+(e.target===seat?' from you!':'!'),
-    scatter:ducks+' scattered! Get them back!',
-    protect:e.target===seat?'Veg shield stopped your steal!':'Veg saved the flock!',
+    snatch:berryMessage,scatter:berryMessage,protect:berryMessage,
     fake:'Pffft! A cheeky fake!',power:extraMessage(e,f,seat,labels),slip:'Banana spin!',splat:extraMessage(e,f,seat,labels),
     heal:'Team heart restored!',wave:'Wave '+f.team?.wave+'!',
     grab:self?'You have it! Run!':who+' has the crown!',
@@ -1298,7 +1328,7 @@ function event(e:Notice,f:Frame){
     collect:extraMessage(e,f,seat,labels),
     jump:'Crown landed! Race for it!',
     drop:e.at?'Boing! Crown on the loose!':who+' dropped the crown!',hit:f.team?.jelly?.seat===e.who?'Stuck in jelly!':f.players[e.who].revenge?'Free Revenge Dash!':'Stunned by a sweet!',save:'Shield blocked a hit!',
-    fruit:'Fruit! Faster for 4s',veg:f.flock?'Flock shield! '+shieldDuration+'s':'Shield up! '+shieldDuration+'s',dash:'',smash:count?['','POW!','Double crunch!','Sugar stampede!','Four in one Dash!','Dentist’s delight!'][Math.min(count,5)]:e.sweet==='choco'?'Chocolate smashed!':'Candy smashed!'
+    fruit:f.flock?'Apple! Faster for 4s':'Fruit! Faster for 4s',veg:f.flock?'Berry shield! '+shieldDuration+'s':'Shield up! '+shieldDuration+'s',dash:'',smash:count?['','POW!','Double crunch!','Sugar stampede!','Four in one Dash!','Dentist’s delight!'][Math.min(count,5)]:e.sweet==='choco'?'Chocolate smashed!':'Candy smashed!'
   }[e.what]
   if(e.what==='jump'){landing=f.time+1.1;view?.crownJump(e.who,f.time,e.at)}
   if(e.what==='dash'&&self)dashed=true
@@ -1310,10 +1340,14 @@ function event(e:Notice,f:Frame){
   const duel=e.what==='steal'||e.what==='block'||e.what==='snatch'
   const big=duel||['grab','drop','jump','heal','wave','travel'].includes(e.what)
   if((self||big||e.target===seat||(e.what==='power'&&e.power==='chicken'))&&text&&
-      (big||hit||f.time>=duelUntil)){
-    if(duel)duelUntil=f.time+1.8
+      (berryMessage||hit||big&&!f.flock||f.time>=duelUntil)){
+    // Let the player see both the scare and the green catch marks, even
+    // when another pickup or a town event arrives on the very next tick.
+    const readTime=e.what==='scatter'?3.1:e.what==='snatch'?2.7:1.9
+    if(berryMessage)duelUntil=f.time+readTime
+    else if(duel)duelUntil=f.time+1.8
     el('banner').dataset.call=e.what
-    title('raceCall',text);hideBanner=f.time+(duel?2.05:e.what==='jump'?2.25:e.what==='smash'?(count>1?1.5:.9):hit?.8:1.45)
+    title('raceCall',text);hideBanner=f.time+(berryMessage?readTime:duel?2.05:e.what==='jump'?2.25:e.what==='smash'?(count>1?1.5:.9):hit?.8:1.45)
     if(!sounded)fx(hit?'hit':'pickup',big?1:1.25)
   }
   const tint=e.what==='block'?'#63edff':hit?'#ff684b':big?'#ffdf35':seatColors[e.who]
@@ -1493,7 +1527,9 @@ function goBack(){
   }
   if(state==='pin')btn('closeMap').click()
   else if(state==='atlas')btn('backToBoard').click()
-  else if(state==='preview')browseMaps(true)
+  else if(state==='preview'){
+    if(!collapseChoice())browseMaps(true)
+  }
   else if(state==='waiting')askToLeave()
   else if(state==='play')btn('exit').click()
   else if(browsing()&&!browsingBack)btn('returnToMap').click()

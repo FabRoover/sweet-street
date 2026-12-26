@@ -222,9 +222,10 @@ body[data-state=play] #tools{--round:43px}
 #shieldMeter.low svg{animation:jumpBeat .85s ease-in-out infinite}
 @media(max-height:610px){.clock{font-size:13px}}
 #banner{max-width:90%;white-space:normal;line-height:1.1}
-#banner[data-call=steal],#banner[data-call=block]{border-radius:1.05em;border-color:#ffe760;
+#banner:is([data-call=steal],[data-call=block],[data-call=protect],[data-call=snatch],[data-call=scatter]){border-radius:1.05em;border-color:#ffe760;
   background:linear-gradient(#62389b,#35165a);box-shadow:0 3px 0 var(--ink),inset 0 2px #ffffff47}
-#banner[data-call=block]{background:linear-gradient(#164f84,#28205a);border-color:#80ffff;color:#adffff}
+#banner:is([data-call=block],[data-call=protect]){background:linear-gradient(#164f84,#28205a);border-color:#80ffff;color:#adffff}
+#banner[data-call=scatter]{background:linear-gradient(#ad2452,#681c4e);border-color:#ff9cad;color:white}
 #rules{gap:.62em;line-height:1.24}
 .popup:has(#rules:not([hidden])){width:min(485px,94vw);max-height:95dvh;font-size:clamp(15px,1.98vmin,17px);gap:.65em;padding:1.15em}
 #rules>p{gap:.65em}

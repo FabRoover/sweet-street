@@ -311,7 +311,7 @@ export class View{
   start(frame:Frame,seat:Seat){
     this.replay=document.body.dataset.replay==='true'
     this.motion=new Motion()
-    this.duckGuide=frame.flock&&this.roads?new DuckGuide(this.roads):undefined
+    this.duckGuide=frame.flock&&this.roads?new DuckGuide(this.roads,i=>this.renderer?this.units[i]?.at:undefined):undefined
     this.trips=this.roads?new TripGuide(this.roads):undefined
     this.parade.reset()
     this.impacts=new Impacts()
@@ -368,7 +368,7 @@ export class View{
       const extra=Math.max(0,this.skyline-bound*Math.sin(TILT)*.5)
       const slot=document.getElementById('openPreview')?.getBoundingClientRect()
       if(slot?.width&&slot.height){
-        // Show the neighbourhood around the pin. Explore 3D still fits the whole map.
+        // Show the neighbourhood around the pin. Explore map still fits the whole map.
         this.previewSlot=slot
         const across=slot.width/bound,high=slot.height/(bound*Math.sin(TILT))
         this.scale=Math.max(1.58*Math.min(across,high),1.32*across,
@@ -790,7 +790,7 @@ export class View{
       }
     }else drawFlat(ctx,this.town,this.preview?undefined:f,this.screen,this.scale,flight,this.looks,this.actorScale(),this.seat,flockBoxes)
     if(this.preview){
-      // The selected landmark is named on the setup card. Explore 3D restores all labels and the pin.
+      // The selected landmark is named on the setup card. Explore map restores all labels and the pin.
       if(this.destinationFrame&&!this.exploring&&this.previewSlot)return
       this.atlas!.annotate(ctx,this.screen,this.scale,this.cx*2,this.exploring?this.h:(this.previewSlot?.bottom??this.cy*2),this.exploring?'model':'preview',
         this.previewSlot?[{x:this.cx,y:0,w:this.cx,h:this.previewSlot.top}]:[],
@@ -818,7 +818,7 @@ export class View{
     drawWeather(ctx,f,this.screen,this.scale,this.w,this.h)
     drawSurvival(ctx,f,this.screen,this.scale,this.seat,{avoid,occupied})
     this.motion.trails(ctx,this.screen,f,this.scale,colours,this.seat)
-    if(f.flock)this.duckGuide?.effects(ctx,f,this.screen,this.scale,this.actorScale(),!this.renderer,reducedMotion.matches)
+    if(f.flock)this.duckGuide?.effects(ctx,f,this.screen,this.scale,this.actorScale(),!this.renderer,reducedMotion.matches,occupied)
     else this.motion.party(ctx,this.screen,f,this.scale,this.actorScale())
     chaosEffects(ctx,this.screen,f,this.seat,this.scale,this.actorScale(),!!this.replay)
     if(!this.replay)this.waypoints(f,dt)

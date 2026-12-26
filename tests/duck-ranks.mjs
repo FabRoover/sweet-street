@@ -9,7 +9,7 @@ delete process.env.STREET_PUBLISHABLE
 delete process.env.RENDER
 const {rankingRoutes}=await import('../build/server/rankings.js')
 
-test('Duck Duck Dash scores use the exact recording and cannot leak into crown rankings',async t=>{
+test('Berry Bonkers scores use the exact recording and cannot leak into crown rankings',async t=>{
   const {recordedRace}=await import('../build/shared/record.js')
   const {example}=await import('../build/server/maps.js')
   const app=express()

@@ -6,7 +6,7 @@ import {guestImage} from './portrait'
 const el=(id:string)=>document.getElementById(id)!
 const image=(src:string)=>'<img alt="" src="'+src+'">'
 const icon=(name:string)=>image('./icons/'+name+'.png')
-const duckIcon=(name:string)=>image('./icons/'+name+'.svg')
+const berryIcon=(name:string)=>image('./icons/'+name+'.svg')
 const symbol=(name:string)=>'<svg aria-hidden="true"><use href="#'+name+'"/></svg>'
 
 // All copy and illustrations below are local. Keep the picture beside the
@@ -15,10 +15,10 @@ function picture(kind:string){
   const hero=icon('curl-run'),friend=icon('bob-run')
   switch(kind){
     case 'steer':return hero+symbol('arrow')
-    case 'flock':return hero+duckIcon('duck')
-    case 'cut':return duckIcon('duck')+symbol('bolt')
-    case 'pool':return duckIcon('pool')+duckIcon('duck')
-    case 'gold':return duckIcon('gold-duck')
+    case 'flock':return hero+berryIcon('berry-buddy')
+    case 'cut':return berryIcon('berry-buddy')+symbol('bolt')
+    case 'pool':return berryIcon('smoothie')+berryIcon('berry-buddy')
+    case 'gold':return berryIcon('golden-berry')
     case 'steal':return friend+icon('crown')
     case 'dash':return icon('candy')+symbol('bolt')
     case 'lock':return icon('crown')+'<b>'+stealProtection+'s</b>'
@@ -51,7 +51,7 @@ export function quickGuide(mode:GameMode){
   el('dashTrial').classList.remove('sprint')
   el('tryDash').textContent='Try Dash'
   const goal=ducks?'Score the most points!':team?'Survive together!':'Earn the most crown time!'
-  quick.innerHTML='<div class="winRule">'+(ducks?duckIcon('duck'):team?symbol('heart'):icon('crown'))+
+  quick.innerHTML='<div class="winRule">'+(ducks?berryIcon('berry-buddy'):team?symbol('heart'):icon('crown'))+
     '<span>'+goal+'</span><small>'+(team?'Endless':'2 min')+'</small></div>'
   basics.replaceChildren()
   function row(root:HTMLElement,kind:string,copy:string,id?:string){
@@ -69,11 +69,11 @@ export function quickGuide(mode:GameMode){
 
   tip('steer',touch?'<strong>Swipe</strong> or tap a street.':'<strong>Steer with arrows</strong> or WASD, or click a street.')
   if(ducks){
-    tip('flock','<strong>Run near ducklings.</strong> They follow you!')
-    tip('pool','<strong>'+tap+' Pool.</strong> Ducks score 1, gold 5. New pools marked +2 give a bonus!')
-    tip('cut','<strong>Dash through a rival’s line.</strong> Steal that duck and all those behind it!')
-    tip('dash','<strong>'+dash+'</strong> to smash sweets before they scare ducks away.')
-    tip('food','<strong>Veg</strong> shields your flock from one hit or steal. <strong>Fruit</strong> speeds you up.')
+    tip('flock','<strong>Run near berries.</strong> They follow you!')
+    tip('pool','<strong>'+tap+' Stand to make a smoothie.</strong> Score 1 per berry, 5 for gold!')
+    tip('cut','<strong>Dash through a rival’s berry.</strong> Take it and every berry behind it!')
+    tip('dash','<strong>'+dash+' to smash sweets.</strong> If one hits you, half your berries scatter!')
+    tip('food','<strong>Veg</strong> shields your line from one hit or steal. An <strong>apple</strong> speeds you up.')
   }else if(team){
     tip('dash','<strong>'+dash+'</strong> to smash sweets. Hits cost shared hearts.')
     tip('five','<strong>High Five!</strong> Run past each other for speed.')
@@ -97,13 +97,13 @@ export function quickGuide(mode:GameMode){
   detail('steer',(touch?'Swipe to turn. Tap':'Use arrows or WASD to turn. Click')+' a street or the mini-map to run there.')
   detail('dash','<strong>Aim first.</strong> '+dash+' to smash sweets for '+dashDuration+'s. Dash recharges in '+dashDelay+'s.')
   detail('revenge','<strong>Revenge Dash.</strong> Take three hits without smashing a sweet and your next Dash is free. No recharge! Dash again as soon as it ends.')
-  detail('food','<strong>Fruit</strong> gives 4s of speed. <strong>Veg</strong> shields you for up to '+shieldDuration+'s. Both work right away.')
+  detail('food','<strong>'+(ducks?'An apple':'Fruit')+'</strong> gives 4s of speed. <strong>Veg</strong> shields you for up to '+shieldDuration+'s. Both work right away.')
   if(ducks){
-    heading('Get your ducks home')
-    detail('pool','<strong>'+tap+' a Pool sign</strong> to run there. Steer to change course. Enter any pool to score your whole line. Ducks still following you at the whistle score nothing.')
-    detail('gold','<strong>'+tap+' a flock or a golden duck.</strong> Bring them home. Your first delivery to each +2 pool earns two extra points.')
-    detail('cut','<strong>Cut in near the front.</strong> Dash through the first duckling to take the whole line!')
-    detail('candy','<strong>Watch out for sweets!</strong> A hit scares off the back half of your flock. Run back to round them up.')
+    heading('Make a smoothie')
+    detail('pool','<strong>'+tap+' a Stand sign</strong> to run there. Steer to change course. Reach any smoothie stand to score your whole line. Berries still following you at the whistle score nothing.')
+    detail('gold','<strong>'+tap+' a bunch or a golden berry.</strong> Your first delivery to each +2 stand earns two extra points.')
+    detail('cut','<strong>Aim for the berries.</strong> Dash through the first berry to steal the whole line. Hitting the runner won’t work.')
+    detail('candy','<strong>Hit by a sweet?</strong> The back half of your line scatters. When the red ! turns into a green tick after 1½ seconds, anyone can catch those berries.')
     detail('shield','<strong>Carrots and broccoli</strong> protect the whole line. One hit or steal pops the shield. Grab more veg to refresh it.')
   }else if(team){
     heading('Keep your team alive')
