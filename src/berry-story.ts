@@ -27,7 +27,7 @@ export function stopBerryStory(){
 button.onclick=()=>{
   if(story||document.hidden||!sound.checked||!talk.checked){stopBerryStory();return}
   quiet()
-  const player=story=new Audio('./sound/nigel.mp3')
+  const player=story=new Audio('./sound/nigel.mp3?v=2')
   button.classList.add('playing')
   action.textContent='Stop'
   hint.textContent='Loading the race story…'

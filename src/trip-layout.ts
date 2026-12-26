@@ -76,7 +76,7 @@ export function tapTrip(f:Frame,tap:Point,marker:TripMarker|undefined,project:Pr
     const snack=goal.trail?.find(p=>distance(project(p,4),tap)<Math.max(19,scale*5))
     if(snack)return snack
   }
-  if(goal.kind==='chest'||goal.kind==='landmark'||goal.kind==='infestation'){
+  if(goal.kind==='chest'||goal.kind==='infestation'){
     if(distance(project(goal,5),tap)<Math.max(23,scale*6))return goal
   }
   if(distance(at,tap)<19)return goal

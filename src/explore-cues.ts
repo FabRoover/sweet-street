@@ -5,7 +5,7 @@ import {DURATION,JUMP_WARNING,type Frame,type Notice,type Seat} from '../shared/
 export const directions={
   pool:[0,1],gather:[2,3],gold:[4,5],jump:[6,7],chest:[8,9],zone:[10,11],
   picnic:[12,13],escape:[14,15],infestation:[16,17],
-  ducks:[18],chaos:[19],heal:[20],speed:[21],bank:[22],chestWon:[23]
+  bank:[22],chestWon:[23]
 }
 type Direction=keyof typeof directions
 export function travelCall(f:Frame,seat:Seat,e?:Notice):{cue:Direction;key:string}|undefined{
@@ -19,8 +19,7 @@ export function travelCall(f:Frame,seat:Seat,e?:Notice):{cue:Direction;key:strin
   const t=f.trip
   if(t&&f.time>=t.starts&&f.time<t.starts+4.8&&f.time<t.ends-1){
     if(t.kind==='infestation'&&f.time>=(t.warningUntil??t.ends)-2)return
-    const cue=t.kind!=='landmark'?t.kind:f.team?f.team.lives<f.team.max?'heal':'speed':f.flock?'ducks':'chaos'
-    return {cue,key:t.kind+t.starts}
+    return {cue:t.kind,key:t.kind+t.starts}
   }
   if(f.flock&&f.time>=4&&f.time<7&&f.flock.poolBonus?.[seat]?.some(Boolean))
     return {cue:'pool',key:'pool'}
@@ -35,19 +34,11 @@ export function travelHint(f:Frame){
   if(f.time-t.starts>4)return ''
   switch(t.kind){
     case 'gather':return 'Tap the bunch to collect the berries!'
-    case 'gold':return 'Golden berry! 5 points at a stand'
+    case 'gold':return 'Golden berry! 5 points at a blender'
     case 'chest':return 'First to the chest gets 2 powers!'
     case 'zone':return 'Wear the crown on gold for double time!'
     case 'picnic':return 'Follow the food trail to help heal'
     case 'escape':return 'Chase the boss! Dash to hit it'
-    case 'landmark':return f.team?(f.team.lives<f.team.max?'Landmark · +2 healing':'Landmark · Team speed for 4s'):
-      f.flock?'First to the landmark gets +2 points!':'First to the landmark gets +2s!'
     default:return ''
   }
-}
-
-export function travelReward(f:Frame,e:Notice,who:string){
-  if(e.trip==='chest')return who+' got 2 powers!'
-  if(f.team)return e.points?'Landmark! +2 healing':'Team speed for 4s!'
-  return who+' earned '+(f.flock?'+2 points!':'+2 crown seconds!')
 }

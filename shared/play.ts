@@ -34,13 +34,13 @@ export type Flock={loose:Duckling[];lines:Duckling[][];pools:Point[];poolBonus?:
 // All timing uses the race clock, so reconnecting players and replays see
 // exactly the same invitation and can tap the same reachable road.
 export type Trip = Point & {
-  kind:'gather'|'gold'|'chest'|'zone'|'picnic'|'escape'|'infestation'|'landmark'
-  starts:number;ends:number;name?:string;trail?:Point[];danger?:Point;warningUntil?:number
+  kind:'gather'|'gold'|'chest'|'zone'|'picnic'|'escape'|'infestation'
+  starts:number;ends:number;trail?:Point[];danger?:Point;warningUntil?:number
   boss?:import('./survival.js').BossKind;active?:boolean
 }
 export type Notice = {
   id:number; who:Seat; what:'follow'|'deliver'|'snatch'|'scatter'|'protect'|'grab'|'steal'|'block'|'jump'|'drop'|'hit'|'save'|'fruit'|'veg'|'dash'|'smash'|'collect'|'power'|'slip'|'wave'|'heal'|'splat'|'fake'|'travel'
-  trip?:Trip['kind'];poolBonus?:boolean
+  trip?:Trip['kind'];poolBonus?:boolean;cutLine?:boolean
   count?:number; points?:number; gold?:boolean
   combo?:Combo; when?:number
   power?:Power;target?:Seat

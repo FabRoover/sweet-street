@@ -848,7 +848,7 @@ export class View{
     for(const point of me.turn??[])occupied.push({...this.screen(point),w:15,h:16})
     if(f.trip){
       if(!this.replay)this.trips?.point(f,this.seat,this.screen,occupied,this.w,this.h)
-      if(['chest','landmark','infestation'].includes(f.trip.kind)){
+      if(f.trip.kind==='chest'||f.trip.kind==='infestation'){
         const radius=Math.max(22,this.scale*6)
         occupied.push({...this.screen(f.trip,4),w:radius,h:radius})
       }

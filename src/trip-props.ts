@@ -29,41 +29,21 @@ function chest(){
   return {group,lid}
 }
 
-function landmark(){
-  const group=new T.Group()
-  part(group,'landmark pin',[0,0,0],s=>{
-    s.add(new T.ConeGeometry(3.56,6,12).rotateZ(Math.PI),0xec1e62,0,3.2,0)
-    s.oval(plum,0,6.75,0,4.64,4.64,2.42,0,0,0,20)
-    s.oval(0xff2565,0,6.75,.34,4.25,4.25,2.26,0,0,0,20)
-    s.oval(0xfff5dd,0,6.75,2.33,2.76,2.76,.64)
-    s.oval(0xff8d37,0,6.75,2.9,1.73,1.73,.43)
-    s.add(new T.OctahedronGeometry(1.39),light,0,6.75,3.22)
-  })
-  return group
-}
-
-// Share one mesh per prop for the entire session. Both render in the
-// street layer with a small scenery opening, exactly like the sweets.
+// Reuse the chest across games and replays.
 export class TripProps{
   private prize?:ReturnType<typeof chest>
-  private pin?:T.Group
   constructor(private parent:T.Group){}
   draw(goal:Trip|undefined,ground:Ground,time:number){
-    if(this.prize)this.prize.group.visible=false
-    if(this.pin)this.pin.visible=false
-    if(!goal||goal.kind!=='chest'&&goal.kind!=='landmark')return
-    let group:T.Group
-    const t=time?time-goal.starts:0
-    if(goal.kind==='chest'){
-      if(!this.prize){this.prize=chest();this.parent.add(this.prize.group)}
-      group=this.prize.group
-      this.prize.lid.rotation.x=-.16-.46*Math.max(0,Math.sin(t*4.2))**3
-    }else{
-      if(!this.pin){this.pin=landmark();this.parent.add(this.pin)}
-      group=this.pin
+    if(goal?.kind!=='chest'){
+      if(this.prize)this.prize.group.visible=false
+      return
     }
+    if(!this.prize){this.prize=chest();this.parent.add(this.prize.group)}
+    const {group,lid}=this.prize
+    const t=time?time-goal.starts:0
+    lid.rotation.x=-.16-.46*Math.max(0,Math.sin(t*4.2))**3
     group.visible=true
     group.position.set(goal.x,ground(goal.x,goal.y,goal.road)+1.1+.58*Math.sin(t*4),goal.y)
-    group.rotation.set(goal.kind==='landmark'?-.45:-.09,ANGLE+.24*Math.sin(t*2.3),0,'YXZ')
+    group.rotation.set(-.09,ANGLE+.24*Math.sin(t*2.3),0,'YXZ')
   }
 }

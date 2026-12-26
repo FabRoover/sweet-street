@@ -28,7 +28,7 @@ function isolated(map=street){
 const at=(g,p,t)=>Object.assign(p,g.roads.point(0,1,t))
 const duck=(g,id,t)=>({...g.roads.point(0,1,t),id,wildUntil:0,facing:0})
 
-test('each lane has a berry and a real shared smoothie stand, with no crown clock',()=>{
+test('each lane has a berry and a real shared juice blender, with no crown clock',()=>{
   for(const map of [town,street])for(const count of [2,3,4]){
     const g=new Chase(map,seeded(6),count,'ducks')
     const d=g.ducks,f=g.frame()
@@ -129,6 +129,107 @@ test('a sweet scatters half the line after shield expiry, while Dash smashes it'
     assert.equal(d.lines[0].length,dash?4:2)
     assert.equal(d.loose.length,dash?0:2)
     assert.ok(g.events.some(e=>e.what===(dash?'smash':'scatter')))
+  }
+})
+
+function train(){
+  const g=intercept()
+  at(g,g.girls[1],.93)
+  g.nextHunt=Infinity
+  const hit=(index,kind)=>Object.assign(g.pieces.find(o=>o.kind===kind),
+    g.ducks.lines[0][index],{rest:0,moving:false})
+  return {g,hit}
+}
+
+test('either sweet can break a train at the exact berry, even when the runner is clear',()=>{
+  for(const kind of ['choco','candy'])for(const k of [0,1,2,3]){
+    const {g,hit}=train(),d=g.ducks,me=g.girls[0]
+    d.lines[0][2].gold=true
+    const sweet=hit(k,kind)
+    me.boost=2
+    g.step(dt)
+    assert.ok(sweet.rest>0)
+    assert.equal(me.stun,0)
+    assert.ok(me.boost>1,'a hit behind you leaves your speed alone')
+    assert.deepEqual(d.lines[0].map(b=>b.id),[0,1,2,3].slice(0,k))
+    assert.deepEqual(d.loose.map(b=>b.id),[0,1,2,3].slice(k))
+    assert.ok(d.loose.every(b=>b.wildUntil===g.time+1.5))
+    const e=g.frame().events.find(e=>e.what==='scatter')
+    assert.equal(e.cutLine,true)
+    assert.equal(e.count,4-k)
+    assert.equal(e.points,4-k+(k<=2?4:0))
+    assert.ok(distance(e.at,sweet)<.01)
+    assert.equal(me.score,0)
+  }
+})
+
+test('one shield saves every berry and a crowd never strips two sections in the same tick',()=>{
+  for(const guarded of [true,false]){
+    const {g,hit}=train(),me=g.girls[0]
+    if(guarded)Object.assign(me,{guard:true,shield:4})
+    const first=hit(2,'choco')
+    hit(0,'candy')
+    advance(g,.5)
+    assert.equal(me.guard,false)
+    assert.equal(me.shield,0)
+    assert.equal(g.ducks.lines[0].length,guarded?4:2)
+    const contacts=g.events.filter(e=>e.what==='scatter'||e.what==='protect')
+    assert.equal(contacts.length,1)
+    assert.equal(contacts[0].what,guarded?'protect':'scatter')
+    assert.ok(distance(contacts[0].at,first)<.01)
+  }
+})
+
+test('a cut at the blender banks only the survivors and loose berries wait for green',()=>{
+  const {g,hit}=train(),d=g.ducks
+  d.pools=[{...g.girls[0]}]
+  hit(2,'candy')
+  g.step(dt)
+  assert.equal(g.girls[0].score,2)
+  assert.deepEqual(g.events.map(e=>e.what),['scatter','deliver'])
+  const lost=d.loose.find(b=>b.id===2)
+  Object.assign(g.girls[1],lost)
+  d.resolve(lost.wildUntil-.001)
+  assert.equal(d.lines[1].length,0)
+  d.resolve(lost.wildUntil)
+  assert.equal(d.lines[1][0].id,2)
+})
+
+test('sweets below the train or on a parallel street cannot cut through to it',()=>{
+  for(const bridge of [false,true]){
+    const nodes=[...street.nodes,...(bridge?[{x:0,y:-90},{x:0,y:90}]:[{x:-90,y:2},{x:90,y:2}])]
+    const g=isolated({...street,nodes,edges:[...street.edges,{a:2,b:3,bridge},{a:1,b:2}]})
+    at(g,g.girls[0],.5+15/360);at(g,g.girls[1],.94)
+    g.ducks.lines[0]=[0,1].map(id=>duck(g,id,.5))
+    const sweet=Object.assign(g.pieces[0],g.roads.point(2,3,.5),{rest:0,moving:false})
+    g.nextHunt=Infinity
+    g.step(dt)
+    assert.ok(distance(sweet,g.ducks.lines[0][1])<3)
+    assert.equal(g.ducks.lines[0].length,2)
+    assert.equal(sweet.rest,0)
+  }
+})
+
+test('Berry races scale both kinds of sweet with the room, preserving the opening and snack supply',()=>{
+  for(const n of [2,3,4]){
+    const g=new Chase(town,seeded(40),n,'ducks')
+    const enemies=g.pieces.filter(p=>['candy','choco'].includes(p.kind))
+    assert.equal(enemies.length,2*n)
+    assert.equal(g.pieces.length-enemies.length,12)
+    assert.equal(enemies.filter(p=>p.kind==='candy').length,n)
+    assert.ok(enemies.every(p=>p.rest>=3.75))
+    const goals=[]
+    g.follow=(p,q)=>goals.push(q)
+    for(const p of enemies)p.rest=0
+    for(const [i,line] of g.ducks.lines.entries())line.push(...g.ducks.loose.splice(0,3))
+    g.hunt()
+    assert.deepEqual(goals,[...g.girls,...g.ducks.lines.map(line=>line[1])])
+    g.move=(_,d)=>goals.push(d)
+    for(const s of [enemies[0],enemies.at(-1)]){
+      g.time=10;g.enemyMove(s,1)
+      g.time=110;g.enemyMove(s,1)
+      assert.ok(goals.at(-1)>goals.at(-2))
+    }
   }
 })
 

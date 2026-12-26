@@ -274,7 +274,7 @@ export function rankings(load:(mode:number,game:GameMode,endless:boolean)=>Promi
         image.src=ducks?'./icons/berry-buddy.svg':team?'./icons/candy.png':'./icons/crown.png';image.alt=''
         if(team&&archive)empty.append(image,node('h3','No four-wave scores here'),'Try another player count or switch to Endless.')
         else empty.append(image,node('h3',team?'Your team could be first!':'You could be first!'),
-          ducks?'Lead berries to smoothie stands and post your points after the race.':team?'Post your survival time after a round of Sweet Apocalypse.':'Finish a '+games[game]+' race and post your time.')
+          ducks?'Lead berries to juice blenders and post your points after the race.':team?'Post your survival time after a round of Sweet Apocalypse.':'Finish a '+games[game]+' race and post your time.')
         list.append(empty)
       }
       let rank=1

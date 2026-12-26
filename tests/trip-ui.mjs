@@ -60,19 +60,15 @@ test('sign and mini-map taps preserve the bridge id and cannot claim expired or 
   assert.equal(tapTrip({...f,trip:escape},elevated(escape,4),undefined,elevated,false,7),escape)
 })
 
-test('landmark rewards, bonus time and the extended jump countdown match each frame',()=>{
-  const place={kind:'landmark',name:'Royal Opera House'}
-  assert.deepEqual(tripLabel(place,{flock:{}}),[place.name,'+2 pts'])
-  assert.equal(tripLabel(place,{})[1],'+2s')
-  assert.equal(tripLabel(place,{team:{lives:3,max:4}})[1],'Heal +2')
-  assert.equal(tripLabel(place,{team:{lives:4,max:4}})[1],'Speed')
-  assert.equal(tripLabel({kind:'zone',active:true},{})[1],'Scoring ×2')
+test('bonus time and the extended jump countdown match each frame',()=>{
+  assert.deepEqual(tripLabel({kind:'chest'}),['Treasure','2 powers'])
+  assert.equal(tripLabel({kind:'zone',active:true})[1],'Scoring ×2')
   const cue={time:24,jump:6,holder:0}
   assert.equal(crownCue(cue,0).warning,false)
   assert.equal(crownCue({...cue,jumpWarning:7},0).warning,true)
 })
 
-test('3D reward props sit on the right street, get scenery cutouts and reuse geometry',()=>{
+test('the 3D chest sits on the right street, gets a scenery cutout and reuses geometry',()=>{
   const world=new Group(),props=new TripProps(world)
   const trip={kind:'chest',x:10,y:4,road:3,starts:0,ends:10}
   const ground=(x,y,id)=>id*10
@@ -81,17 +77,15 @@ test('3D reward props sit on the right street, get scenery cutouts and reuse geo
   assert.ok(prize.visible&&prize.position.y>30)
   props.draw(trip,ground,2)
   assert.notEqual(lid.rotation.x,angle)
-  const pin={...trip,kind:'landmark'}
-  props.draw(pin,ground,3)
-  assert.ok(!prize.visible&&world.children[1].visible)
-  for(const goal of [trip,pin]){
-    const [win]=hazardWindows({trip:goal},(p,h=0)=>({x:p.x,y:p.y-h}),4)
-    assert.equal(win.at,goal)
-    assert.ok(win.radius>=30&&win.lift>0)
-  }
+  const [win]=hazardWindows({trip},(p,h=0)=>({x:p.x,y:p.y-h}),4)
+  assert.equal(win.at,trip)
+  assert.ok(win.radius>=30&&win.lift>0)
+  props.draw({...trip,kind:'zone'},ground,3)
+  assert.ok(!prize.visible)
   props.draw(trip,ground,0)
+  assert.ok(prize.visible)
   props.draw(undefined,ground,0)
-  assert.equal(world.children.length,2)
+  assert.equal(world.children.length,1)
   assert.ok(world.children.every(o=>!o.visible))
 })
 

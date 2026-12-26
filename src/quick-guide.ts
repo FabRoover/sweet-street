@@ -73,9 +73,9 @@ export function quickGuide(mode:GameMode){
   tip('steer',touch?'<strong>Swipe</strong> or tap a street.':'<strong>Steer with arrows</strong> or WASD, or click a street.')
   if(ducks){
     tip('flock','<strong>Run near berries.</strong> They follow you!')
-    tip('pool','<strong>'+tap+' Stand to make a smoothie.</strong> Score 1 per berry, 5 for gold!')
+    tip('pool','<strong>'+tap+' a blender.</strong> Score 1 per berry, 5 for gold!')
     tip('cut','<strong>Dash through a rival’s berry.</strong> Take it and every berry behind it!')
-    tip('dash','<strong>'+dash+' to smash sweets.</strong> If one hits you, half your berries scatter!')
+    tip('dash','<strong>'+dash+' to smash sweets.</strong> They can snap your line!')
     tip('food','<strong>Veg</strong> shields your line from one hit or steal. An <strong>apple</strong> speeds you up.')
   }else if(team){
     tip('dash','<strong>'+dash+'</strong> to smash sweets. Start with '+startingHearts+' shared hearts.')
@@ -103,10 +103,11 @@ export function quickGuide(mode:GameMode){
   detail('food','<strong>'+(ducks?'An apple':'Fruit')+'</strong> gives 4s of speed. <strong>Veg</strong> shields you for up to '+shieldDuration+'s. Both work right away.')
   if(ducks){
     heading('Make a smoothie')
-    detail('pool','<strong>'+tap+' a Stand sign</strong> to run there. Steer to change course. Reach any smoothie stand to score your whole line. Berries still following you at the whistle score nothing.')
-    detail('gold','<strong>'+tap+' a bunch or a golden berry.</strong> Your first delivery to each +2 stand earns two extra points.')
+    detail('pool','<strong>'+tap+' a Blender sign</strong> to run there. Steer to change course. Reach any juice blender to score your whole line. Berries still following you at the whistle score nothing.')
+    detail('gold','<strong>'+tap+' a bunch or a golden berry.</strong> Your first delivery to each +2 blender earns two extra points.')
     detail('cut','<strong>Aim for the berries.</strong> Dash through the first berry to steal the whole line. Hitting the runner won’t work.')
-    detail('candy','<strong>Hit by a sweet?</strong> The back half of your line scatters. When the red ! turns into a green tick after 1½ seconds, anyone can catch those berries.')
+    detail('candy','<strong>Sweets get faster!</strong> Chocolates chase you. Wrapped sweets hunt your line. Both can hit you or your berries.')
+    detail('choco','<strong>Hit on you?</strong> The back half scatters. <strong>Hit on a berry?</strong> It and every berry behind it scatter. Anyone can catch them when the red ! turns green after 1½ seconds.')
     detail('shield','<strong>Carrots and broccoli</strong> protect the whole line. One hit or steal pops the shield. Grab more veg to refresh it.')
   }else if(team){
     heading('Keep your team alive')
@@ -138,7 +139,6 @@ export function quickGuide(mode:GameMode){
     detail('steer','<strong>'+tap+' a marker</strong> to run there before its timer runs out. Steer to change course.')
     if(chaos)detail('powers','<strong>Treasure</strong> gives the first player two powers. Wear the crown on the gold street for double time!')
     if(team)detail('food','<strong>Picnic!</strong> Follow the snacks to heal. If sweets swarm a red street, follow the green arrow out.')
-    detail(team?'heal':ducks?'gold':'crown','<strong>Landmark!</strong> '+(team?'Reach it for +2 healing or, at full hearts, 4s of team speed.':'First there earns '+(ducks?'2 points.':'2 crown seconds.')))
   }
   if(team||chaos){
     heading('Save powers for later')

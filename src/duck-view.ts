@@ -13,7 +13,7 @@ type Brush=CanvasRenderingContext2D
 const edge='#261749',white='#fffef3',gold='#ffdf22',aqua='#39eaf7'
 const tau=2*Math.PI
 const danger='#e1214d',ready='#07834f'
-type Loss={at:Point;start:number;from:Seat;to:Seat|-1;count:number;ids:number[]}
+type Loss={at:Point;start:number;from:Seat;to:Seat|-1;count:number;ids:number[];cutLine?:boolean}
 
 export function berryCall(e:Notice,seat:Seat,names:readonly string[]){
   const n=e.count??1,berries=n+(n===1?' berry':' berries')
@@ -21,7 +21,7 @@ export function berryCall(e:Notice,seat:Seat,names:readonly string[]){
   if(e.what==='snatch'&&e.target!==undefined)return e.who===seat?
     'Your Dash stole '+berries+' from '+names[e.target]+'!':
     names[e.who]+' dashed through your line and stole '+berries+'!'
-  if(e.what==='scatter')return 'A sweet hit you! '+berries+' scattered. Catch on green!'
+  if(e.what==='scatter')return (e.cutLine?'A sweet cut your line! ':'A sweet hit you! ')+berries+' scattered. Catch on green!'
   if(e.what==='protect')return e.target===seat?'Their shield blocked your Dash!':
     e.target===undefined?'Shield blocked a sweet!':'Shield stopped '+names[e.target]+' from stealing!'
   return ''
@@ -94,8 +94,11 @@ export function flatFlock(c:Brush,f:Flock,project:Project,s:number,zoom:number,t
   }
   for(const p of f.pools){
     const {x,y}=project(p,1),img=icon('smoothie')
-    if(img.naturalWidth)c.drawImage(img,x-s*8.6,y-s*12.3,s*17.2,s*17.2)
-    else dot(c,x,y,s*7,aqua,white,3)
+    if(img.naturalWidth)c.drawImage(img,x-s*7.5,y-s*14.4,s*15,s*15)
+    c.beginPath();c.ellipse(x,y,s*7.7,s*5.2,0,0,tau)
+    c.strokeStyle=white;c.lineWidth=s*.46;c.stroke()
+    c.strokeStyle=edge;c.lineWidth=s*.86;c.stroke()
+    c.fillStyle='#79ffeb';c.fill()
   }
 }
 export function miniFlock(c:Brush,f:Flock,local:Project,seat:Seat){
@@ -150,7 +153,7 @@ export class DuckGuide {
     this.drawnAt=f.time
     if(!flock)return f
     // Match an actual cut or hit to the berries that changed hands on that
-    // update. A stand also empties a line, but never counts as a loss.
+    // update. A blender also empties a line, but never counts as a loss.
     const changes:Loss[]=[]
     for(const e of f.events??[]){
       if(e.id<=this.last)continue
@@ -158,7 +161,7 @@ export class DuckGuide {
       const at=e.at??f.players[e.who],start=e.when??f.time
       if(e.what==='deliver')this.score.push({at,start,pts:e.points??e.count??1,bonus:e.poolBonus})
       else if(e.what==='scatter'||e.what==='snatch'&&e.target!==undefined){
-        changes.push({at,start,from:e.target??e.who,to:e.what==='scatter'?-1:e.who,count:e.count??1,ids:[]})
+        changes.push({at,start,from:e.target??e.who,to:e.what==='scatter'?-1:e.who,count:e.count??1,ids:[],cutLine:e.cutLine})
       }else if(e.what==='protect'||e.what==='follow'){
         const shield=e.what==='protect'
         this.ripples.push({at,start,ink:shield?aqua:e.gold?gold:seatColors[e.who],shield})
@@ -194,7 +197,7 @@ export class DuckGuide {
     return pose?.owner===-1?pose.at:d
   }
   private nearest(f:Flock,p:Point,time:number,seat:Seat){
-    // The nearest stand is measured by street length. A stand just over a
+    // The nearest blender is measured by street length. A blender just over a
     // river might take much longer to reach than one a block down the road.
     if(!this.pools.length){
       this.pools=f.pools.map((at,index)=>{
@@ -226,7 +229,7 @@ export class DuckGuide {
     }
     let goal:Point|undefined,closest=Infinity
     for(const q of flock.pools){
-      // The drink and canopy sit well above the delivery pad. Tapping
+      // The blender jug and lid sit well above the delivery pad. Tapping
       // either goes to the same street, including in the flat renderer.
       const at=project(q,1),pad=distance(at,tap)
       const d=mini?pad:Math.min(pad,Math.hypot(at.x-tap.x,at.y-8*s-tap.y))
@@ -277,13 +280,13 @@ export class DuckGuide {
     }
     const best=flock.lines[seat]?.length?this.nearest(flock,f.players[seat],f.time,seat):undefined
     // A bonus belongs to the local player. Keep a small tappable price
-    // tag beside every visible eligible stand except the one with an arrow.
+    // tag beside every visible eligible blender except the one with an arrow.
     for(const [i,goal] of flock.pools.entries()){
       if(!flock.poolBonus?.[seat]?.[i]||i===best?.index)continue
       const p=project(goal,1),gap=Math.max(28,scale*7)
       if(p.x<0||p.y<0||p.x>w||p.y>h)continue
-      // The striped awning and the drink rise above the scoring pad.
-      const at=[{x:p.x,y:p.y-14*scale-15},{x:p.x,y:p.y+gap+9},{x:p.x+gap+16,y:p.y},{x:p.x-gap-16,y:p.y}]
+      // Leave the top of the blender clear of the bonus tag.
+      const at=[{x:p.x,y:p.y-15*scale-15},{x:p.x,y:p.y+gap+9},{x:p.x+gap+16,y:p.y},{x:p.x-gap-16,y:p.y}]
         .find(q=>q.x>22&&q.x<w-22&&q.y>22&&q.y<h-22&&
           !occupied.some(b=>Math.abs(q.x-b.x)<22+b.w&&Math.abs(q.y-b.y)<20+b.h))
       if(!at)continue
@@ -300,17 +303,17 @@ export class DuckGuide {
     const pool=best.p,bonus=flock.poolBonus?.[seat]?.[best.index]
     const at=project(pool,1),me=project(f.players[seat])
     const dx=at.x-me.x,dy=at.y-me.y
-    const clear=(x:number,y:number)=>x>50&&x<w-50&&y>33&&y<h-33&&!(x<w*.42&&y>h*.65)&&
-      !occupied.some(b=>Math.abs(b.x-x)<b.w+45&&Math.abs(b.y-y)<b.h+26)
+    const clear=(x:number,y:number)=>x>58&&x<w-58&&y>33&&y<h-33&&!(x<w*.42&&y>h*.65)&&
+      !occupied.some(b=>Math.abs(b.x-x)<b.w+53&&Math.abs(b.y-y)<b.h+26)
     let x=at.x,y=at.y
-    // When the stand is visible, keep the button beside the rim. Otherwise
+    // When the blender is visible, keep the button beside the rim. Otherwise
     // follow the sightline back to the nearest clear spot beside the HUD.
     const reach=Math.max(42,scale*9)
     const candidates:Point[]=[]
     if(x>=0&&x<=w&&y>=0&&y<=h){
-      candidates.push({x,y:y-14*scale-30},{x,y:y+reach+12},{x:x+reach+45,y},{x:x-reach-45,y})
+      candidates.push({x,y:y-15*scale-30},{x,y:y+reach+12},{x:x+reach+53,y},{x:x-reach-53,y})
     }
-    const k=Math.min(1,dx>0?(w-52-me.x)/dx:(me.x-52)/(-dx||1),
+    const k=Math.min(1,dx>0?(w-60-me.x)/dx:(me.x-60)/(-dx||1),
       dy>0?(h-34-me.y)/dy:(me.y-34)/(-dy||1))
     for(let a=k;a>0;a-=13/(Math.hypot(dx,dy)||1)){
       const px=me.x+a*dx,py=me.y+a*dy
@@ -322,41 +325,54 @@ export class DuckGuide {
     let spot=candidates.find(p=>clear(p.x,p.y))
     if(!spot){
       let cost=Infinity
-      for(let x=52;x<=w-52;x+=19)for(let y=34;y<=h-34;y+=19){
+      for(let x=60;x<=w-60;x+=19)for(let y=34;y<=h-34;y+=19){
         const d=distance(at,{x,y})
         if(d<cost&&clear(x,y)){cost=d;spot={x,y}}
       }
     }
     if(!spot)return
     x=spot.x;y=spot.y
-    this.marker={x,y,w:39,h:19,goal:pool}
+    this.marker={x,y,w:47,h:19,goal:pool}
     occupied.push(this.marker)
     c.save();c.translate(x,y)
     c.strokeStyle=edge;c.lineWidth=3.6;c.fillStyle=aqua;c.lineJoin='round'
     const a=Math.atan2(at.y-y,at.x-x)
-    c.save();c.translate(21*Math.cos(a),0);c.rotate(a)
+    c.save();c.translate(29*Math.cos(a),0);c.rotate(a)
     c.beginPath();c.moveTo(12,-11);c.lineTo(33,0);c.lineTo(12,11);c.closePath();c.stroke();c.fill()
     c.restore()
-    c.beginPath();c.roundRect(-39,-17,78,34,17);c.stroke();c.fill()
+    c.beginPath();c.roundRect(-47,-17,94,34,17);c.stroke();c.fill()
     const img=icon('smoothie')
-    if(bonus){
-      dot(c,22,0,14,gold,edge,1.5)
-      c.fillStyle=edge;c.textAlign='center';c.textBaseline='middle';c.font='17px "Lilita One",sans-serif'
-      c.fillText('Stand',-14,1,38)
-    }else if(img.naturalWidth)c.drawImage(img,-35,-12,26,24)
     c.font='17px "Lilita One",sans-serif';c.fillStyle=edge
-    c.textAlign='center';c.textBaseline='middle';c.fillText(bonus?'+2':'Stand',bonus?22:13,1,bonus?24:44)
+    c.textAlign='center';c.textBaseline='middle'
+    if(bonus){
+      dot(c,29,0,14,gold,edge,1.5)
+      c.fillStyle=edge;c.fillText('+2',29,1,24)
+    }else if(img.naturalWidth)c.drawImage(img,-42,-14,28,28)
+    c.fillText('Blender',bonus?-14:14,1,55)
     c.restore()
   }
 
   private separation(c:Brush,f:Frame,project:Project,scale:number,zoom:number,still:boolean,occupied:Box[]){
-    for(const {at,to,start,ids} of this.losses){
+    for(const {at,to,start,ids,cutLine} of this.losses){
       const age=f.time-start
       c.save()
       c.lineCap='round';c.lineJoin='round'
+      if(cutLine&&age<.8){
+        // Show the cut on the street, even after the sweet moves on.
+        const p=project(at,2),r=still?14:12+7*Math.sin(age/.8*Math.PI)
+        occupied.push({...p,w:r,h:r})
+        c.beginPath()
+        for(let i=0;i<16;i++){
+          const a=i*tau/16,d=i%2?r*.72:r
+          c.lineTo(p.x+Math.cos(a)*d,p.y+Math.sin(a)*d)
+        }
+        c.closePath();c.fillStyle=danger;c.fill();c.strokeStyle=white;c.lineWidth=2;c.stroke()
+        c.beginPath();c.moveTo(p.x+3,p.y-7);c.lineTo(p.x-3,p.y+1)
+        c.lineTo(p.x+3,p.y-1);c.lineTo(p.x-3,p.y+7);c.lineWidth=3;c.stroke()
+      }
       if(to!==-1){
         // Keep the exact break in the line on the street. The moving
-        // arrow leads to the runner who now owns the highlighted ducks.
+        // arrow leads to the runner who now owns the highlighted berries.
         const p=project(at,2),q=project(this.displayed?.(to)??f.players[to],2)
         const length=distance(p,q)
         if(length>48){
@@ -389,7 +405,7 @@ export class DuckGuide {
         if(to!==-1)continue
         // A symbol as well as colour distinguishes escaping from catchable.
         const top=y-size*1.22-5
-        // A nearby stand sign or nameplate can otherwise hide the moment
+        // A nearby blender sign or nameplate can otherwise hide the moment
         // the berry becomes catchable, especially at a crowded junction.
         occupied.push({x,y:top,w:12,h:12})
         dot(c,x,top,9,ink,white,2)
@@ -461,9 +477,10 @@ export class DuckGuide {
       c.save()
       c.globalAlpha=Math.min(1,4-4*k)
       if(!still)for(let j=0;j<16;j++){
-        const a=j*2.4
-        dot(c,x+(12+32*k)*Math.cos(a),y+11*Math.sin(a)-Math.sin(k*Math.PI)*((j%4)*9+14),
-          (1-k)*3.5,['#ff4591',white,'#9348ee','#ffce33'][j%4])
+        // Whirl berry juice up through the jug and over the lid.
+        const a=j*2.4+k*6,r=scale*(2.5+7*k)
+        dot(c,x+r*Math.cos(a),y+scale*(-4+1.4*Math.sin(a)-Math.sin(k*Math.PI)*(6+j%4)),
+          (1-k)*4.5,['#ff4591',white,'#9348ee','#ffce33'][j%4],white,1)
       }
       c.fillStyle=gold;c.strokeStyle=edge;c.lineWidth=5;c.lineJoin='round'
       c.font='25px "Lilita One",sans-serif';c.textAlign='center';c.textBaseline='middle'
@@ -472,7 +489,7 @@ export class DuckGuide {
       c.strokeText('+'+reward.pts,x,by);c.fillText('+'+reward.pts,x,by)
       if(reward.bonus){
         c.font='15px "Lilita One",sans-serif';c.fillStyle=white
-        c.strokeText('New stand!',x,by+21);c.fillText('New stand!',x,by+21)
+        c.strokeText('New blender!',x,by+21);c.fillText('New blender!',x,by+21)
       }
       c.restore()
     }

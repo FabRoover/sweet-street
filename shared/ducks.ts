@@ -4,9 +4,9 @@ import {Roads,distance,sameRoad,type Track} from './roads.js'
 import type {Highlights} from './awards.js'
 
 type Bird=Track & Duckling & {wildUntil:number}
-type Runner=Track & {score:number;guard:boolean;shield:number;burst:number;stun:number;stealSpent:boolean}
+type Runner=Track & {score:number;guard:boolean;shield:number;burst:number;stun:number;immune:number;stealSpent:boolean}
 type Leg=Track & {length:number}
-type DuckEvent=Pick<Notice,'at'|'count'|'points'|'target'|'gold'|'poolBonus'>
+type DuckEvent=Pick<Notice,'at'|'count'|'points'|'target'|'gold'|'poolBonus'|'cutLine'>
 type Publish=(seat:Seat,what:Notice['what'],event:DuckEvent)=>void
 const tally=(birds:Bird[])=>birds.reduce((n,b)=>n+(b.gold?5:1),0)
 const track=({a,b,x,y}:Track)=>({a,b,x,y})
@@ -221,10 +221,11 @@ export class DuckRace{
   }
   get meeting(){return this.gathering[0]}
   disperse(){this.gathering=[]}
-  private send(who:Seat,what:'follow'|'snatch'|'deliver'|'scatter',birds:Bird[],p:Track,target?:Seat,poolBonus=false){
+  private send(who:Seat,what:'follow'|'snatch'|'deliver'|'scatter',birds:Bird[],p:Track,
+               extra:Pick<DuckEvent,'target'|'poolBonus'|'cutLine'>={}){
     const points=tally(birds)
-    this.publish(who,what,{count:birds.length,points:points+(poolBonus?2:0),at:this.pos(p),...(poolBonus?{poolBonus:true}:{}),
-      ...(target===undefined?{}:{target}),...(points>birds.length?{gold:true}:{})})
+    this.publish(who,what,{count:birds.length,points:points+(extra.poolBonus?2:0),at:this.pos(p),
+      ...extra,...(points>birds.length?{gold:true}:{})})
   }
   private place(i:Seat){
     const line=this.lines[i]
@@ -265,7 +266,7 @@ export class DuckRace{
       }else{
         const birds=line.splice(cut)
         this.stats[by].stolen+=birds.length
-        this.send(by,'snatch',birds,birds[0],victim)
+        this.send(by,'snatch',birds,birds[0],{target:victim})
         stolen.push({by,birds})
       }
     }
@@ -279,16 +280,33 @@ export class DuckRace{
     if(count)this.stats[i].protected+=count
     this.publish(i,'protect',{count,at:this.pos(p),...(target===undefined?{}:{target})})
   }
-  scare(i:Seat,time:number){
+  // Compare the actual followers, not a straight line through the block
+  // between the runner and the tail. A sweet can only hit one train.
+  sweetContact(sweet:Track){
+    let best=Infinity,hit:{seat:Seat;index:number}|undefined
+    for(const seat of this.seats){
+      const p=this.players[seat]
+      if(p.stun||p.immune)continue
+      for(const [index,berry] of this.lines[seat].entries()){
+        const gap=distance(berry,sweet)
+        if(gap>=best||!this.roads.within(berry,sweet,5))continue
+        best=gap
+        hit={seat,index}
+      }
+    }
+    return hit
+  }
+  scare(i:Seat,time:number,index?:number){
     const line=this.lines[i]
     if(!line.length)return false
-    const birds=line.splice(Math.floor(line.length/2))
+    const birds=line.splice(index??Math.floor(line.length/2))
     for(const bird of birds){
       bird.wildUntil=time+1.5
       turn(bird);this.face(bird)
       this.loose.push(bird)
     }
-    this.send(i,'scatter',birds,this.players[i])
+    if(index===undefined)this.send(i,'scatter',birds,this.players[i])
+    else this.send(i,'scatter',birds,birds[0],{cutLine:true})
     return true
   }
   advance(time:number,dt:number,speed:number){
@@ -329,7 +347,7 @@ export class DuckRace{
       if(!pool)continue
       const bonus=this.bonus(i,pool)
       this.visited[i].add(pool)
-      this.send(i,'deliver',line,pool,undefined,bonus)
+      this.send(i,'deliver',line,pool,bonus?{poolBonus:true}:{})
       player.score+=tally(line)+(bonus?2:0)
       const stats=this.stats[i]
       stats.last=time;stats.delivered+=line.length
@@ -363,7 +381,7 @@ export class DuckRace{
       if(s.biggest>=4)add(117+s.biggest,'Blender Overlord','Packed '+berries(s.biggest)+' into one smoothie!')
       if(s.gold)add(112+4*s.gold,'The Golden Slurper','Delivered '+s.gold+' golden '+(s.gold===1?'berry':'berries')+'!')
       if(s.longest>=3)add(92+s.longest,'Conga Line Conductor','Led a parade of '+berries(s.longest)+'!')
-      if(s.delivered)add(80+s.delivered,'Smoothie Operator','Delivered '+berries(s.delivered)+' to the stands!')
+      if(s.delivered)add(80+s.delivered,'Smoothie Operator','Whizzed '+berries(s.delivered)+' through the blender!')
       if(h.count.smash)add(68+3*h.count.smash,'The Bonbon Blender','Smashed '+h.count.smash+' sweet'+(h.count.smash===1?'':'s')+' into sprinkles!')
       if(h.count.veg)add(60+3*h.count.veg,'The Salad Snatcher','Kept the broccoli on its toes!')
       if(h.count.dash)add(55+h.count.dash,'Raspberry Rocket','Nearly ran out of road!')

@@ -7,7 +7,7 @@ import {streetBand,tripSpot,tapTrip,type Project,type TripMarker} from './trip-l
 type Pen=CanvasRenderingContext2D
 const ink='#2d154e',cream='#fffee6',gold='#ffdd34',mint='#5bff9b',red='#ff3651',tau=2*Math.PI
 const accent:Record<Trip['kind'],string>={
-  gold,gather:'#50e8ff',picnic:'#b8ff61',chest:gold,infestation:mint,landmark:'#ff9fc3',zone:gold,escape:'#ff899b'
+  gold,gather:'#50e8ff',picnic:'#b8ff61',chest:gold,infestation:mint,zone:gold,escape:'#ff899b'
 }
 const icons:Partial<Record<Trip['kind'],string>>={
   gold:'golden-berry.svg',gather:'berry-buddy.svg',picnic:'apple.png',zone:'crown.png',escape:'candy.png'
@@ -39,10 +39,6 @@ function icon(c:Pen,trip:Trip,x:number,y:number,size:number,arrow=false){
     c.moveTo(-13,-1);c.lineTo(13,-1);c.stroke()
     disk(c,0,0,5,gold)
     disk(c,0,0,1,'#4dfaff')
-  }else if(trip.kind==='landmark'){
-    c.beginPath();c.arc(0,-4,10,Math.PI*.81,Math.PI*2.19);c.lineTo(0,15);c.closePath()
-    c.fillStyle='#ff2465';c.fill();c.strokeStyle=ink;c.lineWidth=2.6;c.stroke()
-    disk(c,0,-4,5,gold,cream)
   }else{
     disk(c,0,0,14,mint)
     c.beginPath()
@@ -57,7 +53,7 @@ function icon(c:Pen,trip:Trip,x:number,y:number,size:number,arrow=false){
   c.restore()
 }
 
-export function tripLabel(trip:Trip,f:Frame){
+export function tripLabel(trip:Trip){
   switch(trip.kind){
     case 'gold':return ['Gold berry','5 pts']
     case 'gather':return ['Berry bunch','Collect']
@@ -66,7 +62,6 @@ export function tripLabel(trip:Trip,f:Frame){
     case 'zone':return ['Gold street',trip.active?'Scoring ×2':'Crown ×2']
     case 'escape':return ['Boss dash','Chase']
     case 'infestation':return ['Run here!','Escape']
-    case 'landmark':return [trip.name||'Landmark',f.team?f.team.lives===f.team.max?'Speed':'Heal +2':f.flock?'+2 pts':'+2s']
   }
 }
 
@@ -122,7 +117,7 @@ function badge(c:Pen,at:Point,mark:TripMarker,f:Frame,trip:Trip){
     c.lineWidth=4;c.strokeStyle=ink
     c.strokeText(seconds,ox,10);c.fillText(seconds,ox,10)
   }else{
-    const [name,reward]=tripLabel(trip,f)
+    const [name,reward]=tripLabel(trip)
     c.fillText(caption(c,name,w*2-52),15,-7)
     c.fillStyle=left<=3?'#ffa4aa':colour
     c.font='14px "Lilita One",sans-serif'
@@ -217,7 +212,7 @@ export class TripGuide{
       c.strokeStyle=ink;c.lineWidth=5;c.stroke()
       c.strokeStyle=colour;c.lineWidth=3;c.stroke()
     }
-    if((flat&&(goal.kind==='chest'||goal.kind==='landmark'))||goal.kind==='infestation'){
+    if((flat&&goal.kind==='chest')||goal.kind==='infestation'){
       icon(c,goal,at.x,at.y-4*scale,scale*11)
     }
     c.restore()
@@ -237,7 +232,7 @@ export class TripGuide{
     }
     for(const p of f.pieces)if(!p.hidden)avoid(p)
     for(const p of f.flock?.loose??[])avoid(p)
-    const width=goal.kind==='landmark'?Math.min(93,w*.23):71
+    const width=71
     const clear=tripSpot(at,origin,w,h,[...used,...soft],width)
     const spot=clear&&clear.w>21?clear:tripSpot(at,origin,w,h,used,width)
     if(!spot)return

@@ -1,7 +1,7 @@
 import Phaser from 'phaser'
 import QRCode from 'qrcode'
 import {invitedRoom,roomInvite} from './invites'
-import {travelHint,travelReward} from './explore-cues'
+import {travelHint} from './explore-cues'
 import {Client,type Room} from '@colyseus/sdk'
 import type {Place,Town} from '../shared/types'
 import {lookup} from '../shared/places'
@@ -1304,7 +1304,7 @@ function finish(f:Finish){
   const heading=coop?'Wave '+coop.wave+' reached!':winners.length>1?'It’s a tie!':won?'You won!':labels[winners[0]]+' wins!'
   const smashes=coop?boardPoints(f,seat):0
   const survived=coop?'Survived '+survivalTime(Math.round(f.time*1000)):''
-  const summary=coop?survived+' · '+smashes+' sweets smashed together':game==='chaos'?'Chaos · Time wearing the crown':game==='ducks'?'Berry Bonkers · Points at smoothie stands':''
+  const summary=coop?survived+' · '+smashes+' sweets smashed together':game==='chaos'?'Chaos · Time wearing the crown':game==='ducks'?'Berry Bonkers · Points at juice blenders':''
   popup('result',heading,summary,false)
   show('sendScore',!!solo||!!ticket);show('seeRanks')
   show('watchReel',!!f.reel?.frames.length)
@@ -1360,9 +1360,9 @@ function event(e:Notice,f:Frame){
   const who=self?'You':labels[e.who]
   const number=e.count??1,berryMessage=f.flock?berryCall(e,seat,labels):''
   const text={
-    follow:e.gold?'Golden berry! Worth 5 at a stand!':'',
+    follow:e.gold?'Golden berry! Worth 5 at a blender!':'',
     deliver:(self?'Smoothie! +':who+' banked ')+(e.points??number)+' pt'+((e.points??number)===1?'':'s')+'!'+(e.poolBonus?' (includes +2)':''),
-    travel:travelReward(f,e,who),
+    travel:who+' got 2 powers!',
     snatch:berryMessage,scatter:berryMessage,protect:berryMessage,
     fake:'Pffft! A cheeky fake!',power:extraMessage(e,f,seat,labels),slip:'Banana spin!',splat:extraMessage(e,f,seat,labels),
     heal:'Team heart restored!',wave:'Wave '+f.team?.wave+'!',

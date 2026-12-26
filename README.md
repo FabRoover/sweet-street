@@ -14,11 +14,13 @@ The home screen remembers up to six maps you played on this device, excluding ma
 
 If you join by link, QR code or room code, enter your name in the lobby before tapping **I’m ready**. Tap **Undo** before everyone is ready to change your name or character. Use one nickname of up to 14 characters. The game remembers it on this device. Friends see your nickname during the game and in replays. Posting it to the global leaderboard is optional.
 
-- **Berry Bonkers** · Score the most points in two minutes. Run near berries to form a line. Lead them to any smoothie stand for 1 point each or 5 for a golden berry. Apples boost your speed. Grab veg to protect your line!
+- **Berry Bonkers** · Score the most points in two minutes. Run near berries to form a line. Lead them to any juice blender for 1 point each or 5 for a golden berry. Apples boost your speed. Grab veg to protect your line!
 - **Chaos** · Wear the crown longest in two minutes. Race with seven powers, four special sweets and four different surprise events per game. Open **Chaos playground** to practise using two powers in a row. Bubble names its target. Fake crowns wink. Dash into a boss twice for a four-second speed boost and a moustache.
 - **Sweet Apocalypse** · Start with five shared hearts and survive endless 30-second waves together. Every fifth wave brings a boss, and from wave 10 the bosses arrive in pairs. Dodge the marked lanes and Dash into the bosses. The run ends when the last shared heart is gone. In solo, the computer is your teammate.
 
-Choose **Berry practice** to try collecting, shielding, smashing sweets, stealing and scoring. A carrot or broccoli shields your whole line for up to eight seconds. The shield stops one sweet or steal, then pops. Dash through a rival’s line to take the berry you touch and all those behind it. Tap a **Stand** sign to run there. You can steer to change course. Once you reach the stand, your points are safe. Berries still following you at the whistle score nothing. A hit from a sweet scatters the back half of your line. Anyone can collect them when the red exclamation marks turn into green ticks after 1½ seconds.
+Choose **Berry practice** to try collecting, shielding, smashing sweets, stealing and scoring. A carrot or broccoli shields your whole line for up to eight seconds. The shield stops one sweet or steal, then pops. Dash through a rival’s line to take the berry you touch and all those behind it. Tap a **Blender** sign to run there. You can steer to change course. Once you reach the blender, your points are safe. Berries still following you at the whistle score nothing.
+
+Chocolates chase you and wrapped sweets hunt your berries. Both get faster as the race goes on. A sweet that hits you scatters the back half of your line. If it touches a berry, that berry and all those behind it scatter. You keep running. Anyone can collect them when the red exclamation marks turn into green ticks after 1½ seconds.
 
 Choose **Sweet Apocalypse → Team practice** to try healing, a High Five, a jelly rescue and a boss fight with a practice partner. You can retry a missed Dash as often as you like.
 
@@ -86,7 +88,7 @@ Each race ends with a different title for every runner, including the computer i
 
 Open **Leaderboard** from home. Choose Berry Bonkers, Chaos or Sweet Apocalypse and the number of human players. Each board shows the top 25 results in each category. Equal scores share a rank.
 
-**Berry Bonkers** ranks points scored at smoothie stands. **Chaos** ranks individual crown times to the hundredth of a second. Tap **Post score** at the finish to share your score under your game nickname.
+**Berry Bonkers** ranks points scored at juice blenders. **Chaos** ranks individual crown times to the hundredth of a second. Tap **Post score** at the finish to share your score under your game nickname.
 
 **Sweet Apocalypse** ranks teams by survival time, with total smashes as the tiebreaker. The **4-wave archive** preserves earlier scores separately. Each player can tap **Approve team score**. The counter shows how many have agreed. The leaderboard displays one score and all player names only when everyone agrees. In solo play, **Post score** includes the computer's smashes and labels its name with **CPU**. Solo leaderboard verification supports up to one hour or 40,000 actions. The game itself keeps going until your team runs out of hearts.
 
@@ -106,15 +108,14 @@ Look for striped crossings between streets that run side by side. Green dividers
 
 Tap a timed sign on the street or mini-map to run there. Steer to change your mind. The game looks for reachable places along actual streets, so the opportunities vary by map.
 
-* **Berry Bonkers** · Follow a bunch or a golden berry. Your first delivery to each stand marked **+2** earns two extra points. Your friends have their own bonuses.
+* **Berry Bonkers** · Follow a bunch or a golden berry. Your first delivery to each blender marked **+2** earns two extra points. Your friends have their own bonuses.
 * **Chaos** · The first player to the chest banks two powers. Wear the crown on a glowing gold street for double crown time during the 15-second bonus.
 * **Sweet Apocalypse** · Collect picnic snacks together. Dash into a fleeing boss. When a swarm threatens a red street, follow the green arrow to escape.
-* **Landmarks** · First there wins two berry points or two crown seconds. In Sweet Apocalypse the team gets two healing points, or four seconds of speed at full health.
 
 | Action | How it works |
 | --- | --- |
 | Steer | Swipe, use the arrow keys or WASD, or tap a street or the mini-map. |
-| Score in Berry Bonkers | Run near berries and lead them to a smoothie stand. Each scores 1 point, gold scores 5. |
+| Score in Berry Bonkers | Run near berries and lead them to a juice blender. Each scores 1 point, gold scores 5. |
 | Steal berries | Dash through a rival’s line. Aim near the front to take more berries. |
 | Grab the crown in Chaos | Run over it. It jumps at 30, 60 and 90 seconds. Tap the gold target when it appears 5–7 seconds early. |
 | Dash | Tap **Dash** or press **Space**. Smash through sweets for 1.5 seconds. Dash is ready again five seconds after you start it. |

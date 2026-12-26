@@ -1,27 +1,30 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
   <defs>
-    <linearGradient id="drink" x2="0" y2="1">
-      <stop stop-color="#ff79c3"/><stop offset=".85" stop-color="#f61165"/><stop offset="1" stop-color="#c5084d"/>
+    <linearGradient id="glass" x2="0" y2="1">
+      <stop stop-color="#e9ffff"/><stop offset="1" stop-color="#88ebff"/>
     </linearGradient>
-    <linearGradient id="base" x2="0" y2="1"><stop stop-color="#4df2d2"/><stop offset="1" stop-color="#159bbd"/></linearGradient>
+    <linearGradient id="juice" x2="0" y2="1">
+      <stop stop-color="#ff86bd"/><stop offset=".37" stop-color="#ff267a"/><stop offset="1" stop-color="#da124e"/>
+    </linearGradient>
+    <linearGradient id="motor" x2="0" y2="1">
+      <stop stop-color="#5fffde"/><stop offset=".42" stop-color="#0be8d4"/><stop offset="1" stop-color="#02a6bc"/>
+    </linearGradient>
   </defs>
-  <g stroke="#281445" stroke-width="4.3" stroke-linejoin="round" stroke-linecap="round">
-    <ellipse cx="64" cy="99" rx="61" ry="26" fill="url(#base)"/>
-    <ellipse cx="64" cy="94" rx="56" ry="21.5" fill="#98ffdf" stroke="#fffde8" stroke-width="4"/>
-    <path stroke="#046b85" stroke-width="7" fill="none" d="M51 107L64 102L77 107"/>
-    <path fill="#187591" d="M19 55H109V90H19Z"/>
-    <path stroke="#fff8ad" stroke-width="6" d="M24 63V83M104 63V83"/>
-    <path fill="#ffad25" d="M16 79H112V90Q112 95 105 95H23Q16 95 16 90Z"/>
-    <rect x="12" y="75" width="104" height="9" rx="4.5" fill="#fff4aa"/>
-    <path fill="#fffde6" d="M9 58L20 42H108L119 58Q115 72 97 63Q86 72 75 63Q64 72 53 63Q42 72 31 63Q13 72 9 58Z"/>
-    <path fill="#ff3781" stroke="none" d="M11 58L21 44H37L31 61Q15 69 11 58M53 61L55 44H73L75 61Q64 69 53 61M97 61L91 44H107L117 58Q113 69 97 61"/>
-    <path fill="url(#drink)" d="M43 23H85L79 56Q64 63 49 56Z"/>
-    <path fill="white" stroke="none" d="M47 35H81L80 41H48Z"/>
-    <path fill="#ff8ed5" d="M44 23C43 1 85 1 84 23Z"/>
-    <path stroke-width="9" fill="none" d="M68 22L77 8L94 5"/>
-    <path stroke="#23eadd" stroke-width="3.8" fill="none" d="M68 22L77 8L94 5"/>
-    <circle cx="50" cy="15" r="8" fill="#ff2962"/>
-    <path fill="#75ef2a" stroke-width="2.5" d="M50 9Q40 10 37 2Q49 1 50 9Z"/>
-    <rect x="39" y="21" width="50" height="9" rx="4" fill="white"/>
+  <g stroke="#281445" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <path fill="none" stroke-width="18" d="M85 36H105Q118 36 112 50L105 67Q103 72 96 72H79"/>
+    <path fill="none" stroke="#7cfff3" stroke-width="9" d="M85 36H105Q118 36 112 50L105 67Q103 72 96 72H79"/>
+    <rect x="23" y="106" width="70" height="17" rx="8" fill="#281445"/>
+    <path fill="url(#motor)" d="M33 86H83Q89 86 90 92L96 109Q99 118 89 118H27Q17 118 20 109L26 92Q27 86 33 86Z"/>
+    <circle cx="58" cy="103" r="13" fill="#ffbc17"/>
+    <path stroke="white" stroke-width="4" d="M58 102L61 96"/>
+    <path stroke="white" stroke-width="6" d="M33 102H34M82 102H83"/>
+    <rect x="29" y="77" width="58" height="11" rx="5" fill="white"/>
+    <path fill="url(#glass)" d="M8 27H93L82 78H34L22 42Z"/>
+    <path fill="url(#juice)" stroke="none" d="M26 44Q39 37 55 43T87 43L80 75H36Z"/>
+    <path fill="none" stroke="white" stroke-width="5" d="M34 36L41 64M72 43H85M74 54H82M68 65H80"/>
+    <circle fill="#ffd1eb" stroke="none" cx="57" cy="51" r="4.5"/>
+    <circle fill="#ff9ac7" stroke="none" cx="51" cy="61" r="2.5"/>
+    <rect fill="#ffbc17" x="43" y="4" width="30" height="13" rx="6"/>
+    <path fill="url(#motor)" d="M32 13H84Q89 13 91 17L96 27H20L25 17Q27 13 32 13Z"/>
   </g>
 </svg>

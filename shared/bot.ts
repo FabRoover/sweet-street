@@ -14,12 +14,11 @@ export class Bot {
     this.delay = .29 + rand() * .28
   }
 
-  // Use only visible objects. A full parade wants the nearest pool, a
-  // shorter one will take a detour for a golden duck or a vegetable.
+  // Use the same visible berries, shields and blender bonuses as a player.
   private duckRun(ducks:NonNullable<Chase['ducks']>,go:(p:Track)=>void){
     const game=this.chase,me=game.girls[this.seat],line=ducks.lines[this.seat]
     const leading=game.girls.every(p=>p===me||me.score>p.score+4)
-    this.delay=.48+this.rand()*.43+(leading?.36:0)
+    this.delay=.34+this.rand()*.32+(leading?.14:0)
     const {roads,speed}=game,{nodes}=roads
     const field=roads.distances(me)
     const gap=(p:Track)=>sameRoad(me,p)?distance(me,p):
@@ -27,13 +26,13 @@ export class Bot {
     const available=!me.cooldown&&!me.burst
     const costToBank=(p:Track)=>gap(p)-(DURATION-game.time>8&&ducks.bonus(this.seat,p)?speed*1.9:0)
     const pool=ducks.pools.reduce((a,b)=>costToBank(a)<costToBank(b)?a:b)
-    // A leader gets greedy and carries a longer, stealable parade.
-    const banking=!!line.length&&(line.length>=(leading?7:4)||!leading&&line.some(b=>b.gold)||gap(pool)<21||
+    // Deliver valuable lines promptly. Risk one more berry with a shield.
+    const banking=!!line.length&&(line.length>=(me.guard?5:4)||line.some(b=>b.gold)||gap(pool)<21||
       DURATION-game.time<Math.max(8,gap(pool)/speed+3))
-    if(available&&!banking&&game.time>2&&this.rand()<(leading?.14:.54)){
+    if(available&&!banking&&game.time>2&&this.rand()<(leading?.36:.62)){
       for(const [i,tail] of ducks.lines.entries()){
         if(i===this.seat||game.girls[i].guard)continue
-        const intercept=tail.find(b=>gap(b)<speed*1.45)
+        const intercept=tail.find(b=>gap(b)<speed*1.8)
         if(intercept){
           go(intercept)
           game.input(this.seat,{type:'dash'})
@@ -41,17 +40,20 @@ export class Bot {
         }
       }
     }
-    let target:Track=pool,cost=line.length?gap(pool)*(banking?.33:leading?2:1.19):Infinity
+    let target:Track=pool,cost=line.length?gap(pool)*(banking?.33:1.19):Infinity
     if(!banking)for(const bird of ducks.loose){
-      const value=gap(bird)*(bird.gold&&!leading?.65:1)
+      // Wait for the green tick rather than circling a scattered berry.
+      const walk=gap(bird)
+      if(bird.wildUntil>game.time+walk/(speed*1.11))continue
+      const value=walk*(bird.gold?.6:1)
       if(value<cost){cost=value;target=bird}
     }
     const trip=game.journey
     if(!banking&&trip&&gap(trip.target)<speed*(trip.ends-game.time)){
-      const value=gap(trip.target)*(trip.kind==='landmark'?.43:.33)
+      const value=gap(trip.target)*.33
       if(value<cost){target=trip.target;cost=value}
     }
-    const sweet=game.pieces.some(p=>!p.rest&&(p.kind==='candy'||p.kind==='choco')&&gap(p)<speed*1.13)
+    const sweet=game.pieces.some(p=>!p.rest&&(p.kind==='candy'||p.kind==='choco')&&gap(p)<speed*1.45)
     if(!me.guard&&line.length&&DURATION-game.time>4){
       for(const veg of game.pieces){
         if(veg.rest||veg.kind!=='broccoli'&&veg.kind!=='carrot')continue
@@ -60,7 +62,7 @@ export class Bot {
       }
     }
     go(target)
-    if(available&&this.rand()<(sweet&&!me.guard?(leading?.3:.68):banking?.28:.08)){
+    if(available&&this.rand()<(sweet&&!me.guard?(leading?.54:.78):banking?.36:.06)){
       game.input(this.seat,{type:'dash'})
     }
   }
@@ -143,8 +145,7 @@ export class Bot {
       trip.kind==='zone'&&running||
       trip.kind==='escape'||
       trip.kind==='picnic'&&game.team!.lives<game.team!.max||
-      trip.kind==='chest'&&!me.queue.length||
-      trip.kind==='landmark'&&(!leading||coop)
+      trip.kind==='chest'&&!me.queue.length
     )&&roads.within(me,trip.target,speed*(trip.ends-game.time+1))?trip.target:undefined
     const target:Track = crown || intercept || detour || supplies.sort((a,b)=>distance(me,a)-distance(me,b))[0] || me
     const roaming = target===me

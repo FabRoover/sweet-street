@@ -109,7 +109,7 @@ test('the golden zone doubles only actual possession in range for exactly 15 sec
   assert.ok(distance(p,trip)>10)
 })
 
-test('even perfect uninterrupted Chaos possession and every bonus fit the 13700 ranking ceiling',()=>{
+test('perfect uninterrupted Chaos possession can only earn bonus seconds from the gold street',()=>{
   for(const pace of [.5,.8,1.5]){
     const g=game('chaos')
     g.setSpeed(pace)
@@ -120,8 +120,8 @@ test('even perfect uninterrupted Chaos possession and every bonus fit the 13700 
       advance(g,.025)
     }
     assert.equal(g.time,120)
-    assert.equal(g.girls[0].score,120+15+2)
-    assert.equal(boardPoints(g.frame(),0),13700)
+    assert.equal(g.girls[0].score,120+15)
+    assert.equal(boardPoints(g.frame(),0),13500)
   }
 })
 
@@ -168,28 +168,37 @@ test('a picnic is a road trail of three actual snacks, shared and consumed only 
   assert.ok(g.picnic.every(p=>!Number.isFinite(p.rest)))
 })
 
-test('the first to reach the road beside a real landmark wins the correct reward in each mode',()=>{
+test('real landmarks are scenery without a marker, reward, heal or team speed burst in any mode',()=>{
   for(const [mode,starts] of [['ducks',50],['chaos',103],['apocalypse',36]]){
     const g=game(mode,starts-.025)
     g.looseAt=Infinity
     if(g.team){g.team.lives--;g.team.wave=2}
     if(g.ducks)g.ducks.loose=[]
     advance(g,.025)
-    const f=g.frame()
-    assert.equal(f.trip.name,'Museum')
-    assert.equal(f.trip.y,0)
+    assert.equal(g.frame().trip,undefined)
     put(g.girls[1],90);advance(g,.025)
     put(g.girls[0],90);advance(g,.025)
-    assert.equal(g.events.filter(e=>e.what==='travel'&&e.points===2).length,1)
-    assert.equal(g.team?.snacks??g.girls[1].score,2)
-    assert.equal(g.girls[0].score,0)
+    assert.ok(!g.events.some(e=>e.what==='travel'))
+    assert.equal(g.team?.snacks??0,0)
+    assert.ok(g.girls.every(p=>!p.boost&&!p.score))
     assert.equal(g.frame().trip,undefined)
   }
-  const g=game('apocalypse',35.975)
-  g.team.wave=2
-  g.team.lives=g.team.max
-  advance(g,.025);put(g.girls[1],90);advance(g,.025)
-  assert.ok(g.girls.every(p=>p.boost===4))
+})
+
+test('only mode objectives appear throughout a race and across repeating survival waves',()=>{
+  const stops=(mode,duration)=>{
+    const kinds=new Set()
+    for(let t=0;t<duration;t++){
+      const goal=invitation(mode,t)
+      if(goal)kinds.add(goal.kind)
+    }
+    return kinds
+  }
+  assert.deepEqual(stops('ducks',120),new Set(['gather','gold']))
+  assert.deepEqual(stops('chaos',120),new Set(['chest','zone']))
+  assert.deepEqual(stops('apocalypse',30*50),new Set(['picnic','escape','infestation']))
+  for(const wave of [1,3,9,17])assert.equal(invitation('apocalypse',30*(wave-1)+6)?.kind,'picnic')
+  for(const wave of [5,10,15,25])assert.equal(invitation('apocalypse',30*(wave-1)+8)?.kind,'escape')
 })
 
 test('a boss makes a visible, hittable road escape without changing health or jumping across the map',()=>{
@@ -263,7 +272,7 @@ test('a recorded Chaos race with travel taps and speed changes matches server ve
     step()
     run.ticks++
   }
-  assert.equal(run.moves.length,3)
+  assert.equal(run.moves.length,2)
   const verified=await replayFinish(town,run)
   assert.deepEqual(verified.players,match.frame().players)
 })

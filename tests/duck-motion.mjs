@@ -5,7 +5,7 @@ import {build} from 'esbuild'
 
 const {outputFiles}=await build({
   stdin:{resolveDir:fileURLToPath(new URL('../src/',import.meta.url)),contents:`
-    export {DuckGuide,flockWindows,berryCall} from './duck-view'
+    export {DuckGuide,flockWindows,berryCall,flatFlock} from './duck-view'
     export {DuckFlock} from './duck-flock'
     export {Group,Matrix4} from 'three'`},
   bundle:true,write:false,format:'esm',platform:'node',
@@ -15,7 +15,7 @@ const {outputFiles}=await build({
     b.onLoad({filter:/.*/,namespace:'mock'},()=>({contents:'export function defenceBadge(){}'}))
   }}]
 })
-const {DuckGuide,flockWindows,berryCall,DuckFlock,Group,Matrix4}=await import(
+const {DuckGuide,flockWindows,berryCall,flatFlock,DuckFlock,Group,Matrix4}=await import(
   'data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'))
 const duck=(id,x,road=5,facing=3.12)=>({id,x,y:0,road,facing})
 const snapshot=(time,loose,lines=[])=>({time,flock:{loose,lines,pools:[]}})
@@ -75,13 +75,20 @@ test('building cutouts and tap targets follow the visible berry, aiming at its c
   }
 })
 
-test('the smoothie stand pad, awning and cup share a street target without masking nearby berries',()=>{
-  const guide=new DuckGuide(),stand={x:102,y:160},berry=duck(0,122)
+test('the blender pad, jug and lid share a street target without masking nearby berries',()=>{
+  const guide=new DuckGuide(),blender={x:102,y:160},berry=duck(0,122)
   berry.y=130
-  const flock={pools:[stand],lines:[],loose:[berry]},project=p=>p
-  for(const y of [160,128,106])assert.equal(guide.tap({x:102,y},flock,project,false,4),stand)
+  const flock={pools:[blender],lines:[],loose:[berry]},project=p=>p
+  for(const y of [160,128,106])assert.equal(guide.tap({x:102,y},flock,project,false,4),blender)
   assert.equal(guide.tap(berry,flock,project,false,4),berry)
   assert.equal(guide.tap({x:102,y:106},flock,project,true,4),undefined)
+})
+
+test('in the canvas fallback the juice blender appears in front of its pad',()=>{
+  const layers=[]
+  const c={beginPath(){},ellipse(){},drawImage(){layers.push('jug')},stroke(){layers.push('rim')},fill(){layers.push('pad')}}
+  flatFlock(c,{pools:[{x:10,y:10}],loose:[],lines:[]},p=>p,3,1,0)
+  assert.deepEqual(layers,['jug','rim','rim','pad'])
 })
 
 test('berry calls name the cause and show the right side of a steal or shield block',()=>{
@@ -92,6 +99,7 @@ test('berry calls name the cause and show the right side of a steal or shield bl
   assert.match(call(theft,1),/Your Dash stole 1 berry from Clara!/)
   assert.equal(call(theft,2),'')
   assert.match(call({what:'scatter',who:0,count:2}),/sweet hit you! 2 berries.*green/)
+  assert.match(call({what:'scatter',who:0,cutLine:true,count:1}),/sweet cut your line! 1 berry.*green/)
   assert.match(call({what:'protect',who:0}),/blocked a sweet/)
   assert.match(call({what:'protect',who:0,target:1}),/stopped Eloise/)
   assert.match(call({what:'protect',who:0,target:1},1),/blocked your Dash/)
@@ -119,11 +127,20 @@ test('a sweet marks only the scattered berries, changes the signal at 1.5s and c
   const show=t=>draw(guide,t,[a,c,d],[[b],[]],events,true)
   const start=show(1.25)
   assert.deepEqual(start.arcs,[60,80])
-  assert.deepEqual(start.occupied.map(b=>b.x),start.arcs,'stand signs must leave room for the catch markers')
+  assert.deepEqual(start.occupied.map(b=>b.x),start.arcs,'blender signs must leave room for the catch markers')
   assert.deepEqual(show(2.74),start)
   assert.notEqual(show(2.75).ink,start.ink)
   assert.deepEqual(draw(guide,2.8,[a,d],[[b],[c]],events,true).arcs,[80])
   assert.deepEqual(show(4.4).arcs,[])
+})
+
+test('a sweet cut marks where the line broke as the loose berries run away',()=>{
+  const guide=new DuckGuide(),a=duck(0,20),b=duck(1,40)
+  draw(guide,1,[],[[a,b],[]],[])
+  const events=[{id:1,who:0,what:'scatter',cutLine:true,at:b,count:1}]
+  const show=t=>draw(guide,t,[duck(1,52)],[[a],[]],events,true)
+  assert.deepEqual(show(1.05).occupied.map(box=>box.x),[40,52])
+  assert.deepEqual(show(2).occupied.map(box=>box.x),[52])
 })
 
 test('a Dash links the cut to the new owner and a delivery never creates scattered berries',()=>{

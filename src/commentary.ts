@@ -49,11 +49,11 @@ let lastDirection=''
 let berries:AudioBuffer|undefined,berryVoice:Phaser.Sound.BaseSound|undefined
 let loadingBerries=false,lastPop=-1,pickups=0
 // Shorter takes release the music as soon as the last word has finished.
-// Each edited call starts at a four-second boundary in berry-booth.mp3.
+// Each four-second slot is trimmed to the lines that fit the current game.
 const berryLengths=[
   .78,3.85,3.85,1.57,2.82,3.85,3.34,2,.99,1.38,2.23,1.81,1.74,1.19,
   3.85,3.85,1.73,3.85,3.85,1.65,3.85,3.85,2.17,3.85,3.33,3.34,2.02,3.85,
-  1.87,3.85,3.56,2.21,3.85,3.85,3.30,2.57,3.84,3.15,3.82,3.82
+  1.87,3.85,3.56,2.21,1.47,3.85,3.30,2.57,1.65,3.15,3.82,3.82
 ]
 const tripLengths:Record<number,number>={0:2.82,1:1.38,2:1.83,3:3.34,4:2.32,5:1.65,22:1.54}
 const calls:Record<string,number[]>={
@@ -67,7 +67,7 @@ export function loadBerries(){
   loadingBerries=true
   scene.load.once('filecomplete-audio-berry-booth',()=>{
     const mic=berryVoice=scene.sound.add('berry-booth')
-    berryLengths.forEach((duration,i)=>mic.addMarker({name:'berries'+i,start:i*4,duration}))
+    berryLengths.forEach((duration,i)=>mic.addMarker({name:'berries'+i,start:i*4+(i===36?2.145:0),duration}))
     mic.on('complete',restoreMusic)
     if(coachStep>=22&&coachStep<=27)coach(coachStep)
   })
@@ -367,7 +367,7 @@ export function antics(f:Frame,seat:number,e?:Notice){
   }
 }
 // A quick run of pickups gets short pops. Leave gaps in the commentary
-// for stand deliveries, golden berries and steals.
+// for blender deliveries, golden berries and steals.
 let berryRace=new BerryCues()
 let previousBerry=''
 function berryComment(f:Frame,e:Notice|undefined,seat:Seat){

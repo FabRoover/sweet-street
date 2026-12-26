@@ -5,23 +5,21 @@ import type {Point} from './types.js'
 
 export type Stop={kind:Trip['kind'];starts:number;ends:number}
 // One travel invitation at a time. Leave the opening seconds for controls
-// and the end of each delivery race for banking the last duck.
+// and the end of each delivery race for blending the last berries.
 const duckStops:Stop[]=[
   {kind:'gather',starts:10,ends:26},{kind:'gold',starts:30,ends:46},
-  {kind:'landmark',starts:50,ends:67},{kind:'gather',starts:71,ends:87},
-  {kind:'gold',starts:91,ends:107}
+  {kind:'gather',starts:71,ends:87},{kind:'gold',starts:91,ends:107}
 ]
 const chaosStops:Stop[]=[
-  {kind:'chest',starts:13,ends:23},{kind:'zone',starts:34,ends:49},
-  {kind:'landmark',starts:103,ends:117}
+  {kind:'chest',starts:13,ends:23},{kind:'zone',starts:34,ends:49}
 ]
 export function invitation(mode:GameMode,time:number):Stop|undefined{
   if(mode==='apocalypse'){
     const wave=waveAt(time),base=(wave-1)*waveSeconds
-    // The usual disasters already occupy even waves from six onwards.
-    if(wave>=6&&wave%2===0&&wave%5!==0)return
+    // Boss escapes take precedence. Leave even non-boss waves clear for disasters.
     const kind=wave%5===0?'escape':wave>=7&&wave%4===3?'infestation':
-      wave<=4?wave%2?'picnic':'landmark':wave%8===1?'picnic':'landmark'
+      wave===3||wave%8===1?'picnic':undefined
+    if(!kind)return
     const starts=base+(kind==='escape'?8:6),ends=base+24
     if(time>=starts&&time<ends)return {kind,starts,ends}
   }else if(mode!=='classic'){
@@ -36,7 +34,7 @@ export function alongRoads(roads:Roads,from:Track){
 }
 
 // Sample back from the finish along the incoming route. Every fruit or
-// duck lies on a connected segment, including bends and elevated crossings.
+// berry lies on a connected segment, including bends and elevated crossings.
 export function trail(roads:Roads,from:Track,to:Track,count:number,spacing:number){
   const route=roads.route(to,from)
   const out=[to]
@@ -79,7 +77,7 @@ export class StreetVisits{
   }
 }
 
-type Destination={target:Track;origin:Track;walk:number;name?:string}
+type Destination={target:Track;origin:Track;walk:number}
 // Compare travel time on streets, using the slowest normal (non-Dash)
 // pace for the crown holder. Ignore disconnected visual fragments.
 export function destination(roads:Roads,players:Track[],speed:number,visits:StreetVisits,
@@ -89,7 +87,7 @@ export function destination(roads:Roads,players:Track[],speed:number,visits:Stre
   const max=(stop.ends-starts-2)*speed*.93
   const targetDistance=Math.min(170,5.7*speed)
   let result:Destination|undefined,best=Infinity
-  const compare=(target:Track,name?:string,priority=0)=>{
+  const compare=(target:Track)=>{
     const travel=fields.map(f=>f(target))
     const walk=Math.min(...travel)
     if(walk<16||walk>max||!travel.every(Number.isFinite))return
@@ -100,30 +98,20 @@ export function destination(roads:Roads,players:Track[],speed:number,visits:Stre
     // Leave enough road for picnic snacks and gatherings before the stop.
     if((kind==='picnic'||kind==='gather')&&walk<34)return
     const next=travel.slice().sort((a,b)=>a-b)[1]??walk
-    const crowd=kind==='chest'||kind==='landmark'?Math.min(70,(next-walk)*.6)+(next>max?90:0):0
+    const crowd=kind==='chest'?Math.min(70,(next-walk)*.6)+(next>max?90:0):0
     const near=previous?Math.max(0,85-distance(previous,target))*.65:0
     const byPool=pools.some(p=>distance(p,target)<23)?45:0
     const blocked=avoid.some(p=>distance(p,target)<15)?115:0
-    const score=Math.abs(walk-targetDistance)+visits.recent(target,starts)*42+near+crowd+byPool+blocked-priority
+    const score=Math.abs(walk-targetDistance)+visits.recent(target,starts)*42+near+crowd+byPool+blocked
     if(score>=best)return
     best=score
-    result={target,name,walk,origin:players[travel.indexOf(walk)]}
+    result={target,walk,origin:players[travel.indexOf(walk)]}
   }
-  if(kind==='landmark'){
-    for(const place of (roads.town.landmarks??[]).slice(0,40)){
-      if(!place.name?.trim())continue
-      const q=roads.nearest(place)
-      const prominent=/^(museum|attraction|arts_centre|theatre|monument|marketplace|castle|tower|stadium|garden)$/.test(place.kind)
-      if(q&&distance(place,q)<90)compare(q,place.name,prominent?24:0)
-    }
-    if(result)return result
-  }
-  for(const {a,b,name} of roads.town.edges){
-    if(kind==='landmark'&&!name?.trim())continue
+  for(const {a,b} of roads.town.edges){
     const length=distance(roads.nodes[a],roads.nodes[b])
     if(length<.01)continue
     const steps=Math.ceil(length/(kind==='infestation'?3:9))
-    for(let j=0;j<steps;j++)compare(roads.point(a,b,(j+.5)/steps),kind==='landmark'?name:undefined)
+    for(let j=0;j<steps;j++)compare(roads.point(a,b,(j+.5)/steps))
   }
   return result
 }

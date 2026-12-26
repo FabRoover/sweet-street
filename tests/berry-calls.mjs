@@ -51,7 +51,9 @@ test('all speech markers fit their slots, including the short Nigel interview',(
   assert.equal(tick(0),'berries28')
   assert.equal(markers['berry-booth'].size,40)
   for(const [i,m] of [...markers['berry-booth'].values()].entries()){
-    assert.equal(m.start,i*4);assert.ok(m.duration>0&&m.duration<=3.95)
+    assert.equal(m.start,i*4+(i===36?2.145:0))
+    assert.ok(m.duration>0&&m.start+m.duration<=(i+1)*4)
+    if(i===32)assert.ok(m.duration<=1.47)
   }
   assert.match(urls['berry-booth'],/berry-booth\.mp3\?v=2$/)
   assert.match(urls.booth,/booth\.mp3\?v=3$/)

@@ -111,13 +111,13 @@ export function hint(f:Frame,seat:Seat,dashed:boolean){
     const ducks=f.flock.lines[seat]
     if(me.shield>shieldDuration-2)return 'Veg blocks one hit or theft'
     if(me.dashTip==='snatch')return 'Dash to steal this berry and all behind it!'
-    if(ducks.length&&f.time>109)return 'Quick! Get to a stand!'
+    if(ducks.length&&f.time>109)return 'Quick! Get to a blender!'
     if(ducks.length&&f.time<10&&f.flock.poolBonus?.[seat]?.some(Boolean))
-      return (touch?'Tap':'Click')+' a new stand for +2!'
+      return (touch?'Tap':'Click')+' a new blender for +2!'
     if(f.time<6||ducks.length&&me.score===0&&f.time%12<4)
-      return ducks.length?(touch?'Tap':'Click')+' Stand to score!':'Lead berries to a smoothie stand'
+      return ducks.length?(touch?'Tap':'Click')+' Blender to score!':'Lead berries to a juice blender'
     if(f.time>=10&&f.time<14)return 'Dash through their first berry to take the lot!'
-    if(f.time>=14&&f.time<18)return 'A sweet hit scares off the back half of your line'
+    if(f.time>=14&&f.time<18)return 'Watch your tail! Sweets can snap your line'
     if(f.time>=18&&f.time<21)return 'Veg shields your whole line'
     return ''
   }

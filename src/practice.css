@@ -121,7 +121,7 @@
 .duckLesson .lessonGoal.cut::before{height:75%;bottom:0;background:transparent;border-style:dashed}
 .duckLesson .lessonGoal.cut::after{bottom:75%}
 .duckLesson .lessonGoal.pool::after{
-  content:'Stand';display:grid;place-items:center;bottom:89%;width:auto;height:auto;clip-path:none;
+  content:'Blender';display:grid;place-items:center;bottom:89%;width:auto;height:auto;clip-path:none;
   color:#261749;background:#39eaf7;border-radius:16px;border:2px solid #261749;padding:.2em .6em;
   font:400 clamp(14px,3vmin,18px)/1 var(--head);box-shadow:0 2px #2c1956
 }

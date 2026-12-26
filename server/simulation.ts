@@ -19,7 +19,7 @@ type Clone=Mover & {seat:Seat}
 type Shower=Track & {impact:number}
 type Monster=Mover & {boss:BossKind;hp:number;max:number;target:Seat;mini:boolean;nextTurn:number
   strike:number;end:number;lane?:Point[];blink:number;hits:number[];assist?:Boss['assist'];nextIce:number}
-type Journey=Stop & {target:Track;name?:string;boss?:Monster;warningUntil?:number;danger?:Track}
+type Journey=Stop & {target:Track;boss?:Monster;warningUntil?:number;danger?:Track}
 const villains:Enemy[]=['baron','mallow','lol','donut']
 const coopPowers:Power[]=['toot','giant','vacuum','clones']
 const partyPowers:Power[]=[...coopPowers,'banana','bubble','chicken']
@@ -266,16 +266,21 @@ export class Chase {
     for(const p of this.girls)this.street(p)
     if(mode==='classic'||mode==='ducks'){
       if(mode==='ducks'){
+        // One chocolate chases each runner and one wrapped sweet hunts
+        // their berries, even in a full room. Leave all snack slots intact.
+        this.enemyCount=2*count
         this.ducks=new DuckRace(this.roads,this.girls,crown,this.rand,
           picks=>this.winner(picks),(i,what,info)=>this.notice(i,what,info),this.pos)
       }
-      for(let i=0;i<others.length;i++){
-        // Only apples give speed in Berry Bonkers. Every berry on the
-        // street belongs to a line or can be collected for a smoothie.
-        const kind=others[i]
-        const p=mover(this.spawn(i),this.ducks&&kind==='berry'?'apple':kind)
-        // A first invitation to the stand before the sweets join the race.
-        if(this.ducks&&i<this.enemyCount)p.rest=3.75
+      // All berries in this mode join the train. Only apples give speed.
+      const pieces:Actor[]=this.ducks?[
+        ...this.seats.map(()=>'choco' as const),...this.seats.map(()=>'candy' as const),
+        ...others.slice(4).map(k=>k==='berry'?'apple':k)
+      ]:others
+      for(const [i,kind] of pieces.entries()){
+        const p=mover(this.spawn(i),kind)
+        // Give everyone a clear run to their first blender.
+        if(this.ducks&&i<this.enemyCount)p.rest=kind==='choco'?3.75:6
         this.pieces.push(p)
       }
     }else this.setupParty()
@@ -345,7 +350,7 @@ export class Chase {
   private prize(i:number):Prize{
     const kind=this.drawPower()
     const obstacles=[...this.girls,this.crown,...this.prizes.filter((p,j)=>i!==j&&!p.rest)]
-    if(this.journey?.kind==='chest'||this.journey?.kind==='landmark')obstacles.push(this.journey.target)
+    if(this.journey?.kind==='chest')obstacles.push(this.journey.target)
     const me=this.girls[(i+this.tie)%this.girls.length]
     const from={...me}
     if(i>=this.girls.length)swap(from)
@@ -710,7 +715,8 @@ export class Chase {
     // get every nearby shield in a two- or four-player flock.
     const snack=this.ducks&&!enemy
     const focus=this.girls[(snack?Math.floor((i-this.enemyCount)/2):i)%this.girls.length]
-    const desired=(enemy?3.7+(i%5)*.66:snack?1.8+((i-this.enemyCount)%2?0:1.7)+(i>=12?2:0):
+    const desired=(enemy?this.ducks?(i<this.girls.length?3.7:5.1):3.7+(i%5)*.66:
+      snack?1.8+((i-this.enemyCount)%2?0:1.7)+(i-this.enemyCount>=8?2:0):
       1.8+(i%6)*1.05)*this.baseSpeed
     const {nodes,edges}=this.roads.town
     const field=this.roads.distances(focus)
@@ -746,7 +752,7 @@ export class Chase {
       if(what!=='drop')this.bounce=undefined
     }
     const event={id:++this.counter,who,what,...impact,
-      ...(impact?.combo||what==='fake'||what==='travel'?{when:this.time}:{})}
+      ...(impact?.combo||what==='fake'||what==='travel'||what==='scatter'?{when:this.time}:{})}
     this.highlights[who].note(event,this.time)
     this.events.push(event)
     // Vacuum powers or dashes can collect many pieces between broadcasts.
@@ -1020,7 +1026,17 @@ export class Chase {
         this.follow(p,target)
         continue
       }
-      const victim=this.girls[i<this.girls.length||this.holder<0?i%this.girls.length:this.holder]
+      const seat=i%this.girls.length
+      const victim=this.girls[i<this.girls.length||this.holder<0?seat:this.holder]
+      if(this.ducks){
+        const line=this.ducks.lines[seat]
+        // Try to intercept the middle on a bend. Without a line, cut
+        // ahead to the next turn, leaving the chocolate in pursuit.
+        const goal=p.kind==='choco'?victim:line[Math.floor(line.length/2)]??
+          (victim.moving&&distance(p,victim)>42?{...victim,...this.roads.nodes[victim.b]}:victim)
+        this.follow(p,goal)
+        continue
+      }
       // The wrapped sweets occasionally aim ahead at the next junction.
       const goal=i%2&&distance(p,victim)>42&&victim.moving?{...victim,...this.roads.nodes[victim.b]}:victim
       this.follow(p,goal)
@@ -1034,7 +1050,8 @@ export class Chase {
       return
     }
     if(!p.enemy){
-      this.move(p,dt*this.speed*(.66+.17*this.time/DURATION))
+      const pace=this.ducks?(p.kind==='candy'?.88:.77)+.3*this.time/DURATION:.66+.17*this.time/DURATION
+      this.move(p,dt*this.speed*pace)
       return
     }
     const scare=this.girls.find(q=>(q.burst||q.effects.toot||this.huge(q))&&this.roads.within(q,p,29))
@@ -1153,16 +1170,19 @@ export class Chase {
     }
     this.notice(i,'drop',this.bounce?{at:this.pos(this.crown)}:undefined)
   }
-  private sweetHit(i:Seat){
+  private sweetHit(i:Seat,cut?:number){
     const p=this.girls[i]
     if(p.stun>0||p.immune>0||this.time<this.nextDamage||this.team?.lives===0)return false
     p.immune=this.team?2.4:2.2
     if(p.guard){
       p.guard=false;p.shield=0
-      if(this.ducks)this.ducks.shield(i,p)
+      if(this.ducks)this.ducks.shield(i,cut===undefined?p:this.ducks.lines[i][cut])
       else this.notice(i,'save')
       return true
     }
+    // A hit behind you only breaks the line. Keep running, and give the
+    // remaining berries the same brief respite as a direct hit.
+    if(cut!==undefined&&this.ducks)return this.ducks.scare(i,this.time,cut)
     if(this.team){
       this.team.lives--
       const delay=hurtDelay(this.team.wave)
@@ -1287,12 +1307,12 @@ export class Chase {
       this.visits.heat(a,this.time)>=this.visits.heat(b,this.time)?a:b):undefined
     const from=boss??crowd
     const avoid:Point[]=this.pieces.filter(p=>!p.rest)
-    if(kind==='chest'||kind==='landmark')avoid.push(...this.availablePowers,...(this.ducks?.loose??[]))
+    if(kind==='chest')avoid.push(...this.availablePowers)
     const chosen=destination(this.roads,from?[from]:this.girls,this.speed,this.visits,
       stop,this.previousStop,this.ducks?.pools,avoid)
     if(!chosen)return
-    const {target,origin,walk,name}=chosen
-    const trip:Journey={...stop,target,name}
+    const {target,origin,walk}=chosen
+    const trip:Journey={...stop,target}
     if(this.ducks&&(kind==='gather'||kind==='gold')){
       const points=kind==='gold'?[target]:trail(this.roads,origin,target,5,Math.min(8,(walk-12)/4))
       this.ducks.gather(points,kind==='gold',this.time)
@@ -1337,22 +1357,12 @@ export class Chase {
       return
     }
     if(j.boss&&!this.bosses.includes(j.boss))this.endJourney()
-    if(j.kind!=='chest'&&j.kind!=='landmark')return
+    if(j.kind!=='chest')return
     const picks=this.seats.filter(i=>!this.girls[i].stun&&this.roads.within(this.girls[i],j.target,7))
     if(!picks.length)return
     const winner=this.winner(picks)
-    let points=2
-    if(j.kind==='chest'){
-      this.girls[winner].queue.push(this.drawPower(),this.drawPower())
-      points=0
-    }else if(this.team){
-      if(this.team.lives<this.team.max)this.restore(winner,2,j.target)
-      else{
-        for(const p of this.girls)p.boost=Math.max(4,p.boost)
-        points=0
-      }
-    }else this.girls[winner].score=seconds(this.girls[winner].score+points)
-    this.notice(winner,'travel',{trip:j.kind,at:this.pos(j.target),points})
+    this.girls[winner].queue.push(this.drawPower(),this.drawPower())
+    this.notice(winner,'travel',{trip:j.kind,at:this.pos(j.target)})
     this.endJourney()
   }
   private inZone(){
@@ -1360,8 +1370,8 @@ export class Chase {
       this.roads.within(this.girls[this.holder],this.journey.target,zoneRadius)
   }
   private tripFrame(j:Journey):Trip{
-    const {kind,starts,ends,target,name,warningUntil,danger,boss}=j
-    return {...this.pos(target),kind,starts,ends,...(name?{name}:{}),
+    const {kind,starts,ends,target,warningUntil,danger,boss}=j
+    return {...this.pos(target),kind,starts,ends,
       ...(warningUntil?{warningUntil}:{}),...(danger?{danger:this.pos(danger)}:{}),
       ...(boss?{boss:boss.boss}:{}),...(this.inZone()?{active:true}:{}),
       ...(kind==='picnic'?{trail:this.picnic.filter(p=>!p.rest).map(this.pos)}:{})}
@@ -1521,6 +1531,14 @@ export class Chase {
     this.dashContacts(attempts)
     this.contest(attempts)
     for(const i of this.seats)this.collision(i)
+    // Runner contact (including a Dash smash) takes priority. Only
+    // surviving sweets may cut a line, before it reaches a blender.
+    if(this.ducks)for(let j=0;j<this.enemyCount;j++){
+      const sweet=this.pieces[j]
+      if(sweet.rest)continue
+      const hit=this.ducks.sweetContact(sweet)
+      if(hit&&this.sweetHit(hit.seat,hit.index))this.retire(sweet,3.5)
+    }
     for(const i of this.seats)this.attract(i)
     this.ducks?.resolve(this.time)
     if(this.journey)this.resolveJourney()
