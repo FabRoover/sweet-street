@@ -10,14 +10,41 @@ const {outputFiles}=await build({
     export * from './occlusion'
     export * from './pickups'
     export * from './actor-windows'
+    export {makeFigure,walkingSnack} from './figures'
   `},bundle:true,write:false,format:'esm',platform:'node',
 })
-const {Group,Mesh,BoxGeometry,prepareOcclusion,updateOcclusion,pickupWindow,pickupLayout,tappedPickup,actorWindows}=
+const {Group,Mesh,BoxGeometry,prepareOcclusion,updateOcclusion,pickupWindow,pickupLayout,tappedPickup,actorWindows,makeFigure,walkingSnack}=
   await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'))
 const prize={x:0,y:0,kind:'vacuum',hidden:false}
 const frame={time:8,powers:[prize]}
 const pin={x:192,y:355}
 const layout=(p=pin,hud=[])=>pickupLayout(frame,()=>p,4,390,844,hud,true)[0]
+
+test('slow produce keeps its stride across repeated and uneven room updates',()=>{
+  for(const kind of ['apple','berry','carrot','broccoli']){
+    const figure=makeFigure(kind)
+    let previous
+    for(let i=0;i<120;i++){
+      // A 120 Hz display reuses each server position for several frames.
+      const tick=Math.floor((i+(i%2))/6)
+      const walking=walkingSnack({x:tick*.13,y:7},{time:3+tick*.05})
+      assert.equal(walking,true)
+      figure.animate(3+i/120,walking)
+      const height=figure.group.children[0].position.y
+      if(previous!==undefined)assert.ok(Math.abs(height-previous)<.01,kind+' jumped between frames')
+      previous=height
+    }
+  }
+})
+
+test('produce waits for GO and only picnic food stands still during a picnic',()=>{
+  const p={x:8,y:21,road:4}, picnic={time:8,trip:{kind:'picnic',trail:[{...p}]}}
+  assert.equal(walkingSnack(p,{time:-1}),false)
+  assert.equal(walkingSnack(p,picnic),false)
+  assert.equal(walkingSnack({...p,x:8.01},picnic),true)
+  assert.equal(walkingSnack({...p,road:7},picnic),true)
+  assert.equal(walkingSnack(p,{time:12}),true)
+})
 
 test('six soft openings follow only visible pickups without moving the badges',()=>{
   const group=new Group(),wall=new Mesh(new BoxGeometry(16,330,15))

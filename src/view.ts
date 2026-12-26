@@ -9,7 +9,7 @@ import {TripProps} from './trip-props'
 import { drawPower,Impacts } from './effects'
 import { Pulls,updatePulls } from './bonuses'
 import { drawTarget, crownGuide, streetTarget, type Box } from './landing'
-import { makeFigure,disposeAvatar,type Kind } from './figures'
+import { makeFigure,disposeAvatar,walkingSnack,type Kind } from './figures'
 import {chaosEffects} from './chaos-fx'
 import { active, dress, floatOf, guest, Parade, reducedMotion, royal, scaleOf } from './parade'
 import { drawWeather, powerColour, updateWorld } from './mayhem-world'
@@ -494,8 +494,10 @@ export class View{
   }
   private place(p:Piece,i:number,time:number,ms:number,f:Frame){
     const obj=this.units[i],group=obj.group,g=group.position,a=obj.at
-    const dx=p.x-a.x,dz=p.y-a.y,running=Math.hypot(dx,dz)>.12
-    const mix=distance(p,a)>20?1:ease(ms,46)
+    const dx=p.x-a.x,dz=p.y-a.y,gap=Math.hypot(dx,dz)
+    // A snack returning to a nearby street must not glide through the block.
+    const snap=gap>20||!group.visible
+    const mix=snap?1:ease(ms,46)
     a.x+=dx*mix;a.y+=dz*mix
     a.road=p.road
     const street=this.ground(a.x,a.y,a.road)
@@ -504,6 +506,7 @@ export class View{
     if(obj.ring)obj.ring.visible=!p.hidden
     if(p.hidden)return
     const player=i<f.players.length,sweet=p.kind==='candy'||p.kind==='choco'
+    const running=player||sweet?gap>.12:walkingSnack(p,f)
     const runner=player?f.players[i]:undefined
     const effects=runner?.effects
     const size=runner?scaleOf(runner,f):p.enemy==='mini'?.64:p.enemy?1.14:1

@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { defaultLook, type Look } from '../shared/look'
+import type {Frame} from '../shared/play'
+import type {Point} from '../shared/types'
 
 export type Kind = 'curl' | 'bob' | 'candy' | 'choco' | 'carrot' | 'apple' | 'broccoli' | 'berry' | 'crown'
 type XYZ = [number, number, number]
@@ -630,6 +632,14 @@ function produce(s: Sculpt, kind: Kind) {
     [0, y - .115, mouth], [.041, y - .104, mouth], [.067, y - .071, mouth]])
 }
 
+// Produce walks continuously after GO, even when the display catches up
+// between updates. Only the picnic trail stays still. The simulation sends
+// those same street coordinates in both the trail and the piece list.
+export function walkingSnack(p: Point, frame: Pick<Frame, 'time' | 'trip'>) {
+  if (frame.time <= 0) return false
+  return !frame.trip?.trail?.some(q => q.road === p.road && q.x === p.x && q.y === p.y)
+}
+
 function snack(group: T.Group, kind: Kind) {
   const bad = kind === 'candy' || kind === 'choco'
   const height = bad || kind === 'carrot' ? .688 : .601
@@ -646,9 +656,9 @@ function snack(group: T.Group, kind: Kind) {
     })
   })
   return (t: number, running: boolean) => {
-    const tempo = t * (running ? (bad ? 15 : 12) : 3)
+    const tempo = t * (running ? (bad ? 15 : 10) : 3)
     const swing = running ? sin(tempo) : 0
-    body.position.y = height + (running ? (.066 + (bad ? 0 : .097)) * swing ** 2 : .022 * sin(tempo))
+    body.position.y = height + (running ? (bad ? .066 : .094) * swing ** 2 : .022 * sin(tempo))
     body.rotation.z = (bad ? .12 : .144) * sin(tempo)
     body.rotation.x = -.297 + .081 * cos(2 * tempo)
     body.rotation.y = .147 * swing
