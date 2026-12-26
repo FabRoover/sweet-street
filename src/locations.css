@@ -266,6 +266,40 @@
 /* More places and address matches use the existing game dialog. */
 .popup:has(#alternatives:not([hidden])) { width: min(540px, 96vw); padding: 1.1em .86em; max-height: 94dvh; gap: .68em }
 #alternatives { grid-template-columns: minmax(0,1fr) }
+/* Keep the region chooser reachable beyond the first row of maps. */
+.placeTools {
+  display: grid;
+  grid-template-columns: minmax(0,1.12fr) minmax(0,1fr);
+  gap: .55em;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #5943b8;
+  padding-bottom: 8px;
+  box-shadow: 0 0 0 4px #5943b8;
+}
+#veil .popup #alternatives { scroll-padding-top: 66px }
+.regionChoice { display: grid; place-items: center; position: relative; border-radius: 2em }
+.regionChoice select {
+  appearance: none;
+  cursor: pointer;
+  color: var(--ink);
+  background: transparent;
+  border: none;
+  border-radius: inherit;
+  width: 100%;
+  height: 100%;
+  min-height: 43px;
+  font: 400 1.09em/1.1 var(--head);
+  padding: 0 1.55em 0 1.8em;
+  text-align: center;
+  text-align-last: center;
+}
+.regionChoice svg { position: absolute; pointer-events: none; left:.66em; width:1.22em; height:1.22em }
+.regionChoice svg:last-child { left:auto; right:.56em; width:1em }
+.regionChoice:focus-within { outline: 3px solid white; outline-offset: 1px }
+#message:not(:empty) ~ #alternatives #destinations { order: 1 }
+#message:not(:empty) ~ #alternatives .pickCredits { order: 2 }
 #destinations { display: grid; gap: 1em 1.25em; grid-template-columns: minmax(0,1fr); padding-bottom: .3em }
 #destinations h3 {
   display: flex;
@@ -285,7 +319,10 @@
 @media (min-width:760px) {
   .popup:has(#alternatives:not([hidden])) { width: min(940px,96vw) }
   #destinations { grid-template-columns: repeat(2,minmax(0,1fr)) }
-  #altMap,#postcodeForm { width: min(100%,480px); justify-self: center }
+  #destinations section:only-child { grid-column: 1/-1 }
+  #destinations section:only-child .cityPicks { grid-template-columns: repeat(6,minmax(0,1fr)) }
+  #postcodeForm { width: min(100%,480px); justify-self: center }
+  .placeTools { padding-inline: max(0px, 50% - 250px) }
 }
 #places button {
   display: grid;
@@ -302,6 +339,7 @@
 #places button small { display: block; color: #ffed82; font-size: .94em }
 @media (max-width:390px) {
   #destinations .cityPicks { --gutter: .32em; font-size: .9em }
+  .placeTools { font-size: .95em }
   .popup:has(#alternatives:not([hidden])) { padding-inline: .48em }
 }
 @media (max-height:530px) and (min-width:550px) {

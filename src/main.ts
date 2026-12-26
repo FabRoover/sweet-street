@@ -37,7 +37,7 @@ import {waiting,rematch,people,smallerRoom,chooseGame,closeChoices} from './loun
 import {installSetup,openSetup,updateSetup} from './setup-choices'
 import {startLoading,stopLoading,mapStage} from './loading'
 import {homePicks,rememberRun} from './home-picks'
-import {mountDestinations,type DestinationFrame} from './destinations'
+import {mountDestinations,type Destination,type DestinationFrame} from './destinations'
 import {installBack,closeDialog} from './navigation'
 import {dragOrigin,dragDirection} from './touch-steering'
 
@@ -483,7 +483,7 @@ function displayTown(town:Town,keepCamera=false,frame?:DestinationFrame){
   credit.href='./imagery.html?layers='+sources.join(',')+'&date='+encodeURIComponent(town.scenery?.date??'')
   credit.title='Map sources and credits'
 }
-async function build(place?:Place,frame?:DestinationFrame){
+async function build(place?:Place,destination?:Destination){
   const id=++session
   const name=place?.label.split(',')[0]
   popup('loader','Building your town…',name&&name.length<=50&&name!=='Dropped pin'?'Finding streets around '+name+'…':'Finding streets, rooftops and trees around your pin.')
@@ -496,7 +496,7 @@ async function build(place?:Place,frame?:DestinationFrame){
       await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())))
       if(session!==id)return
     }
-    preview(data,place?.label.split(',').slice(0,2).map(s=>s.trim()).join(', ')||'Covent Garden, London',frame)
+    preview(data,place?.label.split(',').slice(0,2).map(s=>s.trim()).join(', ')||'Covent Garden, London',destination)
   }catch(e){
     if(session!==id)return
     error(readable(e).replace('the example map','the London map'))
@@ -506,7 +506,7 @@ async function build(place?:Place,frame?:DestinationFrame){
     }
   }
 }
-function preview(data:Board,label:string,frame?:DestinationFrame){
+function preview(data:Board,label:string,destination?:Destination){
   if(solo&&mapPick){
     clearMapChoice();solo=undefined;current=undefined;lastFinish=undefined
     countChoice=1
@@ -514,11 +514,15 @@ function preview(data:Board,label:string,frame?:DestinationFrame){
   if(!mapPick)ownMap=true
   board=data
   searchCredit(el('sourceCredit'),data.place?.via??data.town.via)
-  displayTown(board.town,false,frame)
+  displayTown(board.town,false,destination?.frame)
   title('placeName',label.length>54?label.slice(0,52)+'…':label)
   titleMapButton()
-  const routes=new Set(data.town.edges.map(e=>e.name).filter(Boolean)).size
-  title('scale',data.town.radius*2+' m across'+(routes?' · '+routes+' named route'+(routes===1?'':'s'):''))
+  const size=data.town.radius*2+' m across'
+  if(destination)title('scale',destination.country+' · '+size)
+  else{
+    const routes=new Set(data.town.edges.map(e=>e.name).filter(Boolean)).size
+    title('scale',size+(routes?' · '+routes+' named route'+(routes===1?'':'s'):''))
+  }
   mode('preview')
   openSetup()
   searchBox.value=''
