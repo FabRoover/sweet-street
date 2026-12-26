@@ -73,7 +73,7 @@ function snapshot(look:Look,full:boolean) {
   if(!item){
     if(cache.size>=20)cache.delete(cache.keys().next().value!)
     const fig=makeFigure('curl',look)
-    fig.animate(full?.11:0,full)
+    fig.animate(full?.11:0,Number(full))
     cache.set(key,item={image:render(fig.group,full)})
   }
   return item
@@ -95,7 +95,7 @@ export function guestImage(kind:Guest,panic=false) {
   let canvas=guests.get(key)
   if(!canvas){
     const fig=guest(kind)
-    fig.animate(.065,true,panic)
+    fig.animate(.065,1,panic)
     guests.set(key,canvas=render(fig.group,true))
   }
   return canvas

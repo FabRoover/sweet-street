@@ -492,20 +492,20 @@ function runner(group: T.Group, look:Look) {
     })
     return { leg, arm, side }
   })
-  return (t: number, running: boolean) => {
-    const stride = running ? sin(14 * t) : 0
+  return (t: number, weight: number) => {
+    const stride = weight * sin(14 * t), idle = 1 - weight
     body.position.y = .73 + .089 * stride ** 2
-    body.rotation.x = running ? .119 : 0
-    body.rotation.z = running ? .062 * stride : .029 * sin(2.9 * t)
+    body.rotation.x = .119 * weight
+    body.rotation.z = .062 * stride + idle * .029 * sin(2.9 * t)
     body.rotation.y = -.155 * stride
-    head.position.y = .637 + (running ? .023 * sin(28 * t) : .015 * sin(4 * t))
-    head.rotation.x = -.349 - body.rotation.x + (running ? .045 * sin(28 * t) : .033 * cos(4 * t))
+    head.position.y = .637 + weight * .023 * sin(28 * t) + idle * .015 * sin(4 * t)
+    head.rotation.x = -.349 - body.rotation.x + weight * .045 * sin(28 * t) + idle * .033 * cos(4 * t)
     head.rotation.z = .032 * cos(4 * t) - .7 * body.rotation.z
-    head.rotation.y = -body.rotation.y + (running ? 0 : .1 * sin(t * 1.9))
+    head.rotation.y = -body.rotation.y + idle * .1 * sin(t * 1.9)
     for (const { arm, leg, side } of limbs) {
       leg.rotation.x = .91 * side * stride
-      arm.rotation.x = running ? -.96 * side * stride - .28 : -.09 + .13 * side * cos(3 * t)
-      arm.rotation.z = side * (running ? .32 : .1 + .08 * sin(3 * t))
+      arm.rotation.x = -.96 * side * stride - .28 * weight + idle * (-.09 + .13 * side * cos(3 * t))
+      arm.rotation.z = side * (.32 * weight + idle * (.1 + .08 * sin(3 * t)))
     }
   }
 }
@@ -655,12 +655,12 @@ function snack(group: T.Group, kind: Kind) {
       s.oval(bad ? 0xeb153f : 0xffc91b, 0, -.245, .04, bad ? .141 : .099, .052, .153)
     })
   })
-  return (t: number, running: boolean) => {
-    const tempo = t * (running ? (bad ? 15 : 10) : 3)
-    const swing = running ? sin(tempo) : 0
-    body.position.y = height + (running ? (bad ? .066 : .094) * swing ** 2 : .022 * sin(tempo))
-    body.rotation.z = (bad ? .12 : .144) * sin(tempo)
-    body.rotation.x = -.297 + .081 * cos(2 * tempo)
+  return (t: number, weight: number) => {
+    const tempo = t * (bad ? 15 : 10)
+    const swing = weight * sin(tempo), sway = (1 - weight) * sin(3 * t)
+    body.position.y = height + (bad ? .066 : .094) * swing ** 2 + .022 * sway
+    body.rotation.z = (bad ? .12 : .144) * (swing + sway)
+    body.rotation.x = -.297 + .081 * (weight * cos(2 * tempo) + (1 - weight) * cos(6 * t))
     body.rotation.y = .147 * swing
     for (let i = 0; i < 2; i++) {
       const shoe = shoes[i]
@@ -704,11 +704,11 @@ function crown(group: T.Group) {
 }
 
 /** +Z is forward. Feet touch y=0. The caller positions and turns the root. */
-export function makeFigure(kind: Kind,look?:Look): { group: T.Group, animate: (timeSeconds: number, running: boolean) => void } {
+export function makeFigure(kind: Kind,look?:Look): { group: T.Group, animate: (timeSeconds: number, weight: number) => void } {
   const group = new T.Group()
   group.name = kind
   const animate = kind === 'curl' || kind === 'bob' ? runner(group,look??defaultLook(kind==='curl'?0:1)) :
     kind === 'crown' ? crown(group) : snack(group, kind)
-  animate(0, false)
+  animate(0, 0)
   return { group, animate }
 }

@@ -29,7 +29,7 @@ test('slow produce keeps its stride across repeated and uneven room updates',()=
       const tick=Math.floor((i+(i%2))/6)
       const walking=walkingSnack({x:tick*.13,y:7},{time:3+tick*.05})
       assert.equal(walking,true)
-      figure.animate(3+i/120,walking)
+      figure.animate(3+i/120,Number(walking))
       const height=figure.group.children[0].position.y
       if(previous!==undefined)assert.ok(Math.abs(height-previous)<.01,kind+' jumped between frames')
       previous=height

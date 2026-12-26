@@ -2,6 +2,7 @@ import * as T from 'three'
 import type {DestinationFrame} from './destinations'
 import { makeTownView, updateOcclusion } from './town'
 import { Motion } from './motion'
+import { Stride } from './stride'
 import {DuckFlock} from './duck-flock'
 import {DuckGuide,miniFlock,flockWindows} from './duck-view'
 import {TripGuide} from './trip-view'
@@ -36,7 +37,7 @@ const gold='#ffe530', edge='#2b194a'
 const angles=[Math.sin(ANGLE),Math.cos(ANGLE)]
 const tau=2*Math.PI
 const ease=(ms:number,delay:number)=>1-Math.exp(-ms/delay)
-type Token=ReturnType<typeof guest> & {shadow:T.Mesh;ring?:T.Mesh;at:Point;hen?:ReturnType<typeof guest>}
+type Token=ReturnType<typeof guest> & {shadow:T.Mesh;ring?:T.Mesh;at:Point;stride?:Stride;hen?:ReturnType<typeof guest>}
 const img=new Image();img.src='./icons/crown.png'
 const surface=document.getElementById('town') as HTMLCanvasElement
 const canvas=document.getElementById('overlay') as HTMLCanvasElement
@@ -339,6 +340,7 @@ export class View{
       }
       const obj=this.units[i]
       obj.at={x:p.x,y:p.y,road:p.road}
+      if(i<count||p.kind==='candy'||p.kind==='choco')obj.stride=new Stride(p)
       obj.group.rotation.set(0,ANGLE,0)
     }
   }
@@ -495,9 +497,9 @@ export class View{
   private place(p:Piece,i:number,time:number,ms:number,f:Frame){
     const obj=this.units[i],group=obj.group,g=group.position,a=obj.at
     const dx=p.x-a.x,dz=p.y-a.y,gap=Math.hypot(dx,dz)
-    // A snack returning to a nearby street must not glide through the block.
-    const snap=gap>20||!group.visible
-    const mix=snap?1:ease(ms,46)
+    // Treat a respawn as a fresh start even if it is on a nearby street.
+    const returning=!group.visible
+    const mix=gap>20||returning?1:ease(ms,46)
     a.x+=dx*mix;a.y+=dz*mix
     a.road=p.road
     const street=this.ground(a.x,a.y,a.road)
@@ -506,15 +508,15 @@ export class View{
     if(obj.ring)obj.ring.visible=!p.hidden
     if(p.hidden)return
     const player=i<f.players.length,sweet=p.kind==='candy'||p.kind==='choco'
-    const running=player||sweet?gap>.12:walkingSnack(p,f)
     const runner=player?f.players[i]:undefined
     const effects=runner?.effects
     const size=runner?scaleOf(runner,f):p.enemy==='mini'?.64:p.enemy?1.14:1
     const stunned=player&&f.players[i].stun>0
+    const stride=obj.stride?.sample(p,f.time,ms,returning||stunned)??Number(walkingSnack(p,f))
     const stage=royal(f,i)
     // Let each little villain turn partly toward the camera so its face
     // reads when chasing away from the viewer, especially on a tiny screen.
-    const desired=p.enemy||effects?.chicken?ANGLE+.69*Math.sin(p.facing-ANGLE):stage>=3?ANGLE+.39*Math.sin(p.facing-ANGLE):running?p.facing:group.rotation.y
+    const desired=p.enemy||effects?.chicken?ANGLE+.69*Math.sin(p.facing-ANGLE):stage>=3?ANGLE+.39*Math.sin(p.facing-ANGLE):stride>0?p.facing:group.rotation.y
     group.rotation.y+=Math.atan2(Math.sin(desired-group.rotation.y),Math.cos(desired-group.rotation.y))*ease(ms,84)
     group.rotation.z=stunned?.24*Math.sin(time*21):0
     group.scale.setScalar((player?5.8:(sweet?7:5.9))*this.actorScale()*size)
@@ -527,7 +529,7 @@ export class View{
       if(obj.hen){
         group.children[0].visible=!effects?.chicken
         obj.hen.group.visible=!!effects?.chicken
-        if(obj.hen.group.visible)obj.hen.animate(time+i,running)
+        if(obj.hen.group.visible)obj.hen.animate(time+i,stride)
       }
       if(f.mode==='chaos')dress(group,stage,time)
       if(effects?.spin)group.rotation.y=ANGLE+(reducedMotion.matches?0:f.time*16)
@@ -545,7 +547,7 @@ export class View{
       ring.material.color.set(colours[i])
       ring.scale.setScalar(this.actorScale()*size*(1+.045*Math.sin(time*7)))
     }
-    obj.animate(time+i*1.92,running&&!stunned,p.panic,p.charging)
+    obj.animate(time+i*1.92,stride,p.panic,p.charging)
   }
   private actorScale(){return Math.max(1,Math.min(1.49,5.4/this.scale))}
   private miniPoint=(p:Point)=>{
@@ -720,6 +722,7 @@ export class View{
     const dt=ms/1000,flight=!!f&&!f.flock&&!this.preview&&this.motion.flying(f,this.actorScale())
     if(f&&!this.preview){
       f=this.pulls.frame(f)
+      if(this.duckGuide)f=this.duckGuide.frame(f,ms)
       if(!this.replay)this.getHud(f)
       const g=f.players[this.seat],k=ease(ms,110)
       // Ease toward the announced street and leave room to change direction.
@@ -754,7 +757,7 @@ export class View{
         const zoom=this.actorScale()*(carried?scaleOf(f.players[f.holder],f):1)
         const ground=this.ground(x,z,f.crown.road)
         c.group.position.set(x,(carried?13.2*zoom+(v!.y-.45):ground+2.6)+Math.sin(t*4)*.6,z)
-        c.group.scale.setScalar((carried?6.7:9.3)*zoom*(active(f,'shrink')?2:1));c.animate(t,false)
+        c.group.scale.setScalar((carried?6.7:9.3)*zoom*(active(f,'shrink')?2:1));c.animate(t,0)
         c.group.visible=!flight&&!f.team&&!f.flock
         c.shadow.visible=!carried&&!f.team&&!f.flock;c.shadow.position.set(x,ground+.39,z)
       }

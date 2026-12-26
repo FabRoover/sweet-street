@@ -111,6 +111,8 @@ export function miniFlock(c:Brush,f:Flock,local:Project,seat:Seat){
 type Pool={p:Track; distances:Float64Array;index:number}
 type Marker=Box & {goal:Point}
 export class DuckGuide {
+  private poses=new Map<number,{at:Duckling;owner:number}>()
+  private drawnAt=-Infinity
   private pools:Pool[]=[]
   private marker?:Marker
   private badges:Marker[]=[]
@@ -120,6 +122,36 @@ export class DuckGuide {
   private ripples:{at:Point;start:number;ink:string;shield:boolean}[]=[]
   private last=0
   constructor(private roads:Roads){}
+  // Room snapshots arrive at 20 Hz. Follow each bird by ID, not by its
+  // place in the queue, and use one display pose for the model, cutout,
+  // shield and minimap. Leave the race frame and replay samples untouched.
+  frame(f:Frame,ms:number):Frame{
+    const flock=f.flock
+    if(!flock||f.time<this.drawnAt||f.time-this.drawnAt>.3)this.poses.clear()
+    this.drawnAt=f.time
+    if(!flock)return f
+    const move=1-Math.exp(-ms/46),turn=1-Math.exp(-ms/84)
+    const pose=(d:Duckling,owner:number)=>{
+      const prev=this.poses.get(d.id)
+      const at={...d}
+      // Delivery, a change of owner, or a new gathering spot can put
+      // the same duck on a different street in a single tick.
+      if(prev?.owner===owner&&distance(prev.at,d)<=(owner<0?6:20)){
+        const p=prev.at,a=d.facing-p.facing
+        at.x=p.x+(d.x-p.x)*move
+        at.y=p.y+(d.y-p.y)*move
+        at.facing=p.facing+Math.atan2(Math.sin(a),Math.cos(a))*turn
+      }
+      this.poses.set(d.id,{at,owner})
+      return at
+    }
+    return {...f,flock:{...flock,loose:flock.loose.map(d=>pose(d,-1)),
+      lines:flock.lines.map((line,i)=>line.map(d=>pose(d,i)))}}
+  }
+  private visibleDuck(d:Duckling){
+    const pose=this.poses.get(d.id)
+    return pose?.owner===-1?pose.at:d
+  }
   private nearest(f:Flock,p:Point,time:number,seat:Seat){
     // The nearest pool is measured by street length. A pool just over a
     // river might take much longer to reach than one a block down the road.
@@ -159,14 +191,14 @@ export class DuckGuide {
     if(mini){
       for(const d of flock.loose){
         if(!d.gold)continue
-        const gap=distance(tap,project(d))
+        const gap=distance(tap,project(this.visibleDuck(d)))
         if(gap<=8&&gap<closest){closest=gap;goal=d}
       }
       return goal
     }
     if(goal)return goal
     for(const q of flock.loose){
-      const d=distance(project(q,3),tap)
+      const d=distance(project(this.visibleDuck(q),3),tap)
       if(d<=Math.max(17,s*4.4)&&d<closest){closest=d;goal=q}
     }
     return goal

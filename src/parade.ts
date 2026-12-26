@@ -134,22 +134,31 @@ export function guest(kind:Guest) {
     })
     return {leg,arm,k}
   })
-  const animate=(t:number,running:boolean,panic=false,charging=false)=>{
-    const tempo=panic?24:charging?22:16
-    const stride=running?sin(t*tempo):0, bounce=running?stride**2:0
+  // A change of speed affects only the next step. Multiplying the entire
+  // race clock by a new speed used to flip the doughnut and snap limbs.
+  let previous=0,extra=0,lean=0,alarm=0
+  const animate=(t:number,weight:number,panic=false,charging=false)=>{
+    const dt=Math.max(0,Math.min(.08,t-previous))
+    previous=t
+    extra+=dt*(panic?8:charging?6:0)
+    const blend=1-Math.exp(-dt/.055)
+    lean+=(Number(charging)-lean)*blend
+    alarm+=(Number(panic)-alarm)*blend
+    const step=sin(16*t+extra),stride=weight*step,bounce=stride**2
     body.position.y=height+(roll?.023:.075)*bounce+.017*cos(t*4)
     body.rotation.x=-.45+.061*sin(t*9)
-    body.rotation.z=(panic?.28:.112)*sin(t*tempo)+(charging?.24:0)
-    if(roll)sweet.rotation.z=t*(running?(charging?13:8):1)
+    body.rotation.z=(.112+.168*alarm)*step+.24*lean
+    if(roll)sweet.rotation.z+=dt*(1+weight*(charging?12:7))
     faces[0].visible=!panic;faces[1].visible=panic
     for(const {leg,arm,k} of limbs){
       leg.rotation.x=k*1.03*stride
       leg.position.y=body.position.y-height+.345
       arm.rotation.x=-k*.68*stride-.23
-      arm.rotation.z=k*(panic?2.47+.5*stride:chicken?1.07+.85*sin(21*t):.5+.3*stride)
+      const normal=chicken?1.07+.85*sin(21*t):.5+.3*stride
+      arm.rotation.z=k*(normal+(2.47+.5*stride-normal)*alarm)
     }
   }
-  animate(0,false)
+  animate(0,0)
   return {group,animate}
 }
 
@@ -218,7 +227,7 @@ export class Parade {
       group.position.set(q.x,height(q.x,q.y,q.road)+.4,q.y)
       group.scale.setScalar(4.06*zoom)
       group.rotation.y=p.facing
-      animate(t+n*1.23,true)
+      animate(t+n*1.23,1)
     }
     const clones=f.doubles??[]
     for(let j=0;j<Math.max(clones.length,this.copies.length);j++){
