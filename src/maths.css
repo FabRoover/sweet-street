@@ -1,0 +1,142 @@
+#mathsSettings{display:flex;align-items:center;width:100%;text-align:left;gap:.65em;grid-column:1/-1;
+  border:2px solid #a583ff;background:#472a8d;border-radius:16px;padding:.52em .7em;margin-top:.45em}
+#mathsSettings img{width:2.25em}
+#mathsSettings span{flex:1;font:400 1.12em/1.15 var(--head)}
+#mathsSettings small{display:block;font:800 .78em/1.2 Nunito,sans-serif;color:#a9faff;margin-top:.2em}
+#maths{
+  color:white;width:100%;height:100%;max-width:none;max-height:none;border:0;
+  margin:0;padding:0;overflow:auto;overscroll-behavior:contain;touch-action:manipulation;
+  background:radial-gradient(ellipse at 50% 30%,#6f4ad3,#412382 70%,#29165a)
+}
+#maths::backdrop{background:#37226b}
+#maths[open]{display:grid;place-items:center;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+#maths::before{content:'';position:fixed;inset:0;pointer-events:none;opacity:.42;
+  background:radial-gradient(#dfd6ff52 12%,transparent 14%) 0 0 / 21px 21px;
+  mask-image:radial-gradient(ellipse,transparent 25%,black)}
+.mathsCard{--base:clamp(16px,min(4.75vw,2.72dvh),24px);font-size:var(--base);width:min(100%,23em);
+  margin:auto;position:relative;display:grid;gap:clamp(12px,2.4dvh,26px);text-align:center}
+.mathsCard header{display:flex;align-items:center;justify-content:center;gap:.45em;min-height:46px;position:relative}
+.mathsCard header h2{font-size:1.42em;color:white;margin:0}
+#mathsBack{background:#402277;box-shadow:0 3px #2a124c;border:2px solid #b395ff;display:grid;place-items:center;
+  width:max(44px,2.45em);height:max(44px,2.45em);border-radius:50%;position:absolute;left:0}
+#mathsBack svg{transform:rotate(180deg);width:1.4em;height:1.4em}
+#mathsTimer:empty{display:none}
+#maths[data-screen=play] header{justify-content:space-between;padding-left:max(52px,3.1em)}
+#maths[data-screen=play] h2{font-size:1.24em}
+#mathsTimer{background:#28174e;color:#fff797;border-radius:99px;border:2px solid #bb96ff;min-width:5em;
+  line-height:1.2;font-family:var(--head);font-size:1.24em;padding:.24em .4em;white-space:nowrap}
+#mathsPage{display:flex;flex-direction:column;align-items:center;gap:.85em}
+#mathsPage h3{color:#fff37a;font-size:2.16em;line-height:1;letter-spacing:-.02em;margin:0;
+  text-shadow:0 .075em #2a1557;paint-order:stroke fill;-webkit-text-stroke:.1em #321852;transform:rotate(-2deg)}
+#mathsPage p{font-size:1em;margin:0;max-width:22em;line-height:1.35;text-wrap:balance}
+#mathsPage p strong{color:#ffef78}
+.mathsHero{display:flex;align-items:flex-end;justify-content:center;position:relative;width:100%;margin-bottom:.45em}
+.mathsHero::before{position:absolute;content:'';width:9em;height:9em;border-radius:50%;background:linear-gradient(#6bffe3,#29c5f7);
+ border:.24em solid #fff;box-shadow:0 .4em #2f196b}
+.mathsHero img{width:4.5em;z-index:1;transform:rotate(-16deg);filter:drop-shadow(0 .25em #2f196b66)}
+.mathsHero img:nth-child(2){width:9.6em;transform:none;border-radius:50%;margin:0 -.9em;z-index:0}
+.mathsHero img:last-child{transform:rotate(16deg)}
+.mathsPrimary,.berryRecord{display:flex;align-items:center;justify-content:center;gap:.52em;font:400 1.38em/1.1 var(--head);
+  color:var(--ink);min-height:2.52em;border:.12em solid var(--ink);border-radius:1.35em;
+  background:linear-gradient(#fff89c,#ffda2c 65%,#ffba13);width:100%;box-shadow:inset 0 -.14em #ffa822,0 .17em var(--ink);padding:.4em .55em}
+.berryRecord{background:#351a73;box-shadow:none;color:#ffed96;border:2px solid #af92ec;font-size:1.05em}
+.berryRecord span{color:#92fff4;margin-left:auto}
+.berryRecord img{width:1.5em}
+.mathsPlay{display:grid;width:100%;gap:.4em}
+.mathsChallenge{display:grid;align-content:center;justify-items:center;gap:.45em;min-width:0}
+#berryRun{display:flex;align-items:center;justify-content:space-between;gap:.3em;width:95%;
+  background:repeating-linear-gradient(90deg,#c1a0ff 0 .3em,transparent .3em .56em) center / 88% .25em no-repeat}
+#berryRun i{display:grid;place-items:center;width:17%;aspect-ratio:1;background:#391974;
+  border:2px dashed #b49af4;border-radius:50%;transition:background .2s}
+#berryRun img{width:95%;filter:brightness(.37) saturate(.5);opacity:.58}
+#berryRun i.picked{border:2px solid white;background:#75f1ff;box-shadow:0 .15em #281753}
+#berryRun i.picked img{opacity:1;filter:drop-shadow(0 .2em #30125444)}
+#mathsStreak{color:#fff28b;line-height:1.14;font-family:var(--head);font-size:1.2em}
+.mathsSum{background:#fff8dc;border:.082em solid #291649;color:#291649;border-radius:.43em;
+  display:flex;justify-content:center;align-items:center;width:100%;gap:.17em;font:400 2.65em/1.1 var(--head);
+  padding:.28em .12em;box-shadow:inset 0 -.09em #ffdd9a,0 .09em #281344}
+#mathsAnswer{min-width:1.96em;background:#acefde;padding:.1em .06em;border-radius:.3em;color:#144759;
+  border:.05em solid #41bbbc;line-height:1.07}
+#mathsAnswer.empty{background:#ffde60;color:#773679;border-color:#ffb944}
+#mathsFeedback{display:grid;align-items:center;min-height:1.9em;font-weight:900;color:#a2ffed;line-height:1.18}
+#mathsPin{font-size:2.1em;letter-spacing:.23em;padding-left:.23em;line-height:1.26;color:#ffea70}
+#pinMessage{font-size:.9em;min-height:1.6em;color:#a9fff2}
+#mathsRetry{align-self:center;margin-top:.45em}
+#maths [data-pupil]{display:flex;align-items:center;text-align:left;gap:.8em;width:100%;border:3px solid #b69dff;
+ background:#381b78;box-shadow:0 4px #28155d;padding:.5em .85em;border-radius:1.3em}
+#maths [data-pupil][aria-pressed=true]{background:#145684;border-color:#7effeb}
+#maths [data-pupil] img{width:3.7em;height:3.7em;object-fit:contain;background:#80f0f6;border-radius:50%}
+#maths [data-pupil] span{flex:1}
+#maths [data-pupil] b{display:block;font:400 1.38em/1.2 var(--head);color:#fff094}
+#maths [data-pupil] small{font-size:.87em}
+#mathsDisable{min-height:44px;padding:0 1em}
+#profileError:empty{display:none}
+#maths[data-screen=pin] .mathsChallenge{gap:.75em}
+#maths[data-screen=pin] h3{font-size:1.85em}
+#mathsPad{display:grid;gap:clamp(7px,1.42dvh,16px);grid-template-columns:repeat(3,1fr)}
+#mathsPad button{display:grid;place-items:center;min-width:0;min-height:clamp(44px,9.2dvh,99px);
+  background:linear-gradient(#fff,#e3d8ff);color:var(--ink);font:400 2em/.95 var(--head);
+  border:.08em solid #29164c;border-radius:.52em;box-shadow:inset 0 -.1em #af91ee,0 .11em #281344}
+#mathsPad [data-key=Backspace]{background:#ffa5bf;box-shadow:inset 0 -.1em #eb699e,0 .11em #281344}
+#mathsPad #mathsCheck{background:#6ff9ba;box-shadow:inset 0 -.1em #13c39d,0 .11em #281344}
+#mathsPad #mathsCheck:disabled{filter:saturate(.5)}
+#mathsCheck svg{stroke-width:4.5}
+#mathsPad button:active:enabled{transform:translateY(3px);box-shadow:inset 0 .1em #33195f22}
+#mathsPage .mathsAward h3{font-size:1.95em}
+.mathsAward img{width:4.7em;height:4.7em;object-fit:contain;filter:drop-shadow(0 5px #32175988)}
+.mathsAward img:not(:nth-child(3)){width:2.9em;height:2.9em;animation-delay:.12s}
+.mathsAward img:nth-child(3){filter:drop-shadow(0 0 .6em #ffd732bf);animation-delay:.2s}
+.mathsAward img:nth-child(4n+1){width:2.4em;height:2.4em;animation-delay:0s}
+.mathsResult{display:flex;align-items:center;justify-content:center;gap:.75em}
+.mathsResult strong{font:400 2.45em/1 var(--head)}
+.mathsResult b{background:#96ffdf;color:#26154c;border-radius:1em;padding:.3em .7em}
+.mathsTimes{width:100%;background:#291459a6;border-radius:1em;overflow:auto;max-height:32dvh;
+  padding:.3em;border:2px solid #ab8bf8;position:relative;overscroll-behavior:contain}
+#maths[data-screen=history] .mathsTimes{max-height:54dvh}
+.mathsTimes div{display:grid;gap:.5em;grid-template-columns:1fr 3fr 1.45fr;line-height:1.2;
+  padding:.54em;align-items:center;border-radius:.65em;font-size:.96em}
+.mathsTimes b:first-child{text-align:left}
+.mathsTimes b:last-child{text-align:right}
+.mathsTimes span{font-size:.85em}
+.mathsTimes .today{background:#ffde56;color:#2d1551}
+.berryParty{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.berryParty i{position:absolute;width:10px;height:15px;border-radius:3px;top:-20px;animation:berryFall linear both}
+@keyframes berryFall{to{transform:translateY(110dvh) rotate(700deg)}}
+@media(prefers-reduced-motion:no-preference){
+ #berryRun .picked img,.mathsAward img{animation:berryPop .4s both}
+ @keyframes berryPop{from{transform:scale(.6) rotate(-14deg)}60%{transform:scale(1.23) rotate(7deg)}to{transform:none}}
+}
+@media(max-height:630px){
+ #mathsPage{gap:.56em}
+ #mathsPage .mathsHero{font-size:.75em}
+ #mathsPage .mathsAward img{width:3.5em;height:3.5em}
+ #maths .mathsCard{gap:10px}
+ #maths .mathsSum{font-size:2.3em}
+ #maths #berryRun{width:83%}
+ #maths .mathsTimes{max-height:26dvh}
+}
+@media(min-aspect-ratio:6/5) and (min-width:520px){
+ #maths:is([data-screen=play],[data-screen=pin]) .mathsCard{--base:clamp(14px,min(2.2vw,4dvh),26px);width:min(100%,44em)}
+ #maths:is([data-screen=play],[data-screen=pin]) .mathsPlay{grid-template-columns:1.18fr 1fr;gap:1.6em}
+ #maths:is([data-screen=play],[data-screen=pin]) #mathsPad button{min-height:clamp(42px,15dvh,100px)}
+ #maths[data-screen=play] header{justify-content:space-between}
+}
+@media(max-height:470px) and (orientation:landscape){
+ #maths[data-screen=settings] #mathsPage{display:grid;grid-template-columns:1fr 1fr;gap:.5em}
+ #maths[data-screen=settings] :is(h3,p,small){grid-column:1/-1}
+ #maths[data-screen=settings] #mathsPage h3{font-size:1.55em}
+ #maths[data-screen=settings] #mathsPage p{max-width:100%;font-size:.9em}
+ #maths [data-pupil]{gap:.52em;padding:.28em .5em}
+ #maths [data-pupil] img{width:2.6em;height:2.6em}
+ #maths [data-pupil] small{font-size:.8em}
+ #maths #changeMathsPin{font-size:.94em}
+ #maths:not([data-screen=play]) .mathsCard{width:min(100%,36em)}
+ #mathsPage .mathsHero,#mathsPage .mathsAward img{display:none}
+ #maths[data-screen=finish] #mathsPage,#maths[data-screen=welcome] #mathsPage{display:grid;grid-template-columns:1fr 1fr;column-gap:1em}
+ #maths[data-screen=welcome] p,#maths[data-screen=finish] p{grid-area:3/1}
+ #maths[data-screen=welcome] .mathsPrimary,#maths[data-screen=finish] .mathsPrimary{grid-column:2;grid-row:3}
+ #maths[data-screen=welcome] h3,#maths[data-screen=finish] .mathsAward{grid-column:1;grid-row:1}
+ #maths[data-screen=finish] .mathsResult,#maths[data-screen=welcome] b{grid-column:1;grid-row:2}
+ #maths[data-screen=finish] .mathsTimes,#maths[data-screen=welcome] .berryRecord{grid-column:2;grid-row:1/3}
+ #mathsPage .mathsAward h3,#maths[data-screen=welcome] h3{font-size:1.65em}
+}

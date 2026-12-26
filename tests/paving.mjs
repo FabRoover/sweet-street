@@ -3,6 +3,7 @@ import test from 'node:test'
 import {build} from 'esbuild'
 import {fileURLToPath} from 'node:url'
 import {network} from '../build/server/maps-graph.js'
+import {withShortcuts} from '../build/shared/shortcuts.js'
 
 const {outputFiles}=await build({
   entryPoints:[fileURLToPath(new URL('../src/paving.ts',import.meta.url))],
@@ -28,6 +29,55 @@ test('runnable shoulders stay wide while street and footpath surfaces differ',()
   assert.ok(zebra.lines.every(l=>l.a.x<0&&l.b.x>0))
   town.nodes[3]=pt(30,2)
   assert.ok(!roadPlan(town).layers.some(l=>l.ink===0xffface))
+})
+
+function parallel(gap=7){
+  return {radius:60,water:[],parks:[],buildings:[],
+    nodes:[pt(-40,0),pt(0,0),pt(40,0),pt(-40,gap),pt(0,gap),pt(40,gap)],
+    edges:[[0,1],[1,2],[3,4],[4,5]].map(([a,b])=>({a,b,kind:'road',width:5}))}
+}
+const lines=(plan,ink)=>plan.layers.find(l=>l.ink===ink)?.lines??[]
+const medians=plan=>lines(plan,0x475965)
+const crossingBars=plan=>lines(plan,0xfff9de)
+
+test('striped paths open a visible gap in the divider on both narrow and broad streets',()=>{
+  for(const gap of [3.8,7]){
+    const town=parallel(gap),link={a:1,b:4,kind:'path',width:2.4}
+    town.edges.push(link)
+    const before=structuredClone(town),plan=roadPlan(town)
+    const lanes=medians(plan),bars=crossingBars(plan)
+    assert.equal(lanes.length,2)
+    assert.ok(lanes.every(l=>l.a.y===gap/2&&l.b.y===gap/2))
+    assert.ok(lanes.some(l=>l.a.x<-30&&l.b.x<=-2))
+    assert.ok(lanes.some(l=>l.b.x>30&&l.a.x>=2))
+    assert.ok(bars.length>=2)
+    assert.ok(bars.every(l=>l.a.x*l.b.x<0&&l.a.y>0&&l.b.y<gap&&l.road==null))
+    assert.deepEqual(town,before)
+  }
+})
+
+test('a short blind alley pointing into the divider does not show a way through',()=>{
+  const town=parallel()
+  town.nodes.push(pt(0,5))
+  town.edges.push({a:1,b:6,kind:'path',width:2.4})
+  const plan=roadPlan(town)
+  assert.deepEqual(crossingBars(plan),[])
+  assert.ok(medians(plan).some(l=>l.a.x<=0&&l.b.x>=0))
+})
+
+test('a playable shortcut gets an opening and stripes while a parallel overpass stays separate',()=>{
+  const lanes=parallel()
+  lanes.edges=[{a:0,b:2},{a:3,b:5},{a:0,b:3}]
+  const t=withShortcuts(lanes)
+  assert.ok(t.edges.some(e=>e.shortcut))
+  const plan=roadPlan(t)
+  assert.ok(crossingBars(plan).some(l=>l.a.x*l.b.x<0))
+  assert.ok(medians(plan).length>=2&&medians(plan).every(l=>l.b.x<0||l.a.x>0))
+  const overpass=parallel()
+  overpass.edges[0].bridge=overpass.edges[1].bridge=true
+  const raised=roadPlan(overpass)
+  assert.deepEqual(medians(raised),[])
+  assert.deepEqual(crossingBars(raised),[])
 })
 
 test('mapped deck and step metadata survive network generation without changing routing',()=>{

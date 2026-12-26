@@ -76,7 +76,9 @@ test('a stale double never interrupts the countdown or a boss introduction',()=>
   dash(108.5);frame(110.1);frame(112);frame(116)
   calls.resetVoice()
   f.mode='apocalypse';f.team={wave:4}
-  dash(113.6);frame(115.2);frame(119)
+  dash(116.1);frame(117.7);frame(119)
+  f.team.wave=5;f.intro={kinds:['count'],elapsed:0}
+  calls.quiet();frame(120)
   assert.deepEqual(played.map(name=>name.split('-')[0]),['ten','meetcount'])
 })
 

@@ -61,6 +61,7 @@ export type Frame = {
   custard?:Point[]; fakes?:Point[]; rolling?:Point[]
   rain?:(Point & {impact:number})[]; duck?:Point
   team?:import('./survival.js').Team
+  intro?:import('./survival.js').BossIntro
   bosses?:import('./survival.js').Boss[]
   ice?:Point[]
   done?:boolean;royal?:number

@@ -342,7 +342,7 @@ class Match extends Room{
     })
     this.onMessage('move',(client,move:Move)=>{
       const seat=this.seats.get(client.sessionId)
-      if(this.phase==='live'&&!this.absent.size&&!this.mapChoice&&seat!==undefined)this.match?.input(seat,move)
+      if(this.phase==='live'&&!this.absent.size&&!this.mapChoice&&!this.raceClock.intro&&seat!==undefined)this.match?.input(seat,move)
     })
     this.setSimulationInterval(ms=>{
       if(this.mapChoice){
@@ -357,9 +357,12 @@ class Match extends Room{
       }
       if(this.absent.size)return
       const steps=this.raceClock.ticks(ms)
+      const match=this.match
       for(let i=0;i<steps;i++){
-        for(const bot of this.bots.values())bot.update(.025)
-        this.match.step(.025)
+        const advanced=this.raceClock.step(match,()=>{
+          for(const bot of this.bots.values())bot.update(.025)
+          match.step(.025)
+        })
         if(this.match.done){
           this.phase='finished';this.idle=Date.now()
           const end=this.match.frame()
@@ -373,8 +376,8 @@ class Match extends Room{
         }
         if(++this.tick%2===0){
           const f=this.match.frame()
-          if(this.tick%4===0)this.director.capture(f)
-          this.broadcast('frame',f)
+          if(advanced&&this.tick%4===0)this.director.capture(f)
+          this.broadcast('frame',this.raceClock.present(f))
         }
       }
     },25)
@@ -402,7 +405,7 @@ class Match extends Room{
     if(this.phase==='waiting')this.welcomed.add(client)
     this.absent.delete(client.sessionId)
     this.lobby()
-    if(this.phase==='live'&&this.match)client.send('frame',this.match.frame())
+    if(this.phase==='live'&&this.match)client.send('frame',this.raceClock.present(this.match.frame()))
     if(this.phase==='finished')this.result(client)
   }
   onLeave(client:Client){

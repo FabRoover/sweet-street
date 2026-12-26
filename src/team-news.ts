@@ -2,7 +2,7 @@ import type {Frame,Seat} from '../shared/play'
 import type {Roads} from '../shared/roads'
 import {dashAction} from './guide'
 import {dangerLane,dashReach} from './team-actions'
-import {bossNames,bossHealth,wavePopulation,waveSeconds,waveBosses,defeatLife,type BossKind} from '../shared/survival'
+import {bossNames,wavePopulation,waveSeconds,defeatLife,type BossKind} from '../shared/survival'
 import {portraitScene} from './survival'
 import {nextBoss} from './team-timing'
 import './team-news.css'
@@ -13,9 +13,6 @@ const dash=document.getElementById('dash')!
 const touch=matchMedia('(pointer:coarse)').matches
 const still=matchMedia('(prefers-reduced-motion: reduce)')
 const set=(node:Element,text:string)=>{if(node.textContent!==text)node.textContent=text}
-const ability:Record<BossKind,string>={
-  count:'Splits into two minis',donut:'Rolls extra fast',ice:'Leaves slowing ice',jelly:'Splits into two minis'
-}
 let previous='',lastFrame=0
 const actor=document.createElement('canvas')
 actor.width=174;actor.height=148;actor.ariaHidden='true'
@@ -49,7 +46,7 @@ function card(id:string,style:string,top:string,title:string,subtitle:string,t:n
 }
 function waveNews(f:Frame){
   const team=f.team!
-  const n=team.wave,age=f.time-(n-1)*waveSeconds,left=waveSeconds-age,players=f.players.length
+  const n=team.wave,age=f.time-(n-1)*waveSeconds,players=f.players.length
   const wins=team.defeats?.filter(p=>p.until>f.time)
   const boss=nextBoss(n,f.time)
   if(wins?.length){
@@ -60,16 +57,12 @@ function waveNews(f:Frame){
     card('win'+last.id,'victory',wins.length>1?'Two bosses beaten!':bossNames[last.kind]+' beaten!',text,
       minis?'Watch for minis!':hearts?'You did it together!':'No room for more!',defeatLife+f.time-last.until,last.kind)
   }else if(boss){
-    const {kind,index,pair}=boss
-    const label=(pair?'Boss '+(index+1)+'/2':'Boss')+' in '+Math.ceil(left)+'s'
-    card('boss'+n+kind,'warning',label+' · '+bossHealth(n+1,players)+' HP',bossNames[kind],ability[kind],boss.age,kind)
-  }else if(age>=0&&age<3.25&&n>1){
-    const pack=wavePopulation(n,players),extra=pack-wavePopulation(n-1,players),bosses=waveBosses(n).length
-    const title=bosses?(bosses===2?'Two bosses!':'Boss battle!'):
-      n===6?'Disasters begin!':n===2?'Watch for jelly!':extra?'More sweets!':'Faster sweets!'
-    const info=bosses?'+1 heart per boss!':
-      (extra?pack+' sweets':'Quicker returns')+' · '+team.goal+' to heal'
-    card('wave'+n,bosses?'danger':'wave','Wave '+n,title,info,age)
+    card('boss'+n,'danger','Get ready!',(boss.pair?'Two bosses':'Boss')+' in '+boss.left+'s','',age)
+  }else if(age>=0&&age<3.25&&n>1&&n%5!==0){
+    const pack=wavePopulation(n,players),extra=pack-wavePopulation(n-1,players)
+    const title=n===6?'Disasters begin!':n===2?'Watch for jelly!':extra?'More sweets!':'Faster sweets!'
+    const info=(extra?pack+' sweets':'Quicker returns')+' · '+team.goal+' to heal'
+    card('wave'+n,'wave','Wave '+n,title,info,age)
   }else hide()
 }
 

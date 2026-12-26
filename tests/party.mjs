@@ -18,13 +18,13 @@ async function until(read,timeout=8500){
   assert.fail('Timed out waiting for '+read.toString())
 }
 
-async function service(t){
+async function service(t,entry=process.env.CHECK_BUNDLE?'sweet-street.mjs':'build/server/main.js'){
   const probe=createServer().listen(0,'127.0.0.1')
   await once(probe,'listening')
   const {port}=probe.address()
   await new Promise(r=>probe.close(r))
   const address='127.0.0.1:'+port
-  const server=spawn(process.execPath,[process.env.CHECK_BUNDLE?'sweet-street.mjs':'build/server/main.js'],{
+  const server=spawn(process.execPath,[entry],{
     cwd:process.env.CHECK_BUNDLE||new URL('../',import.meta.url),windowsHide:true,
     env:{...process.env,STREET_DB:'',STREET_PUBLISHABLE:'',RENDER:'',HOST:'127.0.0.1',PORT:String(port)},stdio:['ignore','pipe','pipe']
   })
@@ -159,7 +159,8 @@ async function race({key,client,api},mode,count){
   assert.equal(first.mode,mode)
   assert.equal(first.time,-COUNTDOWN)
   assert.equal(first.done,false)
-  assert.equal(first.team?.lives,coop?6+count:undefined)
+  assert.equal(first.team?.lives,coop?5:undefined)
+  assert.equal(first.team?.max,coop?6+count:undefined)
   if(ducks){
     assert.equal(first.flock.lines.length,count)
     assert.ok(first.flock.loose.some(d=>d.gold))
@@ -253,7 +254,8 @@ async function race({key,client,api},mode,count){
     const next=await until(()=>group[0].starts[1])
     assert.equal(next.time,-COUNTDOWN)
     assert.equal(next.mode,mode)
-    assert.equal(next.team?.lives,coop?6+count:undefined)
+    assert.equal(next.team?.lives,coop?5:undefined)
+    assert.equal(next.team?.max,coop?6+count:undefined)
     assert.equal(next.awards,undefined)
     if(ducks)assert.ok(next.players.every(p=>p.score===0)&&next.flock.lines.every(line=>!line.length))
     else assert.ok(next.players.every(p=>p.smashes===0))
@@ -283,6 +285,46 @@ async function fillRoom({key,client}){
   await until(()=>party[0].lobby?.seats.every(Boolean))
   return party
 }
+
+if(!process.env.CHECK_BUNDLE)test('the room keeps a shared double-boss pause through a map vote and reconnection',async t=>{
+  const local=await service(t,'tests/fixtures/boss-round.mjs')
+  const group=await fillRoom(local)
+  const [a,b,c,d]=group
+  a.send('changeGame',{mode:'apocalypse'})
+  await until(()=>group.every(p=>p.lobby.mode==='apocalypse'))
+  for(const p of group)p.send('ready',{mapVersion:1})
+  await until(()=>group.every(p=>p.frame?.intro))
+  a.send('move',{type:'dash'})
+  b.send('move',{type:'dash'})
+  a.send('pickMap',{mapVersion:1})
+  const {id}=await until(()=>group.every(p=>p.lobby.mapChoice)&&a.lobby.mapChoice)
+  const held=a.frame
+  assert.equal(held.time,270)
+  assert.deepEqual(held.intro.kinds,['donut','jelly'])
+  await sleep(160)
+  for(const p of group)assert.deepEqual(p.frame,held)
+  b.send('voteMap',{id,yes:false})
+  await until(()=>d.frame.intro.elapsed>held.intro.elapsed)
+  const token=c.room.reconnectionToken
+  await c.room.leave(false)
+  await until(()=>b.lobby.paused)
+  const stopped=b.frame
+  await sleep(160)
+  assert.deepEqual(a.frame,stopped)
+  const back=await local.client().reconnect(token)
+  const frames=[]
+  back.onMessage('*',(type,f)=>{if(type==='frame')frames.push(f)})
+  await until(()=>frames[0])
+  assert.deepEqual(frames[0].intro.kinds,held.intro.kinds)
+  assert.ok(Math.abs(frames[0].intro.elapsed-stopped.intro.elapsed)<=.05)
+  await until(()=>a.frame.time>270,12000)
+  const last=frames.filter(f=>f.intro).at(-1)
+  assert.ok(last.intro.elapsed>=8.5)
+  assert.deepEqual({...last,intro:held.intro},held)
+  assert.ok(a.frame.players.every(p=>!p.burst))
+  assert.equal(a.frame.intro,undefined)
+  await Promise.all([a.room,b.room,d.room,back].map(room=>room.leave()))
+})
 
 test('undo Ready, mode selection and unanimous return to the same room keep everyone in sync',async t=>{
   const group=await fillRoom(await service(t))

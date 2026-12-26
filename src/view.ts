@@ -18,6 +18,7 @@ import { drawPickups,pickupLayout,tappedPickup,type Pickup } from './pickups'
 import { drawFlat } from './flat'
 import { drawSurvival,drawRescueArrow } from './survival'
 import { BossStage } from './boss-stage'
+import {BossShow} from './boss-show'
 import { bossBounds,onBoss } from './boss-layout'
 import { footsteps, raceEffects, defenceBadge } from './feedback'
 import { actorWindows,hazardWindows } from './actor-windows'
@@ -25,6 +26,7 @@ import { position } from '../shared/mercator'
 import { contains } from '../shared/outlines'
 import { Atlas } from './atlas'
 import { joinLandmarkParts } from './join-landmarks'
+import { withShortcuts } from '../shared/shortcuts'
 import { architecture,landmarkHeight } from './architecture'
 import { level,relief,groundPoint,pickGround,type Ground } from './relief'
 import {streetAt,traceStreet} from './street-picking'
@@ -196,7 +198,9 @@ export class View{
     document.fonts.ready.then(()=>this.dirty=true)
   }
   setTown(town:Town,keepCamera=false,frame?:DestinationFrame){
-    town=joinLandmarkParts(town)
+    // Derive the same lanes as the simulation before any visual-only
+    // changes to the building footprints. The atlas and both views share them.
+    town=joinLandmarkParts(withShortcuts(town))
     this.preview=true;this.dirty=true;this.streetActors.visible=this.tokens.visible=false
     this.destinationFrame=frame
     if(!keepCamera)this.explore()
@@ -708,11 +712,16 @@ export class View{
     }
   }
   private openUntil=0
+  private showBoss=new BossShow()
   private guarded=-1
   render(t:number,ms:number,f?:Frame){
     if(!this.town||(!this.dirty&&this.preview))return
     if(f&&this.replay)t=f.time
     if(this.dirty||this.w!==innerWidth||this.h!==innerHeight)this.resize()
+    if(f?.intro&&!this.preview&&!this.replay){
+      this.showBoss.draw(f.intro,!!f.team,this.seat,this.renderer,ctx,this.w,this.h)
+      return
+    }
     if(f){
       const guarded=f.crownLock||f.players[f.holder]?.guard
       if(!guarded&&this.guarded>=0&&f.holder===this.guarded)this.openUntil=f.time+.7

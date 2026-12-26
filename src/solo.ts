@@ -31,13 +31,13 @@ export class SoloRace {
     else if(last?.[1]!==rate)paces.push([this.tick,rate])
   }
   input(move:Move) {
-    if(this.match.done)return
+    if(this.match.done||this.clock.intro)return
     // Keep one excess action as the signal to skip optional upload.
     if(this.recording.moves.length<=moveLimit(this.recording.game))this.recording.moves.push([this.tick,move])
     this.match.input(this.seat,move)
   }
   frame():Finish {
-    const f:Finish=this.match.frame()
+    const f:Finish=this.clock.present(this.match.frame())
     // Classic omits the optional done flag from its compact frames.
     if(this.match.done)f.reel=this.director.clip
     return f
@@ -46,7 +46,7 @@ export class SoloRace {
     const steps=this.clock.ticks(ms)
     if(!steps)return
     for(let i=0;i<steps&&!this.match.done;i++){
-      this.run.step()
+      if(!this.clock.step(this.match,this.run.step))continue
       this.recording.ticks=++this.tick
       if(this.tick%4===0||this.match.done)this.director.capture(this.match.frame())
     }

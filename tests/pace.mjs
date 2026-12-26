@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
 import { DEFAULT_PACE, pace, RaceClock } from '../build/shared/pace.js'
 import { COUNTDOWN, DURATION, JUMP, dashDelay, dashDuration, shieldDuration } from '../build/shared/play.js'
-import { replay, validRun } from '../build/shared/record.js'
+import { replay, replayFinish, validRun } from '../build/shared/record.js'
 import { distance } from '../build/shared/roads.js'
 import { example } from '../build/server/maps.js'
 import { Chase } from '../build/server/simulation.js'
@@ -37,6 +37,61 @@ test('the clock keeps partial ticks at 40 Hz until a rematch', () => {
   assert.equal(clock.ticks(24), 0)
   assert.equal(clock.ticks(1), 1)
   assert.equal(clock.ticks(5000), 12) // retain the 300 ms stall limit
+})
+
+test('a Chaos boss holds every solo actor at spawn without consuming play time or recorded inputs',async t=>{
+  t.mock.method(crypto,'getRandomValues',values=>values.fill(8))
+  const town=await example(),race=new SoloRace(town,0,1.5,'chaos')
+  for(let i=0;i<(COUNTDOWN+71)*4;i++){
+    assert.equal(race.frame().intro,undefined)
+    race.advance(250)
+  }
+  const {intro,...frozen}=race.frame()
+  assert.equal(frozen.time,71)
+  assert.deepEqual(intro,{kinds:['ice'],elapsed:0})
+  assert.equal(frozen.bosses[0].kind,'ice')
+  race.input({type:'dash'})
+  race.input({type:'go',...frozen.crown})
+  for(let i=0;i<18;i++)race.advance(250)
+  const {intro:last,...held}=race.advance(75)
+  assert.deepEqual(held,frozen)
+  assert.equal(last.elapsed,4.575)
+  assert.equal(intro.elapsed,0)
+  assert.equal(race.recording.ticks,(COUNTDOWN+71)*40)
+  assert.deepEqual(race.recording.moves,[])
+  assert.deepEqual(race.advance(25),frozen)
+  race.input({type:'dash'})
+  for(let i=71*4;i<DURATION*4;i++)race.advance(250)
+  const end=race.frame()
+  assert.equal(end.time,DURATION)
+  assert.equal(race.recording.ticks,(COUNTDOWN+DURATION)*40)
+  assert.ok(end.reel.frames.every(f=>!f.intro))
+  const verified=await replayFinish(town,race.recording)
+  assert.deepEqual(verified.players,end.players)
+})
+
+test('each survival encounter gets one pause including both bosses, with fresh timing on rematch',async()=>{
+  const clock=new RaceClock(),town=await example()
+  for(let round=0;round<2;round++){
+    clock.reset()
+    const g=new Chase(town,()=>.25,2,'apocalypse')
+    g.setSpeed(.5)
+    const step=()=>clock.step(g,()=>g.step(.025))
+    for(const [time,kinds,delay] of [[120,['count'],184],[270,['donut','jelly'],344]]){
+      g.time=time-.025
+      assert.ok(step())
+      assert.deepEqual(clock.present(g.frame()).intro,{kinds,elapsed:0})
+      for(let i=1;i<=delay;i++){
+        assert.ok(clock.intro)
+        assert.equal(step(),false)
+        assert.equal(g.time,time)
+      }
+      assert.equal(clock.intro,undefined)
+      assert.ok(step())
+      assert.equal(g.time,time+.025)
+      assert.equal(clock.intro,undefined)
+    }
+  }
 })
 
 test('every moving actor scales by the same factor while shield, crown and scoring use real seconds', () => {

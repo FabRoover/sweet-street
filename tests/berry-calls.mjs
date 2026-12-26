@@ -34,8 +34,8 @@ function studio(storage=new Map()){
   audio.loadVoice({sound,load:{once(_,fn){fn()},audio(key,url){urls[key]=url},start(){}}})
   const f={time:0,mode:'ducks',players:[{x:0,y:0},{x:0,y:1}],holder:-1,pieces:[],
     flock:{lines:[[],[]],loose:[]}}
-  function tick(t,event){
-    f.time=time=t
+  function tick(t,event,wall=t){
+    f.time=t;time=wall
     // The client receives a fresh immutable snapshot, followed by its notices.
     const frame=structuredClone(f)
     audio.comment(frame)
@@ -145,17 +145,77 @@ test('commentary rotates across reloads and changes jump advice after the first 
 })
 
 test('a boss introduction beats travel advice and a rescue cancels an obsolete jelly warning',()=>{
-  const {tick,played,f}=studio()
+  const {audio,tick,played,f}=studio()
   delete f.flock
   Object.assign(f,{mode:'apocalypse',team:{wave:4},trip:{kind:'picnic',starts:115,ends:125}})
-  assert.equal(tick(115.1),'meetcount-0')
+  assert.equal(tick(116.1),undefined)
+  f.team.wave=5
+  f.intro={kinds:['count'],elapsed:0}
+  audio.quiet()
+  assert.equal(tick(120),'meetcount-0')
+  delete f.intro;delete f.trip
   f.team.jelly={seat:1,until:120}
-  f.team.wave=5;delete f.trip
-  tick(120)
+  tick(120,undefined,124.6)
   delete f.team.jelly
   f.team.cheer={kind:'Jelly Rescue',until:124}
-  tick(121);tick(124)
+  tick(121,undefined,125.6);tick(124,undefined,128.6)
   assert.ok(!played.some(m=>m.startsWith('jellyHelp-')))
+})
+
+test('one voice line per boss slide, even across duplicate frames and on the first tick back',()=>{
+  const {audio,tick,played,f}=studio()
+  delete f.flock
+  Object.assign(f,{mode:'apocalypse',team:{wave:9}})
+  for(const time of [262,265,266,269.95])tick(time)
+  assert.deepEqual(played,[])
+  f.team.wave=10
+  audio.quiet()
+  for(let i=0;i<172;i++){
+    f.intro={kinds:['donut','jelly'],elapsed:i/20}
+    tick(270,{what:'wave'},270+i/20)
+    tick(270,undefined,270+i/20)
+    assert.equal(played.length,i<80?1:2)
+  }
+  delete f.intro
+  tick(270,undefined,278.6);tick(274,undefined,282.6)
+  assert.deepEqual(played,['meetdonut-0','meetjelly-0'])
+})
+
+test('Chaos waits for the boss entrance, then leaves the victory line available',()=>{
+  const {audio,tick,played,f}=studio()
+  delete f.flock
+  Object.assign(f,{mode:'chaos',event:{kind:'boss',bossKind:'ice',starts:71,ends:83}})
+  tick(67);tick(70.9)
+  assert.deepEqual(played,[])
+  audio.quiet()
+  f.intro={kinds:['ice'],elapsed:0}
+  tick(71);tick(71)
+  delete f.intro
+  tick(71,undefined,75.6)
+  assert.deepEqual(played,['meetice-0'])
+  f.chaosWin={who:0,kind:'ice'}
+  tick(73,undefined,77.6)
+  assert.match(played[1],/^moustache-/)
+})
+
+test('a late or muted arrival cannot talk over the second boss, and a rematch resets both slides',()=>{
+  const {audio,tick,played,f}=studio()
+  delete f.flock
+  Object.assign(f,{mode:'apocalypse',team:{wave:10},intro:{kinds:['donut','jelly'],elapsed:2.5}})
+  tick(270)
+  audio.silence(true)
+  f.intro.elapsed=4
+  tick(270,undefined,271.5)
+  audio.silence(false)
+  f.intro.elapsed=6
+  tick(270,undefined,273.5)
+  assert.deepEqual(played,[])
+  for(let round=0;round<2;round++){
+    audio.resetVoice()
+    f.intro.elapsed=0;tick(270)
+    f.intro.elapsed=4;tick(270,undefined,274)
+  }
+  assert.deepEqual(played.map(n=>n.split('-')[0]),['meetdonut','meetjelly','meetdonut','meetjelly'])
 })
 
 test('busy crown races rotate replay introductions instead of announcing a fourth steal',()=>{

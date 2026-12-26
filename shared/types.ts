@@ -4,6 +4,7 @@ export type Point = { x: number; y: number; road?:number }
 export type Street = {
   a: number; b: number; name?: string; kind?: 'road' | 'path'; width?:number
   bridge?:boolean; surface?:'paved'|'unpaved'|'steps'|'crossing'
+  shortcut?:true // Playable footpath added to a local copy of the map.
 }
 export type ContextLine = {a:Point;b:Point;width:number;name?:string;kind?:string}
 export type BuildingInfo = {

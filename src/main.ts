@@ -14,10 +14,12 @@ import {guide,hint} from './guide'
 import {teamNews} from './team-news'
 import {crownRace,fitScoreName} from './crown-race'
 import {SoloRace} from './solo'
+import {beforeRace,consumeMaths,cancelMaths,showMathsSettings} from './maths'
 import {myMaps,rankings,saveMap,refreshMap,type Board,type LibraryPosition} from './extras'
 import type {PinView} from './picker'
 import {position} from '../shared/mercator'
 import {latestBuildings} from './saved-refresh'
+import {bossPoster,closeBossPoster} from './boss-show'
 import {beginSound,effect,music,playNotice,raceSound,routeMusic} from './music'
 import {gameMode,type GameMode} from '../shared/play'
 import type {Finish} from '../shared/reel'
@@ -263,6 +265,7 @@ function popup(what:string,heading:string,message='',canClose=true){
   show('pick',what==='resume');show('quitSolo',what==='resume')
   show('resume',what==='resume');show('pauseGuide',what==='resume')
   show('pacePanel',what==='speed')
+  if(what==='speed')showMathsSettings(state==='home')
   show('speedDone',what==='speed')
   if(what==='speed'||what==='resume')setSpeed(raceSpeed)
   show('close',canClose)
@@ -279,7 +282,7 @@ function error(message:string){
 function mode(next:Mode){
   leaveCheck.close();closeChoices()
   if(state==='pin'&&next!=='pin'){releaseMap?.();releaseMap=undefined}
-  if(next!=='play')resetSteering()
+  if(next!=='play'){resetSteering();closeBossPoster()}
   state=next;document.body.dataset.state=state
   show('pinBoard',next==='pin')
   for(const id of ['preview','atlas','waiting','play'])show(id,id===next)
@@ -293,6 +296,7 @@ function mode(next:Mode){
   close()
 }
 function leave(){
+  consumeMaths()
   clearMapChoice()
   clearPreviews()
   finale?.stop();finale=undefined
@@ -819,6 +823,7 @@ function nearbyName(town:Town){
   return name||'Current map'
 }
 function presentChoice(choice:NonNullable<Lobby['mapChoice']>){
+  cancelMaths()
   leaveCheck.close()
   closeChoices()
   const voting=choice.stage==='vote'
@@ -882,6 +887,7 @@ function restoreMap(){
   }
 }
 function resetRoom(mapVersion:number){
+  cancelMaths()
   clearMapChoice()
   ++session;abort?.abort()
   document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach(box=>box.close())
@@ -912,14 +918,37 @@ for(const b of document.querySelectorAll<HTMLButtonElement>('#roomCapacity [data
     room?.send('changePlayers',{count,mapVersion:m.mapVersion??0})
   }
 }
+// Joining the room is immediate. Each player can solve independently before
+// sending Ready, so the shared clock never runs behind a question.
+function readyForRace(count?:number){
+  const r=room,m=lastLobby,from=state,player=seat
+  if(!r||!m||paused||m.mapChoice||(from!=='waiting'&&from!=='result'))return
+  if(count===undefined&&m.ready[player]){
+    r.send('unready',{mapVersion:m.mapVersion??0})
+    return
+  }
+  const name=from==='waiting'?confirmName('roomName'):labels[player]
+  if(!name)return
+  beforeRace(()=>{
+    const now=lastLobby
+    if(room!==r||state!==from||paused||!now||now.mapChoice)return
+    if(seat!==player||now.mapVersion!==m.mapVersion||
+      count!==undefined&&(now.host!==player||people(now)!==count||count>=now.seats.length)){
+      toast('The room changed. Check the players and tap Ready again.')
+      return
+    }
+    const data={nickname:name,mapVersion:now.mapVersion??0,...(from==='waiting'?{look:publicLook()}:{})}
+    if(count!==undefined)r.send('startWith',{count,...data})
+    else if(!now.ready[player]){r.send('ready',data);fx('pickup')}
+  })
+}
 btn('shrinkRoom').onclick=()=>{
   const m=lastLobby
   if(!m||paused||m.mapChoice||m.host!==seat)return
   const count=people(m)
   const start=()=>{
     if(!lastLobby||paused||lastLobby.mapChoice||lastLobby.mapVersion!==m.mapVersion||people(lastLobby)!==count)return
-    const name=confirmName('roomName')
-    if(name)room?.send('startWith',{count,mapVersion:m.mapVersion??0,nickname:name,look:publicLook()})
+    readyForRace(count)
   }
   if(count===1)confirmSolo(start)
   else start()
@@ -1023,6 +1052,7 @@ async function connect(code?:string){
     restoreMap()
     const finished=state==='result'
     if(finished){
+      consumeMaths()
       room=undefined;btn('again').disabled=true;show('resultMap',false)
       show('again',false);show('resultSetup',false);show('partyResult')
       title('partyResult',other?'Friend left the room':'Room closed')
@@ -1115,6 +1145,9 @@ async function connect(code?:string){
   }
 }
 function begin(f:Frame){
+  // Spend the pass only when the race actually starts. Undoing Ready or
+  // switching a room to solo should never ask for the same five answers twice.
+  consumeMaths()
   for(const d of document.querySelectorAll<HTMLDialogElement>('dialog[open]'))closeDialog(d)
   finale?.stop();finale=undefined
   replay?.stop();replay=undefined;lastFinish=undefined
@@ -1165,8 +1198,13 @@ function begin(f:Frame){
 function playSolo(){
   if(!board||room)return
   if(state==='preview'&&!confirmName('playerName'))return
-  solo=new SoloRace(board.town,seat,raceSpeed,game)
-  begin(solo.frame())
+  const id=session,from=state,map=selection
+  beforeRace(()=>{
+    // A background building refresh may replace the board for this selection.
+    if(session!==id||state!==from||selection!==map||!board||room)return
+    solo=new SoloRace(board.town,seat,raceSpeed,game)
+    begin(solo.frame())
+  })
 }
 function pickAgain(){
   if(!solo||!board)return
@@ -1360,6 +1398,14 @@ function event(e:Notice,f:Frame){
   if(!['follow','snatch','deliver','scatter','protect','smash','veg'].includes(e.what))view?.burst(e.at??f.players[e.who],tint)
 }
 function hud(f:Frame){
+  if(f.intro){
+    if(bossPoster(f,f.intro)){
+      keys.clear();resetSteering();view?.steering(0,0);quiet()
+    }
+    raceSound(f);comment(f,undefined,seat)
+    return
+  }
+  closeBossPoster()
   specials(f,seat,labels)
   raceSound(f)
   comment(f,undefined,seat)
@@ -1390,7 +1436,7 @@ function hud(f:Frame){
 }
 function turn(m:Move){
   if(m.type==='turn')m={...m,relief:true}
-  if(state!=='play'||paused||modal||lastLobby?.mapChoice)return
+  if(state!=='play'||paused||modal||current?.intro||lastLobby?.mapChoice)return
   if(m.type==='turn'||m.type==='go')window.clearTimeout(swipeTimer)
   if(solo)solo.input(m)
   else if(room)room.send('move',m)
@@ -1466,7 +1512,7 @@ field.onpointerdown=e=>{
     return
   }
   // A thumb on a power button can already own the primary pointer.
-  if(state!=='play'||modal||paused||start||e.button!==0)return
+  if(state!=='play'||modal||paused||current?.intro||start||e.button!==0)return
   window.clearTimeout(swipeTimer)
   start=dragOrigin(e.clientX,e.clientY,e.pointerId)
   field.setPointerCapture(e.pointerId)
@@ -1557,7 +1603,7 @@ window.addEventListener('keydown',e=>{
     else return
     e.preventDefault();return
   }
-  if(state!=='play'||modal)return
+  if(state!=='play'||modal||current?.intro)return
   if(e.code==='KeyE'){e.preventDefault();if(!e.repeat)btn('usePower').click()}
   if(e.code==='Space'){e.preventDefault();if(!e.repeat)btn('dash').click()}
   if(/^(Arrow(Up|Down|Left|Right)|Key[WASD])$/.test(e.code)){
@@ -1670,15 +1716,8 @@ el('enter').onsubmit=e=>{
 el('search').onsubmit=e=>{e.preventDefault();void find()}
 btn('share').onclick=()=>void share()
 btn('ready').onclick=btn('again').onclick=()=>{
-  if(solo){playSolo();return}
-  if(!room||paused||lastLobby?.mapChoice)return
-  if(lastLobby?.ready[seat]){
-    room.send('unready',{mapVersion:lastLobby.mapVersion??0})
-    return
-  }
-  const name=state==='waiting'?confirmName('roomName'):labels[seat]
-  if(!name)return
-  room.send('ready',{nickname:name,mapVersion:lastLobby?.mapVersion??0,...(state==='waiting'?{look:publicLook()}:{})});fx('pickup')
+  if(solo)playSolo()
+  else readyForRace()
 }
 audio()
 class Street extends Phaser.Scene{

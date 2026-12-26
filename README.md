@@ -16,7 +16,7 @@ If you join by link, QR code or room code, enter your name in the lobby before t
 
 - **Berry Bonkers** · Score the most points in two minutes. Run near berries to form a line. Lead them to any smoothie stand for 1 point each or 5 for a golden berry. Apples boost your speed. Grab veg to protect your line!
 - **Chaos** · Wear the crown longest in two minutes. Race with seven powers, four special sweets and four different surprise events per game. Open **Chaos playground** to practise using two powers in a row. Bubble names its target. Fake crowns wink. Dash into a boss twice for a four-second speed boost and a moustache.
-- **Sweet Apocalypse** · Survive endless 30-second waves together. Every fifth wave brings a boss, and from wave 10 the bosses arrive in pairs. Dodge the marked lanes and Dash into the bosses. The run ends when the last shared heart is gone. In solo, the computer is your teammate.
+- **Sweet Apocalypse** · Start with five shared hearts and survive endless 30-second waves together. Every fifth wave brings a boss, and from wave 10 the bosses arrive in pairs. Dodge the marked lanes and Dash into the bosses. The run ends when the last shared heart is gone. In solo, the computer is your teammate.
 
 Choose **Berry practice** to try collecting, shielding, smashing sweets, stealing and scoring. A carrot or broccoli shields your whole line for up to eight seconds. The shield stops one sweet or steal, then pops. Dash through a rival’s line to take the berry you touch and all those behind it. Tap a **Stand** sign to run there. You can steer to change course. Once you reach the stand, your points are safe. Berries still following you at the whistle score nothing. A hit from a sweet scatters the back half of your line. Anyone can collect them when the red exclamation marks turn into green ticks after 1½ seconds.
 
@@ -24,7 +24,7 @@ Choose **Sweet Apocalypse → Team practice** to try healing, a High Five, a jel
 
 Team survival time comes first, then total sweets smashed. The mint heart shows how close you are to healing. Eight points restore a heart at first, rising after wave five. Each fruit or vegetable adds one point and each smashed sweet adds two. Cross paths to give each other a speed boost. Dash through a sweet threatening a friend or free a trapped teammate from jelly to earn two extra points.
 
-Look for the boss portrait before the wave starts. Dodge the red lane, then Dash into the boss. When a friend lands a Dash, follow the gold ring and Dash into that same boss within 1.5 seconds. **Double Trouble** makes the second hit count twice. Beating each big boss restores one extra shared heart, up to full health. The little ones give healing points only.
+When a boss arrives in Chaos or Sweet Apocalypse, the action and clock pause for everyone. Watch its special move and the Dash demonstration. After the countdown, look for **GO!** Dodge the red lane, then Dash into the boss. When a friend lands a Dash, follow the gold ring and Dash into that same boss within 1.5 seconds. **Double Trouble** makes the second hit count twice. Beating each big boss restores one extra shared heart, up to full health. The little ones give healing points only.
 
 In Chaos, tap the gold landing spot to run there and wait. Steer or Dash to take control again. The crown shows who has it now. The number-one medal marks the most crown time. In Chaos and Sweet Apocalypse, open **More details** to replay the short power-up demonstrations. Open **My trophies** to see eight challenges and wear a pin and a matching Dash trail. These cosmetics and country progress are local to this browser.
 
@@ -46,7 +46,7 @@ The server samples [open satellite, aerial and elevation data](public/imagery.ht
 
 ## Play solo
 
-Tap **Play solo** and the computer takes the other runner. It rounds up berries in Berry Bonkers, competes for the crown in Chaos and helps you recover hearts in Sweet Apocalypse. You can steer during the countdown to get a head start. Pause with the pause button or Escape. Choose **Change game** to return to the same map and choose the mode, player count, character and name. If you do this while paused, the current race ends. After a race, **Play again** starts immediately with the same choices.
+Tap **Play solo** and the computer takes the other runner. It rounds up berries in Berry Bonkers, competes for the crown in Chaos and helps you recover hearts in Sweet Apocalypse. You can steer during the countdown to get a head start. Pause with the pause button or Escape. Choose **Change game** to return to the same map and choose the mode, player count, character and name. If you do this while paused, the current race ends. After a race, **Play again** uses the same choices.
 
 Solo races run entirely in the browser once the map is ready. Covent Garden is included with the game. Custom maps and multiplayer use the free server, which can take a minute to wake up.
 
@@ -72,6 +72,14 @@ A small on-device text classifier learns from examples for 26 styles. It combine
 
 Choose **Save map** on a preview. **My maps** lists snapshots in this browser, including the precise centre. Tap **Open map** to return to setup. You can also rename, favourite or delete a map. You can race immediately, even when the data providers are offline. An update that arrives during a race is saved for the next time you open the map. To invite friends, the server checks the saved copy and shares the course. Clearing browser storage removes saved maps and runners.
 
+## Berry Maths
+
+Open **Settings → Maths before play** in each Home Screen app. Select the child and create a four-digit parent PIN. The same PIN is required to change the child, change the PIN or turn off maths. This setting belongs to that installation, independently of the runner and nickname. Other browsers start with maths off. Clearing site data removes the setting, PIN and times.
+
+Clara practises multiplication. Eloise gets a mix of multiplication and exact division. The factors are 3 through 9 and 12. Collect five berries in a row to play. A miss reveals the answer and resets the streak and clock. Tap **Try again** for a fresh start. Each completed streak gets a place in that child's local rankings. Tap **All times** before the next run to see previous results.
+
+In a room, everyone can solve at once. Tap **Continue** after the results to join the ready players. Undoing Ready keeps your completed round until the game starts. Rematches need a fresh streak.
+
 ## Scores and music
 
 Each race ends with a different title for every runner, including the computer in solo play. The results show everyone's title and what earned it. Smash several sweets in one dash or scoop up a loose crown in the final five seconds. Titles stay in the race and reset for a rematch.
@@ -84,7 +92,7 @@ Open **Leaderboard** from home. Choose Berry Bonkers, Chaos or Sweet Apocalypse 
 
 Posting is optional. The server checks solo moves and movement settings against the map, simulation and computer runner. Multiplayer scores come from the shared simulation. Incomplete team entries stay on the game server for up to an hour. Supabase stores the public nicknames, score, game, player count, submission date and an opaque run ID. No map coordinates, room codes, prompts or contact details are needed in the ranking database.
 
-Berry Bonkers, Chaos and Sweet Apocalypse each have an original OpenAI Sound score. In **Settings**, use **Race music** for the score and musical cues, **Map sounds** for water, hills, parks or city streets, and **Commentator** for spoken calls. Music, scenery and effects dip automatically under the voice. The main **Sound** switch mutes everything without changing your choices.
+Berry Bonkers plays **Strawberry Strut**, Chaos keeps its brass theme and Sweet Apocalypse plays **Disco Defenders**. In **Settings**, use **Race music** for the score and musical cues, **Map sounds** for water, hills, parks or city streets, and **Commentator** for spoken calls. Music, scenery and effects dip automatically under the voice. The main **Sound** switch mutes everything without changing your choices.
 
 GitHub Pages serves the browser game. A separate Render Free web service in Frankfurt runs map lookup, multiplayer and score verification. The online leaderboard uses a separate free Supabase project. No player sign-in is required. Free services can sleep or become unavailable if their allowance runs out.
 
@@ -93,6 +101,8 @@ GitHub Pages serves the browser game. A separate Render Free web service in Fran
 Open **Play Sweet Street.cmd** in the Windows game folder. Keep the PC awake. Choose **Play solo** or use up to four browsers on the same home network to play together. In multiplayer, a disconnected player has 18 seconds to reconnect automatically. After a departure, at least two people must remain to continue the race. The standalone PC server has its own leaderboard for connected devices. It resets when the server exits.
 
 ## How to race
+
+Look for striped crossings between streets that run side by side. Green dividers separate close routes. The game adds short footpaths across suitable gaps when the nearest real crossing would mean a long detour. These paths are game features and may have no real-world counterpart.
 
 Tap a timed sign on the street or mini-map to run there. Steer to change your mind. The game looks for reachable places along actual streets, so the opportunities vary by map.
 

@@ -1,5 +1,6 @@
 import { Chase } from '../server/simulation.js'
 import { Bot } from './bot.js'
+import { withShortcuts } from './shortcuts.js'
 import { pace } from './pace.js'
 import { COUNTDOWN, DURATION, validRoad, type Move, type Seat, type GameMode } from './play.js'
 import { boardPoints, validGame } from './scores.js'
@@ -56,6 +57,8 @@ export function validRun(r:Recording,edgeCount?:number){
   return true
 }
 export async function replayFinish(town:Town,r:Recording){
+  // A tap can refer to a new segment beyond the saved map's edge count.
+  town=withShortcuts(town)
   if(!validRun(r,town.edges.length))throw Error('Invalid recording')
   const {match,step}=recordedRace(town,r.seat,r.seed,r.game)
   const limit=r.ticks??(r.game==='apocalypse'?survivalTicks:raceTicks)

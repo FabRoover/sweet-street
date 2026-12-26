@@ -1,7 +1,8 @@
 import { Roads, distance, sameRoad, type Track, type Direction } from '../shared/roads.js'
+import { withShortcuts } from '../shared/shortcuts.js'
 import { pace } from '../shared/pace.js'
 import { waveSeconds, waveAt, waveGoal, wavePace, waveBosses, hurtDelay, doubleTroubleWindow,
-  energyLife, defeatLife, bossHealth, wavePopulation, maxPopulation, type Cheer, type Boss, type BossKind } from '../shared/survival.js'
+  energyLife, defeatLife, bossHealth, wavePopulation, maxPopulation, startingHearts, type Cheer, type Boss, type BossKind } from '../shared/survival.js'
 import { DuckRace } from '../shared/ducks.js'
 import { StreetVisits,destination,invitation,trail,type Stop } from '../shared/trips.js'
 import { Highlights, raceAwards } from '../shared/awards.js'
@@ -250,7 +251,9 @@ export class Chase {
     this.seats=Array.from({length:count},(_,i)=>i as Seat)
     this.highlights=this.seats.map(()=>new Highlights())
     this.dashAt=Array(count).fill(Infinity)
-    this.roads=new Roads(town)
+    // Keep signed map snapshots unchanged. Rooms, solo races and score
+    // replays all run on the same derived streets, including older saves.
+    this.roads=new Roads(withShortcuts(town))
     this.baseSpeed=17*Math.min(1.8,Math.max(.9,town.radius/225))
     this.tie=this.seats[Math.floor(this.rand()*count)]
     const {crown,starts}=startingLine(this.roads,count)
@@ -284,7 +287,7 @@ export class Chase {
     const coop=this.mode==='apocalypse'
     if(coop){
       const max=6+this.girls.length
-      this.team={lives:max,max,wave:1,snacks:0,goal:waveGoal(1,this.girls.length),
+      this.team={lives:startingHearts,max,wave:1,snacks:0,goal:waveGoal(1,this.girls.length),
         rescues:this.seats.map(()=>0),bossesBeaten:0}
     }else{
       let choices=[...happenings]

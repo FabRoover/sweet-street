@@ -2,6 +2,9 @@ import type {Seat} from './play.js'
 import type {Point} from './types.js'
 
 export const waveSeconds=30
+export const startingHearts=5
+export const bossIntroSeconds=4
+export const bossIntroSettle=.6
 export const doubleTroubleWindow=1.5
 export const energyLife=1.1
 export const defeatLife=3
@@ -18,6 +21,7 @@ export const bossNames={
   count:'Count Cocoa',donut:'Doughnut of Doom',ice:'Captain Cone',jelly:'Jelly Queen'
 }
 export type BossKind=keyof typeof bossNames
+export type BossIntro={kinds:BossKind[];elapsed:number}
 export type Boss=Point & {
   kind:BossKind;hp:number;max:number;mini?:boolean
   escaping?:boolean

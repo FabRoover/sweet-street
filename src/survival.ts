@@ -95,7 +95,7 @@ function sprinkles(c:Pen){
 const sheet=typeof Image!=='undefined'?new Image():undefined
 if(sheet)sheet.src='./icons/bosses.webp'
 const rows={count:0,donut:1,jelly:2,ice:3}
-function villain(c:Pen,b:Pick<Boss,'kind'|'charge'>,clock:number){
+export function villain(c:Pen,b:Pick<Boss,'kind'|'charge'>,clock:number){
   if(sheet?.naturalWidth){
     const frame=Math.floor(clock*(b.charge?15:9))%12
     const side=34*1.7*bossScale

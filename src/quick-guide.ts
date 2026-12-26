@@ -1,5 +1,5 @@
 import {dashDuration,dashDelay,JUMP,JUMP_WARNING,shieldDuration,stealProtection,type GameMode} from '../shared/play'
-import {doubleTroubleWindow,waveSeconds} from '../shared/survival'
+import {doubleTroubleWindow,waveSeconds,startingHearts} from '../shared/survival'
 import {powerIcon} from './mayhem-art'
 import {guestImage} from './portrait'
 import {stopBerryStory} from './berry-story'
@@ -78,7 +78,7 @@ export function quickGuide(mode:GameMode){
     tip('dash','<strong>'+dash+' to smash sweets.</strong> If one hits you, half your berries scatter!')
     tip('food','<strong>Veg</strong> shields your line from one hit or steal. An <strong>apple</strong> speeds you up.')
   }else if(team){
-    tip('dash','<strong>'+dash+'</strong> to smash sweets. Hits cost shared hearts.')
+    tip('dash','<strong>'+dash+'</strong> to smash sweets. Start with '+startingHearts+' shared hearts.')
     tip('five','<strong>High Five!</strong> Run past each other for speed.')
     tip('rescue','<strong>Rescue!</strong> Dash through a friend’s jelly.')
     tip('heal','<strong>Heal!</strong> Fill the mint heart. Snacks +1, smashes +2.','healRule')
@@ -97,7 +97,7 @@ export function quickGuide(mode:GameMode){
   }
 
   heading('Run & Dash')
-  detail('steer',(touch?'Swipe to turn. Tap':'Use arrows or WASD to turn. Click')+' a street or the mini-map to run there.')
+  detail('steer',(touch?'Swipe to turn. Tap':'Use arrows or WASD to turn. Click')+' a street or the mini-map to run there. Striped paths link nearby streets.')
   detail('dash','<strong>Aim first.</strong> '+dash+' to smash sweets for '+dashDuration+'s. Dash recharges in '+dashDelay+'s.')
   detail('revenge','<strong>Revenge Dash.</strong> Take three hits without smashing a sweet and your next Dash is free. No recharge! Dash again as soon as it ends.')
   detail('food','<strong>'+(ducks?'An apple':'Fruit')+'</strong> gives 4s of speed. <strong>Veg</strong> shields you for up to '+shieldDuration+'s. Both work right away.')
@@ -110,13 +110,13 @@ export function quickGuide(mode:GameMode){
     detail('shield','<strong>Carrots and broccoli</strong> protect the whole line. One hit or steal pops the shield. Grab more veg to refresh it.')
   }else if(team){
     heading('Keep your team alive')
-    detail('heal','<strong>Share hearts.</strong> A sweet costs one heart unless your shield blocks it. Lose the last heart and the run ends.')
+    detail('heal','<strong>Start with '+startingHearts+' shared hearts.</strong> A sweet costs one heart unless your shield blocks it. Lose the last heart and the run ends.')
     detail('apple','<strong>Heal together.</strong> Fill the mint heart. Fruit or veg adds 1 point, a smash adds 2. You need 8 points at first, more after wave 5.')
     detail('five','<strong>High Five.</strong> Pass each other while both running. You both get 2.5s of speed. Wait 8s to do it again with that friend.')
     detail('rescue','<strong>Rescue.</strong> Dash through a friend’s jelly or smash a sweet about to hit them. A rescue adds 2 extra healing points.')
     heading('Waves & bosses')
     detail('candy','<strong>Endless waves</strong> last '+waveSeconds+'s each. Sweets get faster and return sooner. Disasters start in wave 6. Survive longest to win. Team smashes break ties.')
-    detail('boss','<strong>Boss every fifth wave.</strong> Two from wave 10! Dodge red lanes. Chase a fleeing boss and Dash off one bar per hit. Beat it to recover a heart.')
+    detail('boss','<strong>Boss every fifth wave.</strong> Two from wave 10! Play pauses to show each boss. Dodge red lanes. Chase a fleeing boss and Dash off one bar per hit. Beat it to recover a heart.')
     detail('five','<strong>Double Trouble!</strong> Dash into the same boss within '+doubleTroubleWindow+'s of a friend. Your hit counts twice!')
     detail('choco','Count Cocoa and the Jelly Queen split into minis. The Doughnut of Doom charges fast. Dash across Captain Cone’s ice.')
   }else{

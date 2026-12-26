@@ -52,11 +52,14 @@ export function setArcade(buffer:AudioBuffer){
   if(ctx)bank=buffer
 }
 
-// Decode just the selected pair of loops. A late download may finish
-// after a rematch, map change or pause, so always recheck the selection.
+// Retry brief connection drops, then wait for reconnection or an explicit
+// resume. A failed request must not silence a whole race or retry forever.
+const retryDelays=[1200,4000]
 class Loop{
   private name=''
-  private loading=false
+  private loading?:AbortController
+  private retry?:number
+  private failures=0
   private buffer?:AudioBuffer
   private playing?:AudioBufferSourceNode
   private html?:HTMLAudioElement
@@ -77,9 +80,21 @@ class Loop{
     if(this.name===name)return
     this.name=name
     this.buffer=this.html=undefined
-    this.loading=false
+  }
+  private resetRetry(){
+    if(this.retry!==undefined)window.clearTimeout(this.retry)
+    this.retry=undefined
+    this.failures=0
+  }
+  online(){
+    if(!this.failures||this.loading)return
+    this.resetRetry()
+    this.sync()
   }
   private pause(){
+    this.resetRetry()
+    this.loading?.abort()
+    this.loading=undefined
     if(this.playing){
       this.offset=(ctx!.currentTime-this.since+this.offset)%this.buffer!.duration
       this.playing.stop()
@@ -87,10 +102,37 @@ class Loop{
     }
     this.html?.pause()
   }
+  private async load(url:string,context:AudioContext){
+    const request=this.loading=new AbortController()
+    const deadline=window.setTimeout(()=>request.abort(),30000)
+    try{
+      const res=await fetch(url,{signal:request.signal})
+      if(!res.ok)throw new Error('Audio unavailable')
+      const data=await res.arrayBuffer()
+      if(this.loading!==request)return
+      const buffer=await context.decodeAudioData(data)
+      // Decoding can't be cancelled. A rematch can even select the same
+      // track twice, so check the request itself rather than the filename.
+      if(this.loading!==request)return
+      this.buffer=buffer
+    }catch{
+      if(this.loading!==request)return
+      this.loading=undefined
+      const delay=retryDelays[this.failures++]
+      if(delay!==undefined)this.retry=window.setTimeout(()=>{
+        this.retry=undefined
+        this.sync()
+      },delay)
+      return
+    }finally{window.clearTimeout(deadline)}
+    this.loading=undefined
+    this.failures=0
+    this.sync()
+  }
   sync(){
     if(!permitted||!this.toggle.checked||muted||document.hidden||!this.name){this.pause();return}
-    if(this.playing||this.loading)return
-    const name=this.name,url='./sound/'+name+'.mp3'
+    if(this.playing||this.loading||this.retry!==undefined||this.failures>retryDelays.length)return
+    const url='./sound/'+this.name+'.mp3'
     if(!ctx){
       const el=this.html??=new Audio(url)
       el.loop=true
@@ -105,16 +147,7 @@ class Loop{
       this.since=ctx.currentTime
       player.start(0,this.offset)
       this.playing=player
-    }else{
-      this.loading=true
-      const context=ctx
-      void fetch(url).then(r=>r.arrayBuffer()).then(data=>context.decodeAudioData(data)).then(buffer=>{
-        if(this.name!==name)return
-        this.loading=false
-        this.buffer=buffer
-        this.sync()
-      }).catch(()=>{if(this.name===name)this.loading=false})
-    }
+    }else void this.load(url,ctx)
   }
 }
 const score=new Loop('score',song),scenery=new Loop('scenery',air)
@@ -125,10 +158,14 @@ export function duckMusic(value:boolean){
   if(ctx)mix(value?.012:.4)
   else sync()
 }
+// Distinct asset URLs keep older cached scores out of new races.
+const themes:Record<GameMode,string>={
+  ducks:'strawberry-strut',chaos:'chaos',apocalypse:'disco-defenders',classic:'classic'
+}
 export function beginSound(mode:GameMode,town?:Town){
   bosses=new BossCues()
   recent.clear()
-  score.select(mode==='ducks'?'classic':mode)
+  score.select(themes[mode])
   scenery.select(soundscape(town))
 }
 export function music(racing:boolean,silent:boolean){
@@ -137,6 +174,7 @@ export function music(racing:boolean,silent:boolean){
   sync()
 }
 document.addEventListener('visibilitychange',sync)
+globalThis.addEventListener?.('online',()=>{score.online();scenery.online()})
 document.addEventListener('click',()=>{
   if(ctx&&ctx.state==='suspended'&&!muted)void ctx.resume().catch(()=>{})
   if(!ctx&&permitted)sync()
@@ -180,6 +218,13 @@ function cue(name:string){
   recent.set(name,now)
   const [start,length]=arcade[name]
   return effect(bank,1,1,start,length)
+}
+// Play the same short pickup and bounce effects outside the race. The
+// master mute and visibility checks still apply through effect().
+export function mathsSound(streak:number){
+  if(!bank)return
+  const [start,length]=arcade[streak?'fruit':'block']
+  effect(bank,.72,streak?.91+streak*.09:.83,start,length)
 }
 export function playNotice(e:Notice,seat:number){
   const name=soundFor(e,seat)

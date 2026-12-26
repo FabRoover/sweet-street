@@ -187,6 +187,7 @@ test('the first to reach the road beside a real landmark wins the correct reward
   }
   const g=game('apocalypse',35.975)
   g.team.wave=2
+  g.team.lives=g.team.max
   advance(g,.025);put(g.girls[1],90);advance(g,.025)
   assert.ok(g.girls.every(p=>p.boost===4))
 })

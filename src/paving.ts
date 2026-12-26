@@ -1,6 +1,7 @@
 import type { Point, Street, Town } from '../shared/types'
 import { laneBorder, laneWidth } from './streets'
 import {contains,measure} from '../shared/outlines'
+import {parallelStreets,segmentDistance} from '../shared/parallel'
 
 // Both renderers paint these layers in the same order. Nothing in this
 // drawing plan changes a graph node, steering width or travel distance.
@@ -93,6 +94,78 @@ function crossings(town:Town,degree:Strip[][],draw:Draw){
     for(let j=0;j<n;j++){
       const v=half*(2*(j+.5)/n-1)
       draw(.207,0xffface,at(a,along-1.58,v),at(a,along+1.58,v),half/n*1.14)
+    }
+  }
+}
+
+// The gold running surface can be wider than the gap between map lines.
+// Centre a planted divider in the overlap and leave real junctions open.
+// Paint strokes, rather than obstacles, so nothing can hide a runner.
+function dividers(town:Town,paths:Strip[],degree:Strip[][],draw:Draw){
+  const {spans,near}=parallelStreets(town,16)
+  for(const {i,j,length,pair} of spans){
+    const p=paths[i],q=paths[j]
+    const reach=(p.width+q.width)*.5+1.15
+    const fraction=p.width/(p.width+q.width)
+    const middle=(u:number)=>{
+      const {a,b}=pair(u)
+      return {x:a.x+(b.x-a.x)*fraction,y:a.y+(b.y-a.y)*fraction}
+    }
+    // Clip around every third street, including angled entries. Also
+    // suppress an outer pair's divider when a third route runs between.
+    function open(u:number){
+      const {gap}=pair(u)
+      if(gap<2.5||gap>reach)return false
+      const m=middle(u)
+      for(const k of near[i]){
+        const r=paths[k]
+        if(k===j||r.e.bridge)continue
+        const parallel=Math.abs(p.c*r.c+p.s*r.s)>.945
+        // A short cul-de-sac can reach the median without connecting to
+        // the opposite lane. Keep the divider closed across its blind end.
+        if(!parallel&&r.len<=17&&(degree[r.e.a].length===1||degree[r.e.b].length===1))continue
+        const limit=parallel?gap*.45:Math.max(2.85,r.core*.5+.8)
+        if(segmentDistance(m,r.a,r.b)<limit)return false
+      }
+      return true
+    }
+    const n=Math.ceil(length),step=length/n
+    let first=-1
+    for(let k=0;k<=n;k++){
+      if(k<n&&open((k+.5)*step)){
+        if(first<0)first=k
+      }else if(first>=0){
+        if((k-first)*step>=2.8){
+          const a=middle(first*step),b=middle(k*step)
+          const gap=Math.min(pair(first*step).gap,pair(k*step).gap)
+          const width=gap<4.5?1.65:gap<6?2.2:2.8
+          draw(.224,0x475965,a,b,width,true)
+          draw(.24,0xfff2ce,a,b,width-.63,true)
+          if(width>2)draw(.256,0x55ac78,a,b,width-1.32,true)
+        }
+        first=-1
+      }
+    }
+  }
+}
+
+// A walkable link needs a graph junction at BOTH ends. A short dead end
+// pointing at the next street must never acquire a crossing by proximity.
+function footlinks(paths:Strip[],degree:Strip[][],draw:Draw){
+  for(const p of paths){
+    if(p.e.bridge||p.len<2.5||p.len>17)continue
+    const side=(q:Strip)=>q!==p&&Math.abs(q.c*p.c+q.s*p.s)<.6
+    if(!p.e.shortcut&&!degree[p.e.a].some(q=>side(q)&&degree[p.e.b].some(r=>
+      side(r)&&Math.abs(q.c*r.c+q.s*r.s)>.945&&p.len<(q.width+r.width)*.5+4)))continue
+    const width=Math.max(4.3,Math.min(6,p.core))
+    const lo=Math.min(1,p.len*.1),span=p.len-2*lo
+    const a=at(p,lo),b=at(p,p.len-lo)
+    draw(.272,0x704863,a,b,width)
+    draw(.288,0xffad47,a,b,width-.92)
+    const steps=Math.max(2,Math.round(span/1.65))
+    for(let k=0;k<steps;k++){
+      const u=lo+span*(k+.5)/steps,v=width*.5-.58
+      draw(.304,0xfff9de,at(p,u,-v),at(p,u,v),span/steps*.64)
     }
   }
 }
@@ -245,6 +318,8 @@ export function roadPlan(town:Town){
   for(const p of sections)parapets(p,onStrip(p,line))
   for(const p of paths)markings(p,onStrip(p,line),degree)
   crossings(town,degree,line)
+  dividers(town,paths,degree,line)
+  footlinks(paths,degree,line)
   return {paths,decks,sections,slabs,layers:sorted()}
 }
 

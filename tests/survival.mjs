@@ -26,6 +26,8 @@ function jump(g,wave){
 test('wave clock keeps running past two minutes, ends only with the last heart and resets on restart',()=>{
   for(const count of [2,3,4]){
     const g=game(count)
+    assert.equal(g.team.lives,5)
+    assert.equal(g.team.max,6+count)
     const slots=g.pieces.length
     jump(g,2)
     run(g,1.95)
@@ -85,7 +87,7 @@ test('a High Five boosts both runners once per crossing, then Heroic Rescue give
   assert.equal(before.team.energy,undefined)
   assert.deepEqual(g.frame().team.energy.map(e=>[e.who,e.amount]),[[0,2],[0,2]])
   assert.equal(g.team.snacks,4)
-  assert.equal(g.team.lives,g.team.max-1)
+  assert.equal(g.team.lives,4)
   assert.equal(g.frame().players[0].smashes,1)
 })
 
@@ -116,7 +118,7 @@ test('a friend can Dash through jelly, the CPU helps, and the trap never lasts o
   run(alone,4)
   assert.equal(alone.team.jelly,undefined)
   assert.equal(alone.girls[0].stun,0)
-  assert.equal(alone.team.lives,alone.team.max-1)
+  assert.equal(alone.team.lives,4)
 })
 
 test('shields still intercept a sweet and a distant teammate never causes a jelly trap',()=>{
@@ -125,7 +127,7 @@ test('shields still intercept a sweet and a distant teammate never causes a jell
   g.girls[0].shield=7
   place(g.pieces[0],g.girls[0].x)
   run(g,.025)
-  assert.equal(g.team.lives,g.team.max)
+  assert.equal(g.team.lives,5)
   assert.equal(g.girls[0].immune,2.4)
   assert.equal(g.girls[0].shield,0)
   run(g,2.5)
@@ -133,7 +135,7 @@ test('shields still intercept a sweet and a distant teammate never causes a jell
   run(g,.025)
   assert.equal(g.team.jelly,undefined)
   assert.equal(g.girls[0].stun,.8)
-  assert.equal(g.team.lives,g.team.max-1)
+  assert.equal(g.team.lives,4)
 })
 
 test('boss warnings follow the actual lane, an attack cannot hit twice, Double Trouble splits the Count',()=>{
@@ -261,7 +263,7 @@ test('simultaneous defeats grant one bonus each up to the cap and report only ac
   for(const missing of [0,1,2,4]){
     const g=game()
     jump(g,10)
-    g.team.lives-=missing
+    g.team.lives=g.team.max-missing
     for(const b of g.bosses)place(b,0)
     for(const [i,p] of g.girls.entries()){
       place(p,0)

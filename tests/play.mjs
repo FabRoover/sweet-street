@@ -559,7 +559,7 @@ test('full match on the stored neighbourhood keeps every actor on a connected ro
     step(game)
     for (const p of [...game.girls, ...game.pieces, game.crown, ...(game.landing?[game.landing]:[])]) {
       assert.ok(game.roads.exits[p.a].some(e => e.to === p.b))
-      const a = town.nodes[p.a], b = town.nodes[p.b]
+      const a = game.roads.nodes[p.a], b = game.roads.nodes[p.b]
       near(distance(p, a) + distance(p, b), distance(a, b))
     }
   }

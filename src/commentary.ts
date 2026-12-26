@@ -4,7 +4,7 @@ import {accent,duckMusic,effect,routeEffect,setArcade,stopEffects} from './music
 import {booth,freshEnd,originalEnd} from './booth'
 import {BerryCues} from './berry-cues'
 import {nextBoss} from './team-timing'
-import {waveSeconds} from '../shared/survival'
+import {bossIntroSeconds,bossIntroSettle,waveSeconds} from '../shared/survival'
 import {DURATION,JUMP_WARNING} from '../shared/play'
 import {directions,travelCall} from './explore-cues'
 import type {Seat} from '../shared/play'
@@ -425,6 +425,22 @@ export function comment(f:Frame,e?:Notice,seat:Seat=0){
     return
   }
   if(f.time<0||f.done||!f.team&&f.time>=DURATION-3.5)return
+  if(f.intro){
+    // Game time is frozen. Use the room's slide clock so a late reconnect
+    // never starts a line that would drown out the next boss or the restart.
+    const {kinds,elapsed}=f.intro
+    const index=Math.floor(elapsed/bossIntroSeconds),kind=kinds[index]
+    const key=(f.team?.wave??0)+'-'+index
+    if(f.team)announcedWave=f.team.wave
+    if(!e&&kind&&key!==introduction){
+      const cue='meet'+kind
+      const left=(index+1)*bossIntroSeconds-elapsed+(index===kinds.length-1?bossIntroSettle:0)
+      if(booth[cue]?.every(([,length])=>length<=left)&&speak(cue)){
+        introduction=key;last=f.time
+      }
+    }
+    return
+  }
   // Leave the end of each sentence clear of the whistle. Reserve the
   // ten-second call even if a steal and a smash happen together.
   if(!f.team&&f.time>=DURATION-13.5&&f.time<DURATION-9){
@@ -433,21 +449,15 @@ export function comment(f:Frame,e?:Notice,seat:Seat=0){
     }
     return
   }
+  // Leave room for the entrance without saying the boss's name early.
+  if(f.team&&nextBoss(f.team.wave,f.time)||
+    f.event?.kind==='boss'&&f.time<f.event.starts){
+    prizeCall=nextQuip=''
+    return
+  }
   if(f.team){
-    const wave=f.team.wave,lead=wave*waveSeconds-f.time
     if(prizeCall==='jellyHelp'&&!f.team.jelly)prizeCall=''
-    const preview=nextBoss(wave,f.time)
-    if(preview){
-      const key=wave+'-'+preview.index
-      if(!e&&key!==introduction&&preview.age<.9&&speak('meet'+preview.kind)){
-        introduction=key;last=f.time
-      }
-      prizeCall=nextQuip=''
-      return
-    }
-    // Don't let a routine smash joke run over a boss introduction.
-    if(wave%5===4&&lead<(wave===4?5:8)+3.85)return
-    if(e?.what==='wave'&&[2,4,6].includes(wave))return
+    if(e?.what==='wave'&&[2,4,6].includes(f.team.wave))return
   }
   if(!pending&&!prizeCall&&!f.team?.jelly&&!f.team?.defeats?.length&&explainTrip(f,seat,e))return
   // A steal can coincide with a smash or a snack. Give the latest duel
@@ -456,12 +466,11 @@ export function comment(f:Frame,e?:Notice,seat:Seat=0){
     pending={kind:e.what,time:f.time}
   if(f.mode==='chaos'&&!e){
     const event=f.event
-    const warning=event&&f.time<=event.starts+.6
+    const warning=event&&event.kind!=='boss'&&f.time<=event.starts+.6
     const key=f.chaosWin?'victory':warning?'surprise'+event.starts:''
     if(key&&!heard.has(key)){
       const kind=event?.kind
-      const cue=f.chaosWin?'moustache':kind==='pudding'?'puddingRoad':kind==='shrink'?'tiny':kind==='tiny'?'tinyTown':
-        kind==='boss'&&event?.bossKind?'meet'+event.bossKind:kind
+      const cue=f.chaosWin?'moustache':kind==='pudding'?'puddingRoad':kind==='shrink'?'tiny':kind==='tiny'?'tinyTown':kind
       if(cue&&speak(cue)){heard.add(key);last=f.time;prizeCall=nextQuip=''}
       return
     }
