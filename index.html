@@ -7,10 +7,10 @@
   <meta name="referrer" content="no-referrer">
   <title>Sweet Street · Crown races and co-op for 1–4 players</title>
   <link rel="icon" href="./icons/crown.png"/>
-  <script type="module" crossorigin src="./assets/index-wi5Jbw5Q.js"></script>
+  <script type="module" crossorigin src="./assets/index-DVXZe6Ns.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/phaser-Dk_jDRwk.js">
-  <link rel="modulepreload" crossorigin href="./assets/three-BURrXwcd.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-CoZ6Jm6E.css">
+  <link rel="modulepreload" crossorigin href="./assets/three-CP6978Bi.js">
+  <link rel="stylesheet" crossorigin href="./assets/index-CLOyz59Y.css">
 </head>
 <body data-state="home">
 <svg aria-hidden="true" style="display:none" xmlns="http://www.w3.org/2000/svg">
@@ -159,7 +159,7 @@
 <button id="credits" class="mini" aria-label="Search and map credits">Credits</button>
 <div id="attribution" hidden><span class="imagery"><span id="sourceCredit" hidden></span><a id="imageCredit" target="_blank" rel="noreferrer" href="./imagery.html">Map sources</a></span><a href="https://openfreemap.org/" target="_blank">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap contributors</a></div>
 <div id="mapSetup">
-  <button id="openPreview" aria-label="Explore this map in 3D"></button>
+  <button id="openPreview" aria-label="Open full map preview"></button>
   <section class="card side" id="preview" hidden>
     <div id="mapSwitch" role="group" aria-label="Choose a location">
       <button id="shiftPin" class="ice"><svg aria-hidden="true"><use href="#pin"/></svg>Move pin</button>
@@ -169,7 +169,7 @@
     <div id="setupOptions">
       <header class="setupPlace">
         <div><h2 id="placeName"></h2><p id="scale"></p></div>
-        <div id="placeActions"><button id="saveMap"><svg><use href="#heart"/></svg><span>Save</span></button><button id="explore"><svg aria-hidden="true"><use href="#boxIcon"/></svg>Explore 3D</button></div>
+        <div id="placeActions"><button id="saveMap"><svg><use href="#heart"/></svg><span>Save</span></button><button id="explore"><svg aria-hidden="true"><use href="#boxIcon"/></svg>Explore map</button></div>
       </header>
       <div id="mapDecision">
         <span class="mapTime"></span>
@@ -177,22 +177,22 @@
         <button class="action gold" id="applyMap"><span>Use this map</span><svg><use href="#check"/></svg></button>
         <button class="text" id="cancelPreviewMap">Keep current map</button>
       </div>
-      <section class="setupGame">
+      <section class="setupChoice setupGame">
         <button id="chooseMode" class="setupToggle" aria-expanded="false" aria-controls="modePanel">
-          <img id="modeIcon" src="./icons/duck.svg" alt="">
-          <span class="setupValue"><span id="modeHeading">Mode</span><strong id="selectedMode"></strong><small id="modeHint"></small></span>
-          <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 7l6 6 6-6"/></svg>
+          <img id="modeIcon" src="./icons/berry-buddy.svg" alt="">
+          <span class="setupValue"><span id="modeHeading"><span>Mode</span><span class="prompt">Choose a game</span></span><strong id="selectedMode"></strong><small id="modeHint"></small></span>
+          <span class="toggleAction"><span>Done</span><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 7l6 6 6-6"/></svg></span>
         </button>
         <div id="modePanel" hidden>
           <div id="games" role="group" aria-labelledby="modeHeading">
-            <button data-game="ducks" data-hint="Lead ducks to pools · 2 min" aria-pressed="true">
-              <img src="./icons/duck.svg" alt=""><span>Duck Duck Dash<small>Lead ducks to pools</small></span><b>2 min</b>
+            <button data-game="ducks" data-hint="Lead berries to stands · 2 min" aria-pressed="true">
+              <img src="./icons/berry-buddy.svg" alt=""><span>Berry Bonkers<small>Lead berries to stands</small></span><b>2 min</b><svg class="tick" aria-hidden="true"><use href="#check"/></svg>
             </button>
             <button data-game="chaos" data-hint="Crown &amp; powers · 2 min" aria-pressed="false">
-              <img alt=""><span>Chaos<small><span class="setupWide">Crown race with </span>powers &amp; surprises</small></span><b>2 min</b>
+              <img alt=""><span>Chaos<small>Keep the crown</small></span><b>2 min</b><svg class="tick" aria-hidden="true"><use href="#check"/></svg>
             </button>
             <button data-game="apocalypse" data-hint="Survive together · Endless" aria-pressed="false">
-              <img alt=""><span>Sweet Apocalypse<small>Survive together</small></span><b>Endless</b>
+              <img alt=""><span>Sweet Apocalypse<small>Survive together</small></span><b>Endless</b><svg class="tick" aria-hidden="true"><use href="#check"/></svg>
             </button>
           </div>
           <div id="objective">
@@ -201,31 +201,31 @@
           </div>
         </div>
       </section>
-      <section class="setupParty">
+      <section class="setupChoice setupParty">
         <button id="choosePlayers" class="setupToggle" aria-expanded="false" aria-controls="party">
           <svg class="partyIcon" aria-hidden="true"><use href="#users"/></svg>
-          <span class="setupValue"><span id="partyHeading">Players</span><strong id="selectedPlayers"></strong><small id="opponent"></small></span>
-          <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 7l6 6 6-6"/></svg>
+          <span class="setupValue"><span id="partyHeading"><span>Players</span><span class="prompt">How many players?</span></span><strong id="selectedPlayers"></strong><small id="opponent"></small></span>
+          <span class="toggleAction"><span>Done</span><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 7l6 6 6-6"/></svg></span>
         </button>
         <div id="party" role="group" aria-labelledby="partyHeading" hidden>
-          <button data-count="1" aria-pressed="true"><svg><use href="#pad"/></svg>Solo</button>
-          <button data-count="2" aria-label="2 players" aria-pressed="false">2</button>
-          <button data-count="3" aria-label="3 players" aria-pressed="false">3</button>
-          <button data-count="4" aria-label="4 players" aria-pressed="false">4</button>
+          <button data-count="1" aria-pressed="true"><span>Solo<small id="soloOpponent"></small></span><svg class="tick" aria-hidden="true"><use href="#check"/></svg></button>
+          <button data-count="2" aria-pressed="false"><span>2 players<small>Invite 1 friend</small></span><svg class="tick" aria-hidden="true"><use href="#check"/></svg></button>
+          <button data-count="3" aria-pressed="false"><span>3 players<small>Invite 2 friends</small></span><svg class="tick" aria-hidden="true"><use href="#check"/></svg></button>
+          <button data-count="4" aria-pressed="false"><span>4 players<small>Invite 3 friends</small></span><svg class="tick" aria-hidden="true"><use href="#check"/></svg></button>
         </div>
       </section>
-      <section class="setupRunner">
+      <section class="setupChoice setupRunner">
         <button id="chooseRunner" class="setupToggle" aria-expanded="false" aria-controls="runnerPanel">
           <img id="runnerIcon" src="./icons/curl.png" alt="">
-          <span class="setupValue"><span id="whoHeading">Character &amp; name</span><strong id="selectedRunner"></strong><small id="nicknameSummary"></small></span>
-          <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 7l6 6 6-6"/></svg>
+          <span class="setupValue"><span id="whoHeading"><span>Character &amp; name</span><span class="prompt">Pick your character</span></span><strong id="selectedRunner"></strong><small id="nicknameSummary"></small></span>
+          <span class="toggleAction"><span>Done</span><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 7l6 6 6-6"/></svg></span>
         </button>
         <div id="runnerPanel" hidden>
           <div class="runnerShelf">
             <div id="choices" role="group" aria-labelledby="whoHeading"></div>
             <div id="runnerTools">
               <button id="library" class="setupLink">All characters <svg><use href="#arrow"/></svg></button>
-              <button id="design"><svg><use href="#wand"/></svg><span>Create<br>with AI</span></button>
+              <button id="design"><svg><use href="#wand"/></svg><span>Create with AI</span></button>
             </div>
           </div>
           <div class="nameLine">
@@ -265,6 +265,12 @@
     <p id="roomStatus" role="status"></p>
   </header>
   <div id="lobbyOptions">
+    <div id="roomCapacity" role="group" aria-labelledby="capacityLabel" hidden>
+      <span id="capacityLabel">Room size</span>
+      <button data-size="2" aria-label="2 players">2</button>
+      <button data-size="3" aria-label="3 players">3</button>
+      <button data-size="4" aria-label="4 players">4</button>
+    </div>
     <div id="invite">
       <div class="invitegrid">
         <canvas id="qr" aria-label="Scan to join this room"></canvas>
@@ -278,7 +284,6 @@
       </div>
       <p id="connectionHint"></p>
       <input id="url" readonly hidden aria-label="Invitation link">
-      <button id="shrinkRoom" class="roomLink" hidden></button>
     </div>
     <div class="roomPlace"><svg><use href="#foldedMap"/></svg><span id="roomPlace"></span><button id="roomMap">Change map</button></div>
     <div class="roomPlace"><svg><use href="#pad"/></svg><span id="roomGame"></span><button id="roomMode">Change game</button></div>
@@ -291,7 +296,10 @@
     <button class="text" id="roomDesign"><svg><use href="#wand"/></svg> Choose a character</button>
     <div id="paired" hidden><p id="roomRules"></p><button class="text guide">How to play</button></div>
   </div>
-  <button id="ready" class="action gold">I’m ready <svg><use href="#check"/></svg></button>
+  <div id="roomStart">
+    <button id="shrinkRoom" class="action ice" hidden></button>
+    <button id="ready" class="action gold">I’m ready <svg><use href="#check"/></svg></button>
+  </div>
 </section>
 <dialog id="gameChoice" class="card" aria-labelledby="modeTitle">
   <h2 id="modeTitle">Change game</h2>
@@ -300,10 +308,10 @@
   <button id="keepGame" class="action gold">Back to room</button>
 </dialog>
 <dialog id="fewerPlayers" class="card" aria-labelledby="shrinkTitle">
-  <h2 id="shrinkTitle">Play with this group?</h2>
-  <p>Empty places will close. Everyone will need to tap Ready again.</p>
-  <button id="keepSize" class="action gold">Keep waiting</button>
-  <button id="useSize" class="action ice">Close empty places</button>
+  <h2 id="shrinkTitle">Play solo instead?</h2>
+  <p>This closes your room and invite link. You’ll play the same map with the computer.</p>
+  <button id="useSize" class="action gold">Play solo</button>
+  <button id="keepSize" class="action ice">Keep waiting</button>
 </dialog>
 <section id="play" hidden>
   <div id="scores">
@@ -394,7 +402,6 @@
   <div id="loader" hidden>
     <img src="./icons/crown.png" alt="">
     <ol id="mapProgress" aria-label="Map progress" hidden><li>Connect</li><li>Build map</li><li>Draw in 3D</li></ol>
-    <div id="loadingBooth" hidden><strong>From the commentary box</strong><p id="loadingJoke"></p><p id="loadingTip"></p></div>
     <button class="text" id="options" hidden>Use the map or pick a landmark</button>
     <button class="action ice dismiss" id="cancelLoad">Cancel</button>
   </div>
@@ -445,7 +452,7 @@
   <button id="speedDone" class="action gold dismiss" hidden>Done <svg><use href="#check"/></svg></button>
   <section id="rules" hidden>
     <div id="ruleModes" role="group" aria-label="Read rules for">
-      <button data-rule="ducks">Duck Duck Dash</button><button data-rule="chaos">Chaos</button><button data-rule="apocalypse">Sweet Apocalypse</button>
+      <button data-rule="ducks">Berry Bonkers</button><button data-rule="chaos">Chaos</button><button data-rule="apocalypse">Sweet Apocalypse</button>
     </div>
     <div id="quickGuide" aria-label="Quick guide" role="region" aria-live="polite"></div>
     <details id="ruleGuide">
@@ -462,7 +469,7 @@
         <p class="noExit"><i></i>Blue signs mark dead ends.</p>
       </div>
     </details>
-    <button id="practice" class="action gold"><svg aria-hidden="true"><use href="#pad"/></svg><span>Duck practice</span></button>
+    <button id="practice" class="action gold"><svg aria-hidden="true"><use href="#pad"/></svg><span>Berry practice</span></button>
     <button class="action ice dismiss">Got it!</button>
   </section>
   <section id="about" hidden>
