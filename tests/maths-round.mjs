@@ -13,7 +13,7 @@ const {MathsRound}=load()
 const factors=[3,4,5,6,7,8,9,12]
 const seed=n=>()=>((n=Math.imul(1664525,n)+1013904223>>>0)/4294967296)
 
-for(const pupil of ['Clara','Eloise'])test(pupil+' needs five in a row, including after a mistake at any position',()=>{
+for(const [pupil,goal] of [['Clara',3],['Eloise',5]])test(pupil+' needs '+goal+' in a row, including after a mistake at any position',()=>{
   const seen=new Set(),divisions=new Set()
   for(let trial=0;trial<300;trial++){
     const round=new MathsRound(pupil,seed(trial*71))
@@ -30,7 +30,7 @@ for(const pupil of ['Clara','Eloise'])test(pupil+' needs five in a row, includin
       recent.push(fact)
       if(recent.length>4)recent.shift()
     }
-    for(let n=0;n<trial%5;n++){
+    for(let n=0;n<trial%goal;n++){
       check()
       assert.ok(round.answer(round.question.answer))
     }
@@ -38,7 +38,7 @@ for(const pupil of ['Clara','Eloise'])test(pupil+' needs five in a row, includin
     assert.equal(round.answer(round.question.answer+1),false)
     assert.equal(round.mistakes,1)
     const ops=[]
-    for(let n=0;n<5;n++){
+    for(let n=0;n<goal;n++){
       assert.equal(round.done,false)
       assert.equal(round.streak,n)
       check()
@@ -55,7 +55,7 @@ for(const pupil of ['Clara','Eloise'])test(pupil+' needs five in a row, includin
     assert.equal(round.answer(last.answer),false)
     assert.equal(round.answer(-1),false)
     assert.equal(round.question,last)
-    assert.equal(round.streak,5)
+    assert.equal(round.streak,goal)
     assert.equal(round.mistakes,1)
   }
   assert.deepEqual(seen,new Set(factors))
@@ -77,6 +77,24 @@ function storage(){
   return {data,getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)}
 }
 const scores=(api,pupil='Clara')=>Array.from(api.timesFor(pupil),t=>t.ms)
+
+test('Clara’s old five-answer runs stay readable and only three-answer times count towards her new best',()=>{
+  const device=storage(),api=load(device)
+  const original=JSON.stringify([{date:100,ms:7000},{date:200,ms:6000}])
+  device.setItem('street.maths.1.Clara',original)
+  device.setItem('street.maths.1.Eloise',original)
+  assert.deepEqual(scores(api),[])
+  assert.deepEqual(scores(api,'Eloise'),[6000,7000])
+  assert.equal(api.archivedTimes('Eloise').length,0)
+  const result=api.saveTime('Clara',9000)
+  assert.equal(result.best,true)
+  assert.equal(result.rank,1)
+  assert.equal(result.previous,undefined)
+  assert.deepEqual(scores(load(device)),[9000])
+  assert.equal(device.getItem('street.maths.1.Clara'),original)
+  assert.deepEqual(Array.from(load(device).archivedTimes('Clara'),t=>t.ms),[6000,7000])
+  assert.equal(load(device).saveTime('Eloise',8000).rank,3)
+})
 
 test('ties share a rank, faster times win and separate profiles keep every attempt across tabs and reloads',()=>{
   const device=storage(),a=load(device),b=load(device)

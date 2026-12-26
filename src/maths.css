@@ -84,9 +84,9 @@
 #mathsPad button:active:enabled{transform:translateY(3px);box-shadow:inset 0 .1em #33195f22}
 #mathsPage .mathsAward h3{font-size:1.95em}
 .mathsAward img{width:4.7em;height:4.7em;object-fit:contain;filter:drop-shadow(0 5px #32175988)}
-.mathsAward img:not(:nth-child(3)){width:2.9em;height:2.9em;animation-delay:.12s}
-.mathsAward img:nth-child(3){filter:drop-shadow(0 0 .6em #ffd732bf);animation-delay:.2s}
-.mathsAward img:nth-child(4n+1){width:2.4em;height:2.4em;animation-delay:0s}
+.mathsAward img:not([src$="#podium"]){width:2.9em;height:2.9em;animation-delay:.12s}
+.mathsAward img[src$="#podium"]{filter:drop-shadow(0 0 .6em #ffd732bf);animation-delay:.2s}
+.mathsAward img:is(:first-of-type,:last-of-type){width:2.4em;height:2.4em;animation-delay:0s}
 .mathsResult{display:flex;align-items:center;justify-content:center;gap:.75em}
 .mathsResult strong{font:400 2.45em/1 var(--head)}
 .mathsResult b{background:#96ffdf;color:#26154c;border-radius:1em;padding:.3em .7em}

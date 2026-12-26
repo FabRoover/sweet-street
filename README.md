@@ -78,7 +78,7 @@ Choose **Save map** on a preview. **My maps** lists snapshots in this browser, i
 
 Open **Settings → Maths before play** in each Home Screen app. Select the child and create a four-digit parent PIN. The same PIN is required to change the child, change the PIN or turn off maths. This setting belongs to that installation, independently of the runner and nickname. Other browsers start with maths off. Clearing site data removes the setting, PIN and times.
 
-Clara practises multiplication. Eloise gets a mix of multiplication and exact division. The factors are 3 through 9 and 12. Collect five berries in a row to play. A miss reveals the answer and resets the streak and clock. Tap **Try again** for a fresh start. Each completed streak gets a place in that child's local rankings. Tap **All times** before the next run to see previous results.
+Clara needs three correct multiplication answers in a row. Eloise needs five in a row, mixing multiplication and exact division. The factors are 3 through 9 and 12. A miss reveals the answer and resets the streak and clock. Tap **Try again** for a fresh start. Each completed streak gets a place in that child's local rankings. Tap **All times** before the next run to see previous results. Clara’s earlier five-answer times are kept in a separate archive.
 
 In a room, everyone can solve at once. Tap **Continue** after the results to join the ready players. Undoing Ready keeps your completed round until the game starts. Rematches need a fresh streak.
 

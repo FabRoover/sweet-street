@@ -1,4 +1,5 @@
 export type Pupil='Clara'|'Eloise'
+export const mathsGoal={Clara:3,Eloise:5} as const
 type Question={left:number;right:number;op:'×'|'÷';answer:number}
 
 const factors=[3,4,5,6,7,8,9,12]
@@ -12,7 +13,7 @@ export class MathsRound{
   constructor(private pupil:Pupil,private random:()=>number=Math.random){
     this.question=this.next()
   }
-  get done(){return this.streak===5}
+  get done(){return this.streak===mathsGoal[this.pupil]}
   private next():Question{
     // A reversed multiplication or its inverse division counts as the same fact.
     // Draw from the remaining pool even when a deterministic random source repeats.
@@ -38,9 +39,20 @@ export class MathsRound{
 export type MathsTime={ms:number;date:number}
 type History={known:MathsTime[];pending:MathsTime[]}
 const history:Record<Pupil,History>={Clara:{known:[],pending:[]},Eloise:{known:[],pending:[]}}
-const key=(pupil:Pupil)=>'street.maths.1.'+pupil
+// The original boards timed five answers. Keep those records intact and
+// compare new runs only with others of the same length.
+const key=(pupil:Pupil,goal:number=mathsGoal[pupil])=>'street.maths.1.'+pupil+(goal===5?'':'.'+goal)
 const valid=(n:number)=>Number.isSafeInteger(n)&&n>0
 const fastest=(a:MathsTime,b:MathsTime)=>a.ms-b.ms||a.date-b.date
+function parseTimes(raw:string|null):MathsTime[]{
+  const rows=JSON.parse(raw??'[]')
+  return Array.isArray(rows)?rows.filter(r=>valid(r?.ms)&&valid(r.date)&&r.date<=8.64e15):[]
+}
+export function archivedTimes(pupil:Pupil):MathsTime[]{
+  if(mathsGoal[pupil]===5)return []
+  try{return parseTimes(localStorage.getItem(key(pupil,5))).sort(fastest)}
+  catch{return []}
+}
 
 // Read again before a write to include results from other tabs. Keep attempts
 // in memory when storage is unavailable, and retry them with the next finish.
@@ -50,8 +62,7 @@ function read(pupil:Pupil){
   try{
     const raw=localStorage.getItem(key(pupil))
     readable=true
-    const rows=JSON.parse(raw??'[]')
-    state.known=Array.isArray(rows)?rows.filter(r=>valid(r?.ms)&&valid(r.date)&&r.date<=8.64e15):[]
+    state.known=parseTimes(raw)
   }catch{
     if(readable)state.known=[]
   }

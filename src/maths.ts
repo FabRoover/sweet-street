@@ -1,4 +1,4 @@
-import {MathsRound,saveTime,timesFor,type MathsTime,type Pupil} from './maths-round'
+import {MathsRound,mathsGoal,saveTime,timesFor,archivedTimes,type MathsTime,type Pupil} from './maths-round'
 import {accent,mathsSound,stopEffects} from './music'
 import {enrolment,newProfile,saveProfile,unlock} from './maths-profile'
 import './maths.css'
@@ -9,7 +9,8 @@ const page=el('mathsPage'),clock=el('mathsTimer'),settings=el('mathsSettings')
 const img=(file:string)=>'<img alt="" draggable="false" src="./icons/'+file+'">'
 const portrait=(p:Pupil)=>img(p==='Clara'?'curl.png':'bob.png')
 const berries=['berry-buddy','berry-blue','berry-rasp','berry-black','golden-berry']
-const fruit=(i:number)=>img(berries[i]+'.svg')
+// The podium variant of the golden berry hides its five-point race badge.
+const fruit=(i:number)=>img(berries[i]+'.svg'+(i===4?'#podium':''))
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 const fmt=(ms:number)=>(ms/1000).toFixed(2)+'s'
 const profile=()=>enrolment()?.pupil
@@ -27,7 +28,7 @@ function saved(p?:Pupil){
   showMathsSettings(true)
   show('saved','Maths before play',p?
     '<div class="mathsHero">'+fruit(0)+portrait(p)+fruit(4)+'</div><h3>Ready for '+p+'!</h3>'+
-    '<p>'+rules(p)+' before every game on this device. You’ll need your PIN to make changes.</p>':
+    '<p>'+mathsGoal[p]+' right in a row before every game. You’ll need your PIN to make changes.</p>':
     '<h3>Maths is off</h3><p>Personal times are still saved here.</p>')
   page.insertAdjacentHTML('beforeend','<button id="mathsDone" class="mathsPrimary">Done</button>')
   el('mathsDone').onclick=close
@@ -74,10 +75,10 @@ function setPin(pupil:Pupil){
 }
 function choosePupil(known?:NonNullable<ReturnType<typeof enrolment>>){
   const card=(p:Pupil)=>'<button data-pupil="'+p+'" aria-pressed="'+(p===known?.pupil)+'">'+
-    portrait(p)+'<span><b>'+p+'</b><small>'+rules(p)+'</small></span>'+
+    portrait(p)+'<span><b>'+p+' · '+mathsGoal[p]+' in a row</b><small>'+rules(p)+'</small></span>'+
     '<svg><use href="#'+(p===known?.pupil?'check':'arrow')+'"/></svg></button>'
   show('settings','Maths before play','<h3>Who plays here?</h3>'+
-    '<p>Five right in a row before each game. Times stay on this device.</p>'+
+    '<p>Play Berry Maths before every game. Times stay on this device.</p>'+
     card('Clara')+card('Eloise')+'<p>Tables 3 to 9 and 12</p>'+
     (known?'<button class="berryRecord" id="changeMathsPin">Change parent PIN</button>'+
       '<button id="mathsDisable">Turn off maths</button>':'<small>Next, set a parent PIN on this device.</small>')+
@@ -157,15 +158,16 @@ export function beforeRace(action:()=>void){
 const rules=(p:Pupil)=>p==='Clara'?'Multiplication':'Multiplication & division'
 function welcome(p:Pupil){
   const best=timesFor(p)[0]
+  const record=best?'Your best · '+fmt(best.ms):archivedTimes(p).length?'Past results':''
   show('welcome','Berry Maths',
     '<div class="mathsHero">'+fruit(0)+portrait(p)+fruit(4)+'</div>'+
     '<h3>Ready, '+p+'?</h3><b>'+rules(p)+'</b>'+
-    '<p>Get <strong>5 right in a row</strong> to play. A miss resets your berries and the clock.</p>'+
-    (best?'<button class="berryRecord" id="seeMaths">'+img('crown.png')+'Your best · '+fmt(best.ms)+' <span>All times ›</span></button>':'')+
+    '<p>Get <strong>'+mathsGoal[p]+' right in a row</strong> to play. A miss resets your berries and the clock.</p>'+
+    (record?'<button class="berryRecord" id="seeMaths">'+img('crown.png')+record+' <span>All times ›</span></button>':'')+
     '<button class="mathsPrimary" id="mathsStart">Start the clock <svg><use href="#arrow"/></svg></button>')
   el('mathsStart').onclick=()=>play(p)
   el('mathsStart').focus({preventScroll:true})
-  if(best)el('seeMaths').onclick=()=>history(p,()=>welcome(p))
+  if(record)el('seeMaths').onclick=()=>history(p,()=>welcome(p),!best)
 }
 
 function keypad(){
@@ -175,9 +177,10 @@ function keypad(){
 }
 function play(p:Pupil){
   const round=new MathsRound(p)
+  const goal=mathsGoal[p]
   show('play',p+'’s sprint',
     '<div class="mathsPlay"><div class="mathsChallenge">'+
-    '<div id="berryRun">'+berries.map((_,i)=>'<i>'+fruit(i)+'</i>').join('')+'</div>'+
+    '<div id="berryRun">'+Array.from({length:goal},(_,i)=>'<i>'+fruit(i===goal-1?4:i)+'</i>').join('')+'</div>'+
     '<div id="mathsStreak" role="status"></div>'+
     '<div class="mathsSum" aria-live="polite"><span id="mathsQuestion"></span> = <output id="mathsAnswer"></output></div>'+
     '<div id="mathsFeedback" role="status"></div></div>'+keypad()+'</div>')
@@ -189,12 +192,15 @@ function play(p:Pupil){
     field.classList.toggle('empty',!digits)
     check.disabled=!digits
   }
+  function progress(){
+    el('mathsStreak').textContent=round.streak+' of '+goal+' in a row'
+    for(let i=0;i<goal;i++)slots[i].classList.toggle('picked',i<round.streak)
+  }
   function ask(){
     digits='';entry()
     const q=round.question
     el('mathsQuestion').textContent=q.left+' '+q.op+' '+q.right
-    el('mathsStreak').textContent=round.streak+' of 5 in a row'
-    for(let i=0;i<5;i++)slots[i].classList.toggle('picked',i<round.streak)
+    progress()
   }
   ask()
   feedback.textContent='Enter your answer and press ✓'
@@ -221,8 +227,7 @@ function play(p:Pupil){
         window.clearInterval(timer)
         keyPress=undefined
         clock.textContent='0.00s'
-        el('mathsStreak').textContent='0 of 5 in a row'
-        for(const slot of slots)slot.classList.remove('picked')
+        progress()
         field.textContent=String(q.answer)
         feedback.textContent='That’s the answer. Let’s try again!'
         const pad=el('mathsPad')
@@ -241,7 +246,7 @@ function play(p:Pupil){
         return
       }
       ask()
-      feedback.textContent=['','Berry nice!','Two down!','On a roll!','One to go!'][round.streak]
+      feedback.textContent=round.streak===goal-1?'One to go!':['','Berry nice!','Two down!','On a roll!'][round.streak]
       if(!reduced.matches)feedback.animate([{scale:'.88'},{scale:'1.06'},{scale:'1'}],{duration:280})
       return
     }else if(digits.length<3)digits=digits==='0'?key:digits+key
@@ -261,17 +266,24 @@ function table(times:MathsTime[],current?:MathsTime){
     return '<div'+(now?' class="today"':'')+'><b>#'+rank+'</b><span>'+(now?'This run':date.format(t.date))+'</span><b>'+fmt(t.ms)+'</b></div>'
   }).join('')+'</div>'
 }
-function history(p:Pupil,back:()=>void){
-  show('history',p+'’s times','<h3>Personal bests</h3>'+table(timesFor(p))+'<button class="mathsPrimary" id="mathsReturn">Back</button>')
+function history(p:Pupil,back:()=>void,archive=false){
+  const current=timesFor(p),older=archivedTimes(p)
+  const swap=older.length&&current.length
+  show('history',p+'’s times','<h3>'+(archive?'5 in a row · Archive':mathsGoal[p]+' in a row')+'</h3>'+
+    table(archive?older:current)+
+    (swap?'<button class="berryRecord" id="mathsArchive">'+(archive?'See current times':'See old 5-in-a-row times')+'</button>':'')+
+    '<button class="mathsPrimary" id="mathsReturn">Back</button>')
+  if(swap)el('mathsArchive').onclick=()=>history(p,back,!archive)
   el('mathsReturn').onclick=back
 }
 function finish(p:Pupil,result:ReturnType<typeof saveTime>){
   const {entry,times,best,previous,rank,saved}=result
   const delta=previous===undefined?'Your first time!':previous===entry.ms?'You matched your best!':
     best?fmt(previous-entry.ms)+' faster than before!':fmt(entry.ms-previous)+' behind your best'
-  const tag=best?'New personal best!':'Five in a row!'
+  const tag=best?'New personal best!':mathsGoal[p]+' in a row!'
+  const award=mathsGoal[p]===3?[0,4,1]:[0,1,4,2,3]
   show('finish',p+'’s times',
-    '<div class="mathsAward">'+[0,1,4,2,3].map(fruit).join('')+'<h3>'+tag+'</h3></div>'+
+    '<div class="mathsAward">'+award.map(fruit).join('')+'<h3>'+tag+'</h3></div>'+
     '<div class="mathsResult"><strong>'+fmt(entry.ms)+'</strong><b>#'+rank+' of '+times.length+'</b></div>'+
     '<p>'+delta+'</p>'+table(times,entry)+
     (!saved?'<small>Storage unavailable. This time is saved for this session only.</small>':'')+
