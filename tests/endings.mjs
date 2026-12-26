@@ -76,6 +76,6 @@ test('team replay calls describe the highlight and missing duck audio gets a rep
   const {api,connect,played}=stage()
   connect()
   for(const moment of ['bossDown','doubleTrouble','jellyRescue','highFive','heal','deliver'])
-    api.describeReplay(0,moment)
+    api.describeReplay(moment)
   assert.deepEqual(played.map(name=>name.split('-')[0]),['bossDown','teamHit','rescue','highFive','heal','replay'])
 })

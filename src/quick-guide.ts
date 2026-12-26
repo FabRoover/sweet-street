@@ -2,6 +2,7 @@ import {dashDuration,dashDelay,JUMP,JUMP_WARNING,shieldDuration,stealProtection,
 import {doubleTroubleWindow,waveSeconds} from '../shared/survival'
 import {powerIcon} from './mayhem-art'
 import {guestImage} from './portrait'
+import {stopBerryStory} from './berry-story'
 
 const el=(id:string)=>document.getElementById(id)!
 const image=(src:string)=>'<img alt="" src="'+src+'">'
@@ -45,8 +46,10 @@ export function quickGuide(mode:GameMode){
   const rules=el('rules'),quick=el('quickGuide'),book=el('guideBook'),basics=el('guideBasics')
   const details=el('ruleGuide') as HTMLDetailsElement
   rules.dataset.guide=mode
+  stopBerryStory()
+  el('berryStory').hidden=!ducks
   details.open=false
-  details.ontoggle=()=>{book.scrollTop=0}
+  details.ontoggle=()=>{book.scrollTop=0;if(!details.open)stopBerryStory()}
   book.scrollTop=0
   el('dashTrial').classList.remove('sprint')
   el('tryDash').textContent='Try Dash'

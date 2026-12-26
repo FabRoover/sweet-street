@@ -25,8 +25,9 @@ import {Replay} from './replay'
 import {Finale} from './finale'
 import {recap} from '../shared/recap'
 import {TrophyRun,showTrophies,announcePrize} from './trophies'
-import {antics,comment,berryEffect,dashCount,loadVoice,quiet,resetVoice,silence} from './commentary'
+import {antics,comment,berryEffect,dashCount,loadBerries,loadVoice,quiet,resetVoice,silence} from './commentary'
 import {games,explain,roomRules,specials,chooseMode,extraMessage} from './modes'
+import {stopBerryStory} from './berry-story'
 import {cleanLook,defaultLook,seatColors,lookKey,presetIndex,type Look} from '../shared/look'
 import {face,characterCard,choicesFor,privateLook,takenInRoom} from './characters'
 import {boardPoints,survivalTime,displayName,type Entry,type ScoreReply} from '../shared/scores'
@@ -214,6 +215,7 @@ function audio(){
   silence(silent)
   playing()
   input('masterSound').checked=!silent
+  stopBerryStory()
   input('music').disabled=input('ambience').disabled=input('talk').disabled=silent
   set('audio',icons(silent?'muted':'sound'))
   btn('audio').ariaLabel=silent?'Turn sound on':'Mute sound'
@@ -235,11 +237,13 @@ function veil(open:boolean){
 }
 function close(){
   if(modal==='loader')stopLoading()
+  if(modal==='rules')stopBerryStory()
   modal='';veil(false);playing()
   returnFocus?.focus({preventScroll:true});returnFocus=null
 }
 function popup(what:string,heading:string,message='',canClose=true){
   if(modal==='loader')stopLoading()
+  if(modal==='rules')stopBerryStory()
   if(what==='loader')startLoading(canClose)
   if(solo||what==='result')quiet()
   if(!modal)returnFocus=document.activeElement as HTMLElement
@@ -670,6 +674,7 @@ async function openSaved(data:Board,name:string,origin?:MapOrigin){
 btn('myMaps').onclick=()=>openLibrary(selection?.origin.kind==='library'?selection.origin.position:undefined)
 function refreshSetup(){
   if(state!=='preview')return
+  if(game==='ducks')loadBerries()
   const soloGame=countChoice===1
   const opponent=names[1-seat]
   title('soloOpponent',(game==='apocalypse'?'With ':'Race ')+opponent)
@@ -986,6 +991,7 @@ function lobby(m:Lobby){
   if(m.mode){
     game=gameMode(m.mode)
     loadVoice(engine)
+    if(game==='ducks')loadBerries()
   }
   title('roomGame',games[game]+(game==='apocalypse'?' · Co-op':''))
   if(board)title('roomPlace',nearbyName(board.town))
@@ -1623,11 +1629,15 @@ function rules(){
 btn('help').onclick=rules
 showTrophies()
 btn('learn').onclick=btn('practice').onclick=btn('teamPractice').onclick=async(event)=>{
+  stopBerryStory()
   const lesson=event.currentTarget===btn('practice')?
     document.querySelector<HTMLElement>('[data-rule][aria-pressed="true"]')?.dataset.rule as GameMode:game
   const from=state,previous=modal
   const {learn}=await import('./practice')
-  if(state===from&&modal===previous&&(state==='home'||state==='preview'||modal==='rules'))learn(lesson)
+  if(state===from&&modal===previous&&(state==='home'||state==='preview'||modal==='rules')){
+    stopBerryStory()
+    learn(lesson)
+  }
 }
 document.querySelectorAll<HTMLButtonElement>('.guide').forEach(b=>b.onclick=rules)
 btn('tryDash').onclick=()=>{

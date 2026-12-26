@@ -5,14 +5,13 @@ import type {Box} from './landing'
 import {defenceBadge} from './feedback'
 import {seatColors} from '../shared/look'
 import {berryIcon,duckSize} from './duck-flock'
+import {escapeTime} from './berry-cues'
 import type {ActorWindow} from './actor-windows'
 
 type Project=(p:Point,h?:number)=>Point
 type Brush=CanvasRenderingContext2D
 const edge='#261749',white='#fffef3',gold='#ffdf22',aqua='#39eaf7'
 const tau=2*Math.PI
-// DuckRace.scare gives a scattered berry 1.5 seconds before it can rejoin.
-const escapeTime=1.5
 const danger='#e1214d',ready='#07834f'
 type Loss={at:Point;start:number;from:Seat;to:Seat|-1;count:number;ids:number[]}
 

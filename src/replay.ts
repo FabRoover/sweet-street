@@ -80,7 +80,7 @@ export class Replay{
     box.querySelector('#reelCaption span')!.textContent=(Math.round(at*10)%2?alternate[moment]:null)??cap[moment]??cap.start
     bar.style.transform='scaleX(0)'
     view.start(frames[0],focus)
-    describeReplay(Math.round(at*10),moment)
+    describeReplay(moment)
   }
   draw(ms:number){
     if(document.hidden)return false

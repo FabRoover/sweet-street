@@ -5,14 +5,13 @@ import {ANGLE,type Duckling,type Flock} from '../shared/play'
 import {seatColors} from '../shared/look'
 import type {Ground} from './relief'
 import type {Point} from '../shared/types'
+import {berryIcon} from './berry-cues'
+export {berryIcon}
 
 const white=0xfffdf6,ink=0x281445,tau=2*Math.PI
 const wide=[-1,1]
 const gloss=new T.MeshStandardMaterial({vertexColors:true,roughness:.44})
 const finish=new T.MeshBasicMaterial({vertexColors:true})
-// Both renderers must show the same berry, even when a line is reordered.
-const berries=['berry-buddy','berry-blue','berry-rasp','berry-black'] as const
-export const berryIcon=(d:Duckling)=>d.gold?'golden-berry':berries[d.id%berries.length]
 export const duckSize=(loose:boolean,gold:boolean,zoom:number)=>(loose?5.3:4.8)*(gold?1.11:1)*Math.min(zoom,loose?1.47:1.23)
 
 function berry(kind:string){
