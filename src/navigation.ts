@@ -9,7 +9,7 @@ export function installBack(back:()=>void){
   const topDialog=()=>document.activeElement?.closest<HTMLDialogElement>('dialog[open]')??
     Array.from(document.querySelectorAll<HTMLDialogElement>('dialog[open]')).at(-1)
   const veil=document.getElementById('veil')!
-  const inMenu=()=>document.body.dataset.state!=='home'||document.body.classList.contains('pickingMap')||
+  const inMenu=()=>document.body.dataset.state!=='home'||document.body.matches('.pickingMap,.browsingMaps')||
     !veil.hidden||!!topDialog()
   let returning=false
   function sync(){

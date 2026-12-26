@@ -6,7 +6,7 @@ import type {Highlights} from './awards.js'
 type Bird=Track & Duckling & {wildUntil:number}
 type Runner=Track & {score:number;guard:boolean;shield:number;burst:number;stun:number;stealSpent:boolean}
 type Leg=Track & {length:number}
-type DuckEvent=Pick<Notice,'at'|'count'|'points'|'target'|'gold'>
+type DuckEvent=Pick<Notice,'at'|'count'|'points'|'target'|'gold'|'poolBonus'>
 type Publish=(seat:Seat,what:Notice['what'],event:DuckEvent)=>void
 const tally=(birds:Bird[])=>birds.reduce((n,b)=>n+(b.gold?5:1),0)
 const track=({a,b,x,y}:Track)=>({a,b,x,y})
@@ -74,6 +74,8 @@ export class DuckRace{
   readonly loose:Bird[]=[]
   readonly lines:Bird[][]
   readonly pools:Track[]=[]
+  private visited:Set<Track>[]
+  private gathering:Bird[]=[]
   readonly trails:Trail[]
   private spots:Track[]=[]
   private stats:ReturnType<typeof groupStats>[]
@@ -84,6 +86,7 @@ export class DuckRace{
               private rand:()=>number,private winner:(seats:Seat[])=>Seat,
               private publish:Publish,private pos:(p:Track)=>Point){
     this.seats=players.map((_,i)=>i as Seat)
+    this.visited=players.map(()=>new Set())
     this.lines=players.map(()=>[])
     this.stats=players.map(groupStats)
     const {nodes}=roads
@@ -193,14 +196,34 @@ export class DuckRace{
     const player=this.players[this.visit++%this.players.length]
     const gap=this.gapFrom(player)
     if(this.loose.filter(p=>gap(p)<63).length>=2)return
-    const bird=this.loose.find(p=>nearest(p,this.players)>135&&!p.gold)
+    const bird=this.loose.find(p=>nearest(p,this.players)>135&&!p.gold&&!this.gathering.includes(p))
     if(!bird)return
     Object.assign(bird,this.spawn(gap,52));this.face(bird)
   }
 
-  private send(who:Seat,what:'follow'|'snatch'|'deliver'|'scatter',birds:Bird[],p:Track,target?:Seat){
+  bonus(i:Seat,pool:Track){
+    return this.pools.length>1&&!this.visited[i].has(pool)
+  }
+  // Use real unclaimed ducks. Nothing leaves a player's line or vanishes
+  // in reach of a pursuing runner. Releasing the group resumes normal play.
+  gather(spots:Track[],gold:boolean,time:number){
+    const far=(p:Bird)=>nearest(p,this.players)
+    const free=this.loose.filter(b=>!!b.gold===gold&&b.wildUntil<=time).sort((a,b)=>far(b)-far(a))
+    this.gathering=free.filter(b=>far(b)>45).slice(0,spots.length)
+    if(!gold&&this.gathering.length<3){this.gathering=[];return}
+    for(const [i,b] of this.gathering.entries()){
+      Object.assign(b,track(spots[spots.length-1-i]))
+      this.face(b)
+    }
+    // A gold duck already being chased stays where it is. It can still be
+    // marked, without creating extra gold or changing the value of a flock.
+    if(gold&&!this.gathering.length&&free[0])this.gathering.push(free[0])
+  }
+  get meeting(){return this.gathering[0]}
+  disperse(){this.gathering=[]}
+  private send(who:Seat,what:'follow'|'snatch'|'deliver'|'scatter',birds:Bird[],p:Track,target?:Seat,poolBonus=false){
     const points=tally(birds)
-    this.publish(who,what,{count:birds.length,points,at:this.pos(p),
+    this.publish(who,what,{count:birds.length,points:points+(poolBonus?2:0),at:this.pos(p),...(poolBonus?{poolBonus:true}:{}),
       ...(target===undefined?{}:{target}),...(points>birds.length?{gold:true}:{})})
   }
   private place(i:Seat){
@@ -271,6 +294,7 @@ export class DuckRace{
   advance(time:number,dt:number,speed:number){
     this.visitStreet(time)
     for(const p of this.loose){
+      if(this.gathering.includes(p))continue
       this.walk(p,speed*dt*(time<p.wildUntil?.58:.12+.023*(p.id%4)))
     }
     for(const i of this.seats)this.place(i)
@@ -290,6 +314,8 @@ export class DuckRace{
       if(!picks)continue
       const i=this.winner(picks)
       this.loose.splice(j,1)
+      const attending=this.gathering.indexOf(p)
+      if(attending!==-1)this.gathering.splice(attending,1)
       this.send(i,'follow',[p],p)
       // A new arrival falls in behind the runner. Existing ducks only
       // step back one place, however long their line has become.
@@ -301,8 +327,10 @@ export class DuckRace{
       if(!line.length||player.stun)continue
       const pool=this.pools.find(p=>this.roads.within(player,p,8))
       if(!pool)continue
-      this.send(i,'deliver',line,pool)
-      player.score+=tally(line)
+      const bonus=this.bonus(i,pool)
+      this.visited[i].add(pool)
+      this.send(i,'deliver',line,pool,undefined,bonus)
+      player.score+=tally(line)+(bonus?2:0)
       const stats=this.stats[i]
       stats.last=time;stats.delivered+=line.length
       stats.biggest=Math.max(stats.biggest,line.length)
@@ -320,7 +348,8 @@ export class DuckRace{
   frame():Flock{
     const duck=(p:Bird):Duckling=>({...this.pos(p),id:p.id,
       facing:Math.round(p.facing*100)/100,...(p.gold?{gold:true}:{})})
-    return {loose:this.loose.map(duck),lines:this.lines.map(line=>line.map(duck)),pools:this.pools.map(this.pos)}
+    return {loose:this.loose.map(duck),lines:this.lines.map(line=>line.map(duck)),pools:this.pools.map(this.pos),
+      poolBonus:this.seats.map(i=>this.pools.map(pool=>this.bonus(i,pool)))}
   }
   awards(highlights:Highlights[]):Award[]{
     const picks:{seat:Seat;weight:number;title:string;reason:string}[]=[]

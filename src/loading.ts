@@ -20,7 +20,7 @@ const hints=[
   'Dash through a rival’s duck line to steal the tail!',
   'In Chaos, tap the power above Dash to use it.',
   'In Sweet Apocalypse, dash into bosses to hurt them.',
-  'In Chaos, watch for the landing spot 5 seconds before the crown jumps.',
+  'In Chaos, tap the gold target 5–7 seconds before the crown jumps.',
   'Dash into a shielded rival to pop the shield. Dash again to steal!'
 ]
 const get=(id:string)=>document.getElementById(id)!

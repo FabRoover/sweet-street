@@ -6,6 +6,8 @@ Herd ducklings, race for the crown or team up against the sweets in real neighbo
 
 ## Choose a game
 
+Use **Move pin** or **Change map** under the preview to try another spot without losing your setup. **Undo** brings back the previous preview. Back returns to where you picked the map. Moving a saved pin leaves the original in My maps.
+
 Tap a map, then expand the game, player or character section to change it. The summary above **Play solo** or **Invite** shows your choices. Your nickname is optional. Pick **Solo** for a computer player or choose two to four people, including you.
 
 The home screen remembers up to six maps you played on this device, excluding maps chosen by other players. Tap **Play again** to repeat your last solo setup. For a multiplayer setup, **Create room** gives you a fresh code. Star a map in **My maps** to keep it handy. **Clear recent maps** removes history and the shortcut while keeping saved maps.
@@ -48,7 +50,7 @@ Solo races run entirely in the browser once the map is ready. Covent Garden is i
 
 ## Play with friends online
 
-Choose **2**, **3** or **4** players and tap **Invite**. Use **Share** on supported phones, **Copy link**, the QR code or the six-character code. Share privately. Anyone with the code can take an open seat and see the map and its exact centre. Each guest uses a separate device. The countdown starts when every seat is filled and everyone is ready. If a seat is empty and at least two players have joined, you can choose to play with the smaller group.
+Choose **2**, **3** or **4** players and tap **Invite**. Tap **Invite via WhatsApp**, choose a friend, send the message and return to the game. Opening the link takes them straight to the same room. **Share**, **Copy link**, the QR code and the six-character code also work. Share privately. Anyone with the code can take an open seat and see the map and its exact centre. The countdown starts when every seat is filled and everyone is ready. If a seat is empty and at least two players have joined, you can choose to play with the smaller group.
 
 After a race, tap **Play again** and wait for everyone to join the rematch. **Change game** brings the group back to setup in the same room. **Change map** opens the map picker. **Main menu** lets you leave.
 
@@ -90,12 +92,19 @@ Open **Play Sweet Street.cmd** in the Windows game folder. Keep the PC awake. Ch
 
 ## How to race
 
+Tap a timed sign on the street or mini-map to run there. Steer to change your mind. The game looks for reachable places along actual streets, so the opportunities vary by map.
+
+* **Duck Duck Dash** · Follow a flock or a golden duck. Your first delivery to each pool marked **+2** earns two extra points. Your friends have their own bonuses.
+* **Chaos** · The first player to the chest banks two powers. Wear the crown on a glowing gold street for double crown time during the 15-second bonus.
+* **Sweet Apocalypse** · Collect picnic snacks together. Dash into a fleeing boss. When a swarm threatens a red street, follow the green arrow to escape.
+* **Landmarks** · First there wins two duck points or two crown seconds. In Sweet Apocalypse the team gets two healing points, or four seconds of speed at full health.
+
 | Action | How it works |
 | --- | --- |
 | Steer | Swipe, use the arrow keys or WASD, or tap a street or the mini-map. |
 | Score in Duck Duck Dash | Run near ducklings and lead them into a pool. Each scores 1 point, gold scores 5. |
 | Steal ducklings | Dash through a rival’s line. Aim near the front to take more ducks. |
-| Grab the crown in Chaos | Run over it. It jumps at 30, 60 and 90 seconds. Tap the gold target when it appears five seconds early. |
+| Grab the crown in Chaos | Run over it. It jumps at 30, 60 and 90 seconds. Tap the gold target when it appears 5–7 seconds early. |
 | Dash | Tap **Dash** or press **Space**. Smash through sweets for 1.5 seconds. Dash is ready again five seconds after you start it. |
 | Steal the crown in Chaos | Look for the crown beside the player’s name and the gold score card. Dash into the wearer, even in a bubble. A shield blocks one steal. After a steal the crown is safe from rivals for three seconds. |
 | Clear banana peels | Dash through one peel to clear that rival’s whole trail and stop any more drops from that use. |

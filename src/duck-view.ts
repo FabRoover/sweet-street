@@ -83,10 +83,10 @@ export function flatFlock(c:Brush,f:Flock,project:Project,s:number,zoom:number,t
     else dot(c,x,y,s*7,aqua,white,3)
   }
 }
-export function miniFlock(c:Brush,f:Flock,local:Project){
+export function miniFlock(c:Brush,f:Flock,local:Project,seat:Seat){
   for(const d of f.loose){
     const p=local(d)
-    if(d.gold)sparkle(c,p.x,p.y,4)
+    if(d.gold){dot(c,p.x,p.y,4.5,gold,edge,1);sparkle(c,p.x,p.y,4.5)}
     else dot(c,p.x,p.y,1.8,'#ffe958',edge,.8)
   }
   for(const [i,line] of f.lines.entries()){
@@ -95,34 +95,41 @@ export function miniFlock(c:Brush,f:Flock,local:Project){
       dot(c,p.x,p.y,1.8,seatColors[i])
     }
   }
-  for(const pool of f.pools){
+  for(const [i,pool] of f.pools.entries()){
     const p=local(pool)
-    dot(c,p.x,p.y,5.25,aqua,edge,2)
-    dot(c,p.x,p.y,4,'#1590c9',white,1.8)
+    const bonus=f.poolBonus?.[seat]?.[i]
+    dot(c,p.x,p.y,bonus?6:5.25,aqua,edge,2)
+    dot(c,p.x,p.y,bonus?4.8:4,bonus?gold:'#1590c9',bonus?aqua:white,1.8)
+    if(bonus){
+      c.beginPath();c.moveTo(p.x-2.3,p.y);c.lineTo(p.x+2.3,p.y)
+      c.moveTo(p.x,p.y-2.3);c.lineTo(p.x,p.y+2.3)
+      c.lineWidth=1.8;c.strokeStyle=edge;c.stroke()
+    }
   }
 }
 
-type Pool={p:Track; distances:Float64Array}
+type Pool={p:Track; distances:Float64Array;index:number}
 type Marker=Box & {goal:Point}
 export class DuckGuide {
   private pools:Pool[]=[]
   private marker?:Marker
+  private badges:Marker[]=[]
   private best?:Pool
   private checked=-Infinity
-  private score:{at:Point;start:number;pts:number}[]=[]
+  private score:{at:Point;start:number;pts:number;bonus?:boolean}[]=[]
   private ripples:{at:Point;start:number;ink:string;shield:boolean}[]=[]
   private last=0
   constructor(private roads:Roads){}
-  private nearest(f:Flock,p:Point,time:number){
+  private nearest(f:Flock,p:Point,time:number,seat:Seat){
     // The nearest pool is measured by street length. A pool just over a
     // river might take much longer to reach than one a block down the road.
     if(!this.pools.length){
-      this.pools=f.pools.map(at=>{
+      this.pools=f.pools.map((at,index)=>{
         const q=this.roads.nearest(at)
-        return {p:q,distances:this.roads.distances(q)}
+        return {p:q,distances:this.roads.distances(q),index}
       })
     }
-    if(this.best&&time>=this.checked&&time-this.checked<.23)return this.best.p
+    if(this.best&&time>=this.checked&&time-this.checked<.23)return this.best
     this.checked=time
     const here=this.roads.nearest(p)
     let best=Infinity,pick:Pool|undefined
@@ -131,21 +138,33 @@ export class DuckGuide {
         distance(here,this.roads.nodes[here.a])+pool.distances[here.a],
         distance(here,this.roads.nodes[here.b])+pool.distances[here.b])
       // A small margin avoids an unstable arrow at equidistant junctions.
-      const cost=length-(this.best===pool?4:0)
+      const bonus=f.poolBonus?.[seat]?.[pool.index]
+      const cost=length-(this.best===pool?4:0)-(bonus?Math.min(length*.27,24):0)
       if(cost<best){best=cost;pick=pool}
     }
     this.best=pick
-    return pick?.p
+    return pick
   }
   tap(tap:Point,flock:Flock,project:Project,mini:boolean,s:number){
     const b=this.marker
     if(b&&!mini&&Math.abs(tap.x-b.x)<=b.w+6&&Math.abs(tap.y-b.y)<=b.h+8)return b.goal
+    if(!mini)for(const badge of this.badges){
+      if(Math.abs(tap.x-badge.x)<=22&&Math.abs(tap.y-badge.y)<=22)return badge.goal
+    }
     let goal:Point|undefined,closest=Infinity
     for(const q of flock.pools){
       const d=distance(project(q,1),tap)
       if(d<= (mini?10:Math.max(24,s*8))&&d<closest){closest=d;goal=q}
     }
-    if(goal||mini)return goal
+    if(mini){
+      for(const d of flock.loose){
+        if(!d.gold)continue
+        const gap=distance(tap,project(d))
+        if(gap<=8&&gap<closest){closest=gap;goal=d}
+      }
+      return goal
+    }
+    if(goal)return goal
     for(const q of flock.loose){
       const d=distance(project(q,3),tap)
       if(d<=Math.max(17,s*4.4)&&d<closest){closest=d;goal=q}
@@ -155,9 +174,31 @@ export class DuckGuide {
 
   point(c:Brush,f:Frame,seat:Seat,project:Project,occupied:Box[],w:number,h:number,scale:number){
     this.marker=undefined
-    if(!f.flock?.lines[seat]?.length)return
-    const pool=this.nearest(f.flock,f.players[seat],f.time)
-    if(!pool)return
+    this.badges=[]
+    const flock=f.flock
+    if(!flock)return
+    const best=flock.lines[seat]?.length?this.nearest(flock,f.players[seat],f.time,seat):undefined
+    // A bonus belongs to the local player. Keep a small tappable price
+    // tag beside every visible eligible pool except the one with an arrow.
+    for(const [i,goal] of flock.pools.entries()){
+      if(!flock.poolBonus?.[seat]?.[i]||i===best?.index)continue
+      const p=project(goal,1),gap=Math.max(27,scale*6)
+      if(p.x<0||p.y<0||p.x>w||p.y>h)continue
+      const at=[{x:p.x,y:p.y-gap},{x:p.x,y:p.y+gap},{x:p.x+gap+11,y:p.y},{x:p.x-gap-11,y:p.y}]
+        .find(q=>q.x>22&&q.x<w-22&&q.y>22&&q.y<h-22&&
+          !occupied.some(b=>Math.abs(q.x-b.x)<22+b.w&&Math.abs(q.y-b.y)<20+b.h))
+      if(!at)continue
+      const tag={...at,w:20,h:17,goal}
+      this.badges.push(tag);occupied.push(tag)
+      c.save();c.translate(at.x,at.y)
+      c.beginPath();c.roundRect(-17,-12,34,24,12);c.lineWidth=2.5;c.strokeStyle=edge
+      c.fillStyle=gold;c.fill();c.stroke()
+      c.fillStyle=edge;c.font='17px "Lilita One",sans-serif'
+      c.textAlign='center';c.textBaseline='middle';c.fillText('+2',0,1)
+      c.restore()
+    }
+    if(!best)return
+    const pool=best.p,bonus=flock.poolBonus?.[seat]?.[best.index]
     const at=project(pool,1),me=project(f.players[seat])
     const dx=at.x-me.x,dy=at.y-me.y
     const clear=(x:number,y:number)=>x>50&&x<w-50&&y>33&&y<h-33&&!(x<w*.42&&y>h*.65)&&
@@ -199,9 +240,13 @@ export class DuckGuide {
     c.restore()
     c.beginPath();c.roundRect(-39,-17,78,34,17);c.stroke();c.fill()
     const img=icon('pool')
-    if(img.naturalWidth)c.drawImage(img,-34,-12,27,24)
+    if(bonus){
+      dot(c,22,0,14,gold,edge,1.5)
+      c.fillStyle=edge;c.textAlign='center';c.textBaseline='middle';c.font='17px "Lilita One",sans-serif'
+      c.fillText('Pool',-14,1)
+    }else if(img.naturalWidth)c.drawImage(img,-35,-12,26,24)
     c.font='17px "Lilita One",sans-serif';c.fillStyle=edge
-    c.textAlign='center';c.textBaseline='middle';c.fillText('Pool',12,1)
+    c.textAlign='center';c.textBaseline='middle';c.fillText(bonus?'+2':'Pool',bonus?22:12,1)
     c.restore()
   }
 
@@ -241,7 +286,7 @@ export class DuckGuide {
       if(e.id<=this.last)continue
       this.last=e.id
       const at=e.at??f.players[e.who]
-      if(e.what==='deliver')this.score.push({at,start:f.time,pts:e.points??e.count??1})
+      if(e.what==='deliver')this.score.push({at,start:f.time,pts:e.points??e.count??1,bonus:e.poolBonus})
       else if(!still&&['protect','snatch','scatter','follow'].includes(e.what)){
         const shield=e.what==='protect'
         const ink=shield?aqua:e.what==='scatter'?'#ff6426':e.gold?gold:seatColors[e.who]
@@ -279,6 +324,10 @@ export class DuckGuide {
       // Leave the runner's face and name visible as the line splashes in.
       const by=y+scale*7+25-(still?0:13*k)
       c.strokeText('+'+reward.pts,x,by);c.fillText('+'+reward.pts,x,by)
+      if(reward.bonus){
+        c.font='15px "Lilita One",sans-serif';c.fillStyle=white
+        c.strokeText('New pool!',x,by+21);c.fillText('New pool!',x,by+21)
+      }
       c.restore()
     }
     c.restore()

@@ -36,15 +36,19 @@ export class BossStage{
       const {group,pose,disk,meshes,material}=obj
       const r=bossRadius(scale,b.mini)/scale,street=ground(b.x,b.y,b.road)
       const t=still?0:f.time
-      const turn=b.lane?.at(-1)
+      const turn=b.escaping?f.trip:b.lane?.at(-1)
       const yaw=turn?Math.atan2(turn.x-b.x,turn.y-b.y)-ANGLE:0
       group.visible=disk.visible=true
       disk.position.set(b.x,street+.44,b.y)
       disk.scale.setScalar(r*(b.kind==='ice'?.58:.79))
-      group.position.set(b.x,street+bossLift*r/Math.cos(TILT),b.y)
-      group.rotation.y=ANGLE+(turn?.34*Math.sin(yaw):.12*Math.sin(3*t))
-      group.scale.setScalar(r*bossScale)
-      pose(t,!!b.charge,!!b.warning,!!b.blink)
+      // Pumps the same arms and legs twice as fast as a normal run.
+      // The small squash and leap reset immediately on reaching the goal.
+      const sprint=b.escaping&&!still,hop=sprint?Math.abs(Math.sin(t*10)):0
+      group.position.set(b.x,street+(bossLift+.24*hop)*r/Math.cos(TILT),b.y)
+      group.rotation.set(0,ANGLE+(turn?.34*Math.sin(yaw):.12*Math.sin(3*t)),sprint?.18*Math.sin(t*10):0,'YXZ')
+      const size=r*bossScale,stretch=sprint?.13*(2*hop-1):0
+      group.scale.set(size*(1-stretch*.55),size*(1+stretch),size)
+      pose(sprint?t*1.2:t,!!b.charge||!!b.escaping,!!b.warning,!!b.blink)
       for(const mesh of meshes)mesh.material=b.blink?flash:material
     }
   }

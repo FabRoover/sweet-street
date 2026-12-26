@@ -1,4 +1,41 @@
 /* The way home stays put while lists and setup options scroll. */
+#mapSwitch {
+  display:flex;flex:none;gap:.45em;align-items:center;padding:.63em .75em .72em;container-type:inline-size;
+  background:#321d78aa;border-bottom:1px solid #b69cec77
+}
+#mapSwitch button,#home #returnToMap {
+  display:flex;justify-content:center;align-items:center;gap:.32em;flex:1 1 auto;
+  min-height:44px;padding:.35em .48em;border-radius:1.3em;white-space:nowrap;font:400 clamp(15px,4.3vw,19px)/1 var(--head)
+}
+#mapSwitch svg,#home #returnToMap svg {width:1.18em;height:1.18em}
+#mapSwitch:has(#undoMap:not([hidden])) button {font-size:clamp(15px,4.5cqw,19px)}
+#mapSwitch #undoMap,#home #returnToMap {
+  flex:none;background:#48268c;color:white;border:2px solid #aa92fb;box-shadow:0 2px #241341
+}
+#home #returnToMap svg {transform:rotate(180deg)}
+.browsingMaps:not(.pickingMap) #home :is(.mapTime,#cancelRoomMap),
+.browsingMaps :is(#home #lastGame,.homeLinks,#lessons,#credits,#paceButton) {display:none!important}
+.browsingMaps:not(.pickingMap) #home .mapReturn {justify-content:center;background:none;padding:0;border:0}
+.browsingMaps #home #returnToMap {padding-inline:.9em}
+.browsingMaps.pickingMap .mapReturn {flex-wrap:wrap;justify-content:center}
+@media(max-width:365px),(max-height:445px),(orientation:landscape) and (max-width:770px) {
+  #preview #mapSwitch {gap:5px;padding:6px 7px 8px}
+  #mapSwitch button {padding-inline:.45em;font-size:15px}
+  #mapSwitch:has(#undoMap:not([hidden])) #undoMap svg {display:none}
+}
+@media(max-width:340px),(orientation:landscape) and (max-width:530px) {
+  #mapSwitch:has(#undoMap:not([hidden])) #changeMap svg {display:none}
+}
+@media(max-height:812px) and (orientation:portrait),(max-height:435px) and (orientation:landscape) {
+  /* The closed controls already list the same choices. Give that space
+     to the character row instead of repeating the summary on tiny screens. */
+  #preview:not(:has(.setupToggle[aria-expanded=true])) #setupSummary {display:none}
+  #preview #mapSwitch {padding-block:4px 6px}
+  #preview #setupOptions {gap:6px;padding-block:6px}
+}
+@media(max-height:590px) and (orientation:portrait) {
+  #preview {max-height:75%}
+}
 .homeButton {
   display:flex;align-items:center;justify-content:center;gap:.4em;
   min-height:44px;border-radius:2em;font:400 17px/1.05 var(--head)

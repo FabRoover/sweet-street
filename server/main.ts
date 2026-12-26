@@ -38,6 +38,7 @@ class Match extends Room{
   private hostSeat:Seat=0
   private seats=new Map<string,Seat>()
   private welcomed=new WeakSet<Client>()
+  private sharingUntil=new WeakMap<Client,number>()
   private ready:boolean[]=[]
   private looks:(Look|null)[]=[]
   private nicknames:string[]=[]
@@ -230,6 +231,12 @@ class Match extends Room{
     void this.setPrivate(true)
     this.mapMessages()
     this.roomMessages()
+    // Switching to a messaging app can suspend the host's browser. Reserve
+    // their seat briefly on a connection drop, never on an intentional leave.
+    this.onMessage('sharing',client=>{
+      if(this.phase==='waiting'&&this.welcomed.has(client)&&this.seats.size<this.maxClients)
+        this.sharingUntil.set(client,Date.now()+60_000)
+    })
     this.onMessage('hello',(client,message:{look?:unknown;nickname?:unknown})=>{
       const seat=this.seats.get(client.sessionId)
       if(seat===undefined||this.welcomed.has(client))return
@@ -343,13 +350,16 @@ class Match extends Room{
     this.idle=Date.now()
   }
   onDrop(client:Client){
-    if(this.phase==='closed'||this.phase==='waiting')return
+    if(this.phase==='closed')return
+    const waiting=this.phase==='waiting'
+    if(waiting&&(this.sharingUntil.get(client)??0)<Date.now())return
     this.absent.add(client.sessionId)
     this.mapChoice=undefined
     this.lobby()
-    this.allowReconnection(client,18).catch(()=>{})
+    this.allowReconnection(client,waiting?45:18).catch(()=>{})
   }
   onReconnect(client:Client){
+    if(this.phase==='waiting')this.welcomed.add(client)
     this.absent.delete(client.sessionId)
     this.lobby()
     if(this.phase==='live'&&this.match)client.send('frame',this.match.frame())

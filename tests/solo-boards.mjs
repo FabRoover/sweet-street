@@ -70,7 +70,9 @@ for(const game of ['classic','chaos','apocalypse']){
 }
 
 test('early team defeat scores both runners and rejects inputs after the last heart',async t=>{
-  t.mock.method(crypto,'getRandomValues',values=>values.fill(2))
+  // With picnic healing the old fixture now survives past two minutes.
+  // Keep covering an early defeat as well as the long run above.
+  t.mock.method(crypto,'getRandomValues',values=>values.fill(3))
   const town=await example(),race=new SoloRace(town,0,1.5,'apocalypse')
   for(let i=0;i<7200;i++)if(race.advance(250)?.done)break
   const f=race.frame()

@@ -5,6 +5,8 @@ import {booth,originalEnd} from './booth'
 import {nextBoss} from './team-timing'
 import {waveSeconds} from '../shared/survival'
 import {DURATION,JUMP_WARNING} from '../shared/play'
+import {directions,travelCall} from './explore-cues'
+import type {Seat} from '../shared/play'
 
 const toggle=document.getElementById('talk') as HTMLInputElement
 const smashCalls=['double','triple','four','five']
@@ -27,6 +29,8 @@ try{
 let engine:Phaser.Scene|undefined
 let announcer:Phaser.Sound.BaseSound|undefined
 let streetVoice:Phaser.Sound.BaseSound|undefined
+let exploreVoice:Phaser.Sound.BaseSound|undefined
+let lastDirection=''
 let pond:AudioBuffer|undefined,duckVoice:Phaser.Sound.BaseSound|undefined
 let loadingPond=false,quacked=-1
 const calls:Record<string,number[]>={
@@ -120,6 +124,12 @@ export function loadVoice(scene?:Phaser.Scene){
     voice.on('complete',restoreMusic)
   })
   scene.load.audio('streets','./sound/streets.mp3')
+  scene.load.once('filecomplete-audio-explore',()=>{
+    const mic=exploreVoice=scene.sound.add('explore')
+    for(const id of Object.values(directions).flat())mic.addMarker({name:'trip'+id,start:id*4,duration:3.92})
+    mic.on('complete',restoreMusic)
+  })
+  scene.load.audio('explore','./sound/explore.mp3')
   if(audio){
     scene.load.once('filecomplete-audio-arcade',()=>setArcade(scene.cache.audio.get('arcade')))
     scene.load.audio('arcade','./sound/arcade.mp3')
@@ -129,7 +139,7 @@ export function loadVoice(scene?:Phaser.Scene){
   scene.load.start()
   if(coachStep>=0)coach(coachStep)
 }
-const speaking=()=>announcer?.isPlaying||lesson?.isPlaying||streetVoice?.isPlaying||duckVoice?.isPlaying
+const speaking=()=>announcer?.isPlaying||lesson?.isPlaying||streetVoice?.isPlaying||duckVoice?.isPlaying||exploreVoice?.isPlaying
 export function loadingLine(index:number){
   if(canTalk()&&!speaking()&&streetVoice?.play('street'+index,{volume:1}))duckMusic(true)
 }
@@ -141,7 +151,7 @@ function restoreMusic(){
 }
 function stopSpeaking(){
   pending=undefined;prizeCall=nextQuip=''
-  announcer?.stop();lesson?.stop();streetVoice?.stop();duckVoice?.stop();restoreMusic()
+  announcer?.stop();lesson?.stop();streetVoice?.stop();duckVoice?.stop();exploreVoice?.stop();restoreMusic()
 }
 export function quiet(){stopEffects();stopSpeaking()}
 export function celebrate(){if(!off)accent('victory')}
@@ -159,7 +169,7 @@ export function silence(mute:boolean){
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)quiet()})
 export function resetVoice(){
-  introduction='';defeat=announcedWave=0;front=-1
+  introduction='';lastDirection='';defeat=announcedWave=0;front=-1
   smashRun=[];dashTime=[];prizeCall=nextQuip='';cheerAt=jellyAt=bossWave=-1;playQuipAt=Infinity;nextDouble=0
   coachStep=-1;quacked=-1;pendingDuck=undefined
   quiet();last=-10;heard.clear();started=false;soundAt=-5;duckAt=-1
@@ -355,7 +365,24 @@ export function pondEffect(e:Notice,seat:number,time:number){
   quacked=time
   return effect(pond,index===0?.58:.84,index===0?1+(e.id%5)*.045:1,index*2,1.45)
 }
-export function comment(f:Frame,e?:Notice){
+// A marker only speaks while it is useful. If another line is finishing,
+// try again on the next frame without adding stale directions to a queue.
+function explainTrip(f:Frame,seat:Seat,e?:Notice){
+  if(!exploreVoice||!canTalk())return false
+  const call=travelCall(f,seat,e)
+  if(!call||lastDirection===call.key||heard.has('trip-'+call.cue))return false
+  if(speaking()||f.time-last<4)return false
+  const bag=directions[call.cue],tag='directions-'+call.cue
+  const i=((previous.get(tag)??-1)+1)%bag.length
+  if(!exploreVoice.play('trip'+bag[i],{volume:1}))return false
+  previous.set(tag,i);lastDirection=call.key;last=f.time
+  if(call.cue==='bank'||call.cue==='pool'||call.cue==='chestWon')heard.add('trip-'+call.cue)
+  pendingDuck=undefined;prizeCall=nextQuip=''
+  duckMusic(true)
+  return true
+}
+export function comment(f:Frame,e?:Notice,seat:Seat=0){
+  if(explainTrip(f,seat,e))return
   if(f.flock){loadPond();duckComment(f,e);return}
   if(f.time<0||f.done||!f.team&&f.time>=DURATION-3.5)return
   // Leave the end of each sentence clear of the whistle. Reserve the
@@ -423,7 +450,7 @@ export function comment(f:Frame,e?:Notice){
   let cue=''
   if(!e){
     if(!started&&f.time<3)cue=f.team?'team':f.mode==='chaos'?'go':'legs'
-    else if(f.landing&&f.jump<=JUMP_WARNING&&f.jump>JUMP_WARNING-.7){
+    else if(f.landing&&f.jump<=(f.jumpWarning??JUMP_WARNING)&&f.jump>(f.jumpWarning??JUMP_WARNING)-.7){
       const contenders=f.players.filter(p=>Math.hypot(p.x-f.landing!.x,p.y-f.landing!.y)<72)
       cue=f.time>DURATION-40?'lastJump':contenders.length>=2&&!heard.has('closeRun')?'closeRun':heard.has('parachute')?'target':'parachute'
     }
@@ -451,7 +478,7 @@ export function comment(f:Frame,e?:Notice){
   // Leave space for a world event or the next wave. Avoid talking over every
   // pickup or repeating a line when two players trigger the same joke.
   const priority=cue==='wave'||cue===f.event?.kind||['target','lastJump','closeRun','parachute','newLeader','looseBounce','legsBounce'].includes(cue)
-  if(!priority&&!f.team&&f.jump>JUMP_WARNING&&f.jump<JUMP_WARNING+4)return
+  if(!priority&&!f.team&&f.jump>(f.jumpWarning??JUMP_WARNING)&&f.jump<(f.jumpWarning??JUMP_WARNING)+4)return
   const untilNext=f.team?waveSeconds-f.time%waveSeconds:(f.event?.starts??Infinity)-f.time
   if(f.time-last<(priority?4:8)||(!priority&&untilNext>0&&untilNext<4)||
     !f.team&&f.time>DURATION-4)return

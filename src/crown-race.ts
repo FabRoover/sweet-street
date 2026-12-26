@@ -72,7 +72,7 @@ export function crownRace(f:Frame,seat:Seat,labels:readonly string[]){
   if(t>=DURATION-6&&gap<1&&best>0)photoUntil=t+.5
   if(f.landing){
     if(me.ready)return 'Ready! Stay here for the crown!'
-    return (DURATION-t<=30+JUMP_WARNING?'Last jump! ':'')+'Tap the gold target!'
+    return (DURATION-t<=30+(f.jumpWarning??JUMP_WARNING)?'Last jump! ':'')+'Tap the gold target!'
   }
   if(f.bounce&&f.bounce.ends>=t)return 'Boing! Catch the crown!'
   if(act==='shield')return 'Break the shield first!'

@@ -10,6 +10,8 @@ The recordings in `public/sound` were made for Sweet Street with OpenAI Sound. T
 
 The commentary combines a continuation of the original Sweet Street session, reactions from the game's earlier recordings and remastered performances of the newer scripts. The double-splat calls draw on complete reactions and stand-alone phrases from the archive. The game stores the remaining double-splat choices and last choice on the device.
 
+The 24 exploration calls in `explore.mp3` continue the original map-loading announcer's session in OpenAI Sound. The four-second slots are levelled individually and play through the same commentary controls as the earlier calls.
+
 The offsets in `src/booth.ts` and `src/arcade.ts` refer to the edited MP3s in seconds. Speech is levelled to about −15 LUFS. Gameplay, scenery and music use separate gain controls that automatically dip under speech. Practice retains the instructional recordings in `stadium.mp3`, `teammates.mp3` and `royal-mic.mp3`. The eight comedy effects in `mischief.mp3` were also created with Sound.
 
 Source downloads from the free ElevenLabs Sound Effects library. Each collection's FAQ requests attribution to elevenlabs.io. In this project they are included only as in-game sound effects. Editing included a high-pass filter, volume reduction, trailing silence removal and fade-out, followed by mono MP3 conversion using FFmpeg.

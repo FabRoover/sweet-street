@@ -42,7 +42,7 @@
 #lastGame small {font-size:1em;color:#672d3b}
 #lastGame svg {width:1.9em;height:1.9em;border-radius:50%;background:#442069;color:#fff;padding:.29em}
 #address>#lastGame {margin-bottom:calc(var(--gutter) + var(--rise))}
-body:not(.pickingMap) #address:has(>#lastGame) #whereTitle {
+body:not(.pickingMap):not(.browsingMaps) #address:has(>#lastGame) #whereTitle {
   position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)
 }
 body.pickingMap #home #lastGame {display:none}

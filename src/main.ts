@@ -1,5 +1,7 @@
 import Phaser from 'phaser'
 import QRCode from 'qrcode'
+import {invitedRoom,roomInvite} from './invites'
+import {travelHint,travelReward} from './explore-cues'
 import {Client,type Room} from '@colyseus/sdk'
 import type {Place,Town} from '../shared/types'
 import {lookup} from '../shared/places'
@@ -11,7 +13,9 @@ import {guide,hint} from './guide'
 import {teamNews} from './team-news'
 import {crownRace,fitScoreName} from './crown-race'
 import {SoloRace} from './solo'
-import {myMaps,rankings,saveMap,refreshMap,type Board} from './extras'
+import {myMaps,rankings,saveMap,refreshMap,type Board,type LibraryPosition} from './extras'
+import type {PinView} from './picker'
+import {position} from '../shared/mercator'
 import {latestBuildings} from './saved-refresh'
 import {beginSound,effect,music,playNotice,raceSound,routeMusic} from './music'
 import {gameMode,type GameMode} from '../shared/play'
@@ -57,11 +61,17 @@ let board:Board|undefined,seat:Seat=0,view:View|undefined,room:Room|undefined,cu
 let solo:SoloRace|undefined
 let trophies:TrophyRun|undefined
 let state:Mode='home',session=0,modal='',paused=false,turnAt=0
-let notice=0,invite='',toastTimer=0,silent=muted()
+let notice=0,invite='',inviteText='',toastTimer=0,silent=muted()
 let lastCount='',hideBanner=0,duelUntil=0
 let engine:Phaser.Scene|undefined
 let abort:AbortController|undefined
 let releaseMap:(()=>void)|undefined
+type MapOrigin={kind:'home'}|{kind:'library';position:LibraryPosition}|{kind:'pin';view:PinView}|
+  {kind:'places';query:string;results:Place[];scroll:number}|{kind:'picks';region:string;scroll:number}
+type Preview={data:Board;label:string;destination?:Destination;origin:MapOrigin}
+let selection:Preview|undefined
+const earlierMaps:Preview[]=[]
+let browsingBack=false
 let swipeTimer=0
 let keys=new Set<string>()
 let dashed=false,landing=-1
@@ -269,9 +279,9 @@ function mode(next:Mode){
   show('pinBoard',next==='pin')
   for(const id of ['preview','atlas','waiting','play'])show(id,id===next)
   show('change',next==='preview');show('lobbyHome',next==='waiting')
-  if(next==='waiting')el('lobbyOptions').scrollTop=0
+  if(next==='waiting'){clearPreviews();el('lobbyOptions').scrollTop=0}
   show('atlasHome',!mapPick)
-  if(next==='preview')set('change',mapPick?icons('arrow')+'Other maps':icons('homeIcon')+'Main menu')
+  if(next==='preview')set('change',mapPick?icons('arrow')+'Cancel switch':icons('homeIcon')+'Main menu')
   const townVisible=next!=='home'&&next!=='pin'
   show('world',townVisible);show('attribution',townVisible);show('exit',next==='play')
   view?.invalidate()
@@ -279,6 +289,7 @@ function mode(next:Mode){
 }
 function leave(){
   clearMapChoice()
+  clearPreviews()
   finale?.stop();finale=undefined
   replay?.stop();replay=undefined;lastFinish=undefined;quiet()
   session++;abort?.abort()
@@ -387,49 +398,55 @@ async function find(){
     const results=await searchPlaces(query)
     if(id!==session)return
     if(!results.length){alternatives('No match found. Try adding the city and country, or pick a place below.');return}
-    if(results.length===1&&!results[0].approximate){void build(results[0]);return}
-    const list=el('places');list.replaceChildren()
-    for(const p of results){
-      const b=document.createElement('button')
-      const [name,...region]=p.label.split(/,\s*/)
-      const label=document.createElement('span')
-      const primary=document.createElement('strong')
-      primary.textContent=name
-      label.append(primary)
-      if(region.length)label.append(region.join(', '))
-      if(p.approximate){
-        const note=document.createElement('small')
-        note.textContent='Approximate area'
-        label.append(note)
-      }
-      b.innerHTML=icons('pin')
-      b.append(label)
-      b.insertAdjacentHTML('beforeend',icons('arrow'))
-      b.onclick=()=>void build(p)
-      list.append(b)
+    if(results.length===1&&!results[0].approximate){
+      void build(results[0],undefined,{kind:'places',query,results,scroll:0})
+      return
     }
-    const credit=document.createElement('small')
-    if(results[0].via){
-      searchCredit(credit,results[0].via)
-      credit.append(' · ')
-    }
-    const osm=el('attribution').querySelector('a[href*="openstreetmap.org"]')!
-    credit.append(osm.cloneNode(true))
-    list.append(credit)
-    popup('places',results.length===1?'Use this area?':'Which place?',
-      results.some(p=>p.approximate)?'To fine-tune the spot, choose Explore 3D, then Move pin.':'')
+    showPlaces(query,results)
   }catch(e){
     if(session!==id)return
     if(readable(e).startsWith('Place search is unavailable'))alternatives('Address search is unavailable. Drop a pin or choose a city below.')
     else error(readable(e))
   }finally{clearTimeout(slow)}
 }
+function showPlaces(query:string,results:Place[]){
+  const list=el('places');list.replaceChildren()
+  for(const p of results){
+    const b=document.createElement('button')
+    const [name,...region]=p.label.split(/,\s*/)
+    const label=document.createElement('span')
+    const primary=document.createElement('strong')
+    primary.textContent=name
+    label.append(primary)
+    if(region.length)label.append(region.join(', '))
+    if(p.approximate){
+      const note=document.createElement('small')
+      note.textContent='Approximate area'
+      label.append(note)
+    }
+    b.innerHTML=icons('pin')
+    b.append(label)
+    b.insertAdjacentHTML('beforeend',icons('arrow'))
+    b.onclick=()=>void build(p,undefined,{kind:'places',query,results,scroll:list.scrollTop})
+    list.append(b)
+  }
+  const credit=document.createElement('small')
+  if(results[0].via){
+    searchCredit(credit,results[0].via)
+    credit.append(' · ')
+  }
+  const osm=el('attribution').querySelector('a[href*="openstreetmap.org"]')!
+  credit.append(osm.cloneNode(true))
+  list.append(credit)
+  popup('places',results.length===1?'Use this area?':'Which place?',
+    results.some(p=>p.approximate)?'To fine-tune the spot, choose Move pin on the preview.':'')
+}
 function alternatives(message:string){
   session++;abort?.abort()
   input('postcode').value=extractPostcode(input('query').value)||''
   popup('alternatives','Pick a place',message)
 }
-async function chooseOnMap(){
+async function chooseOnMap(start?:PinView){
   const id=++session
   abort?.abort()
   input('query').blur()
@@ -438,12 +455,19 @@ async function chooseOnMap(){
     const picker=await import('./picker')
     if(id!==session)return
     mode('pin')
-    releaseMap=picker.openPicker(p=>void build(p))
+    releaseMap=picker.openPicker((p,view)=>void build(p,undefined,{kind:'pin',view}),start)
   }catch{
-    if(id===session){mode('home');alternatives('The map couldn’t open. Try a landmark or reload the game.')}
+    if(id===session){
+      closePicker()
+      error('The map couldn’t open. Try a landmark or reload the game.')
+    }
   }
 }
-btn('closeMap').onclick=()=>{mode('home');btn('openMap').focus()}
+function closePicker(){
+  if(selection&&!browsing()&&!(mapPick&&solo))return showPreview(selection)
+  mode('home');btn('openMap').focus()
+}
+btn('closeMap').onclick=closePicker
 btn('openMap').onclick=btn('altMap').onclick=()=>void chooseOnMap()
 btn('options').onclick=()=>alternatives('The map and these landmarks work without address search.')
 btn('morePlaces').onclick=()=>alternatives('')
@@ -483,7 +507,10 @@ function displayTown(town:Town,keepCamera=false,frame?:DestinationFrame){
   credit.href='./imagery.html?layers='+sources.join(',')+'&date='+encodeURIComponent(town.scenery?.date??'')
   credit.title='Map sources and credits'
 }
-async function build(place?:Place,destination?:Destination){
+async function build(place?:Place,destination?:Destination,origin:MapOrigin={kind:'home'}){
+  if(modal==='alternatives'&&origin.kind==='home'){
+    origin={kind:'picks',region:(el('regionFilter') as HTMLSelectElement).value,scroll:el('alternatives').scrollTop}
+  }
   const id=++session
   const name=place?.label.split(',')[0]
   popup('loader','Building your town…',name&&name.length<=50&&name!=='Dropped pin'?'Finding streets around '+name+'…':'Finding streets, rooftops and trees around your pin.')
@@ -496,7 +523,7 @@ async function build(place?:Place,destination?:Destination){
       await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())))
       if(session!==id)return
     }
-    preview(data,place?.label.split(',').slice(0,2).map(s=>s.trim()).join(', ')||'Covent Garden, London',destination)
+    preview(data,place?.label.split(',').slice(0,2).map(s=>s.trim()).join(', ')||'Covent Garden, London',destination,origin)
   }catch(e){
     if(session!==id)return
     error(readable(e).replace('the example map','the London map'))
@@ -506,11 +533,25 @@ async function build(place?:Place,destination?:Destination){
     }
   }
 }
-function preview(data:Board,label:string,destination?:Destination){
+function preview(data:Board,label:string,destination?:Destination,origin:MapOrigin={kind:'home'}){
   if(solo&&mapPick){
     clearMapChoice();solo=undefined;current=undefined;lastFinish=undefined
     countChoice=1
   }
+  if(selection){
+    earlierMaps.push(selection)
+    // Keep the last few raw boards in memory, never duplicate the 3D scene.
+    if(earlierMaps.length>6)earlierMaps.shift()
+  }
+  showPreview({data,label,destination,origin})
+  fx('pickup')
+}
+function showPreview(next:Preview){
+  const {data,label,destination}=next
+  selection=next
+  setBrowsing(false)
+  show('undoMap',earlierMaps.length>0)
+  show('shiftPin',!!data.place||!!data.town.grid)
   if(!mapPick)ownMap=true
   board=data
   searchCredit(el('sourceCredit'),data.place?.via??data.town.via)
@@ -528,18 +569,78 @@ function preview(data:Board,label:string,destination?:Destination){
   searchBox.value=''
   searchBox.setCustomValidity('')
   if(!mapPick)refreshSetup()
-  fx('pickup')
+}
+function browsing(){return document.body.classList.contains('browsingMaps')}
+function setBrowsing(on:boolean){
+  document.body.classList.toggle('browsingMaps',on)
+  show('returnToMap',on)
+  title('whereTitle',mapPick||on?'Choose a new map':'Where shall we play?')
+}
+function clearPreviews(){
+  earlierMaps.length=0
+  selection=undefined
+  setBrowsing(false)
+}
+function openLibrary(position?:LibraryPosition){
+  void myMaps((data,label,position)=>void openSaved(data,label,{kind:'library',position}),position)
+}
+function browseMaps(back=false){
+  const origin=selection?.origin
+  if(!origin)return
+  if(back&&origin.kind==='home'&&!mapPick&&!earlierMaps.length){leave();return}
+  ++session
+  browsingBack=back
+  setBrowsing(true)
+  mode('home')
+  if(!back)return
+  if(origin.kind==='pin')void chooseOnMap(origin.view)
+  if(origin.kind==='library')openLibrary(origin.position)
+  if(origin.kind==='places'){
+    searchBox.value=origin.query
+    showPlaces(origin.query,origin.results)
+    el('places').scrollTop=origin.scroll
+  }
+  if(origin.kind==='picks'){
+    const filter=el('regionFilter') as HTMLSelectElement
+    filter.value=origin.region
+    filter.dispatchEvent(new Event('change'))
+    alternatives('')
+    el('alternatives').scrollTop=origin.scroll
+  }
+}
+btn('changeMap').onclick=()=>browseMaps()
+btn('returnToMap').onclick=()=>{if(selection)showPreview(selection)}
+btn('shiftPin').onclick=()=>{
+  if(!selection)return
+  const {data,origin}=selection
+  if(origin.kind==='pin')void chooseOnMap(origin.view)
+  else if(data.place)void chooseOnMap(data.place)
+  else if(data.town.grid){
+    const [lon,lat]=position(data.town.grid,{x:0,y:0})
+    void chooseOnMap({lat,lon})
+  }
+}
+btn('undoMap').onclick=()=>{
+  const previous=earlierMaps.pop()
+  if(!previous)return
+  ++session
+  showPreview(previous)
 }
 function titleMapButton(){
   el('saveMap').classList.toggle('saved',!!board?.saved)
-  el('saveMap').querySelector('span')!.textContent=board?.saved?'Rename':'Save'
-  el('saveMap').setAttribute('aria-label',board?.saved?'Rename saved map':'Save map')
+  const moved=selection?.origin.kind==='pin'&&earlierMaps.at(-1)?.data.saved
+  el('saveMap').querySelector('span')!.textContent=board?.saved?'Rename':moved?'Save new':'Save'
+  el('saveMap').setAttribute('aria-label',board?.saved?'Rename saved map':moved?'Save as new map':'Save map')
 }
 btn('saveMap').onclick=()=>{
-  if(board)saveMap(board,el('placeName').textContent!,name=>{title('placeName',name);titleMapButton();refreshSetup();toast('Map saved!')})
+  const editing=selection
+  if(editing)saveMap(editing.data,editing.label,name=>{
+    editing.label=name
+    if(selection===editing){title('placeName',name);titleMapButton();refreshSetup();toast('Map saved!')}
+  })
 }
-async function openSaved(data:Board,name:string){
-  preview(data,name)
+async function openSaved(data:Board,name:string,origin?:MapOrigin){
+  preview(data,name,undefined,origin)
   const token=session
   try{
     const updated=await refreshMap(data,async()=>{
@@ -560,11 +661,12 @@ async function openSaved(data:Board,name:string){
        state!=='preview'&&state!=='atlas'||updated.stamp===data.stamp)return
     displayTown(updated.town,state==='atlas')
     board={...data,town:updated.town,stamp:updated.stamp,buildingCheck:updated.buildingCheck}
+    if(selection)selection.data=board
   }catch{
     // The saved version remains playable offline. Try again on next open.
   }
 }
-btn('myMaps').onclick=()=>void myMaps(openSaved)
+btn('myMaps').onclick=()=>openLibrary(selection?.origin.kind==='library'?selection.origin.position:undefined)
 function refreshSetup(){
   if(state!=='preview')return
   const soloGame=countChoice===1
@@ -658,23 +760,30 @@ async function design(edit=false){
 btn('myRunner').onclick=btn('design').onclick=btn('newCharacter').onclick=()=>void design()
 btn('editCharacter').onclick=()=>void design(true)
 function invitation(r:Room){
-  const origin=board?.invite||location.origin
-  invite=origin+location.pathname+'#join='+r.roomId
+  const link=roomInvite(board?.invite||location.origin,location.pathname,r.roomId)
+  invite=link.url;inviteText=link.text
+  const whatsapp=el('whatsapp') as HTMLAnchorElement
+  whatsapp.href=link.whatsapp
+  whatsapp.onclick=()=>{if(room===r)r.send('sharing')}
   title('roomCode',r.roomId)
   input('url').value=invite;show('url',false)
+  show('qr')
   show('sendInvite',typeof navigator.share==='function')
-  title('connectionHint',location.protocol==='http:'?'Use the same Wi-Fi to join.':'Scan here or join with the code.')
+  title('connectionHint',location.protocol==='http:'?'Open the link on the same Wi-Fi.':'Open the link to join this room. No typing needed!')
   QRCode.toCanvas(el('qr') as HTMLCanvasElement,invite,{width:256,margin:2,color:{dark:'#241344',light:'#FFFFFF'}}).catch(()=>show('qr',false))
 }
 btn('sendInvite').onclick=async()=>{
   if(!room||!invite)return
   try{
-    await navigator.share({title:'Sweet Street',text:'Play Sweet Street with me! Room '+room.roomId,url:invite})
+    room.send('sharing')
+    await navigator.share({title:'Sweet Street',text:inviteText,url:invite})
   }catch(e){
     if(!(e instanceof Error&&e.name==='AbortError'))toast('Couldn’t share. Tap Copy link instead.')
   }
 }
 async function share(){
+  if(!room||!invite)return
+  room.send('sharing')
   try{
     if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(invite)}
     else{
@@ -711,6 +820,7 @@ function presentChoice(choice:NonNullable<Lobby['mapChoice']>){
   if(!voting&&mine&&board){
     if(!mapPick){
       mapVote.close()
+      clearPreviews()
       mapPick={previous:board,from:state,heading:el('heading').textContent||'',message:el('message').textContent||''}
       document.body.classList.add('pickingMap')
       title('whereTitle','Choose a new map')
@@ -743,6 +853,7 @@ function clearMapChoice(){
   ++session;abort?.abort()
   document.querySelectorAll<HTMLDialogElement>('dialog.extraBox[open]').forEach(box=>box.close())
   mapPick=undefined
+  if(!solo)clearPreviews()
   document.body.classList.remove('pickingMap','soloMap')
   title('cancelRoomMap','Keep current map')
   title('whereTitle','Where shall we play?')
@@ -882,7 +993,7 @@ function lobby(m:Lobby){
 async function connect(code?:string){
   if(!code&&!confirmName('playerName'))return
   const id=++session
-  popup('loader',code?'Joining your friend…':'Creating your room…')
+  popup('loader',code?'Joining room '+code+'…':'Creating your room…')
   let left=false
   // A room outlives individual search and build requests in the map picker.
   let joined:Room|undefined
@@ -959,7 +1070,10 @@ async function connect(code?:string){
     r.send('hello',{look:publicLook(),...(!code?{nickname:nickname||myDefault()}:{})})
   }catch{
     if(session!==id)return
-    error(code?'That room is full, closed or unknown. Check the six-character code and the host’s game link.':'Couldn’t open a room. Please rebuild the map and try again.')
+    if(code){
+      popup('confirm','Can’t join '+code,'The room may be full, closed or already playing. Check your connection or ask for a new invite.')
+      title('confirm','Try again');btn('confirm').onclick=()=>void connect(code)
+    }else error('Couldn’t open a room. Please rebuild the map and try again.')
   }
 }
 function begin(f:Frame){
@@ -1163,7 +1277,7 @@ function event(e:Notice,f:Frame){
   notice=e.id
   const count=dashCount(e,f)
   if(count&&e.who===seat)trophies?.track(f,seat,count)
-  comment(f,e)
+  comment(f,e,seat)
   const sounded=!!f.flock&&pondEffect(e,seat,f.time)||playNotice(e,seat)
   antics(f,seat,e)
   const self=e.who===seat
@@ -1171,7 +1285,8 @@ function event(e:Notice,f:Frame){
   const number=e.count??1, ducks=number+' duck'+(number===1?'':'s')
   const text={
     follow:e.gold?'Golden duck! Worth 5 at the pool!':'',
-    deliver:(self?'Splash! ':who+' banked ')+(e.points??number)+' pt'+((e.points??number)===1?'':'s')+'!',
+    deliver:(self?'Splash! ':who+' banked ')+(e.points??number)+' pt'+((e.points??number)===1?'':'s')+'!'+(e.poolBonus?' (includes +2)':''),
+    travel:travelReward(f,e,who),
     snatch:who+' stole '+ducks+(e.target===seat?' from you!':'!'),
     scatter:ducks+' scattered! Get them back!',
     protect:e.target===seat?'Veg shield stopped your steal!':'Veg saved the flock!',
@@ -1193,7 +1308,7 @@ function event(e:Notice,f:Frame){
   if(e.what==='follow'&&!e.gold)return
   const hit=e.what==='hit'||e.what==='drop'||e.what==='scatter'
   const duel=e.what==='steal'||e.what==='block'||e.what==='snatch'
-  const big=duel||['grab','drop','jump','heal','wave'].includes(e.what)
+  const big=duel||['grab','drop','jump','heal','wave','travel'].includes(e.what)
   if((self||big||e.target===seat||(e.what==='power'&&e.power==='chicken'))&&text&&
       (big||hit||f.time>=duelUntil)){
     if(duel)duelUntil=f.time+1.8
@@ -1207,7 +1322,7 @@ function event(e:Notice,f:Frame){
 function hud(f:Frame){
   specials(f,seat,labels)
   raceSound(f)
-  comment(f)
+  comment(f,undefined,seat)
   antics(f,seat)
   for(let i=0;i<f.players.length;i++){
     const a=el('p'+i)
@@ -1231,7 +1346,7 @@ function hud(f:Frame){
   const crownCueNow=crownRace(f,seat,labels)
   const priority=teamNews(f,seat,labels,view?.teamRoads,solo?raceSpeed:lastLobby?.speed)||crownCueNow
   show('banner',!priority&&!!el('raceCall').textContent)
-  title('hint',priority||(el('banner').hidden?hint(f,seat,dashed):''))
+  title('hint',priority||(el('banner').hidden?travelHint(f)||hint(f,seat,dashed):''))
 }
 function turn(m:Move){
   if(m.type==='turn')m={...m,relief:true}
@@ -1280,7 +1395,7 @@ btn('cancelPin').onclick=()=>{editPin(false);view?.magnify(0)}
 btn('setPin').onclick=()=>{
   const next=view?.pinLocation()
   if(!next){toast('Move the map to pick a new spot.');return}
-  void build({...next,label:'Dropped pin'})
+  void build({...next,label:'Dropped pin'},undefined,{kind:'pin',view:next})
 }
 btn('explore').onclick=btn('openPreview').onclick=()=>explore(true)
 
@@ -1378,10 +1493,12 @@ function goBack(){
   }
   if(state==='pin')btn('closeMap').click()
   else if(state==='atlas')btn('backToBoard').click()
-  else if(state==='preview')btn('change').click()
+  else if(state==='preview')browseMaps(true)
   else if(state==='waiting')askToLeave()
   else if(state==='play')btn('exit').click()
+  else if(browsing()&&!browsingBack)btn('returnToMap').click()
   else if(mapPick)keepCurrentMap()
+  else if(browsing())leave()
 }
 window.addEventListener('keydown',e=>{
   if(document.querySelector('dialog[open]'))return
@@ -1493,7 +1610,7 @@ input('masterSound').onchange=()=>setSound(input('masterSound').checked)
 btn('close').onclick=dismiss
 document.querySelectorAll<HTMLButtonElement>('.dismiss').forEach(b=>b.onclick=dismiss)
 btn('atlasHome').onclick=leave
-btn('change').onclick=()=>mapPick?mode('home'):leave()
+btn('change').onclick=()=>mapPick?keepCurrentMap():leave()
 btn('solo').onclick=playSolo
 btn('pick').onclick=()=>askToLeave(true)
 btn('create').onclick=()=>void connect()
@@ -1554,10 +1671,12 @@ homePicks(openSaved,(data,label,setup)=>{
   else void connect()
 })
 function enterFromLink(){
-  const code=location.hash.match(/^#join=([a-z2-9]{6})$/i)?.[1]
-  if(!code||state!=='home'||room)return
-  history.replaceState(null,'',location.pathname+location.search)
-  void connect(code.toUpperCase())
+  const url=new URL(location.href),code=invitedRoom(url)
+  if(code===undefined||state!=='home'||room)return
+  url.searchParams.delete('join')
+  history.replaceState(null,'',url.pathname+url.search)
+  if(!code){btn('join').click();return}
+  void connect(code)
 }
 window.addEventListener('hashchange',enterFromLink)
 enterFromLink()

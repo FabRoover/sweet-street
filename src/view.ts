@@ -4,6 +4,8 @@ import { makeTownView, updateOcclusion } from './town'
 import { Motion } from './motion'
 import {DuckFlock} from './duck-flock'
 import {DuckGuide,miniFlock,flockWindows} from './duck-view'
+import {TripGuide} from './trip-view'
+import {TripProps} from './trip-props'
 import { drawPower,Impacts } from './effects'
 import { Pulls,updatePulls } from './bonuses'
 import { drawTarget, crownGuide, streetTarget, type Box } from './landing'
@@ -117,6 +119,8 @@ export class View{
   private parade=new Parade(this.streetActors)
   private flock=new DuckFlock(this.streetActors)
   private duckGuide?:DuckGuide
+  private trips?:TripGuide
+  private tripProps=new TripProps(this.streetActors)
   private bossStage=new BossStage(this.streetActors)
   private cast=new T.Scene()
   private pullTokens=new T.Group()
@@ -307,6 +311,7 @@ export class View{
     this.replay=document.body.dataset.replay==='true'
     this.motion=new Motion()
     this.duckGuide=frame.flock&&this.roads?new DuckGuide(this.roads):undefined
+    this.trips=this.roads?new TripGuide(this.roads):undefined
     this.parade.reset()
     this.impacts=new Impacts()
     this.pulls=new Pulls(!!frame.mode&&frame.mode!=='classic')
@@ -434,11 +439,14 @@ export class View{
     // countdown or arrow, or directly on the overview.
     const tap={x,y}
     const target=frame.flock?undefined:streetTarget(frame)
-    const duck=frame.flock&&this.duckGuide?.tap(tap,frame.flock,mini?this.miniPoint:this.screen,mini,this.scale)
+    const project=mini?this.miniPoint:this.screen
+    const duck=frame.flock&&this.duckGuide?.tap(tap,frame.flock,project,mini,this.scale)
+    const trip=this.trips?.tap(frame,tap,project,mini,this.scale)
     const trapped=frame.team?.jelly
     const friend=trapped&&trapped.seat!==this.seat?frame.players[trapped.seat]:undefined
     const arrow=this.rescue
-    if(duck)q=duck
+    if(trip&&(!mini||!duck||distance(tap,project(trip))<distance(tap,project(duck))))q=trip
+    else if(duck)q=duck
     else if(friend&&(mini?distance(tap,this.miniPoint(friend))<14:
         (arrow&&Math.abs(x-arrow.x)<=arrow.w&&Math.abs(y-arrow.y)<=arrow.h)||
         distance(tap,this.screen(friend,5))<Math.max(30,this.scale*6)))q=friend
@@ -466,7 +474,7 @@ export class View{
     this.destination=goal;this.destinationAge=0;this.touched=true
     // Use the announced coordinates so a crossing bridge doesn't divert
     // the player to a different segment when the server resolves the route.
-    const pin=q===target||q===frame.crown||q===frame.players[frame.holder]?q:goal
+    const pin=q===target||q===frame.crown||q===frame.players[frame.holder]||q===trip?q:goal
     return r.hasBridges?{x:pin.x,y:pin.y,road:r.index(goal.a,goal.b)}:{x:pin.x,y:pin.y}
   }
   steering(dx:number,dy:number){
@@ -586,8 +594,9 @@ export class View{
     if(f.team?.jelly){
       const m=local(f.players[f.team.jelly.seat]);circle(m.x,m.y,9,'#cf5bfb','white',1.6)
     }
-    if(f.flock)miniFlock(ctx,f.flock,local)
+    if(f.flock)miniFlock(ctx,f.flock,local,this.seat)
     if(f.duck){const q=local(f.duck);circle(q.x,q.y,5,gold,edge,1)}
+    this.trips?.mini(ctx,f,local)
     for(const [i,p] of [...f.players.entries()].sort(([a],[b])=>Number(a===this.seat)-Number(b===this.seat))){
       const m=local(p)
       circle(m.x,m.y,i===this.seat?5.3:4.3,colours[i],i===this.seat?'white':edge,1.8)
@@ -731,6 +740,7 @@ export class View{
         updatePulls(this.pullTokens,f,this.scale,this.ground)
         updateWorld(this.worldTokens,f,this.scale,this.ground)
         this.flock.draw(f.flock,this.ground,this.actorScale(),reducedMotion.matches?0:t,this.screen,this.w,this.h,this.scale)
+        this.tripProps.draw(f.trip,this.ground,reducedMotion.matches?0:f.time)
         const list=[...f.players,...f.pieces]
         for(const [i,p] of list.entries())this.place(p,i,t,ms,f)
         this.parade.update(f,this.units,this.actorScale(),t,this.ground)
@@ -798,6 +808,7 @@ export class View{
       occupied.push(box)
       if(boss.warning)for(const point of boss.lane??[])occupied.push({...this.screen(point),w:21,h:17})
     }
+    this.trips?.world(ctx,f,this.screen,this.scale,reducedMotion.matches,!this.renderer)
     drawWeather(ctx,f,this.screen,this.scale,this.w,this.h)
     drawSurvival(ctx,f,this.screen,this.scale,this.seat,{avoid,occupied})
     this.motion.trails(ctx,this.screen,f,this.scale,colours,this.seat)
@@ -816,16 +827,22 @@ export class View{
       occupied.push({...at,w:Math.max(22,6*zoom*this.scale),h:Math.max(30,8*zoom*this.scale)})
     }
     if(f.landing)occupied.push({...this.screen(f.landing),w:47,h:56})
-    if(f.flock){
-      if(!this.replay)this.duckGuide?.point(ctx,f,this.seat,this.screen,occupied,this.w,this.h,this.scale)
-      for(const {x,y,radius} of flockBoxes)occupied.push({x,y,w:radius,h:radius})
-    }
+    if(f.flock&&!this.replay)this.duckGuide?.point(ctx,f,this.seat,this.screen,occupied,this.w,this.h,this.scale)
     if(!f.team&&!f.flock&&f.holder<0)occupied.push({...this.screen(f.crown,5),w:26,h:28})
     const me=f.players[this.seat]
     for(const point of me.turn??[])occupied.push({...this.screen(point),w:15,h:16})
+    if(f.trip){
+      if(!this.replay)this.trips?.point(f,this.seat,this.screen,occupied,this.w,this.h)
+      if(['chest','landmark','infestation'].includes(f.trip.kind)){
+        const radius=Math.max(22,this.scale*6)
+        occupied.push({...this.screen(f.trip,4),w:radius,h:radius})
+      }
+    }
+    for(const {x,y,radius} of flockBoxes)occupied.push({x,y,w:radius,h:radius})
     this.pickups=pickupLayout(f,this.screen,this.scale,this.w,this.h,occupied,reducedMotion.matches)
     drawPickups(ctx,this.pickups)
-    const urgent=!!(f.landing||f.event||f.team?.jelly||f.bosses?.length||me.burst||me.stun||f.time<.65)
+    if(!this.replay)this.trips?.draw(ctx,f,this.screen)
+    const urgent=!!(f.landing||f.trip||f.event||f.team?.jelly||f.bosses?.length||me.burst||me.stun||f.time<.65)
     if(!urgent){
       occupied.push(...this.pickups)
       for(const p of f.pieces)if(!p.hidden)occupied.push({...this.screen(p,5),w:5*this.scale,h:8*this.scale})

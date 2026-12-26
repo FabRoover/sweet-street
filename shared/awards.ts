@@ -8,7 +8,7 @@ export class Highlights {
   junctions=new Set<number>()
   food={apple:0,berry:0,broccoli:0,carrot:0}
   pulls=0
-  count={follow:0,deliver:0,snatch:0,protect:0,scatter:0,grab:0,steal:0,block:0,collect:0,jump:0,drop:0,hit:0,save:0,fruit:0,veg:0,dash:0,smash:0,power:0,heal:0,wave:0,splat:0,slip:0,fake:0}
+  count={follow:0,deliver:0,snatch:0,protect:0,scatter:0,grab:0,steal:0,block:0,collect:0,jump:0,drop:0,hit:0,save:0,fruit:0,veg:0,dash:0,smash:0,power:0,heal:0,wave:0,splat:0,slip:0,fake:0,travel:0}
   chocolates=0
   private streak=0
   combo=0

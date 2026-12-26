@@ -162,7 +162,7 @@ export function rankingRoutes(app:Application){
       }catch{score=undefined}finally{checking=false}
     }
     if(!score||score.game!==(req.body?.game??'classic')||score.points!==req.body?.points||!Number.isSafeInteger(score.points)||
-        score.points<0||score.points>(score.survival?2147483647:12000)){
+        score.points<0||score.points>(score.survival?2147483647:score.game==='chaos'?13700:12000)){
       res.status(400).json({error:'We couldn’t verify this round. Try a fresh race.'});return
     }
     try{

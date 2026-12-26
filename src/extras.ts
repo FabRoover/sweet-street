@@ -154,11 +154,13 @@ export function miniature(town:Town){
   ctx.fillStyle='#f44574';ctx.fill();ctx.strokeStyle='white';ctx.stroke()
   return c
 }
-export async function myMaps(open:(board:Board,name:string)=>void){
+export type LibraryPosition={query:string;scroll:number}
+export async function myMaps(open:(board:Board,name:string,position:LibraryPosition)=>void,position?:LibraryPosition){
   const box=panel('My maps')
   const info=node('p','Saved on this device. Hills, buildings and roofs update when you open a map online.','note')
   const search=node('input')
   search.placeholder='Find a saved map';search.ariaLabel=search.placeholder
+  search.value=position?.query??''
   const list=node('div','','mapList')
   const clear=button('Clear recent maps',()=>{
     const check=panel('Clear recent maps?')
@@ -185,8 +187,9 @@ export async function myMaps(open:(board:Board,name:string)=>void){
           const row=await savedMap(entry.id)
           if(!box.open)return
           if(!row){records=records.filter(m=>m!==entry);draw();return}
+          const at={query:search.value,scroll:list.scrollTop}
           box.close()
-          open(asBoard(row),row.name)
+          open(asBoard(row),row.name,at)
         }catch{info.textContent=trouble}
       },'mapItem')
       launch.ariaLabel='Open map '+entry.name
@@ -223,7 +226,10 @@ export async function myMaps(open:(board:Board,name:string)=>void){
     }
   }
   search.oninput=draw
-  try{records=await savedMaps();draw()}catch{search.hidden=true;info.textContent=trouble}
+  try{
+    records=await savedMaps();draw()
+    if(position)list.scrollTop=position.scroll
+  }catch{search.hidden=true;info.textContent=trouble}
 }
 let openBoard:{box:HTMLDialogElement;update:(game:GameMode,mode:number,entries:Entry[])=>void}|undefined
 export function rankings(load:(mode:number,game:GameMode,endless:boolean)=>Promise<Entry[]>,mode=1,posted?:Entry[],initialGame:GameMode='ducks'){

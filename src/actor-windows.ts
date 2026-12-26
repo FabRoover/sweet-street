@@ -10,6 +10,10 @@ export type ActorWindow=Point & {at:Point; radius:number; lift:number}
 // Centre each local cutout on the hazard above the street.
 export function hazardWindows(f:Frame,project:(p:Point,h?:number)=>Point,s:number){
   const out:ActorWindow[]=[]
+  if(f.trip?.kind==='chest'||f.trip?.kind==='landmark'){
+    const at=f.trip,q=project(at,5)
+    out.push({...q,at,radius:Math.max(26,s*9.4),lift:project(at).y-q.y})
+  }
   for(const at of f.bosses??[]){
     const p=project(at),box=bossBounds(at,p,s)
     out.push({x:box.x,y:box.y,at,radius:box.w*1.25,lift:p.y-box.y})

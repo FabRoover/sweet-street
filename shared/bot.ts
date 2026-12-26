@@ -25,7 +25,8 @@ export class Bot {
     const gap=(p:Track)=>sameRoad(me,p)?distance(me,p):
       Math.min(distance(nodes[p.a],p)+field[p.a],distance(nodes[p.b],p)+field[p.b])
     const available=!me.cooldown&&!me.burst
-    const pool=ducks.pools.reduce((a,b)=>gap(a)<gap(b)?a:b)
+    const costToBank=(p:Track)=>gap(p)-(DURATION-game.time>8&&ducks.bonus(this.seat,p)?speed*1.9:0)
+    const pool=ducks.pools.reduce((a,b)=>costToBank(a)<costToBank(b)?a:b)
     // A leader gets greedy and carries a longer, stealable parade.
     const banking=!!line.length&&(line.length>=(leading?7:4)||!leading&&line.some(b=>b.gold)||gap(pool)<21||
       DURATION-game.time<Math.max(8,gap(pool)/speed+3))
@@ -44,6 +45,11 @@ export class Bot {
     if(!banking)for(const bird of ducks.loose){
       const value=gap(bird)*(bird.gold&&!leading?.65:1)
       if(value<cost){cost=value;target=bird}
+    }
+    const trip=game.journey
+    if(!banking&&trip&&gap(trip.target)<speed*(trip.ends-game.time)){
+      const value=gap(trip.target)*(trip.kind==='landmark'?.43:.33)
+      if(value<cost){target=trip.target;cost=value}
     }
     const sweet=game.pieces.some(p=>!p.rest&&(p.kind==='candy'||p.kind==='choco')&&gap(p)<speed*1.13)
     if(!me.guard&&line.length&&DURATION-game.time>4){
@@ -93,7 +99,7 @@ export class Bot {
     if(!coop&&game.time<2&&me.moving&&!running)return
     if(me.waitAt&&sameRoad(me,me.waitAt)&&distance(me,me.waitAt)<.01)return
     // Use the same marked landing and compass as human runners. Decoys
-    // appear only after the public marker's five-second warning.
+    // appear only after the public marker's warning.
     const crown = !coop && (game.landing ?? (game.holder < 0 ? game.crown : undefined))
     // One chance per close encounter. Measure along streets so a runner on
     // the other side of a block or bridge won't draw the bot into a chase.
@@ -131,7 +137,16 @@ export class Bot {
       if(!leading)this.delay=Math.min(this.delay,.47)
     }
     const supplies = [...game.availablePowers,...pieces.filter(p=>!p.rest&&p.kind!=='choco'&&p.kind!=='candy')]
-    const target:Track = crown || intercept || supplies.sort((a,b)=>distance(me,a)-distance(me,b))[0] || me
+    const trip=game.journey
+    const detour=trip&&(
+      trip.kind==='infestation'&&trip.danger&&roads.within(me,trip.danger,37)||
+      trip.kind==='zone'&&running||
+      trip.kind==='escape'||
+      trip.kind==='picnic'&&game.team!.lives<game.team!.max||
+      trip.kind==='chest'&&!me.queue.length||
+      trip.kind==='landmark'&&(!leading||coop)
+    )&&roads.within(me,trip.target,speed*(trip.ends-game.time+1))?trip.target:undefined
+    const target:Track = crown || intercept || detour || supplies.sort((a,b)=>distance(me,a)-distance(me,b))[0] || me
     const roaming = target===me
     if(me.queue.length&&!me.effects[me.queue[0]])game.input(this.seat,{type:'power'})
     if(coop){

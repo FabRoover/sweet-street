@@ -3,9 +3,10 @@ import { pace } from '../shared/pace.js'
 import { waveSeconds, waveAt, waveGoal, wavePace, waveBosses, hurtDelay, doubleTroubleWindow,
   energyLife, defeatLife, bossHealth, wavePopulation, maxPopulation, type Cheer, type Boss, type BossKind } from '../shared/survival.js'
 import { DuckRace } from '../shared/ducks.js'
+import { StreetVisits,destination,invitation,trail,type Stop } from '../shared/trips.js'
 import { Highlights, raceAwards } from '../shared/awards.js'
 import { COUNTDOWN, DURATION, JUMP, JUMP_WARNING, dashBuffer, dashDelay, dashDuration, shieldDuration, stealProtection, playerCount,
-  toScreen, validRoad, type Seat, type Frame, type Notice, type Actor,
+  toScreen, validRoad, zoneRadius, type Seat, type Frame, type Notice, type Actor, type Trip,
   type Move, type Player } from '../shared/play.js'
 import type { Point,Town } from '../shared/types.js'
 import type { GameMode, Power, Happening, Enemy, Combo } from '../shared/play.js'
@@ -17,6 +18,7 @@ type Clone=Mover & {seat:Seat}
 type Shower=Track & {impact:number}
 type Monster=Mover & {boss:BossKind;hp:number;max:number;target:Seat;mini:boolean;nextTurn:number
   strike:number;end:number;lane?:Point[];blink:number;hits:number[];assist?:Boss['assist'];nextIce:number}
+type Journey=Stop & {target:Track;name?:string;boss?:Monster;warningUntil?:number;danger?:Track}
 const villains:Enemy[]=['baron','mallow','lol','donut']
 const coopPowers:Power[]=['toot','giant','vacuum','clones']
 const partyPowers:Power[]=[...coopPowers,'banana','bubble','chicken']
@@ -201,6 +203,12 @@ export class Chase {
   private trappedWave=0
   private encounter=0
   private ice:(Track & {until:number})[]=[]
+  private visits=new StreetVisits()
+  private lastStop=-1
+  private previousStop?:Point
+  private picnic:Mover[]=[]
+  private landings:Point[]=[]
+  journey?:Journey
   bosses:Monster[]=[]
   team?:Frame['team']
   get done(){return this.team?this.team.lives<=0:this.time>=DURATION}
@@ -225,6 +233,9 @@ export class Chase {
   // Both movement and the bot's travel estimates use metres per real second.
   get speed(){return this.baseSpeed*this.rate}
   get availablePowers(){return this.prizes.filter(p=>!p.rest)}
+  get jumpWarning(){
+    return this.mode==='chaos'&&this.time>=JUMP&&this.roads.town.radius>=120?7:JUMP_WARNING
+  }
   get jump(){
     const now=Math.max(0,this.time)
     const next=(Math.floor(now/JUMP)+1)*JUMP
@@ -295,6 +306,11 @@ export class Chase {
       this.pieces.push(p)
     }
     for(const kind of others.slice(4))this.pieces.push(mover(this.spawn(this.pieces.length),kind))
+    if(coop)for(const kind of ['carrot','apple','broccoli'] as const){
+      const snack=mover(this.crown,kind)
+      snack.moving=false;snack.rest=Infinity
+      this.pieces.push(snack);this.picnic.push(snack)
+    }
     if(!coop)for(let i=0;i<20;i++){
       const p=mover(this.roads.point(this.crown.a,this.crown.b,.5),i%2?'apple':'berry')
       p.rest=Infinity
@@ -316,10 +332,14 @@ export class Chase {
     }
     return {a,b,x,y}
   }
-  private prize(i:number):Prize{
+  private drawPower(){
     if(!this.bag.length)this.bag=[...(this.team?coopPowers:partyPowers)]
-    const [kind]=this.bag.splice(Math.floor(this.rand()*this.bag.length),1)
+    return this.bag.splice(Math.floor(this.rand()*this.bag.length),1)[0]
+  }
+  private prize(i:number):Prize{
+    const kind=this.drawPower()
     const obstacles=[...this.girls,this.crown,...this.prizes.filter((p,j)=>i!==j&&!p.rest)]
+    if(this.journey?.kind==='chest'||this.journey?.kind==='landmark')obstacles.push(this.journey.target)
     const me=this.girls[(i+this.tie)%this.girls.length]
     const from={...me}
     if(i>=this.girls.length)swap(from)
@@ -510,6 +530,12 @@ export class Chase {
     this.ice=this.ice.filter(o=>o.until>this.time)
     for(const b of this.bosses){
       if(b.assist&&b.assist.until<this.time)delete b.assist
+      if(this.journey?.boss===b){
+        // The boss follows a real path, stays vulnerable to Dashes and
+        // gives the team time to catch up before it aims another charge.
+        if(this.time<this.journey.warningUntil!)this.move(b,dt*this.speed*2)
+        continue
+      }
       if(b.lane&&b.strike>this.time)continue
       b.lane=undefined
       const charging=b.end>this.time
@@ -699,7 +725,7 @@ export class Chase {
     }
     return selected
   }
-  private notice(who:Seat,what:Notice['what'],impact?:Pick<Notice,'at'|'sweet'|'snack'|'power'|'target'|'combo'|'count'|'points'|'gold'>){
+  private notice(who:Seat,what:Notice['what'],impact?:Omit<Notice,'id'|'who'|'what'>){
     const runner=this.girls[who]
     if(what==='smash')runner.hits=0
     if((what==='hit'||what==='drop'||what==='scatter')&&!runner.revenge){
@@ -714,7 +740,7 @@ export class Chase {
       if(what!=='drop')this.bounce=undefined
     }
     const event={id:++this.counter,who,what,...impact,
-      ...(impact?.combo||what==='fake'?{when:this.time}:{})}
+      ...(impact?.combo||what==='fake'||what==='travel'?{when:this.time}:{})}
     this.highlights[who].note(event,this.time)
     this.events.push(event)
     // Vacuum powers or dashes can collect many pieces between broadcasts.
@@ -834,14 +860,15 @@ export class Chase {
       // without edge ids keep their centimetre-rounded marker behaviour.
       const hit=(q:Track)=>distance(m,q)<.01&&
         (m.road===undefined||m.road===this.roads.index(q.a,q.b))
-      const marker=this.ducks?this.ducks.pools.find(hit):
+      const marker=this.journey&&hit(this.journey.target)?this.journey.target:
+        this.ducks?this.ducks.pools.find(hit):
         this.landing&&hit(this.landing)?this.landing:
         this.holder>=0&&i!==this.holder&&hit(this.girls[this.holder])?this.girls[this.holder]:
         this.holder<0&&hit(this.crown)?this.crown:undefined
       this.follow(p,marker??this.roads.nearest(m))
       // Only a deliberate marker tap asks to wait. Running across this
       // street (or tapping food near the marker) never stops a runner.
-      p.waitAt=marker===this.landing?marker:undefined
+      p.waitAt=marker===this.landing||this.journey?.kind==='zone'&&marker===this.journey.target?marker:undefined
     }else if(m.type==='turn'){
       if(m.relief!==undefined&&m.relief!==true)return
       const r=Math.hypot(m.x,m.y)
@@ -976,6 +1003,11 @@ export class Chase {
       if(this.active==='swap'){this.flee(p,this.nearest(p,this.girls));continue}
       if(p.enemy){
         if(p.panic||p.rush)continue
+        const trip=this.journey
+        if(trip?.danger&&this.time>=trip.warningUntil!&&i%2===0){
+          this.follow(p,trip.danger)
+          continue
+        }
         // The Baron prioritises the crown. Lollipops charge on straight roads.
         let target:Track=this.girls[p.enemy==='baron'&&this.holder>=0?this.holder:i%this.girls.length]
         for(const clone of this.doubles)if(distance(p,clone)<distance(p,target)+32)target=clone
@@ -1163,7 +1195,7 @@ export class Chase {
     else {p.guard=true;p.shield=shieldDuration}
     this.notice(i,fruit?'fruit':'veg',p.effects.vacuum?{at:this.pos(o),snack}:undefined)
     this.restore(i,1,o)
-    o.rest=fruit&&this.active==='frenzy'?1.6:4
+    o.rest=this.picnic.includes(o)?Infinity:fruit&&this.active==='frenzy'?1.6:4
   }
   private attract(i:Seat){
     const p=this.girls[i]
@@ -1219,6 +1251,115 @@ export class Chase {
     }
     return smash?'smash':target?'close':undefined
   }
+  private endJourney(){
+    const trip=this.journey
+    if(!trip)return
+    if(trip.boss){
+      trip.boss.waitAt=undefined
+      trip.boss.nextTurn=this.time
+      trip.boss.end=this.time
+    }
+    if(trip.kind==='picnic')for(const snack of this.picnic)snack.rest=Infinity
+    if(trip.kind==='zone')for(const runner of this.girls)if(runner.waitAt===trip.target)runner.waitAt=undefined
+    if(trip.kind==='infestation')this.nextHunt=0
+    this.ducks?.disperse()
+    this.journey=undefined
+  }
+  private explore(){
+    if(this.mode==='classic')return
+    this.visits.sample(this.girls,this.time)
+    if(this.journey&&this.time>=this.journey.ends)this.endJourney()
+    const stop=invitation(this.mode,this.time)
+    if(!stop||stop.starts===this.lastStop||this.time>stop.ends-5)return
+    const {kind}=stop
+    // Wait out an attack already shown to the players. Escaping never
+    // cancels a red lane, spends a hit or removes a Double Trouble window.
+    const boss=kind==='escape'?this.bosses.find(b=>!b.mini&&!b.lane&&b.end<=this.time):undefined
+    if(kind==='escape'&&!boss)return
+    this.lastStop=stop.starts
+    const crowd=kind==='infestation'?this.girls.reduce((a,b)=>
+      this.visits.heat(a,this.time)>=this.visits.heat(b,this.time)?a:b):undefined
+    const from=boss??crowd
+    const avoid:Point[]=this.pieces.filter(p=>!p.rest)
+    if(kind==='chest'||kind==='landmark')avoid.push(...this.availablePowers,...(this.ducks?.loose??[]))
+    const chosen=destination(this.roads,from?[from]:this.girls,this.speed,this.visits,
+      stop,this.previousStop,this.ducks?.pools,avoid)
+    if(!chosen)return
+    const {target,origin,walk,name}=chosen
+    const trip:Journey={...stop,target,name}
+    if(this.ducks&&(kind==='gather'||kind==='gold')){
+      const points=kind==='gold'?[target]:trail(this.roads,origin,target,5,Math.min(8,(walk-12)/4))
+      this.ducks.gather(points,kind==='gold',this.time)
+      if(!this.ducks.meeting)return
+      trip.target=this.ducks.meeting
+    }
+    if(kind==='picnic'){
+      const points=trail(this.roads,origin,target,3,Math.min(14,(walk-12)/2))
+      for(const [i,p] of points.entries())Object.assign(this.picnic[i],p,{rest:0,path:[],moving:false})
+    }
+    if(boss){
+      trip.boss=boss
+      trip.starts=this.time
+      trip.warningUntil=seconds(this.time+walk/(this.speed*2)+.15)
+      trip.ends=seconds(trip.warningUntil+1.75)
+      this.follow(boss,target)
+      boss.waitAt=target
+    }
+    if(crowd){
+      trip.danger={a:crowd.a,b:crowd.b,x:crowd.x,y:crowd.y}
+      trip.warningUntil=seconds(this.time+Math.max(5,Math.ceil(walk/this.speed)))
+      trip.ends=trip.warningUntil+8
+    }
+    this.previousStop=this.pos(trip.target)
+    this.journey=trip
+  }
+  private resolveJourney(){
+    const j=this.journey
+    if(!j)return
+    if(j.kind==='gather'||j.kind==='gold'){
+      if(this.ducks?.meeting)j.target=this.ducks.meeting
+      else this.endJourney()
+      return
+    }
+    if(j.kind==='picnic'){
+      for(let i=this.picnic.length-1;i>=0;i--){
+        if(this.picnic[i].rest)continue
+        j.target=this.picnic[i]
+        return
+      }
+      this.endJourney()
+      return
+    }
+    if(j.boss&&!this.bosses.includes(j.boss))this.endJourney()
+    if(j.kind!=='chest'&&j.kind!=='landmark')return
+    const picks=this.seats.filter(i=>!this.girls[i].stun&&this.roads.within(this.girls[i],j.target,7))
+    if(!picks.length)return
+    const winner=this.winner(picks)
+    let points=2
+    if(j.kind==='chest'){
+      this.girls[winner].queue.push(this.drawPower(),this.drawPower())
+      points=0
+    }else if(this.team){
+      if(this.team.lives<this.team.max)this.restore(winner,2,j.target)
+      else{
+        for(const p of this.girls)p.boost=Math.max(4,p.boost)
+        points=0
+      }
+    }else this.girls[winner].score=seconds(this.girls[winner].score+points)
+    this.notice(winner,'travel',{trip:j.kind,at:this.pos(j.target),points})
+    this.endJourney()
+  }
+  private inZone(){
+    return this.holder>=0&&this.journey?.kind==='zone'&&
+      this.roads.within(this.girls[this.holder],this.journey.target,zoneRadius)
+  }
+  private tripFrame(j:Journey):Trip{
+    const {kind,starts,ends,target,name,warningUntil,danger,boss}=j
+    return {...this.pos(target),kind,starts,ends,...(name?{name}:{}),
+      ...(warningUntil?{warningUntil}:{}),...(danger?{danger:this.pos(danger)}:{}),
+      ...(boss?{boss:boss.boss}:{}),...(this.inZone()?{active:true}:{}),
+      ...(kind==='picnic'?{trail:this.picnic.filter(p=>!p.rest).map(this.pos)}:{})}
+  }
   private chooseLanding(){
     // Aim for a few seconds' run along real streets. Prefer somewhere two
     // runners can reach and a different road, but allow a single-lane map.
@@ -1226,7 +1367,8 @@ export class Chase {
     const from=this.holder<0?this.crown:this.girls[this.holder]
     const sources=[from,...this.girls]
     const fields=sources.map(p=>this.roads.distances(p))
-    const desired=Math.min(92,Math.max(30,this.speed*3.6))
+    const travel=this.mode==='chaos',window=this.jumpWarning
+    const desired=travel?Math.min(175,Math.max(26,this.speed*(window-1.25))):Math.min(92,Math.max(30,this.speed*3.6))
     const clear=Math.min(28,desired*.6)
     // Compare travel time, including stuns and *remaining* boosts. Do not
     // assume an unused Dash will be spent or that the runners will teleport
@@ -1256,9 +1398,14 @@ export class Chase {
         const [first,second]=runners.map((d,i)=>arrival[i](d)).sort((u,v)=>u-v)
         // Prefer two close finishes within the warning window. Bound the
         // penalty so an isolated runner never sends the crown miles away.
-        const contest=Math.min(54,this.speed*(Math.max(0,second-JUMP_WARNING+.35)*1.6+
+        const contest=Math.min(54,this.speed*(Math.max(0,second-window+.35)*1.6+
           Math.min(3,second-first)*.82))
-        const cost=Math.abs(walk-desired)+Math.max(0,clear-clearance(q,[from]))*5+
+        const recent=travel?this.visits.recent(q,this.time)*29+this.landings.reduce((n,last)=>
+          n+Math.max(0,68-distance(q,last)),0):0
+        // Prefer an actual contest. If the players are too far apart for
+        // two to arrive in the window, still keep the spot near the race.
+        const late=travel&&second>window-.15?500:0
+        const cost=recent+late+Math.abs(walk-desired)+Math.max(0,clear-clearance(q,[from]))*5+
           Math.max(0,15-Math.min(...runners))*4+contest+(sameRoad(q,from)?9:0)
         if(cost<best){best=cost;landing=q}
       }
@@ -1270,7 +1417,8 @@ export class Chase {
     // Split at the warning and the jump even on fractional ticks. Possession,
     // drops, movement speed and pickups never change these times.
     const jump=this.jump
-    const boundary=jump?seconds(jump-(jump>JUMP_WARNING?JUMP_WARNING:0)-Math.min(0,this.time)):Infinity
+    const warning=this.jumpWarning
+    const boundary=jump?seconds(jump-(jump>warning?warning:0)-Math.min(0,this.time)):Infinity
     // Keep long catch-up steps from skipping over another runner at a
     // crossing. Live and recorded races already run in 25 ms ticks.
     const sprint=dt>.025&&this.girls.some(p=>p.burst>0)
@@ -1296,8 +1444,10 @@ export class Chase {
     if(this.holder>=0){
       const wearer=this.girls[this.holder]
       this.royal=seconds(this.royal+dt)
-      wearer.score=seconds(wearer.score+dt)
+      const extra=this.inZone()?Math.max(0,Math.min(this.time,this.journey!.ends)-Math.max(prev,this.journey!.starts)):0
+      wearer.score=seconds(wearer.score+dt+extra)
     }
+    this.explore()
     for(const [i,p] of this.girls.entries()){
       const moving=remaining(dt,p.stun)
       for(const key of ['boost','shield','stun','immune','cooldown'] as const)p[key]=remaining(p[key],dt)
@@ -1315,6 +1465,7 @@ export class Chase {
     if(jump&&dt===jump){
       const previous=this.holder
       this.crown=this.landing??this.chooseLanding()
+      if(this.mode==='chaos')this.landings.push(this.pos(this.crown))
       this.landing=undefined
       this.holder=-1
       this.looseAt=this.time+.18
@@ -1352,7 +1503,7 @@ export class Chase {
     this.releaseDashes()
     if(this.team)this.teamStep()
     for(const b of this.bosses){
-      if(this.time<b.blink||b.lane)continue
+      if(this.time<b.blink||b.lane||this.journey?.boss===b)continue
       for(const i of this.seats){
         const p=this.girls[i]
         if(p.burst||this.huge(p)||p.effects.toot||!this.roads.within(b,p,b.mini?6.5:9))continue
@@ -1365,8 +1516,10 @@ export class Chase {
     this.contest(attempts)
     for(const i of this.seats)this.collision(i)
     for(const i of this.seats)this.attract(i)
+    this.ducks?.resolve(this.time)
+    if(this.journey)this.resolveJourney()
     if(this.team)return
-    if(this.ducks)return this.ducks.resolve(this.time)
+    if(this.ducks)return
     if(this.holder<0&&this.time>=this.looseAt){
       const picks=this.seats.filter(i=>this.girls[i].stun<=0&&this.roads.within(this.girls[i],this.crown,this.girls[i].effects.vacuum?52:this.active==='shrink'?10:6))
       if(picks.length){
@@ -1377,8 +1530,10 @@ export class Chase {
         this.dashContacts([])
       }
     }
-    if(!this.landing&&this.time>=this.looseAt)for(const p of this.girls)p.waitAt=undefined
-    if(!this.landing&&this.jump>0&&this.jump<=JUMP_WARNING)this.landing=this.chooseLanding()
+    if(!this.landing&&this.time>=this.looseAt)for(const p of this.girls){
+      if(this.journey?.kind!=='zone'||p.waitAt!==this.journey.target)p.waitAt=undefined
+    }
+    if(!this.landing&&this.jump>0&&this.jump<=this.jumpWarning)this.landing=this.chooseLanding()
   }
   // Preview the same exits that move() takes, including bends before
   // a junction. Do not consume a buffered swipe or reveal a bot's path.
@@ -1409,12 +1564,14 @@ export class Chase {
       if(turn)v.turn=turn
       const tip=this.dashTip(i)
       if(tip)v.dashTip=tip
-      if(p.waitAt&&!p.stun&&sameRoad(p,p.waitAt)&&distance(p,p.waitAt)<.01)v.ready=true
+      if(p.waitAt&&p.waitAt===this.landing&&!p.stun&&sameRoad(p,p.waitAt)&&distance(p,p.waitAt)<.01)v.ready=true
       if(p.revenge)v.revenge=true
       if(p.blocked!==undefined&&this.time-p.blocked<1)v.blocked=p.blocked
       if(p.peelsCleared)v.peelsCleared=p.peelsCleared
     })
     const extra:Partial<Frame>={}
+    if(this.journey)extra.trip=this.tripFrame(this.journey)
+    if(this.jump&&this.jumpWarning!==JUMP_WARNING)extra.jumpWarning=this.jumpWarning
     if(this.bounce&&this.time<this.bounce.ends)extra.bounce=this.bounce
     if(this.crownLock>0)extra.crownLock=this.crownLock
     if(this.ducks){
@@ -1430,6 +1587,7 @@ export class Chase {
       extra.mode=this.mode;extra.done=this.done;extra.royal=this.royal
       if(this.team)extra.team={...this.team,rescues:this.team.rescues?.slice()}
       if(this.bosses.length)extra.bosses=this.bosses.map(b=>({...this.pos(b),kind:b.boss,hp:b.hp,max:b.max,
+        ...(this.journey?.boss===b&&this.time<this.journey.warningUntil!?{escaping:true}:{}),
         ...(this.team&&b.assist?{assist:b.assist}:{}),
         ...(b.mini?{mini:true}:{}),...(b.blink>this.time?{blink:true}:{}),
         ...(b.lane?{warning:seconds(b.strike-this.time),lane:b.lane}:{}),

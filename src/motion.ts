@@ -20,6 +20,7 @@ export class Motion {
   private time=Infinity
   private last?:{crown:Point;height:number}
   private tracks:TrailPoint[][]=[]
+  private crumbs:TrailPoint[]=[]
   private clouds:TrailPoint[][]=[]
   private shower?:{to:Point;start:number}
 
@@ -43,6 +44,23 @@ export class Motion {
   }
   trails(ctx:CanvasRenderingContext2D,project:Project,f:Frame,scale:number,inks:string[],seat:number){
     if(reduced.matches)return
+    const boss=f.bosses?.find(b=>b.escaping)
+    trim(this.crumbs,f.time,.65)
+    if(boss&&(!this.crumbs.length||f.time-this.crumbs.at(-1)!.time>=.055)){
+      this.crumbs.push({x:boss.x,y:boss.y,road:boss.road,time:f.time})
+    }
+    if(this.crumbs.length){
+      ctx.save()
+      for(const step of this.crumbs){
+        const age=(f.time-step.time)/.65
+        const q=project(step,1+age*5),offset=Math.sin(step.time*29)*scale*age*6
+        ctx.globalAlpha=.83*(1-age)
+        ctx.beginPath();ctx.arc(q.x+offset,q.y,scale*(1.4+age*2.3),0,Math.PI*2)
+        ctx.fillStyle='#fff0b8';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#8b3659';ctx.stroke()
+        ctx.fillStyle='#ff3780';ctx.fillRect(q.x-offset-3,q.y+6,7,4)
+      }
+      ctx.restore()
+    }
     for(const [i,g] of f.players.entries()){
       const trail=this.tracks[i]??=[]
       const reward=seat===i?outfit():-1

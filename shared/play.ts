@@ -3,6 +3,8 @@ import type {Look} from './look.js'
 export const DURATION = 120
 export const JUMP = 30
 export const JUMP_WARNING = 5
+export const zoneRadius=23
+export const infestationRadius=35
 export const COUNTDOWN = 3
 export const ANGLE = Math.PI * 0.145
 export const TILT = Math.atan(.92)
@@ -28,9 +30,17 @@ export type Player = Piece & {score:number; boost:number; guard:boolean; shield:
   bubbleTarget?:Seat; vacuumCrown?:boolean
   turn?:Point[]; revenge?:boolean; blocked?:number; peelsCleared?:number}
 export type Duckling=Point & {id:number;facing:number;gold?:boolean}
-export type Flock={loose:Duckling[];lines:Duckling[][];pools:Point[]}
+export type Flock={loose:Duckling[];lines:Duckling[][];pools:Point[];poolBonus?:boolean[][]}
+// All timing uses the race clock, so reconnecting players and replays see
+// exactly the same invitation and can tap the same reachable road.
+export type Trip = Point & {
+  kind:'gather'|'gold'|'chest'|'zone'|'picnic'|'escape'|'infestation'|'landmark'
+  starts:number;ends:number;name?:string;trail?:Point[];danger?:Point;warningUntil?:number
+  boss?:import('./survival.js').BossKind;active?:boolean
+}
 export type Notice = {
-  id:number; who:Seat; what:'follow'|'deliver'|'snatch'|'scatter'|'protect'|'grab'|'steal'|'block'|'jump'|'drop'|'hit'|'save'|'fruit'|'veg'|'dash'|'smash'|'collect'|'power'|'slip'|'wave'|'heal'|'splat'|'fake'
+  id:number; who:Seat; what:'follow'|'deliver'|'snatch'|'scatter'|'protect'|'grab'|'steal'|'block'|'jump'|'drop'|'hit'|'save'|'fruit'|'veg'|'dash'|'smash'|'collect'|'power'|'slip'|'wave'|'heal'|'splat'|'fake'|'travel'
+  trip?:Trip['kind'];poolBonus?:boolean
   count?:number; points?:number; gold?:boolean
   combo?:Combo; when?:number
   power?:Power;target?:Seat
@@ -39,6 +49,7 @@ export type Notice = {
 export type Award = {title:string; reason:string}
 export type Frame = {
   time:number; holder:number; jump:number; crown:Point; landing?:Point; crownLock?:number
+  trip?:Trip;jumpWarning?:number
   bounce?:{path:Point[];starts:number;ends:number}
   players:Player[]; pieces:Piece[]; events:Notice[]
   flock?:Flock

@@ -179,6 +179,26 @@ async function track(room,seat,look=defaultLook(seat),nickname){
   return {room,all,lobby:()=>all.lobby?.at(-1),ready:()=>room.send('ready',{})}
 }
 
+test('switching apps to send an invitation briefly reserves the host while the guest joins',async t=>{
+  const {key,client}=await roomServer(t)
+  const host=await track(await client().create('chase',{key,count:2,seat:0,mode:'ducks'}),0,defaultLook(0),'Pip')
+  const {roomId,reconnectionToken}=host.room
+  host.room.send('sharing')
+  await host.room.leave(false)
+  const guest=await track(await client().joinById(roomId),1,defaultLook(1),'Sun')
+  await until(()=>guest.lobby()?.paused)
+  assert.deepEqual(guest.lobby().seats,[true,true])
+  const back=await client().reconnect(reconnectionToken)
+  back.onMessage('*',()=>{})
+  await until(()=>!guest.lobby().paused)
+  assert.deepEqual(guest.lobby().nicknames,['Pip','Sun'])
+  back.send('ready',{})
+  await until(()=>guest.lobby().ready[0])
+  await back.leave()
+  await until(()=>!guest.lobby().seats[0])
+  await guest.room.leave()
+})
+
 test('private 3- and 4-player rooms fill vacancies, wait for all runners and preserve reconnects',{timeout:160000},async t=>{
   const {key,client}=await roomServer(t)
   for(const count of [3,4]){

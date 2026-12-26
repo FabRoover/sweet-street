@@ -48,7 +48,9 @@ create table street_private.party_runs(
   game text not null check(game in ('chaos','apocalypse')),
   mode integer not null check(mode between 1 and 4),
   names text[] not null,
-  points integer not null check(points between 0 and 12000),
+  points integer not null,
+  -- Chaos has 120s of play, one 15s double zone and a 2s landmark.
+  constraint party_runs_points_check check(points between 0 and case when game='chaos' then 13700 else 12000 end),
   created_at timestamptz not null default now(),
   check(array_ndims(names)=1 and array_lower(names,1)=1 and array_position(names,null) is null),
   check(cardinality(names)=case when game='chaos' then 1 else greatest(2,mode) end),

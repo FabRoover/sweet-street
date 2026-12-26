@@ -48,7 +48,7 @@ export function guide(f:Frame,seat:Seat,landing:boolean,labels:readonly string[]
   const left=team?Math.max(0,team.wave*waveSeconds-Math.max(0,f.time)):0
   const line=f.flock?.lines[seat],value=line?.reduce((sum,d)=>sum+(d.gold?5:1),0)??0
   const cue=line?
-    {label:!line.length?'Pick up ducklings':line.length+' following · Pool +'+value,seconds:0,progress:0,warning:!!line.length&&f.time>=110}:
+    {label:!line.length?'Pick up ducklings':line.length+' following · '+value+(value===1?' pt':' pts'),seconds:0,progress:0,warning:!!line.length&&f.time>=110}:
     team?
     {label:'Wave '+team.wave,seconds:Math.ceil(left),progress:Math.min(1,left/waveSeconds),warning:team.lives<=2}:
     f.time>=0&&landing&&f.holder<0?
@@ -112,6 +112,8 @@ export function hint(f:Frame,seat:Seat,dashed:boolean){
     if(me.shield>shieldDuration-2)return 'Veg blocks one hit or theft'
     if(me.dashTip==='snatch')return 'Dash across their line!'
     if(ducks.length&&f.time>109)return 'Quick! Get to a pool!'
+    if(ducks.length&&f.time<10&&f.flock.poolBonus?.[seat]?.some(Boolean))
+      return (touch?'Tap':'Click')+' a new pool for +2!'
     if(f.time<6||ducks.length&&me.score===0&&f.time%12<4)
       return ducks.length?'Tap Pool to score!':'Run to a duckling, then a pool'
     if(f.time>=10&&f.time<14)return 'Dash across a rival’s line to steal ducks'

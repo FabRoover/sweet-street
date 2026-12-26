@@ -96,7 +96,7 @@ export function crownGuide(ctx:Brush,img:HTMLImageElement,at:Point,w:number,h:nu
   ctx.strokeStyle=gold;ctx.lineWidth=3;ctx.stroke()
   if(seconds&&seconds<=3&&!reducedMotion.matches&&img.naturalWidth&&clear(x-15,y-54,31,41)&&!occupied(x-15,y-54)){
     // The crown icon descends into its own timer. The real crown is
-    // still scoring for its wearer during all five seconds of warning.
+    // still scoring for its wearer throughout the warning.
     ctx.save()
     const fall=Math.min(1,seconds/2.8)
     ctx.translate(-15+8*Math.sin(seconds*4)*fall,-53*fall)

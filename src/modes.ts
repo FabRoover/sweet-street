@@ -12,9 +12,9 @@ const el=(id:string)=>document.getElementById(id)!
 const write=(node:Element,text:string)=>{if(node.textContent!==text)node.textContent=text}
 export const games={ducks:'Duck Duck Dash',chaos:'Chaos',apocalypse:'Sweet Apocalypse',classic:'Classic'}
 export const roomRules={
-  ducks:'Lead ducklings to pools. Gold scores 5! Grab veg to shield your flock from sweets and steals.',
+  ducks:'Lead ducks to pools. Gold scores 5. Try a +2 pool for two extra points!',
   classic:'Most crown time wins. Dash into the crown holder to steal it!',
-  chaos:'Most crown time wins. Dash to steal and tap saved powers above Dash.',
+  chaos:'Most crown time wins. Dash to steal. Wear it on the gold street for double time!',
   apocalypse:'Survive endless waves together. Smash sweets and collect snacks to refill shared hearts!'
 }
 const powers:Record<Power,string>={

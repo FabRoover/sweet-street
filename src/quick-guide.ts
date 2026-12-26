@@ -50,7 +50,7 @@ export function quickGuide(mode:GameMode){
   book.scrollTop=0
   el('dashTrial').classList.remove('sprint')
   el('tryDash').textContent='Try Dash'
-  const goal=ducks?'Score the most points!':team?'Survive together!':'Wear the crown longest!'
+  const goal=ducks?'Score the most points!':team?'Survive together!':'Earn the most crown time!'
   quick.innerHTML='<div class="winRule">'+(ducks?duckIcon('duck'):team?symbol('heart'):icon('crown'))+
     '<span>'+goal+'</span><small>'+(team?'Endless':'2 min')+'</small></div>'
   basics.replaceChildren()
@@ -70,7 +70,7 @@ export function quickGuide(mode:GameMode){
   tip('steer',touch?'<strong>Swipe</strong> or tap a street.':'<strong>Steer with arrows</strong> or WASD, or click a street.')
   if(ducks){
     tip('flock','<strong>Run near ducklings.</strong> They follow you!')
-    tip('pool','<strong>'+tap+' Pool to lead them home.</strong> Score 1 per duck, 5 for gold!')
+    tip('pool','<strong>'+tap+' Pool.</strong> Ducks score 1, gold 5. New pools marked +2 give a bonus!')
     tip('cut','<strong>Dash through a rival’s line.</strong> Steal that duck and all those behind it!')
     tip('dash','<strong>'+dash+'</strong> to smash sweets before they scare ducks away.')
     tip('food','<strong>Veg</strong> shields your flock from one hit or steal. <strong>Fruit</strong> speeds you up.')
@@ -101,7 +101,7 @@ export function quickGuide(mode:GameMode){
   if(ducks){
     heading('Get your ducks home')
     detail('pool','<strong>'+tap+' a Pool sign</strong> to run there. Steer to change course. Enter any pool to score your whole line. Ducks still following you at the whistle score nothing.')
-    detail('gold','<strong>Look for the sparkling 5.</strong> One golden duckling scores as much as five ordinary ones.')
+    detail('gold','<strong>'+tap+' a flock or a golden duck.</strong> Bring them home. Your first delivery to each +2 pool earns two extra points.')
     detail('cut','<strong>Cut in near the front.</strong> Dash through the first duckling to take the whole line!')
     detail('candy','<strong>Watch out for sweets!</strong> A hit scares off the back half of your flock. Run back to round them up.')
     detail('shield','<strong>Carrots and broccoli</strong> protect the whole line. One hit or steal pops the shield. Grab more veg to refresh it.')
@@ -113,7 +113,7 @@ export function quickGuide(mode:GameMode){
     detail('rescue','<strong>Rescue.</strong> Dash through a friend’s jelly or smash a sweet about to hit them. A rescue adds 2 extra healing points.')
     heading('Waves & bosses')
     detail('candy','<strong>Endless waves</strong> last '+waveSeconds+'s each. Sweets get faster and return sooner. Disasters start in wave 6. Survive longest to win. Team smashes break ties.')
-    detail('boss','<strong>Every fifth wave</strong> brings a boss. From wave 10, two arrive! Dodge red lanes. Dash off one red bar per hit. Beat a boss to recover one lost heart, or dodge until the wave ends.')
+    detail('boss','<strong>Boss every fifth wave.</strong> Two from wave 10! Dodge red lanes. Chase a fleeing boss and Dash off one bar per hit. Beat it to recover a heart.')
     detail('five','<strong>Double Trouble!</strong> Dash into the same boss within '+doubleTroubleWindow+'s of a friend. Your hit counts twice!')
     detail('choco','Count Cocoa and the Jelly Queen split into minis. The Doughnut of Doom charges fast. Dash across Captain Cone’s ice.')
   }else{
@@ -122,13 +122,20 @@ export function quickGuide(mode:GameMode){
     detail('lock','<strong>After you steal, nobody can steal it back for '+stealProtection+' seconds.</strong> Sweets can still knock the crown loose, and it still jumps.')
     detail('shield','<strong>Shield.</strong> One hit or steal pops it. You keep the crown. See “Break shield!”? Dash once to break it, then Dash again to steal.')
     if(chaos)detail('bubble','<strong>Bubble.</strong> Dash into a floating rival to steal. A bubble won’t stop you. A shield still blocks one steal inside a bubble!')
-    detail('target','<strong>The crown jumps every '+JUMP+'s.</strong> '+tap+' the gold target '+JUMP_WARNING+'s early to run there and wait. Steer or Dash to leave.')
+    detail('target','<strong>The crown jumps every '+JUMP+'s.</strong> '+tap+' the gold target '+JUMP_WARNING+(chaos?'–7':'')+'s early to run there. Steer or Dash to leave.')
     if(chaos){
       heading('Four surprises per race')
       detail('surprise','<strong>Watch the preview.</strong> Dodge chocolate rain or Dash through custard. If crowns multiply, the fakes wink!')
       detail('boss','<strong>Boss visit?</strong> Dodge the red lane. Two Dash hits in total beat the boss. Whoever lands the final hit gets 4s of speed and a moustache!')
       detail('mix','<strong>Mix powers.</strong> Try Chicken then Bubble for a flying chicken. Combine Banana and Toot to blast peels, or Giant and Clones for giant helpers.')
     }
+  }
+  if(ducks||team||chaos){
+    heading('Follow the signs')
+    detail('steer','<strong>'+tap+' a marker</strong> to run there before its timer runs out. Steer to change course.')
+    if(chaos)detail('powers','<strong>Treasure</strong> gives the first player two powers. Wear the crown on the gold street for double time!')
+    if(team)detail('food','<strong>Picnic!</strong> Follow the snacks to heal. If sweets swarm a red street, follow the green arrow out.')
+    detail(team?'heal':ducks?'gold':'crown','<strong>Landmark!</strong> '+(team?'Reach it for +2 healing or, at full hearts, 4s of team speed.':'First there earns '+(ducks?'2 points.':'2 crown seconds.')))
   }
   if(team||chaos){
     heading('Save powers for later')

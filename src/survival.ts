@@ -205,11 +205,11 @@ export function portraitScene(c:Pen,kind:BossKind,t:number,victory=false){
 function stampBoss(c:Pen,b:Boss,p:Point,r:number,t:number,crowded=false){
   c.save();c.translate(p.x,p.y)
   oval(c,0,0,r*.8,r*.32,'#51213855')
-  c.translate(0,-r*bossLift)
+  c.translate(0,-r*(bossLift+(b.escaping?.24*Math.abs(Math.sin(t*10)):0)))
   c.scale(r/34,r/34)
   if(crowded)c.globalAlpha*=.57
   if(b.blink)c.globalAlpha*=.55
-  c.rotate((b.warning?.07:.035)*Math.sin(t*(b.warning?24:4)))
+  c.rotate((b.escaping?.24:b.warning?.07:.035)*Math.sin(t*(b.escaping?10:b.warning?24:4)))
   villain(c,b,t)
   c.restore()
 }

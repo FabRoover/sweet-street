@@ -20,6 +20,7 @@ export const bossNames={
 export type BossKind=keyof typeof bossNames
 export type Boss=Point & {
   kind:BossKind;hp:number;max:number;mini?:boolean
+  escaping?:boolean
   warning?:number; lane?:Point[]; charge?:boolean; blink?:boolean
   assist?:{seat:Seat;until:number}
 }
