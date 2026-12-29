@@ -10,6 +10,7 @@ export function loadShelf():Look[]{
 }
 
 export function face(look:Look){
+  if('headpiece' in look||'backpiece' in look||'footwear' in look)return portrait(look)
   const preset=presetIndex(look)
   return preset===0?'./icons/curl.png':preset===1?'./icons/bob.png':portrait(look)
 }

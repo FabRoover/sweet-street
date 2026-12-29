@@ -7,13 +7,13 @@ import type { Look } from '../shared/look'
 // works in Canvas mode too and never consumes a second WebGL context on phones.
 const size=384
 const cache=new Map<string,{image:HTMLCanvasElement,url?:string}>()
-function render(group:T.Group,full:boolean) {
-  group.rotation.y=full?.34:-.146
-  group.rotation.x=full?.39:.298
+export function render(group:T.Group,full:boolean,smallItem=false,angle=full?.34:-.146,large=false) {
+  group.rotation.y=angle
+  group.rotation.x=large?.13:full?.39:.298
   group.updateMatrixWorld()
   const bounds=new T.Box3().setFromObject(group,true)
   const centre=full?(bounds.max.y+bounds.min.y)/2:(bounds.max.y+.602)/2
-  const span=Math.max(1.47,2*(bounds.max.y-centre),bounds.max.x-bounds.min.x)*1.075
+  const span=Math.max(smallItem?0:1.47,2*(bounds.max.y-centre),bounds.max.x-bounds.min.x)*1.075
   const zoom=size/span
   const depth=new Float32Array(size*size).fill(-Infinity)
   const canvas=document.createElement('canvas')
@@ -62,7 +62,7 @@ function render(group:T.Group,full:boolean) {
   disposeAvatar(group)
   ctx.putImageData(image,0,0)
   const out=document.createElement('canvas')
-  out.width=out.height=size/2
+  out.width=out.height=large?size:size/2
   out.getContext('2d')!.drawImage(canvas,0,0,out.width,out.height)
   return out
 }

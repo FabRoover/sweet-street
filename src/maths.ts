@@ -2,6 +2,7 @@ import {MathsRound,mathsGoal,saveTime,timesFor,archivedTimes,type MathsTime,type
 import {accent,mathsSound,stopEffects} from './music'
 import {enrolment,newProfile,saveProfile,unlock} from './maths-profile'
 import {earnPass,passFor,clearPass,onGameFinish} from './maths-pass'
+import {quizRewards,refreshRewardLink} from './dressing-room'
 import './maths.css'
 
 const el=(id:string)=>document.getElementById(id)!
@@ -15,7 +16,7 @@ const fruit=(i:number)=>img(berries[i]+'.svg'+(i===4?'#podium':''))
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 const fmt=(ms:number)=>(ms/1000).toFixed(2)+'s'
 const profile=()=>enrolment()?.pupil
-let launch:(()=>void)|undefined,timer=0
+let launch:(()=>void)|undefined,timer=0,solving:Pupil|undefined
 let keyPress:((key:string)=>void)|undefined
 
 export function showMathsSettings(home:boolean){
@@ -26,6 +27,7 @@ export function showMathsSettings(home:boolean){
 
 function saved(p?:Pupil){
   if(!p||!passFor(p))clearPass()
+  refreshRewardLink()
   showMathsSettings(true)
   show('saved','Maths before play',p?
     '<div class="mathsHero">'+fruit(0)+portrait(p)+fruit(4)+'</div><h3>Ready for '+p+'!</h3>'+
@@ -123,7 +125,7 @@ function show(screen:string,heading:string,content:string){
   page.scrollTop=0
 }
 function close(){
-  launch=undefined;keyPress=undefined
+  launch=undefined;keyPress=undefined;solving=undefined
   window.clearInterval(timer)
   if(dialog.open)dialog.close()
   page.replaceChildren()
@@ -147,6 +149,9 @@ window.addEventListener('keydown',e=>{
 // The gate belongs to this installation, never the current character or
 // nickname. Keep the pass through changes of plan and interrupted games.
 export function cancelMaths(){if(launch)close()}
+window.addEventListener('storage',e=>{
+  if((e.key==='street.maths'||e.key===null)&&launch&&solving!==profile())close()
+})
 export function startMathsGame(){
   cancelMaths()
   return onGameFinish(profile())
@@ -155,7 +160,7 @@ export function beforeRace(action:()=>void){
   if(dialog.open)return
   const pupil=profile()
   if(!pupil||passFor(pupil)){action();return}
-  launch=action
+  launch=action;solving=pupil
   welcome(pupil)
 }
 
@@ -169,6 +174,7 @@ function welcome(p:Pupil){
     '<p>Get <strong>'+mathsGoal[p]+' right in a row</strong> to play. A miss resets your berries and the clock.</p>'+
     (record?'<button class="berryRecord" id="seeMaths">'+img('crown.png')+record+' <span>All times ›</span></button>':'')+
     '<button class="mathsPrimary" id="mathsStart">Start the clock <svg><use href="#arrow"/></svg></button>')
+  el('mathsStart').before(quizRewards(p))
   el('mathsStart').onclick=()=>play(p)
   el('mathsStart').focus({preventScroll:true})
   if(record)el('seeMaths').onclick=()=>history(p,()=>welcome(p),!best)
@@ -222,9 +228,10 @@ function play(p:Pupil){
       const correct=round.answer(Number(digits))
       mathsSound(round.streak)
       if(round.done){
+        if(profile()!==p){close();return}
         const result=saveTime(p,elapsed())
-        earnPass(p,result.entry.date)
-        finish(p,result)
+        earnPass(p,result.entry.date,round.mistakes===0,result.best&&result.previous!==undefined)
+        finish(p,result,round.mistakes===0)
         return
       }
       if(!correct){
@@ -280,16 +287,17 @@ function history(p:Pupil,back:()=>void,archive=false){
   if(swap)el('mathsArchive').onclick=()=>history(p,back,!archive)
   el('mathsReturn').onclick=back
 }
-function finish(p:Pupil,result:ReturnType<typeof saveTime>){
+function finish(p:Pupil,result:ReturnType<typeof saveTime>,perfect:boolean){
   const {entry,times,best,previous,rank,saved}=result
   const delta=previous===undefined?'Your first time!':previous===entry.ms?'You matched your best!':
     best?fmt(previous-entry.ms)+' faster than before!':fmt(entry.ms-previous)+' behind your best'
   const tag=best?'New personal best!':mathsGoal[p]+' in a row!'
+  const bonus=(perfect?4:0)+(best&&previous!==undefined?4:0)
   const award=mathsGoal[p]===3?[0,4,1]:[0,4,1,2]
   show('finish',p+'’s times',
     '<div class="mathsAward">'+award.map(fruit).join('')+'<h3>'+tag+'</h3></div>'+
     '<div class="mathsResult"><strong>'+fmt(entry.ms)+'</strong><b>#'+rank+' of '+times.length+'</b></div>'+
-    '<p>'+delta+'</p>'+table(times,entry)+
+    '<p>'+delta+'<span class="rxPending">Finish your game to earn '+(12+bonus)+' or more stars!</span></p>'+table(times,entry)+
     (!saved?'<small>Storage unavailable. This time is saved for this session only.</small>':'')+
     '<button class="mathsPrimary" id="mathsContinue">Continue <svg><use href="#arrow"/></svg></button>')
   const list=page.querySelector<HTMLElement>('.mathsTimes')!,row=list.querySelector<HTMLElement>('.today')!
@@ -315,6 +323,6 @@ function finish(p:Pupil,result:ReturnType<typeof saveTime>){
   el('mathsContinue').onclick=()=>{
     const run=launch
     close()
-    if(run)run()
+    if(run&&profile()===p&&passFor(p))run()
   }
 }

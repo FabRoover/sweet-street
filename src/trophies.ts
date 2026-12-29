@@ -4,6 +4,7 @@ import type {Town} from '../shared/types'
 import {countryAt} from './country'
 import {powerIcon} from './mayhem-art'
 import {trophyCall} from './commentary'
+import {enrolment} from './maths-profile'
 import './trophies.css'
 
 const list=[
@@ -18,12 +19,27 @@ const list=[
 ] as const
 export const ribbons=['#ffb775','#69fb7c','#fc5ccd','#ffe02f','#ff4565','#b77bff','#67f4ff','#ff8d2b']
 const symbols=['◆','♣','♛','☂','♥','♜','✈','ϟ']
-const key='street.trophyCase.1'
+const legacy='street.trophyCase.1'
+// Keep the original installation's trophies with its existing pupil (or
+// with guest play if maths was off). Never give a second profile a copy.
+function trophyKey(){
+  const owner=enrolment()?.pupil??'guest'
+  try{
+    const first=localStorage.getItem(legacy+'.owner')
+    if(!first&&localStorage.getItem(legacy)){
+      localStorage.setItem(legacy+'.owner',owner)
+      return legacy
+    }
+    if(first===owner)return legacy
+  }catch{}
+  return owner==='guest'?legacy+'.guest':legacy+'.'+owner
+}
+let key=trophyKey()
 const e=(id:string)=>document.getElementById(id)!
 type Tally={total:number[];countries:string[];worn:number}
-function read():Tally{
+function read(from=key):Tally{
   let data:Partial<Tally>={}
-  try{data=JSON.parse(localStorage.getItem(key)||'{}')||{}}catch{}
+  try{data=JSON.parse(localStorage.getItem(from)||'{}')||{}}catch{}
   const total=list.map(([, ,goal],i)=>Math.min(goal,Math.max(0,Math.floor(Number(data.total?.[i])||0))))
   const countries=Array.isArray(data.countries)?data.countries.filter(x=>typeof x==='string'&&/^[A-Z]{2}$/.test(x)).slice(0,10):[]
   const n=Number(data.worn)
@@ -34,6 +50,13 @@ let newPrizes:number[]=[],said=false
 let storage=true
 const unlocked=(i:number)=>saved.total[i]>=list[i][2]
 export const outfit=()=>saved.worn
+export function refreshTrophyProfile(){
+  const current=trophyKey()
+  if(current===key)return
+  key=current;saved=read();storage=true;newPrizes=[];said=false
+  document.querySelector<HTMLDialogElement>('dialog.cabinet')?.close()
+  update()
+}
 function update(){
   const amount=list.filter((_,i)=>unlocked(i)).length
   e('cupCount').textContent=amount+'/8'
@@ -52,6 +75,7 @@ export function announcePrize(){
 // All counts come from the local runner's game events, never the replay.
 // A team gets credit for its wave, only the rescuer earns Sister Act.
 export class TrophyRun{
+  private owner=key
   private last=0
   private counts=list.map(()=>0)
   private location?:Promise<string>
@@ -81,16 +105,22 @@ export class TrophyRun{
     this.track(f,seat)
     this.finished=true
     const country=await this.location
-    if(storage)saved=read()
-    if(country&&!saved.countries.includes(country)&&saved.countries.length<10)saved.countries.push(country)
-    this.counts[6]=saved.countries.length
+    const tally=storage||this.owner!==key?read(this.owner):saved
+    const prizes:number[]=[]
+    if(country&&!tally.countries.includes(country)&&tally.countries.length<10)tally.countries.push(country)
+    this.counts[6]=tally.countries.length
     list.forEach(([, ,goal],i)=>{
-      const old=saved.total[i]
+      const old=tally.total[i]
       const next=i===2||i>=5?Math.max(old,this.counts[i]):old+this.counts[i]
-      saved.total[i]=Math.min(next,goal)
-      if(old<goal&&next>=goal)newPrizes.push(i)
+      tally.total[i]=Math.min(next,goal)
+      if(old<goal&&next>=goal)prizes.push(i)
     })
-    if(newPrizes.length&&saved.worn<0)saved.worn=newPrizes[0]
+    if(prizes.length&&tally.worn<0)tally.worn=prizes[0]
+    if(this.owner!==key){
+      try{localStorage.setItem(this.owner,JSON.stringify(tally))}catch{}
+      return
+    }
+    saved=tally;newPrizes=prizes
     write()
   }
 }

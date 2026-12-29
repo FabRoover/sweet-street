@@ -48,6 +48,8 @@ import {homePicks,rememberRun} from './home-picks'
 import {mountDestinations,type Destination,type DestinationFrame} from './destinations'
 import {installBack,closeDialog} from './navigation'
 import {dragOrigin,dragDirection} from './touch-steering'
+import {installRewards,raceLook,showRewardResult} from './dressing-room'
+import {awardGame} from './rewards'
 
 type Mode='home'|'pin'|'preview'|'atlas'|'waiting'|'play'|'result'
 type MapReply={town:Town;key:string;invite:string;stamp:string}
@@ -63,7 +65,7 @@ const serverOrigin=new URL((import.meta.env.VITE_RACE_URL||location.origin).repl
 const client=new Client(serverOrigin)
 let board:Board|undefined,seat:Seat=0,view:View|undefined,room:Room|undefined,current:Frame|undefined
 let solo:SoloRace|undefined
-let finishMathsGame:(()=>void)|undefined
+let finishMathsGame:ReturnType<typeof startMathsGame>|undefined
 let trophies:TrophyRun|undefined
 let state:Mode='home',session=0,modal='',paused=false,turnAt=0
 let notice=0,invite='',inviteText='',toastTimer=0,silent=muted()
@@ -697,7 +699,7 @@ function refreshSetup(){
   const cards=options.slice(0,3).map(l=>characterCard(l,current,new Set(),pickCharacter))
   el('choices').replaceChildren(...cards)
   el('choices').parentElement!.classList.toggle('hasCustom',cards.length>2)
-  updateSetup(game,countChoice,current)
+  updateSetup(game,countChoice,raceLook(current))
   view?.invalidate()
 }
 function pickCharacter(look:Look){
@@ -743,8 +745,9 @@ function roster(looks:(Look|null)[],count:number,nicknames:string[]=[]){
   playerTotal=count
   const list=Array.from({length:count},(_,i)=>i===seat?localLook:looks[i]??null)
   labels=list.map((_,i)=>displayName(nicknames[i])||(i===seat?nickname:'')||fallback(i,list[i]))
-  faces=list.map((look,i)=>face(look??defaultLook(i)))
-  view?.setLooks(list,labels)
+  const rendered=raceLook(localLook??defaultLook(seat))
+  faces=list.map((look,i)=>face(i===seat?rendered:look??defaultLook(i)))
+  view?.setLooks(list,labels,{seat,look:rendered})
   for(let i=0;i<4;i++){
     const active=i<count
     const card=el('statusCard'+i)
@@ -1295,8 +1298,10 @@ function raceClock(seconds:number){
 }
 function finish(f:Finish){
   if(state==='result'&&current)return
-  finishMathsGame?.()
+  const pass=finishMathsGame?.()
   finishMathsGame=undefined
+  const mark=f.team?f.team.wave:game==='chaos'?Math.floor(boardPoints(f,seat)/100):boardPoints(f,seat)
+  showRewardResult(game==='classic'?undefined:awardGame(pass,game,mark))
   lastFinish=f
   void trophies?.complete(f,seat)
   ticket=f.ticket||''
@@ -1678,6 +1683,7 @@ function rules(){
 }
 btn('help').onclick=rules
 showTrophies()
+installRewards(()=>localLook??defaultLook(seat))
 btn('learn').onclick=btn('practice').onclick=btn('teamPractice').onclick=async(event)=>{
   stopBerryStory()
   const lesson=event.currentTarget===btn('practice')?

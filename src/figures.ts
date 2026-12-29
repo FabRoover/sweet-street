@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { defaultLook, type Look } from '../shared/look'
+import {drawHeadpiece,drawBackpiece,drawFootwear,type CostumedLook} from './costume-parts'
 import type {Frame} from '../shared/play'
 import type {Point} from '../shared/types'
 
@@ -187,7 +188,7 @@ function curls(s: Sculpt, look: Look) {
     s.oval(cocoa, side * .437, -.089, .171, .033)
     s.oval(warm, side * .421, .246, .211, .033, .078, .029, side * .59)
   }
-  if(['wizard','cap','beanie'].includes(look.hat))return
+  if(s.hairUnderHat)return
   s.oval(rgb(look.color), -.044, .495, -.162, .329, .125, .326, .12)
   s.oval(cocoa, -.064, .647, -.193, .338, .235, .301, .1, 0, 0, 16)
   for (let i = 0; i < 13; i++) {
@@ -321,7 +322,7 @@ function humanHair(s:Sculpt,look:Look){
   }
 }
 
-function creature(s:Sculpt,look: Look){
+function creature(s:Sculpt,look: CostumedLook){
   const base=rgb(look.skin),fur=rgb(look.hairColor),accent=rgb(look.accent)
   for(const side of signs){
     switch(look.species){
@@ -362,7 +363,7 @@ function creature(s:Sculpt,look: Look){
         break
     }
   }
-  if(look.species==='robot'&&!['wizard','cap','beanie'].includes(look.hat)){
+  if(look.species==='robot'&&!look.headpiece&&!['wizard','cap','beanie'].includes(look.hat)){
     s.box(rgb(look.hairColor),0,.49,0,.213,.106,.16,.037)
     s.line(ink,.024,[[0,.503,0],[.025,.601,0],[.073,.69,0]])
     s.oval(accent,.073,.695,0,.089)
@@ -428,7 +429,7 @@ function headwear(s:Sculpt,look:Look){
   }
 }
 
-function runner(group: T.Group, look:Look) {
+function runner(group: T.Group, look:CostumedLook) {
   const main=rgb(look.color),trim=tint(main,ink,.69),light=rgb(look.accent),skin=rgb(look.skin)
   const kind='runner:'
   const body = part(group, kind + ' jacket', [0, .73, 0], s => {
@@ -456,12 +457,13 @@ function runner(group: T.Group, look:Look) {
       s.box(light,0,.107,0,.467,.092,.386,.039)
       s.add(new T.OctahedronGeometry(.121),sunshine,0,-.026,.203)
     }
+    if(look.backpiece)drawBackpiece(s,look.backpiece)
     if(look.species==='fox'||look.species==='cat'){
       const fox=look.species==='fox'
       s.line(skin,fox?.138:.055,[[0,-.169,-.148],[.257,-.212,-.386],[.421,-.096,-.475],[.458,.094,-.507]])
       s.oval(rgb(look.hairColor),.438,.131,-.499,fox?.13:.057,fox?.162:.089,fox?.13:.059,.3)
     }else if(look.species==='bunny'||look.species==='bear')s.oval(white,0,-.164,-.245,.132)
-    else if(look.species==='dragon')for(const side of signs){
+    else if(look.species==='dragon'&&!look.backpiece)for(const side of signs){
       s.oval(skin,side*.3,.016,-.245,.27,.084,.149,side*.69)
       s.oval(light,side*.308,-.053,-.291,.186,.059,.144,side*.63)
     }
@@ -469,16 +471,18 @@ function runner(group: T.Group, look:Look) {
   const head = part(body, kind + ' head', [0, .637, 0], s => {
     face(s,look)
     if(look.species==='human'){
-      s.hairUnderHat=['wizard','cap','beanie'].includes(look.hat)
+      s.hairUnderHat=!!look.headpiece||['wizard','cap','beanie'].includes(look.hat)
       humanHair(s,look)
       s.hairUnderHat=false
     }else creature(s,look)
-    headwear(s,look)
+    if(look.headpiece)drawHeadpiece(s,look.headpiece)
+    else headwear(s,look)
     glasses(s,look.glasses)
   })
   const limbs = signs.map(side => {
     const leg = part(body, kind + ' shoe', [side * .125, -.221, 0], s => {
       s.oval(trim, 0, -.14, 0, .099, .185, .102)
+      if(look.footwear)return drawFootwear(s,look.footwear,side)
       s.oval(white, 0, -.267, 0, .1, .105, .1)
       s.oval(main, 0, -.366, .038, .126, .105, .177)
       s.oval(white, 0, -.438, .048, .128, .055, .18)
@@ -704,7 +708,7 @@ function crown(group: T.Group) {
 }
 
 /** +Z is forward. Feet touch y=0. The caller positions and turns the root. */
-export function makeFigure(kind: Kind,look?:Look): { group: T.Group, animate: (timeSeconds: number, weight: number) => void } {
+export function makeFigure(kind: Kind,look?:CostumedLook): { group: T.Group, animate: (timeSeconds: number, weight: number) => void } {
   const group = new T.Group()
   group.name = kind
   const animate = kind === 'curl' || kind === 'bob' ? runner(group,look??defaultLook(kind==='curl'?0:1)) :

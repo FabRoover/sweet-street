@@ -170,7 +170,7 @@
 <button class="round" id="paceButton" aria-label="Settings for speed and sound" title="Settings for speed and sound" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#gear"/></svg><span>Settings</span><b id="paceBadge">0.8×</b></button>
 <nav id="lessons" aria-label="Practice and rewards">
   <button id="learn" class="ice"><svg><use href="#pad"/></svg>Learn to play</button>
-  <button id="cups" class="ice" aria-label="My trophies"><svg><use href="#cup"/></svg><span id="cupCount">0/8</span></button>
+  <button id="cups" class="ice" aria-label="My trophies"><svg><use href="#cup"/></svg><span id="cupCount">0/8</span><span id="rewardName" hidden>Rewards</span></button>
 </nav>
 <button id="credits" class="mini" aria-label="Search and map credits">Credits</button>
 <div id="attribution" hidden><span class="imagery"><span id="sourceCredit" hidden></span><a id="imageCredit" target="_blank" rel="noreferrer" href="./imagery.html">Map sources</a></span><a href="https://openfreemap.org/" target="_blank">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap contributors</a></div>
@@ -505,7 +505,8 @@
     <p>Streets, building outlines and landmarks use OpenStreetMap data. Satellite and aerial data help place trees and colour roofs. In England, laser surveys can also give buildings their height and roof shape. Details are approximate. Scenery fades near the runners so you can see their next turn.</p>
     <p>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap contributors</a> · <a href="https://openmaptiles.org/" target="_blank">OpenMapTiles</a> · <a href="https://openfreemap.org/" target="_blank">OpenFreeMap</a></p>
     <p>Optional UK postcode lookup via <a href="https://postcodes.io/docs/licences/" target="_blank">Postcodes.io</a>. Contains Ordnance Survey, National Statistics and NRS data © Crown copyright and database right 2025 and Royal Mail data © Royal Mail copyright and database right 2025.</p>
-    <p>Your nickname, trophy progress and country codes for the travel trophy are saved on this device. Friends in your room see it when you play together. Leave it blank to use the default runner name. Posting a score makes your nickname, score, game and player count public. Sweet Apocalypse posts one team score when everyone opts in. In solo co-op the computer is labelled CPU. We send the map and moves to the server to verify solo scores. Only you see saved map labels, custom character names and design prompts. Up to six recent maps and the last game setup stay on this device. Clear them in My maps. Your friends see how your character looks.</p>
+    <p>Friends see your nickname and chosen character. Leave the nickname blank to use your runner’s name. Your maths profile, rewards, dress-up choices and trophies stay on this device. So do your saved map labels, custom character names, design prompts, travel trophy country codes, six recent maps and last setup.</p>
+    <p>Posting a score makes your nickname, score, game and player count public. Sweet Apocalypse posts one team score when everyone opts in. In solo co-op the computer is labelled CPU. We send the map and moves to the server to verify solo scores.</p>
     <p>Music · Strawberry Strut, the Chaos theme, Disco Defenders and the victory fanfare. Original music, commentary and comedy effects made with Sound. Classic effects from <a href="https://elevenlabs.io/sound-effects" target="_blank">ElevenLabs</a> · <a href="./notices.txt" target="_blank">Software &amp; fonts</a></p>
     <button class="action ice dismiss">Back</button>
   </section>
@@ -519,6 +520,7 @@
         <small class="awardReason"></small>
       </li>
     </template>
+    <button id="rewardResult" aria-haspopup="dialog" hidden></button>
     <ol id="resultCards" aria-label="Race titles and crown times"></ol>
     <div id="postRace">
     <button id="watchReel" class="action ice">Watch replay <svg><use href="#arrow"/></svg></button>

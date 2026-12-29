@@ -278,10 +278,11 @@ export class View{
     this.zoom=z
   }
   crownJump(_from:number,time:number,to?:Point){this.motion.jump(time,to)}
-  setLooks(looks:(Look|null)[],labels:readonly string[]=names){
+  setLooks(looks:(Look|null)[],labels:readonly string[]=names,local?:{seat:number;look:Look}){
     this.runnerNames=labels
     for(let i=0;i<names.length;i++){
-      const next=cleanLook(looks[i])??defaultLook(i)
+      // The local costume is a render-only copy. Remote looks still pass validation.
+      const next=local?.seat===i?local.look:cleanLook(looks[i])??defaultLook(i)
       const before=this.looks[i]
       this.looks[i]=next
       const obj=this.units[i]

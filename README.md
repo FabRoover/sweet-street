@@ -84,6 +84,14 @@ One passed quiz unlocks one completed game on this device. Quitting early, chang
 
 In a room, everyone can solve at once. Tap **Continue** after the quiz to join the ready players. Undoing Ready keeps your pass.
 
+## Rewards and dress-up
+
+Turn on Berry Maths to see **Rewards** on the home screen. The maths profile owns the rewards, even if you choose someone else’s runner or change your nickname. Each child’s wardrobe, stars, medals and trophies stay on this device. Existing trophies stay with the profile already set up here, or with guest play if maths was off.
+
+Each completed game after a quiz earns 12 stars. A quiz without mistakes and beating your maths time each add 4. Beating your game best adds 5. Each mode has four medals worth 6, 10, 15 and 25 stars. You earn each medal once, including any you skip on the way to a higher one. Finish two different modes in one day for 8 extra stars, then finish the third for another 15. The daily challenge resets at midnight in London.
+
+**Dress up** lets you try on all 42 gifts. Two are available at the start. The other 40 unlock automatically, starting with a frog hat after your first game. The stars are yours to keep. Tap a gift to preview it, then wear it or take it off. Your hats, clothes, shoes and wings appear on your runner on your screen. Choose a friend and a place for the dressing room too. These choices have no effect on speed or scores. **Star goals** shows your medals, targets and latest earnings.
+
 ## Scores and music
 
 Each race ends with a different title for every runner, including the computer in solo play. The results show everyone's title and what earned it. Smash several sweets in one dash or scoop up a loose crown in the final five seconds. Titles stay in the race and reset for a rematch.
