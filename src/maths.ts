@@ -1,6 +1,7 @@
 import {MathsRound,mathsGoal,saveTime,timesFor,archivedTimes,type MathsTime,type Pupil} from './maths-round'
 import {accent,mathsSound,stopEffects} from './music'
 import {enrolment,newProfile,saveProfile,unlock} from './maths-profile'
+import {earnPass,passFor,clearPass,onGameFinish} from './maths-pass'
 import './maths.css'
 
 const el=(id:string)=>document.getElementById(id)!
@@ -14,21 +15,21 @@ const fruit=(i:number)=>img(berries[i]+'.svg'+(i===4?'#podium':''))
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 const fmt=(ms:number)=>(ms/1000).toFixed(2)+'s'
 const profile=()=>enrolment()?.pupil
-let passed:Pupil|undefined,launch:(()=>void)|undefined,timer=0
+let launch:(()=>void)|undefined,timer=0
 let keyPress:((key:string)=>void)|undefined
 
 export function showMathsSettings(home:boolean){
   settings.hidden=!home
   const pupil=profile()
-  settings.querySelector('small')!.textContent=pupil?pupil+' · On for every game':'Off · Set up this device'
+  settings.querySelector('small')!.textContent=pupil?pupil+(passFor(pupil)?' · Game unlocked':' · '+mathsGoal[pupil]+' in a row'):'Off · Set up this device'
 }
 
 function saved(p?:Pupil){
-  passed=undefined
+  if(!p||!passFor(p))clearPass()
   showMathsSettings(true)
   show('saved','Maths before play',p?
     '<div class="mathsHero">'+fruit(0)+portrait(p)+fruit(4)+'</div><h3>Ready for '+p+'!</h3>'+
-    '<p>'+mathsGoal[p]+' right in a row before every game. You’ll need your PIN to make changes.</p>':
+    '<p>'+mathsGoal[p]+' right in a row unlocks one game. Your pass lasts until you finish it.</p>':
     '<h3>Maths is off</h3><p>Personal times are still saved here.</p>')
   page.insertAdjacentHTML('beforeend','<button id="mathsDone" class="mathsPrimary">Done</button>')
   el('mathsDone').onclick=close
@@ -78,7 +79,7 @@ function choosePupil(known?:NonNullable<ReturnType<typeof enrolment>>){
     portrait(p)+'<span><b>'+p+' · '+mathsGoal[p]+' in a row</b><small>'+rules(p)+'</small></span>'+
     '<svg><use href="#'+(p===known?.pupil?'check':'arrow')+'"/></svg></button>'
   show('settings','Maths before play','<h3>Who plays here?</h3>'+
-    '<p>Play Berry Maths before every game. Times stay on this device.</p>'+
+    '<p>One quiz per finished game. Times stay on this device.</p>'+
     card('Clara')+card('Eloise')+'<p>Tables 3 to 9 and 12</p>'+
     (known?'<button class="berryRecord" id="changeMathsPin">Change parent PIN</button>'+
       '<button id="mathsDisable">Turn off maths</button>':'<small>Next, set a parent PIN on this device.</small>')+
@@ -144,13 +145,16 @@ window.addEventListener('keydown',e=>{
 })
 
 // The gate belongs to this installation, never the current character or
-// nickname. Only a real race consumes a completed round.
+// nickname. Keep the pass through changes of plan and interrupted games.
 export function cancelMaths(){if(launch)close()}
-export function consumeMaths(){cancelMaths();passed=undefined}
+export function startMathsGame(){
+  cancelMaths()
+  return onGameFinish(profile())
+}
 export function beforeRace(action:()=>void){
   if(dialog.open)return
   const pupil=profile()
-  if(!pupil||passed===pupil){action();return}
+  if(!pupil||passFor(pupil)){action();return}
   launch=action
   welcome(pupil)
 }
@@ -219,7 +223,7 @@ function play(p:Pupil){
       mathsSound(round.streak)
       if(round.done){
         const result=saveTime(p,elapsed())
-        passed=p
+        earnPass(p,result.entry.date)
         finish(p,result)
         return
       }
@@ -281,7 +285,7 @@ function finish(p:Pupil,result:ReturnType<typeof saveTime>){
   const delta=previous===undefined?'Your first time!':previous===entry.ms?'You matched your best!':
     best?fmt(previous-entry.ms)+' faster than before!':fmt(entry.ms-previous)+' behind your best'
   const tag=best?'New personal best!':mathsGoal[p]+' in a row!'
-  const award=mathsGoal[p]===3?[0,4,1]:[0,1,4,2,3]
+  const award=mathsGoal[p]===3?[0,4,1]:[0,4,1,2]
   show('finish',p+'’s times',
     '<div class="mathsAward">'+award.map(fruit).join('')+'<h3>'+tag+'</h3></div>'+
     '<div class="mathsResult"><strong>'+fmt(entry.ms)+'</strong><b>#'+rank+' of '+times.length+'</b></div>'+

@@ -78,9 +78,11 @@ Choose **Save map** on a preview. **My maps** lists snapshots in this browser, i
 
 Open **Settings → Maths before play** in each Home Screen app. Select the child and create a four-digit parent PIN. The same PIN is required to change the child, change the PIN or turn off maths. This setting belongs to that installation, independently of the runner and nickname. Other browsers start with maths off. Clearing site data removes the setting, PIN and times.
 
-Clara needs three correct multiplication answers in a row. Eloise needs five in a row, mixing multiplication and exact division. The factors are 3 through 9 and 12. A miss reveals the answer and resets the streak and clock. Tap **Try again** for a fresh start. Each completed streak gets a place in that child's local rankings. Tap **All times** before the next run to see previous results. Clara’s earlier five-answer times are kept in a separate archive.
+Clara needs three correct multiplication answers in a row. Eloise needs four in a row, two multiplications and two exact divisions. The factors are 3 through 9 and 12. A miss reveals the answer and resets the streak and clock. Tap **Try again** for a fresh start. Each completed streak gets a place in that child's local rankings. Tap **All times** before the next run to see previous results. Each child’s earlier five-answer times are kept in a separate archive.
 
-In a room, everyone can solve at once. Tap **Continue** after the results to join the ready players. Undoing Ready keeps your completed round until the game starts. Rematches need a fresh streak.
+One passed quiz unlocks one completed game on this device. Quitting early, changing maps, losing the connection or reopening the app keeps the pass. Reaching the results, win or lose, uses it. The next game or rematch needs a fresh streak.
+
+In a room, everyone can solve at once. Tap **Continue** after the quiz to join the ready players. Undoing Ready keeps your pass.
 
 ## Scores and music
 

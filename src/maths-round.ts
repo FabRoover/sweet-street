@@ -1,5 +1,5 @@
 export type Pupil='Clara'|'Eloise'
-export const mathsGoal={Clara:3,Eloise:5} as const
+export const mathsGoal={Clara:3,Eloise:4} as const
 type Question={left:number;right:number;op:'×'|'÷';answer:number}
 
 const factors=[3,4,5,6,7,8,9,12]
@@ -21,7 +21,7 @@ export class MathsRound{
     const {a,b,key}=choices[Math.min(choices.length-1,Math.floor(this.random()*choices.length))]
     this.recent.push(key)
     if(this.recent.length>4)this.recent.shift()
-    // Eloise gets one of each operation in each pair, then a surprise fifth.
+    // Eloise gets one of each operation in each pair.
     // After a miss, streak is zero so the new sequence starts independently.
     const divide=this.pupil==='Eloise'&&(this.streak%2?this.question.op==='×':this.random()<.5)
     return divide?{left:a*b,right:b,op:'÷',answer:a}:{left:a,right:b,op:'×',answer:a*b}
@@ -49,7 +49,6 @@ function parseTimes(raw:string|null):MathsTime[]{
   return Array.isArray(rows)?rows.filter(r=>valid(r?.ms)&&valid(r.date)&&r.date<=8.64e15):[]
 }
 export function archivedTimes(pupil:Pupil):MathsTime[]{
-  if(mathsGoal[pupil]===5)return []
   try{return parseTimes(localStorage.getItem(key(pupil,5))).sort(fastest)}
   catch{return []}
 }

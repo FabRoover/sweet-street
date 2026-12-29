@@ -14,7 +14,7 @@ import {guide,hint} from './guide'
 import {teamNews} from './team-news'
 import {crownRace,fitScoreName} from './crown-race'
 import {SoloRace} from './solo'
-import {beforeRace,consumeMaths,cancelMaths,showMathsSettings} from './maths'
+import {beforeRace,startMathsGame,cancelMaths,showMathsSettings} from './maths'
 import {myMaps,rankings,saveMap,refreshMap,type Board,type LibraryPosition} from './extras'
 import type {PinView} from './picker'
 import {position} from '../shared/mercator'
@@ -63,6 +63,7 @@ const serverOrigin=new URL((import.meta.env.VITE_RACE_URL||location.origin).repl
 const client=new Client(serverOrigin)
 let board:Board|undefined,seat:Seat=0,view:View|undefined,room:Room|undefined,current:Frame|undefined
 let solo:SoloRace|undefined
+let finishMathsGame:(()=>void)|undefined
 let trophies:TrophyRun|undefined
 let state:Mode='home',session=0,modal='',paused=false,turnAt=0
 let notice=0,invite='',inviteText='',toastTimer=0,silent=muted()
@@ -296,7 +297,8 @@ function mode(next:Mode){
   close()
 }
 function leave(){
-  consumeMaths()
+  cancelMaths()
+  finishMathsGame=undefined
   clearMapChoice()
   clearPreviews()
   finale?.stop();finale=undefined
@@ -888,6 +890,7 @@ function restoreMap(){
 }
 function resetRoom(mapVersion:number){
   cancelMaths()
+  finishMathsGame=undefined
   clearMapChoice()
   ++session;abort?.abort()
   document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach(box=>box.close())
@@ -1052,7 +1055,7 @@ async function connect(code?:string){
     restoreMap()
     const finished=state==='result'
     if(finished){
-      consumeMaths()
+      cancelMaths()
       room=undefined;btn('again').disabled=true;show('resultMap',false)
       show('again',false);show('resultSetup',false);show('partyResult')
       title('partyResult',other?'Friend left the room':'Room closed')
@@ -1145,9 +1148,7 @@ async function connect(code?:string){
   }
 }
 function begin(f:Frame){
-  // Spend the pass only when the race actually starts. Undoing Ready or
-  // switching a room to solo should never ask for the same five answers twice.
-  consumeMaths()
+  finishMathsGame=startMathsGame()
   for(const d of document.querySelectorAll<HTMLDialogElement>('dialog[open]'))closeDialog(d)
   finale?.stop();finale=undefined
   replay?.stop();replay=undefined;lastFinish=undefined
@@ -1208,6 +1209,7 @@ function playSolo(){
 }
 function pickAgain(){
   if(!solo||!board)return
+  finishMathsGame=undefined
   solo=undefined;current=undefined;keys.clear();start=undefined
   displayTown(board.town)
   mode('preview')
@@ -1293,6 +1295,8 @@ function raceClock(seconds:number){
 }
 function finish(f:Finish){
   if(state==='result'&&current)return
+  finishMathsGame?.()
+  finishMathsGame=undefined
   lastFinish=f
   void trophies?.complete(f,seat)
   ticket=f.ticket||''
