@@ -7,10 +7,10 @@
   <meta name="referrer" content="no-referrer">
   <title>Sweet Street · Crown races and co-op for 1–4 players</title>
   <link rel="icon" href="./icons/crown.png"/>
-  <script type="module" crossorigin src="./assets/index-BOuA79Ub.js"></script>
+  <script type="module" crossorigin src="./assets/index-B-TSL2gJ.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/phaser-Dk_jDRwk.js">
-  <link rel="modulepreload" crossorigin href="./assets/three-BVf7OtOV.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-fJo2IVyD.css">
+  <link rel="modulepreload" crossorigin href="./assets/three-BD-JxY-Z.js">
+  <link rel="stylesheet" crossorigin href="./assets/index-Cpz8JQFc.css">
 </head>
 <body data-state="home">
 <svg aria-hidden="true" style="display:none" xmlns="http://www.w3.org/2000/svg">
@@ -197,16 +197,13 @@
       </div>
       <section class="setupChoice setupGame">
         <button id="chooseMode" class="setupToggle" aria-expanded="false" aria-controls="modePanel">
-          <img id="modeIcon" src="./icons/berry-buddy.svg" alt="">
+          <img id="modeIcon" src="./icons/crown.png" alt="">
           <span class="setupValue"><span id="modeHeading"><span>Mode</span><span class="prompt">Choose a game</span></span><strong id="selectedMode"></strong><small id="modeHint"></small></span>
           <span class="toggleAction"><span>Done</span><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 7l6 6 6-6"/></svg></span>
         </button>
         <div id="modePanel" hidden>
           <div id="games" role="group" aria-labelledby="modeHeading">
-            <button data-game="ducks" data-hint="Lead berries to blenders · 2 min" aria-pressed="true">
-              <img src="./icons/berry-buddy.svg" alt=""><span>Berry Bonkers<small>Lead berries to blenders</small></span><b>2 min</b><svg class="tick" aria-hidden="true"><use href="#check"/></svg>
-            </button>
-            <button data-game="chaos" data-hint="Crown &amp; powers · 2 min" aria-pressed="false">
+            <button data-game="chaos" data-hint="Crown &amp; powers · 2 min" aria-pressed="true">
               <img alt=""><span>Chaos<small>Keep the crown</small></span><b>2 min</b><svg class="tick" aria-hidden="true"><use href="#check"/></svg>
             </button>
             <button data-game="apocalypse" data-hint="Survive together · Endless" aria-pressed="false">
@@ -222,14 +219,14 @@
       <section class="setupChoice setupParty">
         <button id="choosePlayers" class="setupToggle" aria-expanded="false" aria-controls="party">
           <svg class="partyIcon" aria-hidden="true"><use href="#users"/></svg>
-          <span class="setupValue"><span id="partyHeading"><span>Players</span><span class="prompt">How many players?</span></span><strong id="selectedPlayers"></strong><small id="opponent"></small></span>
+          <span class="setupValue"><span id="partyHeading"><span>Players</span><span class="prompt">How many people?</span></span><strong id="selectedPlayers"></strong><small id="opponent"></small></span>
           <span class="toggleAction"><span>Done</span><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 7l6 6 6-6"/></svg></span>
         </button>
         <div id="party" role="group" aria-labelledby="partyHeading" hidden>
           <button data-count="1" aria-pressed="true"><span>Solo<small id="soloOpponent"></small></span><svg class="tick" aria-hidden="true"><use href="#check"/></svg></button>
-          <button data-count="2" aria-pressed="false"><span>2 players<small>Invite 1 friend</small></span><svg class="tick" aria-hidden="true"><use href="#check"/></svg></button>
-          <button data-count="3" aria-pressed="false"><span>3 players<small>Invite 2 friends</small></span><svg class="tick" aria-hidden="true"><use href="#check"/></svg></button>
-          <button data-count="4" aria-pressed="false"><span>4 players<small>Invite 3 friends</small></span><svg class="tick" aria-hidden="true"><use href="#check"/></svg></button>
+          <button data-count="2" aria-pressed="false"><span>2 people<small>+ 1 CPU</small></span><svg class="tick" aria-hidden="true"><use href="#check"/></svg></button>
+          <button data-count="3" aria-pressed="false"><span>3 people<small>Invite 2 friends</small></span><svg class="tick" aria-hidden="true"><use href="#check"/></svg></button>
+          <button data-count="4" aria-pressed="false"><span>4 people<small>Invite 3 friends</small></span><svg class="tick" aria-hidden="true"><use href="#check"/></svg></button>
         </div>
       </section>
       <section class="setupChoice setupRunner">
@@ -284,10 +281,10 @@
   </header>
   <div id="lobbyOptions">
     <div id="roomCapacity" role="group" aria-labelledby="capacityLabel" hidden>
-      <span id="capacityLabel">Room size</span>
-      <button data-size="2" aria-label="2 players">2</button>
-      <button data-size="3" aria-label="3 players">3</button>
-      <button data-size="4" aria-label="4 players">4</button>
+      <span id="capacityLabel">People</span>
+      <button data-size="2" aria-label="2 people and 1 CPU">2</button>
+      <button data-size="3" aria-label="3 people">3</button>
+      <button data-size="4" aria-label="4 people">4</button>
     </div>
     <div id="invite">
       <div class="invitegrid">
@@ -327,7 +324,7 @@
 </dialog>
 <dialog id="fewerPlayers" class="card" aria-labelledby="shrinkTitle">
   <h2 id="shrinkTitle">Play solo instead?</h2>
-  <p>This closes your room and invite link. You’ll play the same map with the computer.</p>
+  <p>This closes your room and invite link. You’ll play the same map with 2 CPU players.</p>
   <button id="useSize" class="action gold">Play solo</button>
   <button id="keepSize" class="action ice">Keep waiting</button>
 </dialog>
@@ -354,6 +351,7 @@
       </svg>
       <span id="heartNext" aria-hidden="true">Next</span>
       <b id="heartPoints"></b>
+      <span id="heartHelpers" aria-hidden="true"><svg><use href="#users"/></svg><b></b></span>
     </div>
     <div id="jumpTrack" hidden><i></i></div>
   </div>
@@ -464,7 +462,7 @@
       <label id="soundLine" for="masterSound"><span>Sound</span><input id="masterSound" type="checkbox" checked></label>
       <label id="musicLine" for="music"><span>Race music</span><input id="music" type="checkbox" checked></label>
       <label id="ambienceLine" for="ambience"><span>Map sounds<small>Birds, streets, water &amp; wind</small></span><input id="ambience" type="checkbox" checked></label>
-      <label id="talkLine" for="talk"><span>Commentator<small>Race calls, finishes &amp; replays</small></span><input id="talk" type="checkbox" checked></label>
+      <label id="talkLine" for="talk"><span>Commentator<small>Team tips, race calls &amp; replays</small></span><input id="talk" type="checkbox" checked></label>
     </div>
     <button id="mathsSettings" aria-haspopup="dialog" hidden>
       <img src="./icons/berry-buddy.svg" alt=""><span>Maths before play<small></small></span>
@@ -474,17 +472,12 @@
   <button id="speedDone" class="action gold dismiss" hidden>Done <svg><use href="#check"/></svg></button>
   <section id="rules" hidden>
     <div id="ruleModes" role="group" aria-label="Read rules for">
-      <button data-rule="ducks">Berry Bonkers</button><button data-rule="chaos">Chaos</button><button data-rule="apocalypse">Sweet Apocalypse</button>
+      <button data-rule="chaos">Chaos</button><button data-rule="apocalypse">Sweet Apocalypse</button>
     </div>
     <div id="quickGuide" aria-label="Quick guide" role="region" aria-live="polite"></div>
     <details id="ruleGuide">
       <summary><span>More details</span><span>Quick guide</span><svg aria-hidden="true"><use href="#arrow"/></svg></summary>
       <div id="guideBook" role="region" aria-label="More details" tabindex="0">
-        <button id="berryStory" type="button" hidden>
-          <img src="./icons/berry-buddy.svg" alt="">
-          <span>Come on, Nigel!<small>The commentator’s race story · 59s</small></span>
-          <b>Listen</b>
-        </button>
         <div class="demoLane" id="dashTrial">
           <img src="./icons/curl-run.png" alt="">
           <img class="demoSweet" src="./icons/candy.png" alt="Candy">
@@ -496,7 +489,7 @@
         <p class="noExit"><i></i>Blue signs mark dead ends.</p>
       </div>
     </details>
-    <button id="practice" class="action gold"><svg aria-hidden="true"><use href="#pad"/></svg><span>Berry practice</span></button>
+    <button id="practice" class="action gold"><svg aria-hidden="true"><use href="#pad"/></svg><span>Chaos practice</span></button>
     <button class="action ice dismiss">Got it!</button>
   </section>
   <section id="about" hidden>
@@ -508,8 +501,8 @@
     <p>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap contributors</a> · <a href="https://openmaptiles.org/" target="_blank">OpenMapTiles</a> · <a href="https://openfreemap.org/" target="_blank">OpenFreeMap</a></p>
     <p>Optional UK postcode lookup via <a href="https://postcodes.io/docs/licences/" target="_blank">Postcodes.io</a>. Contains Ordnance Survey, National Statistics and NRS data © Crown copyright and database right 2025 and Royal Mail data © Royal Mail copyright and database right 2025.</p>
     <p>Friends see your nickname and chosen character. Leave the nickname blank to use your runner’s name. Your maths profile, rewards, dress-up choices and trophies stay on this device. So do your saved map labels, custom character names, design prompts, travel trophy country codes, six recent maps and last setup.</p>
-    <p>Posting a score makes your nickname, score, game and player count public. Sweet Apocalypse posts one team score when everyone opts in. In solo co-op the computer is labelled CPU. We send the map and moves to the server to verify solo scores.</p>
-    <p>Music · Strawberry Strut, the Chaos theme, Disco Defenders and the victory fanfare. Original music, commentary and comedy effects made with Sound. Classic effects from <a href="https://elevenlabs.io/sound-effects" target="_blank">ElevenLabs</a> · <a href="./notices.txt" target="_blank">Software &amp; fonts</a></p>
+    <p>Posting a score makes your nickname, score, game and number of people public. Sweet Apocalypse posts one team score when everyone opts in. Solo adds 2 CPU players. Two people get 1 CPU. Only people need to approve. We send the map and moves to the server to verify solo scores.</p>
+    <p>Music · The Chaos theme, Disco Defenders and the victory fanfare. Original music, commentary and comedy effects made with Sound. Original effects from <a href="https://elevenlabs.io/sound-effects" target="_blank">ElevenLabs</a> · <a href="./notices.txt" target="_blank">Software &amp; fonts</a></p>
     <button class="action ice dismiss">Back</button>
   </section>
   <section id="result" hidden>
