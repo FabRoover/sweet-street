@@ -1,6 +1,12 @@
 import type { Chase } from '../server/simulation.js'
-import { dashDuration,DURATION,type Seat } from './play.js'
+import { dashDuration,type Seat } from './play.js'
 import { distance, sameRoad, type Track } from './roads.js'
+import { alongRoads } from './trips.js'
+import { helperCount } from './survival.js'
+
+// Only CPU seats volunteer automatically. A human can always beat them to
+// a rescue, and disconnected substitutes join the same team when they spawn.
+const teammates=new WeakMap<Chase,Set<Seat>>()
 
 /** One computer runner. The only way it affects the match is through Chase.input. */
 export class Bot {
@@ -8,63 +14,41 @@ export class Bot {
   private lastTurn = -10
   private marker?: Track
   private triedPass = false
+  private alert?:{until:number}
+  private meetAfter=0
 
   constructor(private chase: Chase, private seat: Seat, private rand = Math.random) {
     // A human who steers during the countdown gets the first shot at the crown.
     this.delay = .29 + rand() * .28
+    if(chase.team){
+      const seats=teammates.get(chase)??new Set<Seat>()
+      seats.add(seat)
+      teammates.set(chase,seats)
+    }
   }
 
-  // Use the same visible berries, shields and blender bonuses as a player.
-  private duckRun(ducks:NonNullable<Chase['ducks']>,go:(p:Track)=>void){
-    const game=this.chase,me=game.girls[this.seat],line=ducks.lines[this.seat]
-    const leading=game.girls.every(p=>p===me||me.score>p.score+4)
-    this.delay=.34+this.rand()*.32+(leading?.14:0)
-    const {roads,speed}=game,{nodes}=roads
-    const field=roads.distances(me)
-    const gap=(p:Track)=>sameRoad(me,p)?distance(me,p):
-      Math.min(distance(nodes[p.a],p)+field[p.a],distance(nodes[p.b],p)+field[p.b])
-    const available=!me.cooldown&&!me.burst
-    const costToBank=(p:Track)=>gap(p)-(DURATION-game.time>8&&ducks.bonus(this.seat,p)?speed*1.9:0)
-    const pool=ducks.pools.reduce((a,b)=>costToBank(a)<costToBank(b)?a:b)
-    // Deliver valuable lines promptly. Risk one more berry with a shield.
-    const banking=!!line.length&&(line.length>=(me.guard?5:4)||line.some(b=>b.gold)||gap(pool)<21||
-      DURATION-game.time<Math.max(8,gap(pool)/speed+3))
-    if(available&&!banking&&game.time>2&&this.rand()<(leading?.36:.62)){
-      for(const [i,tail] of ducks.lines.entries()){
-        if(i===this.seat||game.girls[i].guard)continue
-        const intercept=tail.find(b=>gap(b)<speed*1.8)
-        if(intercept){
-          go(intercept)
-          game.input(this.seat,{type:'dash'})
-          return
-        }
+  // One route field compares every CPU, including one already mid-Dash.
+  // A bot on the wrong side of a river or still recharging must not call dibs.
+  private volunteer(target:Track,until:number,dash:boolean){
+    const g=this.chase,remaining=until-g.time,pace=g.speed*1.11
+    if(remaining<=0||distance(g.girls[this.seat],target)>8+pace*(dash?2.25:1)*remaining)return false
+    let gap:ReturnType<typeof alongRoads>|undefined
+    let best=Infinity,chosen:Seat|undefined
+    for(const seat of teammates.get(g)!){
+      const runner=g.girls[seat]
+      if(runner===target||runner.stun)continue
+      const length=sameRoad(target,runner)?distance(target,runner):(gap??=alongRoads(g.roads,target))(runner)
+      const walk=Math.max(0,length-6)/pace
+      // Spend the sprint near the end of the route, never while it is
+      // still too far to reach the ally before the burst runs out.
+      let eta=walk
+      if(dash){
+        const bursting=runner.burst>0&&walk<=runner.burst*2.25
+        eta=bursting?walk/2.25:Math.max(runner.cooldown,walk/2.25,walk-1.25*dashDuration)
       }
+      if(eta<best||eta===best&&chosen!==undefined&&seat<chosen){chosen=seat;best=eta}
     }
-    let target:Track=pool,cost=line.length?gap(pool)*(banking?.33:1.19):Infinity
-    if(!banking)for(const bird of ducks.loose){
-      // Wait for the green tick rather than circling a scattered berry.
-      const walk=gap(bird)
-      if(bird.wildUntil>game.time+walk/(speed*1.11))continue
-      const value=walk*(bird.gold?.6:1)
-      if(value<cost){cost=value;target=bird}
-    }
-    const trip=game.journey
-    if(!banking&&trip&&gap(trip.target)<speed*(trip.ends-game.time)){
-      const value=gap(trip.target)*.33
-      if(value<cost){target=trip.target;cost=value}
-    }
-    const sweet=game.pieces.some(p=>!p.rest&&(p.kind==='candy'||p.kind==='choco')&&gap(p)<speed*1.45)
-    if(!me.guard&&line.length&&DURATION-game.time>4){
-      for(const veg of game.pieces){
-        if(veg.rest||veg.kind!=='broccoli'&&veg.kind!=='carrot')continue
-        const value=gap(veg)
-        if(value<Math.min(sweet?30:17,cost)){target=veg;cost=value}
-      }
-    }
-    go(target)
-    if(available&&this.rand()<(sweet&&!me.guard?(leading?.54:.78):banking?.36:.06)){
-      game.input(this.seat,{type:'dash'})
-    }
+    return chosen===this.seat&&best<remaining
   }
 
   update(dt: number) {
@@ -79,21 +63,25 @@ export class Bot {
       this.delay=Math.min(this.delay,.32)
     }
     this.delay -= dt
-    // A partner's Dash is a brief invitation. Prioritise that boss even
-    // when another one is closer and an ordinary turn would take too long.
-    const assist=game.team&&!me.stun&&game.bosses.find(b=>
-      b.assist&&b.assist.seat!==this.seat&&b.assist.until>=game.time+(me.burst?0:me.cooldown)&&
-      game.time-b.hits[this.seat]>dashDuration&&game.roads.within(me,b,game.speed*2.45))
-    if(assist)this.delay=Math.min(this.delay,.15)
+    // React promptly to a new signal. Only do route work on a decision,
+    // not at 40 Hz for the entire duration of the invitation.
+    const team=game.team,jelly=team?.jelly
+    const assist=team&&game.bosses.find(b=>b.assist&&b.assist.seat!==this.seat&&
+      b.assist.until>game.time+(me.burst?0:me.cooldown)&&game.time-b.hits[this.seat]>dashDuration)
+    const alert=jelly??assist?.assist
+    if(alert!==this.alert){
+      this.alert=alert
+      if(alert)this.delay=Math.min(this.delay,.12)
+    }
     if (me.stun > 0 || this.delay > 0) return
-    const coop=!!game.team
-    const leading = me.score > rival.score + 3
+    const coop=!!team
+    // A lead over just the next seat is not a lead over the field.
+    const leading = !coop&&game.girls.every(p=>p===me||me.score>p.score+3)
     this.delay = .58 + this.rand() * .41 + (leading ? .67 : 0)
     const { roads, pieces, speed } = game
     const { nodes, exits } = roads
     const go=(p:Track)=>game.input(this.seat,{type:'go',x:p.x,y:p.y,
       ...(roads.hasBridges?{road:roads.index(p.a,p.b)}:{})})
-    if(game.ducks)return this.duckRun(game.ducks,go)
     const running = game.holder === this.seat
     // Commit to the opening approach instead of reversing back to the
     // start as soon as the human grabs the crown. Respect a marker tap,
@@ -138,30 +126,54 @@ export class Bot {
       intercept={a:rival.a,b:rival.b,x:rival.x+(ahead.x-rival.x)*lead,y:rival.y+(ahead.y-rival.y)*lead}
       if(!leading)this.delay=Math.min(this.delay,.47)
     }
-    const supplies = [...game.availablePowers,...pieces.filter(p=>!p.rest&&p.kind!=='choco'&&p.kind!=='candy')]
+    const snacks=pieces.filter(p=>!p.rest&&p.kind!=='choco'&&p.kind!=='candy')
+    const waiting=team&&team.lives<team.max&&team.snacks>=team.goal-2&&helperCount(team)<2
+    // Human seats need not be consecutive after a player leaves. Keep a
+    // reachable snack for each person still needed to finish this heart.
+    const missing=waiting?(team.solo!==undefined?[team.solo]:team.people??[])
+      .filter(i=>!team.helpers?.includes(i)).map(i=>game.girls[i]):[]
+    const reserved:typeof snacks=[]
+    for(const person of missing){
+      if(!snacks.length)break
+      const gap=alongRoads(roads,person)
+      const nearest=snacks.reduce((best,p)=>gap(p)<gap(best)?p:best)
+      reserved.push(nearest)
+      snacks.splice(snacks.indexOf(nearest),1)
+    }
+    const supplies=[...game.availablePowers,...snacks]
     const trip=game.journey
     const detour=trip&&(
       trip.kind==='infestation'&&trip.danger&&roads.within(me,trip.danger,37)||
       trip.kind==='zone'&&running||
       trip.kind==='escape'||
-      trip.kind==='picnic'&&game.team!.lives<game.team!.max||
+      trip.kind==='picnic'&&!reserved.length&&game.team!.lives<game.team!.max||
       trip.kind==='chest'&&!me.queue.length
     )&&roads.within(me,trip.target,speed*(trip.ends-game.time+1))?trip.target:undefined
-    const target:Track = crown || intercept || detour || supplies.sort((a,b)=>distance(me,a)-distance(me,b))[0] || me
+    // Spread out in survival. Prefer an equally useful snack that a closer
+    // teammate isn't already in position to collect. Rescues still come first.
+    const supplyCost=(p:Track)=>{
+      const d=distance(me,p)
+      const covered=coop&&game.girls.some(g=>g!==me&&!g.stun&&distance(g,p)+2<d)
+      return d+(covered?speed:0)
+    }
+    const target:Track = crown || intercept || detour || supplies.sort((a,b)=>supplyCost(a)-supplyCost(b))[0] || me
     const roaming = target===me
-    if(me.queue.length&&!me.effects[me.queue[0]])game.input(this.seat,{type:'power'})
+    const saveSnack=me.queue[0]==='vacuum'&&reserved.some(p=>roads.within(me,p,52))
+    if(me.queue.length&&!saveSnack&&!me.effects[me.queue[0]])game.input(this.seat,{type:'power'})
     if(coop){
-      const help=(p:Track)=>{
+      const help=(p:Track,range=2.45)=>{
         go(p)
-        if(!me.cooldown&&roads.within(me,p,speed*2.45))game.input(this.seat,{type:'dash'})
+        if(!me.cooldown&&roads.within(me,p,speed*range))game.input(this.seat,{type:'dash'})
         this.delay=.25
       }
-      const jelly=game.team?.jelly
-      if(jelly&&jelly.seat!==this.seat&&jelly.until>game.time+me.cooldown){
-        help(game.girls[jelly.seat])
+      if(jelly&&jelly.seat!==this.seat&&this.volunteer(game.girls[jelly.seat],jelly.until,true)){
+        help(game.girls[jelly.seat],3.65)
         return
       }
-      if(assist){help(assist);return}
+      if(assist&&roads.within(me,assist,8+speed*2.45*(assist.assist!.until-game.time))){
+        help(assist,3.7)
+        return
+      }
       if(!me.cooldown){
         const boss=game.bosses.find(p=>roads.within(me,p,speed*2.3))
         if(boss){help(boss);return}
@@ -175,6 +187,21 @@ export class Bot {
         go(threat)
         game.input(this.seat,{type:'dash'})
         return
+      }
+      // A moving partner can close a nearly full meter by crossing paths.
+      // Don't escort an idle player, spend Dash, or keep circling after contact.
+      if(waiting&&game.time>=this.meetAfter&&!jelly){
+        const buddy=missing.length===1?missing[0]:
+          missing.length?missing.find(q=>q.moving&&!q.stun&&roads.within(me,q,2.4*speed)):
+          game.girls.find((q,i)=>q.moving&&!q.stun&&!teammates.get(game)!.has(i as Seat)&&roads.within(me,q,2.4*speed))
+        const cutsIn=buddy&&sameRoad(me,buddy)&&reserved.some(p=>sameRoad(buddy,p)&&
+          distance(me,p)<distance(me,buddy)&&distance(buddy,p)<distance(me,buddy))
+        if(buddy?.moving&&!buddy.stun&&!cutsIn&&this.volunteer(buddy,game.time+2,false)){
+          go(buddy)
+          this.delay=.28
+          if(roads.within(me,buddy,7))this.meetAfter=game.time+8
+          return
+        }
       }
     }
     const field = roads.distances(target)
@@ -195,7 +222,7 @@ export class Bot {
     // Compare short walks through the next junction. Sample each branch at
     // roughly the collision radius so a sweet halfway along a road counts.
     function look(p: Track, travelled: number, progress: number, risk: number,
-                  treat: number, reverse: boolean, depth: number) {
+                  treat: number, reverse: boolean, depth: number, cutsIn=false) {
       const end = nodes[p.b], length = distance(p, end)
       const step = Math.min(length, horizon - travelled)
       const samples = Math.max(1, Math.ceil(step / 5))
@@ -208,6 +235,10 @@ export class Bot {
         for (const o of nearby) {
           const d = distance(o, q)
           if(roads.hasBridges&&d<12&&!roads.within(o,q,12))continue
+          if(reserved.length&&reserved.includes(o)){
+            if(d<8&&roads.within(o,q,8))cutsIn=true
+            continue
+          }
           if (o.kind === 'choco' || o.kind === 'candy') {
             if (d < 12 && Math.max(me.shield,me.immune,me.burst) < eta) {
               risk = Math.max(risk, (1 - eta * .31) * Math.min(1, (12 - d) / 5))
@@ -222,7 +253,7 @@ export class Bot {
       if (step === length && !deadEnd && travelled + step < horizon && depth < 6 && branches < 28) {
         branches++
         for (const { to } of exits[p.b]) {
-          if (to !== p.a) look({ ...end, a: p.b, b: to }, travelled + step, progress, risk, treat, reverse, depth + 1)
+          if (to !== p.a) look({ ...end, a: p.b, b: to }, travelled + step, progress, risk, treat, reverse, depth + 1, cutsIn)
         }
         return
       }
@@ -230,6 +261,7 @@ export class Bot {
       const escape = gain - Math.max(0, progress) - (deadEnd && length < horizon * 1.4 ? 12 : 0)
       const pursue = .68 * progress - .32 * gain
       const merit = (roaming ? escape : pursue) + treat * speed * (playful ? 3.2 : 1.1)
+        - (cutsIn ? speed*10 : 0)
         - (watchful ? risk * speed * (running||coop ? 2.15 : 1.25) : 0)
         - (reverse ? turnCost : 0) + jitter() * speed * (playful ? 3.8 : .36)
       if (merit > best) {
@@ -247,7 +279,7 @@ export class Bot {
       look(p, 0, -Infinity, 0, 0, reverse, 0)
     }
     // Head straight for the visible marker, including a dead-end landing.
-    if (!roaming && (start < pace * .94 || game.landing && danger < .3)) aim = target
+    if (!roaming && !reserved.length && (start < pace * .94 || game.landing && danger < .3)) aim = target
     const oldDirection = me.b
     go(aim)
     if (oldDirection !== me.b) this.lastTurn = game.time

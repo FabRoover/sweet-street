@@ -450,11 +450,20 @@ test('shared hearts, team healing, no crown, no friendly fire and a final result
   for(const o of g.pieces.filter(p=>!p.enemy).slice(0,6))place(o,0)
   g.input(1,{type:'dash'})
   run(g,.025)
+  // One runner filled the meter. It waits for the other runner to help.
+  assert.equal(g.team.snacks,8)
+  assert.equal(g.team.lives,4)
+  assert.deepEqual(g.team.helpers,[1])
+  g.girls[0].stun=0
+  place(g.girls[0],-35)
+  place(g.pieces.find(p=>p.kind==='apple'),-35)
+  run(g,.025)
   assert.equal(g.team.lives,5)
   assert.ok(g.events.some(e=>e.what==='heal'))
   assert.equal(g.frame().players[1].smashes,1)
   run(g,4)
   g.team.lives=1
+  place(g.girls[0],0)
   g.girls[0].shield=0
   place(g.pieces[0],0)
   run(g,1)

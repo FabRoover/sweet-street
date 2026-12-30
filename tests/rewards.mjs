@@ -16,7 +16,7 @@ const pass=(date,pupil='Clara')=>({date,pupil,perfect:false,best:false})
 
 test('the quiz owner gets the reward on a real finish, including across tabs or a restart',()=>{
   const api=setup()
-  assert.equal(api.awardGame(undefined,'ducks',50),undefined)
+  assert.equal(api.awardGame(undefined,'chaos',50),undefined)
   api.earnPass('Eloise',145,true,true)
   const abandoned=api.onGameFinish('Eloise')
   const reopened=api.open()
@@ -25,12 +25,12 @@ test('the quiz owner gets the reward on a real finish, including across tabs or 
   const finish=reopened.onGameFinish('Eloise')
   const proof=finish()
   assert.ok(proof.perfect&&proof.best)
-  const result=reopened.awardGame(proof,'ducks',0)
+  const result=reopened.awardGame(proof,'chaos',0)
   assert.equal(result.total,12+4+4+6)
   assert.equal(result.unlocks[0].id,'frog')
   assert.equal(abandoned(),undefined)
   assert.equal(finish(),undefined)
-  assert.equal(api.awardGame(proof,'ducks',25),undefined)
+  assert.equal(api.awardGame(proof,'chaos',25),undefined)
   assert.equal(api.readRewards('Clara').stars,0)
   assert.equal(api.readRewards('Eloise').games,1)
   assert.equal(api.readRewards('Eloise').stars,result.total)
@@ -39,7 +39,7 @@ test('the quiz owner gets the reward on a real finish, including across tabs or 
 })
 
 test('each mode pays every medal crossed exactly once, even if a child skips straight to diamond',()=>{
-  for(const mode of ['ducks','chaos','apocalypse']){
+  for(const mode of ['chaos','apocalypse']){
     const api=setup()
     const cap=api.medalGoals[mode][3]
     const first=api.awardGame(pass(1),mode,cap)
@@ -55,15 +55,31 @@ test('each mode pays every medal crossed exactly once, even if a child skips str
 test('daily variety pays on different modes, follows the London day and never resets earned gifts',()=>{
   const api=setup()
   assert.notEqual(api.rewardDay(Date.parse('2026-07-10T22:59:59Z')),api.rewardDay(Date.parse('2026-07-10T23:00:00Z')))
-  assert.equal(api.awardGame(pass(1),'ducks',0,'A').total,18)
-  assert.equal(api.awardGame(pass(2),'ducks',0,'A').total,12)
-  assert.equal(api.awardGame(pass(3),'chaos',0,'A').total,26)
-  assert.equal(api.awardGame(pass(4),'apocalypse',1,'A').total,33)
+  assert.equal(api.awardGame(pass(1),'chaos',0,'A').total,18)
+  assert.equal(api.awardGame(pass(2),'chaos',0,'A').total,12)
+  assert.equal(api.awardGame(pass(3),'chaos',0,'A').total,12)
+  assert.equal(api.awardGame(pass(4),'apocalypse',1,'A').total,41)
   assert.equal(api.awardGame(pass(5),'apocalypse',1,'A').total,12)
   const next=api.awardGame(pass(6),'chaos',0,'B')
   assert.equal(next.total,12)
   assert.equal(next.data.today.length,1)
-  assert.equal(next.data.stars,113)
+  assert.equal(next.data.stars,107)
+})
+
+test('retiring a game keeps stars, clothes and current records without blocking the daily bonus',()=>{
+  const api=setup()
+  api.db.set('street.rewards.1.Clara',JSON.stringify({
+    stars:100,games:5,worn:{head:'frog'},today:['ducks'],day:'A',best:{ducks:15,chaos:27}
+  }))
+  const data=api.readRewards('Clara')
+  assert.equal(data.stars,100)
+  assert.equal(data.games,5)
+  assert.equal(data.worn.head,'frog')
+  assert.deepEqual({...data.best},{chaos:27,apocalypse:-1})
+  assert.equal(data.today.length,0)
+  assert.equal(api.awardGame(pass(1),'chaos',10,'A').total,12)
+  assert.equal(api.awardGame(pass(2),'apocalypse',1,'A').total,41)
+  assert.equal(api.open().readRewards('Clara').stars,153)
 })
 
 test('each gift unlocks once, previews never spend stars and dressing leaves room looks unchanged',()=>{

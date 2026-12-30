@@ -18,11 +18,11 @@ function saved(){
   return {town,stamp:stamp(town)}
 }
 
-test('all three modes accept a tap onto the new path without altering the signed favourite',()=>{
+test('both modes accept a tap onto the new path without altering the signed favourite',()=>{
   const board=saved(),raw=restore(board),graph=withShortcuts(raw)
   const road=graph.edges.findIndex(e=>e.shortcut)
   assert.ok(road>=raw.edges.length)
-  for(const mode of ['ducks','chaos','apocalypse']){
+  for(const mode of ['chaos','apocalypse']){
     const match=new Chase(raw,()=>.77,4,mode)
     assert.equal(match.roads.town,graph)
     const runner=Object.assign(match.girls[0],match.roads.nearest({x:-3,y:0}))
@@ -46,9 +46,9 @@ test('a solo round with a new edge ID verifies against the original saved street
   t.mock.method(crypto,'getRandomValues',values=>values.fill(34))
   const board=saved(),graph=withShortcuts(board.town)
   const road=graph.edges.findIndex(e=>e.shortcut)
-  const solo=new SoloRace(board.town,0,.8,'ducks')
+  const solo=new SoloRace(board.town,0,.8,'chaos')
   solo.input({type:'go',road,x:0,y:3.5})
-  for(let i=0;i<(COUNTDOWN+DURATION)*4;i++)solo.advance(250)
+  for(let i=0;i<(COUNTDOWN+DURATION+6)*4&&!solo.frame().done;i++)solo.advance(250)
   const end=solo.frame(),recording=JSON.parse(JSON.stringify(solo.recording))
   assert.equal(end.time,DURATION)
   assert.equal(validRun(recording,board.town.edges.length),false)

@@ -181,7 +181,7 @@ async function track(room,seat,look=defaultLook(seat),nickname){
 
 test('switching apps to send an invitation briefly reserves the host while the guest joins',async t=>{
   const {key,client}=await roomServer(t)
-  const host=await track(await client().create('chase',{key,count:2,seat:0,mode:'ducks'}),0,defaultLook(0),'Pip')
+  const host=await track(await client().create('chase',{key,count:2,seat:0,mode:'chaos'}),0,defaultLook(0),'Pip')
   const {roomId,reconnectionToken}=host.room
   host.room.send('sharing')
   await host.room.leave(false)

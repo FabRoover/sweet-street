@@ -20,10 +20,10 @@ test('WhatsApp and native sharing carry just the private room link, with a manua
   assert.equal(invitedRoom(new URL('https://game.example/?join=oops')),'')
   assert.equal(invitedRoom(new URL('https://game.example/?place=abc')),undefined)
 })
-test('active directions match rewards and skip the four retired sightseeing calls',()=>{
-  assert.deepEqual(Object.values(directions).flat().sort((a,b)=>a-b),[...Array.from({length:18},(_,i)=>i),22,23])
+test('active directions match rewards and skip retired game and sightseeing calls',()=>{
+  assert.deepEqual(Object.values(directions).flat().sort((a,b)=>a-b),[...Array.from({length:12},(_,i)=>i+6),23])
   const frame={time:41,mode:'chaos'}
-  for(const [kind,text] of Object.entries({chest:/2 powers/,zone:/double time/,picnic:/heal/,escape:/Dash/,infestation:/green arrow/,gold:/5 points at a blender/,gather:/collect the berries/})){
+  for(const [kind,text] of Object.entries({chest:/2 powers/,zone:/double time/,picnic:/heal/,escape:/Dash/,infestation:/green arrow/})){
     const f={...frame,trip:{kind,starts:40,ends:53,warningUntil:46}}
     assert.equal(travelCall(f,0).cue,kind)
     assert.match(travelHint(f),text)
@@ -31,10 +31,10 @@ test('active directions match rewards and skip the four retired sightseeing call
   }
   assert.equal(travelCall({...frame,landing:{},jump:7,jumpWarning:7},1).cue,'jump')
   const flock={poolBonus:[[true],[false]]}
-  assert.equal(travelCall({time:5,flock},0).cue,'pool')
+  assert.equal(travelCall({time:5,flock},0),undefined)
   assert.equal(travelCall({time:5,flock},1),undefined)
   assert.equal(travelCall({time:5,flock:{poolBonus:[[false]]}},0),undefined)
-  assert.equal(travelCall({...frame,flock},0,{who:0,poolBonus:true}).cue,'bank')
+  assert.equal(travelCall({...frame,flock},0,{who:0,poolBonus:true}),undefined)
   assert.equal(travelCall(frame,0,{who:0,what:'travel',trip:'chest'}).cue,'chestWon')
   assert.equal(travelCall({...frame,done:true},0,{who:0,what:'travel',trip:'chest'}),undefined)
 })

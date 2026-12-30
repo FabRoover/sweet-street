@@ -136,7 +136,7 @@ body[data-state=waiting] #waiting{
 }
 @media (max-height:495px) and (orientation:landscape){
   #gameChoice[open]{width:min(95vw,715px);padding:10px 14px 14px;gap:8px}
-  #roomGames{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  #roomGames{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
   #roomGames button{flex-direction:column;gap:.22em;font-size:16px;text-align:center}
   #roomGames button:disabled::after{display:none}
 }

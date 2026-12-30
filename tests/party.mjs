@@ -129,11 +129,11 @@ test('a room reserves each character once, handles contested picks and releases 
 })
 
 async function race({key,client,api},mode,count){
-  const coop=mode==='apocalypse',ducks=mode==='ducks'
+  const coop=mode==='apocalypse',runners=Math.max(3,count)
   const labels=['Clover','Éloïse','Pear','Sunny'].slice(0,count)
   const group=[]
   for(let seat=0;seat<count;seat++){
-    const room=seat?await client().joinById(group[0].room.roomId,{mode:'classic',speed:.5,count:3}):
+    const room=seat?await client().joinById(group[0].room.roomId,{mode:coop?'chaos':'apocalypse',speed:.5,count:3}):
       await client().create('chase',{key,count,mode,speed:.8})
     room.reconnection.enabled=false
     const info={room,starts:[],frames:[],events:new Set()}
@@ -142,6 +142,10 @@ async function race({key,client,api},mode,count){
       if(type==='start')info.starts.push(data)
       else if(type==='frame'){
         if(data.time>=0&&data.time<=.4)info.frames.push(data)
+        if(count===2&&data.time>0){
+          const cpu=data.players[2],origin=info.starts.at(-1).players[2]
+          if(Math.hypot(cpu.x-origin.x,cpu.y-origin.y)>1)info.cpuMoved=info.starts.length
+        }
         if(data.event)info.events.add(data.event.kind)
       }else info[type]=data
     })
@@ -153,46 +157,42 @@ async function race({key,client,api},mode,count){
     assert.equal(p.lobby.mode,mode)
     assert.equal(p.lobby.speed,.8)
     assert.equal(p.lobby.seats.length,count)
-    p.room.send('ready',{mode:'classic',nickname:labels[i]})
+    p.room.send('ready',{mode:coop?'chaos':'apocalypse',nickname:labels[i]})
   }
   const first=await until(()=>group[0].starts[0])
   assert.equal(first.mode,mode)
   assert.equal(first.time,-COUNTDOWN)
   assert.equal(first.done,false)
   assert.equal(first.team?.lives,coop?5:undefined)
-  assert.equal(first.team?.max,coop?6+count:undefined)
-  if(ducks){
-    assert.equal(first.flock.lines.length,count)
-    assert.ok(first.flock.loose.some(d=>d.gold))
-    assert.ok(first.flock.pools.length>0)
-    assert.equal(first.holder,-1)
-  }else assert.ok(first.powers.length>0)
+  assert.equal(first.team?.max,coop?6+runners:undefined)
+  assert.deepEqual(first.team?.people,coop?labels.map((_,i)=>i):undefined)
+  assert.equal(first.players.length,runners)
+  assert.ok(first.powers.length>0)
   for(const p of group){
     assert.deepEqual(await until(()=>p.starts[0]),first)
     assert.deepEqual(p.lobby.nicknames,labels)
-    // Leave the cooperative team idle to exercise a loss of all shared hearts.
-    if(!coop)p.room.send('move',{type:'go',...(ducks?first.flock.pools[0]:first.crown)})
+    assert.equal(p.lobby.looks.length,count)
+    assert.equal(p.lobby.bots,undefined)
+    // Leave the human players idle in co-op to exercise a loss of all shared hearts.
+    if(!coop)p.room.send('move',{type:'go',...first.crown})
   }
   for(const p of group)await until(()=>p.frames.length>=5)
   for(const p of group)assert.deepEqual(p.frames.slice(0,5),group[0].frames.slice(0,5))
+  if(count===2)await until(()=>group.every(p=>p.cpuMoved===1))
   if(process.env.FULL==='1'){
     const result=await until(()=>group[0].end,(DURATION+15)*1000)
     assert.equal(result.mode,mode)
     assert.ok(result.done)
     assert.equal(typeof result.ticket,'string')
-    assert.equal(new Set(result.awards.map(a=>a.title)).size,count)
+    assert.equal(new Set(result.awards.map(a=>a.title)).size,runners)
     assert.ok(result.reel.frames.length>1)
-    assert.ok(result.reel.frames.every(f=>f.mode===mode))
+    assert.ok(result.reel.frames.every(f=>f.mode===mode&&f.players.length===runners))
     if(coop){
       assert.equal(result.team.lives,0)
       assert.equal(result.holder,-1)
     }else{
       assert.equal(result.time,DURATION)
-      assert.equal(group[0].events.size,ducks?0:4)
-      if(ducks){
-        assert.ok(result.players.every(p=>Number.isInteger(p.score)&&p.score>0))
-        assert.ok(result.reel.frames.every(f=>f.flock&&f.holder===-1))
-      }
+      assert.equal(group[0].events.size,4)
     }
     const {ticket:_,...shared}=result
     const combined=result.players.reduce((s,p)=>s+p.smashes,0)
@@ -201,7 +201,7 @@ async function race({key,client,api},mode,count){
       const {ticket,...frame}=await until(()=>p.end)
       tickets.add(ticket)
       assert.deepEqual(frame,shared)
-      const points=coop?combined:ducks?frame.players[i].score:Math.round(frame.players[i].score*100)
+      const points=coop?combined:Math.round(frame.players[i].score*100)
       if(i===0){
         const wrong=await fetch(api+'score',{method:'POST',headers:{'content-type':'application/json'},
           body:JSON.stringify({name:labels[1],points,ticket,game:mode})})
@@ -215,36 +215,34 @@ async function race({key,client,api},mode,count){
       else assert.equal(reply.entries.length,coop?1:i+1)
     }
     assert.equal(tickets.size,count)
-    if(ducks){
-      for(const game of ['ducks','classic','chaos']){
-        const {entries}=await (await fetch(api+'ranks?game='+game+'&mode='+count)).json()
-        assert.equal(entries.length,game==='ducks'?count:0)
-      }
-    }
+    const ranks=api+'ranks?game='+mode+(coop?'&endless=1':'')+'&mode='
+    const {entries}=await (await fetch(ranks+count)).json()
+    assert.equal(entries.length,coop?1:count)
+    assert.ok(entries.every(row=>row.mode===count))
+    if(count===2)assert.deepEqual((await (await fetch(ranks+3)).json()).entries,[])
     if(coop){
-      const {entries}=await (await fetch(api+'ranks?game=apocalypse&endless=1&mode='+count)).json()
-      assert.equal(entries.length,1)
       assert.deepEqual(entries[0].names,labels.slice(0,count))
       assert.equal(entries[0].points,combined)
       assert.equal(entries[0].millis,Math.round(result.time*1000))
       assert.equal(entries[0].wave,result.team.wave)
-    }
+    }else assert.deepEqual(entries.map(e=>e.name).sort(),[...labels].sort())
     const originalLooks=group[0].lobby.looks
     assert.equal(originalLooks[0].hat,'wizard')
     if(coop){
       // A guest can change maps at results, even after another player has
       // asked for a rematch. Nobody carries that vote onto the new map.
-      const picker=group[2]
+      const picker=group[count-1]
       group[0].room.send('ready',{})
       await until(()=>picker.lobby.ready[0])
       picker.room.send('pickMap',{})
       const choice=await until(()=>picker.lobby.mapChoice)
       assert.equal(choice.stage,'pick')
       assert.equal(choice.live,false)
+      assert.equal(choice.votes.length,count)
       picker.room.send('applyMap',{id:choice.id,key})
       for(const p of group){
         await until(()=>p.mapChanged&&p.lobby.mapVersion===1)
-        assert.equal(p.mapChanged.by,2)
+        assert.equal(p.mapChanged.by,count-1)
         assert.ok(p.lobby.ready.every(r=>!r))
         assert.deepEqual(p.lobby.looks,originalLooks)
         assert.deepEqual(p.lobby.nicknames,labels)
@@ -255,23 +253,25 @@ async function race({key,client,api},mode,count){
     assert.equal(next.time,-COUNTDOWN)
     assert.equal(next.mode,mode)
     assert.equal(next.team?.lives,coop?5:undefined)
-    assert.equal(next.team?.max,coop?6+count:undefined)
+    assert.equal(next.team?.max,coop?6+runners:undefined)
+    assert.deepEqual(next.team?.people,coop?labels.map((_,i)=>i):undefined)
     assert.equal(next.awards,undefined)
-    if(ducks)assert.ok(next.players.every(p=>p.score===0)&&next.flock.lines.every(line=>!line.length))
-    else assert.ok(next.players.every(p=>p.smashes===0))
+    assert.equal(next.players.length,runners)
+    assert.ok(next.players.every(p=>p.smashes===0&&p.score===0))
     for(const p of group){
       assert.deepEqual(await until(()=>p.starts[1]),next)
       assert.deepEqual(p.lobby.nicknames,labels)
       assert.deepEqual(p.lobby.looks,originalLooks)
     }
+    if(count===2)await until(()=>group.every(p=>p.cpuMoved===2))
   }
   await Promise.all(group.map(p=>p.room.leave()))
 }
 
-async function fillRoom({key,client}){
+async function fillRoom({key,client},mode='chaos'){
   const party=[]
   for(let i=0;i<4;i++){
-    const room=i?await client().joinById(party[0].room.roomId):await client().create('chase',{key,count:4})
+    const room=i?await client().joinById(party[0].room.roomId):await client().create('chase',{key,count:4,mode})
     room.reconnection.enabled=false
     const person={room,starts:[],send:(type,data={})=>room.send(type,data)}
     room.onMessage('*',(type,d)=>{
@@ -327,7 +327,7 @@ if(!process.env.CHECK_BUNDLE)test('the room keeps a shared double-boss pause thr
 })
 
 test('undo Ready, mode selection and unanimous return to the same room keep everyone in sync',async t=>{
-  const group=await fillRoom(await service(t))
+  const group=await fillRoom(await service(t),'apocalypse')
   const [a,b,c,d]=group
   const id=a.room.roomId
   a.send('ready')
@@ -339,6 +339,7 @@ test('undo Ready, mode selection and unanimous return to the same room keep ever
   await until(()=>b.lobby.looks[0]?.hat==='wizard')
   b.send('ready')
   await until(()=>d.lobby.ready[1])
+  for(const mode of ['ducks','classic','mystery'])d.send('changeGame',{mode})
   d.send('changeGame',{mode:'chaos'})
   await until(()=>a.lobby.mode==='chaos')
   assert.equal(a.lobby.mapVersion,1)
@@ -404,7 +405,7 @@ test('undo Ready, mode selection and unanimous return to the same room keep ever
 
 test('the host can grow a full room, resize around gaps and start with the joined players',async t=>{
   const {key,client}=await service(t)
-  const host=await client().create('chase',{key,mode:'ducks',count:2,seat:1,speed:1.25})
+  const host=await client().create('chase',{key,mode:'apocalypse',count:2,seat:1,speed:1.25})
   async function member(room,nickname){
     const person={room,send:(event,data)=>room.send(event,data)}
     room.onMessage('*',(type,data)=>{person[type]=data})
@@ -426,7 +427,7 @@ test('the host can grow a full room, resize around gaps and start with the joine
   await until(()=>b.lobby.seats.length===4)
   assert.deepEqual(b.lobby.ready,[true,false,false,false])
   assert.equal(b.lobby.mapVersion,1)
-  assert.equal(b.lobby.mode,'ducks')
+  assert.equal(b.lobby.mode,'apocalypse')
   const c=await join('Peach'),d=await join('Mint')
   assert.equal(d.welcome.seat,3)
   // Neither a guest nor a packet based on an old roster can start a race.
@@ -464,8 +465,10 @@ test('the host can grow a full room, resize around gaps and start with the joine
   d.send('ready',{mapVersion:3})
   const start=await until(()=>a.start)
   assert.deepEqual(await until(()=>d.start),start)
-  assert.equal(start.players.length,2)
-  assert.equal(start.mode,'ducks')
+  assert.equal(start.players.length,3)
+  assert.equal(start.mode,'apocalypse')
+  const cpu=start.players[2]
+  await until(()=>a.frame&&Math.hypot(a.frame.players[2].x-cpu.x,a.frame.players[2].y-cpu.y)>1)
   assert.equal(a.room.roomId,d.room.roomId)
   await Promise.all([a,d].map(p=>p.room.leave()))
 })
@@ -527,7 +530,10 @@ test('full parties and departures',{concurrency:true,timeout:165000},async t=>{
   // In FULL mode these all run to the finish. Race them concurrently so
   // one complete two-minute round suffices to check every path.
   const scenarios=[
-    t.test('four players can deliver ducklings, post duck points and rematch',async check=>race(await service(check),'ducks',4)),
+    t.test('two humans and a third runner share both games, with human-only tickets, votes and rematches',async t=>{
+      const local=await service(t)
+      await Promise.all([race(local,'apocalypse',2),race(local,'chaos',2)])
+    }),
     t.test('Chaos and cooperative parties share frames, results, replay and rematch',async t=>{
       const local=await service(t)
       await Promise.all([race(local,'apocalypse',4),race(local,'chaos',4)])
@@ -600,11 +606,14 @@ async function substitutes(t){
     a.send('ready')
     const next=await until(()=>a.starts[1])
     assert.deepEqual(await until(()=>d.starts[1]),next)
-    assert.equal(next.players.length,2)
+    assert.equal(next.players.length,3)
+    assert.deepEqual(d.lobby.seats,[true,true])
     assert.equal(d.seatChanged.seat,1)
     assert.deepEqual(d.lobby.nicknames,['Apple','Berry'])
     assert.equal(presetIndex(d.lobby.looks[1]),3)
     assert.equal(d.lobby.bots,undefined)
+    const cpu=next.players[2]
+    await until(()=>d.frame.players.length===3&&Math.hypot(d.frame.players[2].x-cpu.x,d.frame.players[2].y-cpu.y)>1)
   }
   await d.room.leave()
   await until(()=>a.left)

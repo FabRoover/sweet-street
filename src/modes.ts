@@ -1,4 +1,4 @@
-import {gameMode,type GameMode,type Frame,type Power,type Seat,type Enemy,type Happening,type Notice} from '../shared/play'
+import {activeMode,type GameMode,type ActiveMode,type Frame,type Power,type Seat,type Enemy,type Happening,type Notice} from '../shared/play'
 import {guestImage} from './portrait'
 import {powerIcon,powerName} from './mayhem-art'
 import {demoButton,introducePower} from './power-demo'
@@ -10,12 +10,10 @@ import './quick-guide.css'
 
 const el=(id:string)=>document.getElementById(id)!
 const write=(node:Element,text:string)=>{if(node.textContent!==text)node.textContent=text}
-export const games={ducks:'Berry Bonkers',chaos:'Chaos',apocalypse:'Sweet Apocalypse',classic:'Classic'}
+export const games={chaos:'Chaos',apocalypse:'Sweet Apocalypse'}
 export const roomRules={
-  ducks:'Lead berries to juice blenders. Score 1 per berry, 5 for gold. Dodge sweets to keep your line!',
-  classic:'Most crown time wins. Dash into the crown holder to steal it!',
   chaos:'Most crown time wins. Dash to steal. Wear it on the gold street for double time!',
-  apocalypse:'Survive endless waves together. Smash sweets and collect snacks to refill shared hearts!'
+  apocalypse:'Survive endless waves together. Each mint heart needs 2 helpers. High Five for +2!'
 }
 const powers:Record<Power,string>={
   banana:'Drop peels for 6s. Dash through a rival’s peel to clear their whole trail.',
@@ -88,9 +86,9 @@ export const events:Record<Happening,[string,string]>={
   boss:['Boss attack','Dodge red lanes. Dash into the boss!']
 }
 const guest=(kind:Enemy|'chicken')=>guestImage(kind).toDataURL()
-const lessonName=(m:GameMode)=>m==='chaos'?'Chaos playground':m==='apocalypse'?'Team practice':'Berry practice'
-export function chooseMode(m:GameMode){
-  if(m==='classic')m='ducks'
+const lessonName=(m:ActiveMode)=>m==='chaos'?'Chaos playground':'Team practice'
+export function chooseMode(mode:GameMode){
+  const m=activeMode(mode)
   for(const b of document.querySelectorAll<HTMLButtonElement>('#games [data-game]')){
     b.setAttribute('aria-pressed',String(b.dataset.game===m))
     const icon=b.querySelector('img')!
@@ -99,18 +97,17 @@ export function chooseMode(m:GameMode){
   el('teamPractice').hidden=false
   write(el('practiceMode'),lessonName(m))
 }
-export function explain(m:GameMode){
-  if(m==='classic')m='ducks'
+export function explain(mode:GameMode){
+  const m=activeMode(mode)
   const team=m==='apocalypse'
   write(el('practice').querySelector('span')!,lessonName(m))
   for(const b of document.querySelectorAll<HTMLButtonElement>('[data-rule]')){
     b.setAttribute('aria-pressed',String(b.dataset.rule===m))
-    b.onclick=()=>explain(gameMode(b.dataset.rule))
+    b.onclick=()=>explain(activeMode(b.dataset.rule))
   }
   quickGuide(m)
   const panel=el('newRules')
   panel.replaceChildren()
-  if(m==='ducks')return
   function line(tag:string,text:string){
     const item=document.createElement(tag)
     item.textContent=text;panel.append(item)

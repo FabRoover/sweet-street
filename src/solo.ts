@@ -1,6 +1,6 @@
 import { recordedRace,moveLimit,validRun,type Recording } from '../shared/record'
 import { DEFAULT_PACE, RaceClock } from '../shared/pace'
-import { type Move, type Seat, type GameMode } from '../shared/play'
+import { activeMode, type Move, type Seat, type GameMode } from '../shared/play'
 import {Director,type Finish} from '../shared/reel'
 import type { Town } from '../shared/types'
 
@@ -12,7 +12,8 @@ export class SoloRace {
   private get match(){return this.run.match}
   private clock = new RaceClock()
   private director=new Director()
-  constructor(town:Town, private seat:Seat, speed:number=DEFAULT_PACE,mode:GameMode='ducks') {
+  constructor(town:Town, private seat:Seat, speed:number=DEFAULT_PACE,mode:GameMode='chaos') {
+    mode=activeMode(mode)
     const seed=crypto.getRandomValues(new Uint32Array(1))[0]
     this.run=recordedRace(town,seat,seed,mode)
     this.recording={game:mode,seat,seed,moves:[],paces:[],ticks:0}
@@ -38,7 +39,6 @@ export class SoloRace {
   }
   frame():Finish {
     const f:Finish=this.clock.present(this.match.frame())
-    // Classic omits the optional done flag from its compact frames.
     if(this.match.done)f.reel=this.director.clip
     return f
   }

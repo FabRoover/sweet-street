@@ -1,8 +1,20 @@
 import type {Point} from '../shared/types'
-import type {Boss} from '../shared/survival'
-import {dashDuration,dashBuffer,type Player} from '../shared/play'
+import {helperCount,type Boss} from '../shared/survival'
+import {dashDuration,dashBuffer,type Frame,type Player,type Seat} from '../shared/play'
 import {pace} from '../shared/pace'
 import {distance,type Roads} from '../shared/roads'
+
+// The same food targets drive the prompt, the street and the tappable
+// overview. Suppress them while another, more urgent cue has priority.
+export function heartTargets(f:Frame,seat:Seat){
+  const t=f.team
+  if(!t||t.lives>=t.max||t.snacks<t.goal||helperCount(t)!==1||t.helpers?.includes(seat)||
+    t.jelly||f.intro||f.event||f.bosses?.length||f.players[seat].stun||f.done)return []
+  const food=f.pieces.filter(p=>!p.hidden&&['apple','berry','broccoli','carrot'].includes(p.kind))
+  if(food.length<=3)return food
+  const me=f.players[seat]
+  return food.sort((a,b)=>distance(me,a)-distance(me,b)).slice(0,3)
+}
 
 // The boss follows the announced polyline, including bends. Prioritise a
 // lane under this runner over a shorter countdown in another part of town.

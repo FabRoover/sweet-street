@@ -131,7 +131,28 @@ test('a lobby map change requires a valid server key and fresh ready messages on
   const replacement = track(await client().joinById(roomId))
   assert.deepEqual(await replacement.next('welcome'), { seat: 0, town })
   for (const p of [host, replacement]) p.room.send('ready', { mapVersion: 1 })
-  assert.deepEqual(await host.next('start'), await replacement.next('start'))
+  const start=await host.next('start')
+  assert.deepEqual(start, await replacement.next('start'))
+  assert.equal(start.players.length,3)
+  assert.equal(start.mode,'chaos')
+  host.room.send('pickMap',{mapVersion:1})
+  const vote=(await host.next('lobby',l=>l.mapChoice?.stage==='vote')).mapChoice
+  assert.deepEqual(vote.votes,[false,true])
+  replacement.room.send('voteMap',{id:vote.id,yes:true})
+  await host.next('lobby',l=>l.mapChoice?.id===vote.id&&l.mapChoice.stage==='pick')
+  host.room.send('applyMap',{id:vote.id,key})
+  for(const p of [host,replacement]){
+    const lobby=await p.next('lobby',l=>l.mapVersion===2)
+    assert.deepEqual(lobby.seats,[true,true])
+    assert.deepEqual(lobby.ready,[false,false])
+    assert.equal(lobby.bots,undefined)
+    p.room.send('ready',{mapVersion:2})
+  }
+  const replay=await until(()=>host.received.start[1],'three runners after changing maps')
+  assert.equal(replay.players.length,3)
+  assert.deepEqual(await until(()=>replacement.received.start[1],'matching guest countdown'),replay)
+  const moving=await host.next('frame',f=>f.time>0&&distance(f.players[2],replay.players[2])>1)
+  assert.deepEqual(await replacement.next('frame',f=>f.time===moving.time),moving)
   await Promise.all([host.room.leave(), replacement.room.leave()])
 })
 
@@ -248,7 +269,8 @@ test('two Colyseus clients share a private map, countdown, movement, reconnect a
   assert.equal(start.jump, JUMP)
   assert.equal(start.holder, -1)
   assert.ok(start.players.every(p=>p.score===0&&p.cooldown===0))
-  assert.deepEqual(start.players.map(p => p.kind), ['curl', 'bob'])
+  assert.equal(start.mode,'chaos')
+  assert.deepEqual(start.players.map(p => p.kind), ['curl', 'bob','curl'])
   guest.room.send('move', { type: 'go', ...start.crown })
   const countdown = await host.next('frame', m => m.time < 0)
   assert.deepEqual(countdown.players, start.players)
@@ -258,12 +280,15 @@ test('two Colyseus clients share a private map, countdown, movement, reconnect a
   assert.deepEqual(await guest.next('frame', f => f.time === moved.time), moved)
   assert.ok(distance(moved.players[0], start.players[0]) > 1)
   assert.equal(distance(moved.players[1], start.players[1]), 0)
+  assert.equal(distance(moved.players[2], start.players[2]), 0)
   host.room.send('move', { type: 'dash' })
   const dash = await guest.next('frame', f => f.players[1].cooldown > 0)
   assert.deepEqual(await host.next('frame', f => f.time === dash.time), dash)
   assert.ok(distance(dash.players[1], start.players[1]) > 0)
   assert.equal(dash.players[0].cooldown, 0)
   assert.ok(dash.players[1].cooldown<=dashDelay)
+  const cpu=await host.next('frame', f=>distance(f.players[2],start.players[2])>1)
+  assert.deepEqual(await guest.next('frame', f=>f.time===cpu.time),cpu)
   const owned=await host.next('frame',f=>f.holder>=0&&f.jump<JUMP)
   assert.deepEqual(await guest.next('frame',f=>f.time===owned.time),owned)
   // The clock runs while the crown is loose. Only possession earns points.
@@ -297,9 +322,13 @@ test('the host sets movement speed and two rooms at opposite speeds share the sa
   const { key } = await (await fetch(http + '/api/build', {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"example":true}',
   })).json()
-  const invalid = track(await client().create('chase', { key, speed: 'fast' }))
-  assert.equal((await invalid.next('lobby')).speed, .8)
-  await invalid.room.leave()
+  for (const mode of ['ducks', 'classic', 'unknown']) {
+    const invalid = track(await client().create('chase', { key, speed: 'fast', mode }))
+    const lobby = await invalid.next('lobby')
+    assert.equal(lobby.speed, .8)
+    assert.equal(lobby.mode, 'chaos')
+    await invalid.room.leave()
+  }
 
   async function pair(speed, expected) {
     const host = track(await client().create('chase', { key, speed }))

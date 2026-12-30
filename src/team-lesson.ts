@@ -1,5 +1,5 @@
 import {dashDuration,names,type Frame,type Player} from '../shared/play'
-import {doubleTroubleWindow,type Boss,type Team} from '../shared/survival'
+import {bossHealth,doubleTroubleWindow,startingHearts,waveGoal,type Boss,type Team} from '../shared/survival'
 import type {Point} from '../shared/types'
 import {seatColors} from '../shared/look'
 import {drawPower} from './effects'
@@ -15,13 +15,15 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 const tau=2*Math.PI
 const move=(from:number,to:number,d:number)=>from+Math.sign(to-from)*Math.min(Math.abs(to-from),d)
 const wrap=(n:number)=>(n%4+4)%4
-const count=(p:Point,hp=3):Boss=>({...p,kind:'count',hp,max:3})
+// Show one partner on the practice loop, with the same goals as a solo game.
+const teamSize=3,maxLives=6+teamSize,heartGoal=waveGoal(1,teamSize),rescueWindow=4
+const count=(p:Point,hp=3):Boss=>({...p,kind:'count',hp,max:bossHealth(5,teamSize)})
 
 // Draw the practice threats using the same street overlays and health bars
 // as the real match. All positions have already been projected onto the lap.
-function overlay(c:CanvasRenderingContext2D,time:number,size:number,players:Point[],bosses:Boss[],jelly=false){
-  const team:Team={lives:7,max:8,wave:2,snacks:0,goal:8}
-  if(jelly)team.jelly={seat:1,until:time+4-(time%4)}
+function overlay(c:CanvasRenderingContext2D,time:number,size:number,players:Point[],bosses:Boss[],jellyLeft=0,cheer?:Team['cheer']){
+  const team:Team={lives:startingHearts,max:maxLives,wave:2,snacks:0,goal:heartGoal,cheer}
+  if(jellyLeft>0)team.jelly={seat:1,until:time+jellyLeft}
   drawSurvival(c,{time,players,bosses,team} as Frame,p=>p,size/14,0)
 }
 
@@ -31,7 +33,7 @@ function badge(ally:HTMLCanvasElement,jelly:boolean){
   const c=canvas.getContext('2d')!
   const p={x:48,y:jelly?82:86}
   if(jelly)c.drawImage(ally,8,6,80,80)
-  overlay(c,0,jelly?80:55,jelly?[p,p]:[],jelly?[]:[count(p)],jelly)
+  overlay(c,0,jelly?80:55,jelly?[p,p]:[],jelly?[]:[count(p)],jelly?rescueWindow:0)
   return canvas.toDataURL()
 }
 
@@ -45,20 +47,31 @@ export function teamLesson(ui:Stage){
   get('#lessonTitle').textContent='Team practice'
   get('canvas').ariaLabel='Team practice. Tap a target, swipe or use arrow keys to run. Press Space to Dash.'
   get('.lessonStreet').insertAdjacentHTML('beforeend',
-    '<div class="teamMeter"><span>♥ <b></b></span><i>♥</i><strong></strong><em></em></div>'+
-    '<div class="teamAssist" hidden><span></span><i></i></div>')
+    '<div class="teamMeter" role="img"><span>♥ <b></b></span><i>♥</i><strong></strong>'+
+      '<small><svg><use href="#users"/></svg><b></b></small><em></em></div>'+
+    '<div class="teamAssist" aria-hidden="true" hidden><span></span><i></i></div>')
   const meter=get('.teamMeter'),lives=get('.teamMeter b'),heart=get('.teamMeter i'),next=get('.teamMeter strong')
+  const helpers=get('.teamMeter small b')
   const energy=get('.teamMeter em'),assist=get('.teamAssist'),seconds=get('.teamAssist span')
   const apple='./icons/apple.png',bossBadge=badge(runners[0],false)
   const partnerBadges=runners.map(canvas=>[canvas.toDataURL(),badge(canvas,true)])
-  let step=0,clock=0,age=0,success=0,wait=0,at=0,heading=0,ally=2,target=1,sprint=0,hearts=7,points=7
+  let step=0,clock=0,age=0,success=0,wait=0,at=0,heading=0,ally=2,target=1,sprint=0
+  let hearts=startingHearts,points=heartGoal
+  let cheer:Team['cheer']
   let crossing=false,phase:'dodge'|'charge'|'ready'|'assist'|'retry'='dodge',boss=2
   const near=(n:number)=>at+wrap(n-at+2)-2
   const partner=()=>names[1-ui.seat]
   function meterText(gain=''){
-    lives.textContent=hearts+'/8'
-    heart.style.setProperty('--charge',(hearts===8?100:points*12.5)+'%')
-    next.textContent=hearts===8?'Full':'Next '+points+'/8'
+    const needsYou=points===heartGoal
+    lives.textContent=hearts+'/'+maxLives
+    heart.style.setProperty('--charge',(100*points/heartGoal)+'%')
+    next.textContent=points+'/'+heartGoal
+    // The partner fills the first meter alone. The apple starts the next
+    // one, and the High Five adds both runners to that meter.
+    const helped=step===0||step===1&&!success?1:2
+    helpers.textContent=helped+'/2'
+    meter.classList.toggle('needsYou',needsYou)
+    meter.ariaLabel=hearts+' of '+maxLives+' team hearts. '+points+' of '+heartGoal+' points. '+helped+' of 2 helpers.'+(needsYou?' Needs your help.':'')
     if(!gain)return
     energy.textContent=gain
     if(!reduced.matches){
@@ -74,17 +87,17 @@ export function teamLesson(ui:Stage){
     steps.innerHTML=icons.map((src,i)=>'<span class="'+(i<step||i===step&&success?'done':i===step?'current':'')+'"><img alt="" src="'+src+'"></span>').join('')
     steps.ariaLabel=finish?'Finished':'Step '+(step+1)+' of 4'
     const prompts=[
-      ['Fill the team heart!','Tap the apple! One more point earns a heart for both of you.'],
-      ['High five!','Run past '+name+' while you’re both moving.'],
-      ['Free '+name+'!','A sweet cost you a heart. Dash through your friend to break the jelly.'],
-      ['Dodge Count Cocoa!','Tap the green spot to escape the red lane.'],
+      ['Your turn to help!',name+' filled the meter. Tap the apple to add your point.'],
+      ['High Five!','Run past '+name+' while you’re both moving.'],
+      ['Free '+name+'!','Dash through the jelly in '+rescueWindow+'s to get the heart back.'],
+      ['Dodge Count Cocoa!','Three bars left! Tap the green spot to dodge.'],
       ['Double Trouble!','Boss beaten! You earned a whole team heart.']
     ]
     const praise=[
-      ['One heart back!','Fruit and veg give 1 point. Smash a sweet for 2.'],
-      ['Both of you are faster!','A High Five boosts you both for 2.5 seconds.'],
-      ['Jelly rescue!','Your friend is free! That’s 2 extra healing points.'],
-      ['Double Trouble!','One hit each, three damage! Watch for the two little ones.']
+      ['One heart back!','You both helped! Your apple starts the next heart.'],
+      ['+2 for the team!','One point each, and you both get 2.5s of speed!'],
+      ['Jelly rescue!',name+' is free! You won back the whole heart.'],
+      ['Double Trouble!','One hit each, three bars gone! Watch for the little ones.']
     ]
     const instructions={
       dodge:prompts[3],
@@ -93,13 +106,15 @@ export function teamLesson(ui:Stage){
       assist:['Dash now!','Hit Count Cocoa within '+doubleTroubleWindow+'s of '+name+' for double damage!'],
       retry:['Try again!','Dash as soon as '+name+' hits Count Cocoa.']
     }
-    const [line,detail]=success?praise[step]:step===3?instructions[phase]:prompts[step]
+    const [line,detail]=success?praise[step]:step===3?instructions[phase]:
+      phase==='retry'?['Try again!','Dash as soon as the jelly appears.']:prompts[step]
     title.textContent=line;hint.textContent=detail
     get('.lessonPick').hidden=finish;get('.lessonEnd').hidden=!finish;get('.lessonSkip').hidden=finish
     get('.lessonGiant').hidden=true
     dash.hidden=step<2||finish
-    dash.disabled=!active||sprint>0||step===3&&phase!=='assist'
-    assist.hidden=step!==3||phase!=='assist'||!active
+    dash.disabled=!active||sprint>0||phase==='retry'||step===3&&phase!=='assist'
+    assist.hidden=!active||phase==='retry'||(step!==2&&phase!=='assist')
+    if(!assist.hidden)countdown()
     goal.hidden=!active||step===2||step===1&&crossing||step===3&&phase!=='dodge'
     if(!goal.hidden){
       goal.classList.toggle('partner',step===1)
@@ -111,25 +126,30 @@ export function teamLesson(ui:Stage){
     if(finish)get('.lessonEnd .ice').focus()
   }
   function begin(n:number){
-    step=n;age=0;success=0;sprint=0;crossing=false;phase='dodge'
-    if(n===0){clock=0;at=0;ally=2;target=1;hearts=7;points=7}
+    step=n;age=0;success=0;sprint=0;crossing=false;phase='dodge';cheer=undefined
+    if(n===0){clock=0;at=0;ally=2;target=1;hearts=startingHearts;points=heartGoal}
     if(n===1)target=ally
-    if(n===2){target=ally;hearts=7;points=0;meterText('−1 ♥')}
+    if(n===2){target=ally;wait=rescueWindow;hearts--;meterText('−1 ♥')}
     if(n===3){at=2.64;ally=1.34;target=3.55;boss=2}
     heading=at
     show();coach(6+n)
   }
   function celebrate(){
     success=Math.max(1.95,4.25-age)
-    if(step===0){hearts=8;points=0;meterText('+1 ♥')}
-    if(step===1){heading=1.86}
-    if(step===2){points=2;meterText('+2')}
-    if(step===3){hearts=8;points=0;meterText('+1 ♥')}
+    // At 8/8 the learner unlocks the waiting heart. The apple carries over.
+    if(step===0){hearts++;points=1;meterText('+1 ♥')}
+    if(step===1){heading=1.86;points+=2;meterText('+2')}
+    if(step===2){hearts++;meterText('+1 ♥')}
+    if(step===1||step===2){
+      cheer={...spot(at),kind:step===1?'High Five':'Jelly Rescue',who:0,other:1,
+        points:step===1?2:0,healed:step===2,until:clock+1.8}
+    }
+    if(step===3){hearts++;points+=2;meterText('+1 ♥')}
     show()
   }
 
   function head(n:number){
-    if(success||step>=4||crossing||sprint||step===3&&phase!=='dodge')return
+    if(success||step>=4||crossing||sprint||phase==='retry'||step===3&&phase!=='dodge')return
     heading=near(n)
     if(step===1&&Math.abs(near(target)-heading)<.2){
       // Either route around the block should meet the moving partner.
@@ -149,6 +169,26 @@ export function teamLesson(ui:Stage){
     heading=near(step===2?ally:boss)
     dash.disabled=true
   }
+  function countdown(){
+    const left=Math.max(0,wait)
+    seconds.textContent=(Math.ceil(left*10)/10).toFixed(1)+'s'
+    assist.style.setProperty('--left',String(left/(step===2?rescueWindow:doubleTroubleWindow)))
+  }
+  function rescue(dt:number){
+    wait-=dt
+    if(phase==='retry'){
+      if(wait<=0){phase='dodge';wait=rescueWindow;show()}
+      return
+    }
+    if(wait<=0){
+      // Replay the same hit for free, with the runners back within Dash range.
+      phase='retry';wait=1.5;sprint=0;heading=at=1.86;show()
+      return
+    }
+    countdown()
+    if(!sprint)dash.disabled=false
+    else if(Math.abs(near(ally)-at)<.1){at=ally;heading=.8;celebrate()}
+  }
   function meetBoss(dt:number){
     wait-=dt
     if(phase==='dodge'){
@@ -160,16 +200,15 @@ export function teamLesson(ui:Stage){
     }else if(phase==='ready'){
       ally=move(ally,3,dt*1.55)
       if(wait<=0){
-        phase='assist';wait=doubleTroubleWindow;points=4;meterText('+2');show()
+        phase='assist';wait=doubleTroubleWindow;points+=2;meterText('+2');show()
       }
     }else if(phase==='assist'){
       ally=move(ally,2.48,dt*1.65)
-      seconds.textContent=Math.max(0,wait).toFixed(1)+'s'
-      assist.style.setProperty('--left',String(Math.max(0,wait/doubleTroubleWindow)))
+      countdown()
       if(sprint&&Math.abs(near(boss)-at)<.15&&wait>=0){
         heading=3.52;celebrate()
       }else if(wait<0){
-        phase='retry';wait=1.8;sprint=0;heading=3.55;points=2;show()
+        phase='retry';wait=1.8;sprint=0;heading=3.55;points-=2;show()
       }
     }else{
       ally=move(ally,2.14,dt)
@@ -187,14 +226,12 @@ export function teamLesson(ui:Stage){
       if(success<=0)begin(step+1)
       return
     }
+    if(step===2){rescue(dt);return}
     if(step===3){meetBoss(dt);return}
     if(step===1&&crossing)ally=move(ally,at,dt*.8)
-    if(step===2&&!sprint)dash.disabled=false
     if(Math.abs(near(step===0?target:ally)-at)>.1)return
-    if(step===2&&!sprint)return
     if(step===1&&!crossing)return
     if(step===0)heading=at=target
-    if(step===2){at=ally;heading=.8}
     celebrate()
   }
 
@@ -228,7 +265,7 @@ export function teamLesson(ui:Stage){
       overlay(c,t,s,[p,q],bosses)
     }
     const trail=step===2?ally:step===3&&phase==='assist'?boss:target
-    if(!success&&step<4&&(step<3||phase==='dodge'||phase==='assist')){
+    if(!success&&step<4&&(phase==='dodge'||phase==='assist')){
       const end=spot(trail)
       goal.style.left=end.x+'px';goal.style.top=end.y+'px'
       c.save();c.lineCap='round';c.lineWidth=5;c.strokeStyle=step===3&&phase==='dodge'?'#0e9775':'#673cae';c.setLineDash([2,13])
@@ -240,8 +277,12 @@ export function teamLesson(ui:Stage){
     }
     actor(ally,1-ui.seat,partner(),crossing||step===3&&phase==='ready',step===3&&phase==='ready')
     actor(at,ui.seat,'You',heading!==at,!!sprint)
-    if(step===2&&!success)overlay(c,age,s,[p,q],[],true)
-    if(success||step===4){
+    if(step===2&&!success&&phase!=='retry')overlay(c,age,s,[p,q],[],wait)
+    if(cheer&&clock<cheer.until){
+      // Reserve the line under each runner for the name before drawing
+      // the same linked +1s or rescued heart as the live game.
+      overlay(c,clock,s,[p,q].map(({x,y})=>({x,y:y+22})),[],0,cheer)
+    }else if(success||step===4){
       for(let i=0;i<26;i++){
         const angle=i*tau/26+t*.6
         const radius=s*(.86+.26*Math.sin(i*7+t*4))

@@ -3,8 +3,6 @@ import type {DestinationFrame} from './destinations'
 import { makeTownView, updateOcclusion } from './town'
 import { Motion } from './motion'
 import { Stride } from './stride'
-import {DuckFlock} from './duck-flock'
-import {DuckGuide,miniFlock,flockWindows} from './duck-view'
 import {TripGuide} from './trip-view'
 import {TripProps} from './trip-props'
 import { drawPower,Impacts } from './effects'
@@ -17,6 +15,7 @@ import { drawWeather, powerColour, updateWorld } from './mayhem-world'
 import { drawPickups,pickupLayout,tappedPickup,type Pickup } from './pickups'
 import { drawFlat } from './flat'
 import { drawSurvival,drawRescueArrow } from './survival'
+import { heartTargets } from './team-actions'
 import { BossStage } from './boss-stage'
 import {BossShow} from './boss-show'
 import { bossBounds,onBoss } from './boss-layout'
@@ -45,7 +44,7 @@ const surface=document.getElementById('town') as HTMLCanvasElement
 const canvas=document.getElementById('overlay') as HTMLCanvasElement
 const ctx=canvas.getContext('2d')!
 const projectY=Math.cos(TILT)
-function circle(x:number,y:number,r:number,fill:string,outline?:string,weight=2){
+function circle(x:number,y:number,r:number,fill:string|CanvasGradient,outline?:string,weight=2){
   ctx.beginPath();ctx.arc(x,y,r,0,tau);ctx.fillStyle=fill;ctx.fill()
   if(outline){ctx.lineWidth=weight;ctx.strokeStyle=outline;ctx.stroke()}
 }
@@ -120,8 +119,6 @@ export class View{
   private scene=new T.Scene()
   private streetActors=new T.Group()
   private parade=new Parade(this.streetActors)
-  private flock=new DuckFlock(this.streetActors)
-  private duckGuide?:DuckGuide
   private trips?:TripGuide
   private tripProps=new TripProps(this.streetActors)
   private bossStage=new BossStage(this.streetActors)
@@ -316,7 +313,6 @@ export class View{
   start(frame:Frame,seat:Seat){
     this.replay=document.body.dataset.replay==='true'
     this.motion=new Motion()
-    this.duckGuide=frame.flock&&this.roads?new DuckGuide(this.roads,i=>this.renderer?this.units[i]?.at:undefined):undefined
     this.trips=this.roads?new TripGuide(this.roads):undefined
     this.parade.reset()
     this.impacts=new Impacts()
@@ -445,15 +441,13 @@ export class View{
     // A marked street can be chosen on the ground, on its floating
     // countdown or arrow, or directly on the overview.
     const tap={x,y}
-    const target=frame.flock?undefined:streetTarget(frame)
+    const target=streetTarget(frame)
     const project=mini?this.miniPoint:this.screen
-    const duck=frame.flock&&this.duckGuide?.tap(tap,frame.flock,project,mini,this.scale)
     const trip=this.trips?.tap(frame,tap,project,mini,this.scale)
     const trapped=frame.team?.jelly
     const friend=trapped&&trapped.seat!==this.seat?frame.players[trapped.seat]:undefined
     const arrow=this.rescue
-    if(trip&&(!mini||!duck||distance(tap,project(trip))<distance(tap,project(duck))))q=trip
-    else if(duck)q=duck
+    if(trip)q=trip
     else if(friend&&(mini?distance(tap,this.miniPoint(friend))<14:
         (arrow&&Math.abs(x-arrow.x)<=arrow.w&&Math.abs(y-arrow.y)<=arrow.h)||
         distance(tap,this.screen(friend,5))<Math.max(30,this.scale*6)))q=friend
@@ -462,9 +456,15 @@ export class View{
       !mini&&this.marker&&Math.abs(x-this.marker.x)<34&&Math.abs(y-this.marker.y)<23||
       !mini&&distance(tap,this.screen(target))<21
     ))q=target
-    else if(!mini){
+    else if(mini){
+      let best=8
+      for(const snack of heartTargets(frame,this.seat)){
+        const d=distance(tap,this.miniPoint(snack))
+        if(d<best){best=d;q=snack}
+      }
+    }else{
       const boss=frame.bosses?.find(b=>onBoss(b,this.screen(b),tap,this.scale))
-      const hits=[...(frame.team?.jelly?[frame.players[frame.team.jelly.seat]]:[]),...(frame.holder<0&&!frame.team&&!frame.flock?[frame.crown]:[]),...frame.pieces.filter(f=>!f.hidden&&f.kind!=='choco'&&f.kind!=='candy')]
+      const hits=[...(frame.team?.jelly?[frame.players[frame.team.jelly.seat]]:[]),...(frame.holder<0&&!frame.team?[frame.crown]:[]),...frame.pieces.filter(f=>!f.hidden&&f.kind!=='choco'&&f.kind!=='candy')]
       const close=hits.find(h=>distance(tap,this.screen(h,5))<Math.max(18,this.scale*5))
       const power=tappedPickup(this.pickups,frame,tap)
       if(this.tappedHolder(tap,frame))q=frame.players[frame.holder]
@@ -590,6 +590,9 @@ export class View{
       const end=local(this.destination)
       circle(end.x,end.y,4.5,gold,edge,1.5)
     }
+    for(const p of heartTargets(f,this.seat)){
+      const m=local(p);circle(m.x,m.y,3.6,'#65ffdb',edge,1.3)
+    }
     for(const p of f.pieces)if(!p.hidden&&(p.kind==='choco'||p.kind==='candy')){
       const m=local(p);circle(m.x,m.y,2.4,p.panic?'#b6faff':'#ff722e',edge,1)
     }
@@ -604,7 +607,6 @@ export class View{
     if(f.team?.jelly){
       const m=local(f.players[f.team.jelly.seat]);circle(m.x,m.y,9,'#cf5bfb','white',1.6)
     }
-    if(f.flock)miniFlock(ctx,f.flock,local,this.seat)
     if(f.duck){const q=local(f.duck);circle(q.x,q.y,5,gold,edge,1)}
     this.trips?.mini(ctx,f,local)
     for(const [i,p] of [...f.players.entries()].sort(([a],[b])=>Number(a===this.seat)-Number(b===this.seat))){
@@ -612,7 +614,7 @@ export class View{
       circle(m.x,m.y,i===this.seat?5.3:4.3,colours[i],i===this.seat?'white':edge,1.8)
     }
     const c=local(f.crown)
-    if(!f.team&&!f.flock&&img.naturalWidth)ctx.drawImage(img,c.x-9,c.y-17,18,18)
+    if(!f.team&&img.naturalWidth)ctx.drawImage(img,c.x-9,c.y-17,18,18)
     if(f.landing)drawTarget(ctx,local(f.landing),8,f.jump,true)
   }
   private waypoints(f:Frame,dt:number){
@@ -650,7 +652,7 @@ export class View{
     }
   }
   private follow(f:Frame){
-    return this.replay||f.flock?f.players[this.seat]:streetTarget(f)??f.players[this.seat]
+    return this.replay?f.players[this.seat]:streetTarget(f)??f.players[this.seat]
   }
   private getHud(f:Frame){
     const me=f.players[this.seat]
@@ -674,7 +676,7 @@ export class View{
     this.rescue=!this.replay&&f.team?drawRescueArrow(ctx,f,this.seat,this.screen,this.w,this.h,used):undefined
     if(this.rescue)used.push(this.rescue)
     this.holderTag=undefined
-    if(!this.replay&&!f.team&&!f.flock){
+    if(!this.replay&&!f.team){
       const goal=streetTarget(f)
       this.marker=goal?crownGuide(ctx,img,this.screen(goal),this.w,this.h,this.hud,
         f.players.map(p=>this.screen(p)),[],
@@ -729,10 +731,9 @@ export class View{
       if(f.time<0||guarded)this.openUntil=0
       this.guarded=guarded?f.holder:-1
     }
-    const dt=ms/1000,flight=!!f&&!f.flock&&!this.preview&&this.motion.flying(f,this.actorScale())
+    const dt=ms/1000,flight=!!f&&!this.preview&&this.motion.flying(f,this.actorScale())
     if(f&&!this.preview){
       f=this.pulls.frame(f)
-      if(this.duckGuide)f=this.duckGuide.frame(f,ms)
       if(!this.replay)this.getHud(f)
       const g=f.players[this.seat],k=ease(ms,110)
       // Ease toward the announced street and leave room to change direction.
@@ -755,7 +756,6 @@ export class View{
       if(this.renderer){
         updatePulls(this.pullTokens,f,this.scale,this.ground)
         updateWorld(this.worldTokens,f,this.scale,this.ground)
-        this.flock.draw(f.flock,this.ground,this.actorScale(),reducedMotion.matches?0:t,this.screen,this.w,this.h,this.scale)
         this.tripProps.draw(f.trip,this.ground,reducedMotion.matches?0:f.time)
         const list=[...f.players,...f.pieces]
         for(const [i,p] of list.entries())this.place(p,i,t,ms,f)
@@ -768,8 +768,8 @@ export class View{
         const ground=this.ground(x,z,f.crown.road)
         c.group.position.set(x,(carried?13.2*zoom+(v!.y-.45):ground+2.6)+Math.sin(t*4)*.6,z)
         c.group.scale.setScalar((carried?6.7:9.3)*zoom*(active(f,'shrink')?2:1));c.animate(t,0)
-        c.group.visible=!flight&&!f.team&&!f.flock
-        c.shadow.visible=!carried&&!f.team&&!f.flock;c.shadow.position.set(x,ground+.39,z)
+        c.group.visible=!flight&&!f.team
+        c.shadow.visible=!carried&&!f.team;c.shadow.position.set(x,ground+.39,z)
       }
     }
     const cam=this.camera
@@ -778,7 +778,6 @@ export class View{
     cam.position.set(this.target.x+angles[0]*1400,ground+1400*Math.tan(TILT),z+angles[1]*1400)
     cam.lookAt(this.target.x,ground,z)
     ctx.clearRect(0,0,this.w,this.h)
-    const flockBoxes=f?.flock&&!this.preview?flockWindows(f.flock,this.screen,this.scale,this.actorScale(),this.w,this.h):[]
     if(this.renderer){
       if(this.model){
         const frame=this.preview?undefined:f
@@ -786,8 +785,7 @@ export class View{
           i=>this.units[frame.players.length+i].at):[]
         if(frame)actors.unshift(...hazardWindows(frame,this.screen,this.scale))
         const height=frame&&active(frame,'tiny')?.23:frame&&active(frame,'jelly')&&!reducedMotion.matches?1+.13*Math.sin(frame.time*10):1
-        if(flockBoxes.length)actors.push(...flockBoxes)
-        updateOcclusion(this.model,frame?.players??[],this.scale,frame&&!frame.flock?streetTarget(frame):undefined,frame?.powers,actors,this.seat,height)
+        updateOcclusion(this.model,frame?.players??[],this.scale,frame?streetTarget(frame):undefined,frame?.powers,actors,this.seat,height)
       }
       this.renderer.render(this.scene,cam)
       if(!this.preview){
@@ -798,7 +796,7 @@ export class View{
         this.renderer.render(this.cast,cam)
         this.renderer.autoClear=true
       }
-    }else drawFlat(ctx,this.town,this.preview?undefined:f,this.screen,this.scale,flight,this.looks,this.actorScale(),this.seat,flockBoxes)
+    }else drawFlat(ctx,this.town,this.preview?undefined:f,this.screen,this.scale,flight,this.looks,this.actorScale(),this.seat)
     if(this.preview){
       // The selected landmark is named on the setup card. Explore map restores all labels and the pin.
       if(this.destinationFrame&&!this.exploring&&this.previewSlot)return
@@ -826,10 +824,19 @@ export class View{
     }
     this.trips?.world(ctx,f,this.screen,this.scale,reducedMotion.matches,!this.renderer)
     drawWeather(ctx,f,this.screen,this.scale,this.w,this.h)
+    if(!this.replay&&f.team)for(const snack of heartTargets(f,this.seat)){
+      const i=f.players.length+f.pieces.indexOf(snack)
+      const at=this.screen(this.renderer?this.units[i]?.at??snack:snack,4*this.actorScale())
+      const radius=Math.max(16,5.1*this.scale*this.actorScale())+(reducedMotion.matches?0:1.5*Math.sin(f.time*5))
+      const glow=ctx.createRadialGradient(at.x,at.y,.48*radius,at.x,at.y,1.35*radius)
+      glow.addColorStop(0,'#70ffdf00');glow.addColorStop(.6,'#5affdbb0');glow.addColorStop(1,'#70ffdf00')
+      circle(at.x,at.y,radius*1.35,glow)
+      circle(at.x,at.y,radius,'transparent','#146353',4)
+      circle(at.x,at.y,radius,'transparent','#79ffdb',2)
+    }
     drawSurvival(ctx,f,this.screen,this.scale,this.seat,{avoid,occupied})
     this.motion.trails(ctx,this.screen,f,this.scale,colours,this.seat)
-    if(f.flock)this.duckGuide?.effects(ctx,f,this.screen,this.scale,this.actorScale(),!this.renderer,reducedMotion.matches,occupied)
-    else this.motion.party(ctx,this.screen,f,this.scale,this.actorScale())
+    this.motion.party(ctx,this.screen,f,this.scale,this.actorScale())
     chaosEffects(ctx,this.screen,f,this.seat,this.scale,this.actorScale(),!!this.replay)
     if(!this.replay)this.waypoints(f,dt)
     this.impacts.draw(ctx,this.screen,f,this.scale*this.actorScale())
@@ -843,8 +850,7 @@ export class View{
       occupied.push({...at,w:Math.max(22,6*zoom*this.scale),h:Math.max(30,8*zoom*this.scale)})
     }
     if(f.landing)occupied.push({...this.screen(f.landing),w:47,h:56})
-    if(f.flock&&!this.replay)this.duckGuide?.point(ctx,f,this.seat,this.screen,occupied,this.w,this.h,this.scale)
-    if(!f.team&&!f.flock&&f.holder<0)occupied.push({...this.screen(f.crown,5),w:26,h:28})
+    if(!f.team&&f.holder<0)occupied.push({...this.screen(f.crown,5),w:26,h:28})
     const me=f.players[this.seat]
     for(const point of me.turn??[])occupied.push({...this.screen(point),w:15,h:16})
     if(f.trip){
@@ -854,7 +860,6 @@ export class View{
         occupied.push({...this.screen(f.trip,4),w:radius,h:radius})
       }
     }
-    for(const {x,y,radius} of flockBoxes)occupied.push({x,y,w:radius,h:radius})
     this.pickups=pickupLayout(f,this.screen,this.scale,this.w,this.h,occupied,reducedMotion.matches)
     drawPickups(ctx,this.pickups)
     if(!this.replay)this.trips?.draw(ctx,f,this.screen)

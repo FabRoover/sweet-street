@@ -11,8 +11,8 @@ import {collection,slots,byId,dress,progress,readRewards,temporaryRewards,equip,
 import './dressing-room.css'
 
 const el=(id:string)=>document.getElementById(id)!
-const headings={ducks:'Berry Bonkers',chaos:'Chaos',apocalypse:'Sweet Apocalypse'}
-const icons={ducks:'berry-buddy.svg',chaos:'crown.png',apocalypse:'choco.png'}
+const headings={chaos:'Chaos',apocalypse:'Sweet Apocalypse'}
+const icons={chaos:'crown.png',apocalypse:'choco.png'}
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 const stars=(n:number)=>star+n.toLocaleString('en-GB')
 let runner:()=>Look
@@ -73,10 +73,10 @@ function goals(p:Pupil,data:Rewards){
   const today=data.day===rewardDay()?data.today:[]
   return (award?'<div class="rxBreakdown"><h3>Last game · +'+award.total+star+'</h3>'+
     award.parts.map(([why,n])=>'<span>'+why+' <b>+'+n+'</b></span>').join('')+'</div>':'')+
-    '<h3>Today’s challenge <span>'+today.length+' / 3</span></h3><p>Finish two modes for 8 extra stars. Finish all three for another 15.</p>'+
+    '<h3>Today’s challenge <span>'+today.length+' / '+modes.length+'</span></h3><p>Finish both modes for 23 extra stars.</p>'+
     '<div class="rxModes">'+modes.map(m=>{
       const best=data.best[m],done=tier(m,best)
-      const unit=(n:number)=>m==='ducks'?n+' points':m==='chaos'?n+'s of crown time':'Wave '+n
+      const unit=(n:number)=>m==='chaos'?n+'s of crown time':'Wave '+n
       return '<article><h4><img alt="" src="./icons/'+icons[m]+'">'+headings[m]+(today.includes(m)?'<span>✓ Today</span>':'')+'</h4>'+
         '<p>'+(best<0?'Finish a game to earn Bronze':'Best · '+unit(best))+'</p>'+
         '<div class="rxBadges">'+medalGoals[m].map((goal,i)=>'<div class="'+(done>i?'rxEarned':'')+'">'+

@@ -1,9 +1,11 @@
-import type {Frame} from '../shared/play'
+import type {Frame,Seat} from '../shared/play'
+import {creditSeats} from '../shared/survival'
 import './hearts.css'
 
 const el=(id:string)=>document.getElementById(id)!
 const lives=el('lives'),count=lives.querySelector('span')!,bonus=el('heartBonus')
 const meter=el('healMeter'),points=el('heartPoints'),next=el('heartNext'),fill=el('heartFill')
+const helpers=el('heartHelpers').querySelector('b')!
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 let lastTime=Infinity,lastLives=0,lastGain=-1,bonusUntil=-1,stamp=''
 
@@ -16,12 +18,21 @@ title.textContent='Sweets smashed'
 smashes.append(title)
 el('message').after(smashes)
 const names=Array.from({length:4},(_,i)=>el('p'+i).querySelector('small')!)
+const badges=names.map((_,i)=>{
+  const mark=document.createElement('i')
+  mark.className='heartHelper';mark.hidden=true
+  mark.setAttribute('role','img')
+  el('p'+i).append(mark)
+  return mark
+})
 const rows=names.map(()=>{
   const row=document.createElement('div')
   const name=document.createElement('span'),count=document.createElement('b')
   row.append(name,count);smashes.append(row)
   return {row,name,count}
 })
+const recap=document.createElement('p')
+smashes.append(recap)
 function teamStats(f:Frame){
   for(const [i,{row,name,count}] of rows.entries()){
     const runner=f.players[i]
@@ -41,7 +52,7 @@ function pop(node:Element){
     {duration:420,easing:'ease-out'})
 }
 
-export function hearts(f:Frame){
+export function hearts(f:Frame,seat:Seat){
   const t=f.team
   if(!t){
     if(!lives.hidden){lives.hidden=meter.hidden=true;lastTime=Infinity}
@@ -58,17 +69,32 @@ export function hearts(f:Frame){
   // the server stops banking energy until another heart is lost.
   const full=t.lives===t.max
   const value=full?t.goal:t.snacks
-  const state=[t.lives,t.max,value,t.goal].join()
+  const credited=creditSeats(t),help=credited.length,mine=credited.includes(seat)
+  const waiting=!full&&help<2&&value>=t.goal
+  const state=[seat,t.lives,t.max,value,t.goal,t.helpers,t.solo,t.heartsEarned,'people',t.people].join()
   if(stamp!==state){
     stamp=state
     count.textContent=t.lives+'/'+t.max
     lives.setAttribute('aria-label',t.lives+' of '+t.max+' team hearts')
-    const need=t.goal-value
-    points.textContent=full?'Full':need+(need===1?' pt':' pts')+' to heal'
+    points.textContent=value+'/'+t.goal
+    helpers.textContent=help+'/2'
+    meter.classList.toggle('needsHelp',waiting)
+    const goal=t.solo!==undefined?'You and a CPU':t.people?.length===2?'Both of you':'Two players'
+    recap.textContent=goal+' fill each heart. Food +1, smash +2, High Five +2. Dash through jelly to win back a heart.'
+    for(const [i,mark] of badges.entries()){
+      const active=credited.includes(i as Seat)
+      const ask=waiting&&i===seat&&!mine
+      mark.hidden=full||(!active&&!ask)
+      if(mark.hidden)continue
+      mark.classList.toggle('wanted',ask)
+      mark.textContent=ask?'!':'✓'
+      mark.ariaLabel=ask?'Your turn to help':'Helped fill this heart'
+    }
     meter.hidden=full
     meter.setAttribute('aria-valuemax',String(t.goal))
     meter.setAttribute('aria-valuenow',String(value))
-    meter.setAttribute('aria-valuetext',full?'All team hearts full':need+(need===1?' point':' points')+' until the next team heart')
+    meter.setAttribute('aria-valuetext',full?'All team hearts full':value+' of '+t.goal+' points, '+help+' of 2 helpers'+
+      (waiting?(mine?'. A teammate must help.':'. Your turn to help.'):''))
     // The reusable heart symbol occupies y=3 to y=21 of its 24-unit viewBox.
     fill.style.setProperty('--empty',value===0?'100%':full?'0%':(87.5-75*value/t.goal)+'%')
   }

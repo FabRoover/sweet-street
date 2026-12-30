@@ -40,13 +40,14 @@ test('the clock keeps partial ticks at 40 Hz until a rematch', () => {
 })
 
 test('a Chaos boss holds every solo actor at spawn without consuming play time or recorded inputs',async t=>{
-  t.mock.method(crypto,'getRandomValues',values=>values.fill(8))
+  t.mock.method(crypto,'getRandomValues',values=>values.fill(10))
   const town=await example(),race=new SoloRace(town,0,1.5,'chaos')
   for(let i=0;i<(COUNTDOWN+71)*4;i++){
     assert.equal(race.frame().intro,undefined)
     race.advance(250)
   }
   const {intro,...frozen}=race.frame()
+  assert.equal(frozen.players.length,3)
   assert.equal(frozen.time,71)
   assert.deepEqual(intro,{kinds:['ice'],elapsed:0})
   assert.equal(frozen.bosses[0].kind,'ice')
@@ -137,27 +138,30 @@ test('solo keeps the countdown, two minutes, dash duration and cooldown at every
     assert.equal(frame.players[0].burst,dashDuration - 1)
     for (let i = 0; i < 4; i++) race.advance(250)
     assert.equal(race.frame().time,2)
-    assert.ok(distance(race.frame().players[1], start.players[1]) > 0)
-    for(let i=2*4;i<DURATION*4-1;i++)race.advance(250)
-    assert.equal(race.frame().time,119.75)
-    assert.equal(race.advance(250).time,120)
+    for(const seat of [1,2])assert.ok(distance(race.frame().players[seat],start.players[seat])>0)
+    // A boss intro, if drawn, adds wall time only. Stop one tick before
+    // the two-minute finish irrespective of the seed.
+    for(let i=2*4;i<(DURATION+6)*4&&race.recording.ticks<(COUNTDOWN+DURATION)*40-1;i++){
+      race.advance(Math.min(250,25*((COUNTDOWN+DURATION)*40-1-race.recording.ticks)))
+    }
+    assert.equal(race.frame().time,119.975)
+    assert.equal(race.advance(25).time,120)
   }
 })
 
-for(const game of ['classic','ducks'])test(game+' solo scores replay with the initial speed and even mid-round changes', async () => {
-  const town=await example(),race=new SoloRace(town,0,DEFAULT_PACE,game)
-  const start=race.frame()
-  const {x,y}=game==='ducks'?start.flock.pools[0]:start.crown
+for(const seat of [0,1])test('Chaos seat '+seat+' replays the initial speed and mid-round changes', async t => {
+  t.mock.method(crypto,'getRandomValues',values=>values.fill(10))
+  const town=await example(),race=new SoloRace(town,seat,DEFAULT_PACE,'chaos')
+  const {x,y}=race.frame().crown
   race.input({type:'go',x,y})
-  for(let i=0;i<(COUNTDOWN+DURATION)*4;i++){
+  for(let i=0;i<(COUNTDOWN+DURATION+6)*4&&!race.frame().done;i++){
     if(i===78){race.setSpeed(.5);race.setSpeed(1.5)}
     if(i===108)race.setSpeed(.6)
     if(i%27===0)race.input({type:'dash'})
     race.advance(250)
   }
   assert.deepEqual(race.recording.paces,[[0,.8],[780,1.5],[1080,.6]])
-  const score=race.frame().players[0].score
-  const points=game==='ducks'?score:Math.round(score*100)
+  const points=Math.round(race.frame().players[seat].score*100)
   assert.ok(points>0)
   assert.equal(await replay(town,JSON.parse(JSON.stringify(race.recording))),points)
 })

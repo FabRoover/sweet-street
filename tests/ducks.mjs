@@ -1,7 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Chase} from '../build/server/simulation.js'
-import {Bot} from '../build/shared/bot.js'
 import {distance} from '../build/shared/roads.js'
 import {COUNTDOWN,DURATION,shieldDuration} from '../build/shared/play.js'
 import {recordedRace,replayFinish} from '../build/shared/record.js'
@@ -256,12 +255,18 @@ test('a crossing on a different level cannot collect, steal or deliver through a
   assert.equal(d.lines[0].length,2)
 })
 
-test('four bots deliver, keep every duck unique, and earn four distinct titles in two minutes',()=>{
+test('archived four-runner simulation keeps every duck unique and gives distinct titles',()=>{
   const rand=seeded(20),g=new Chase(town,rand,4,'ducks'),d=g.ducks
-  const total=d.loose.length,bots=g.girls.map((_,seat)=>new Bot(g,seat,rand))
+  const total=d.loose.length
   g.setSpeed(.8)
   for(let n=0;n<(DURATION+COUNTDOWN)*40;n++){
-    bots.forEach(bot=>bot.update(dt));g.step(dt)
+    if(n%20===0)g.girls.forEach((runner,i)=>{
+      const targets=d.lines[i].length?d.pools:d.loose.filter(b=>b.wildUntil<=g.time)
+      const next=targets.slice().sort((a,b)=>distance(runner,a)-distance(runner,b))[0]
+      if(next)g.input(i,{type:'go',x:next.x,y:next.y})
+      if(!runner.cooldown)g.input(i,{type:'dash'})
+    })
+    g.step(dt)
     if(n%20===0){
       const ducks=d.loose.concat(...d.lines)
       assert.equal(new Set(ducks.map(b=>b.id)).size,total)
@@ -275,20 +280,24 @@ test('four bots deliver, keep every duck unique, and earn four distinct titles i
   assert.ok(frame.awards.every(a=>a.title&&!/crown/i.test(a.title+a.reason)))
 })
 
-test('solo Berry Bonkers replays the same inputs and scores, even at changed speeds',async()=>{
+test('an old Berry Bonkers solo setup launches Chaos, but archived scores cannot be relabelled',async()=>{
   const {match,step}=recordedRace(town,1,77,'ducks')
+  assert.equal(match.mode,'chaos')
+  assert.equal(match.girls.length,3)
+  assert.equal(match.ducks,undefined)
   const run={seed:77,seat:1,game:'ducks',paces:[[0,.8],[800,1.4]],moves:[],ticks:0}
   for(let n=0;n<(DURATION+COUNTDOWN)*40;n++){
     const pace=run.paces.find(([at])=>at===n)
     if(pace)match.setSpeed(pace[1])
     if(n%188===0){
-      const {x,y}=match.ducks.pools[n%match.ducks.pools.length]
+      const {x,y}=match.crown
       const action={type:'go',x,y}
       run.moves.push([n,action]);match.input(1,action)
     }
     step();run.ticks++
   }
-  const checked=await replayFinish(town,run)
+  await assert.rejects(replayFinish(town,run),/Invalid recording/)
+  const checked=await replayFinish(town,{...run,game:'chaos'})
   assert.deepEqual(checked,match.frame())
   assert.ok(checked.players[1].score>0)
 })

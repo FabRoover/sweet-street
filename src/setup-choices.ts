@@ -1,4 +1,4 @@
-import type {GameMode} from '../shared/play'
+import type {ActiveMode} from '../shared/play'
 import type {Look} from '../shared/look'
 import {games} from './modes'
 import {face} from './characters'
@@ -67,9 +67,9 @@ export function installSetup(){
   el('suggestName').addEventListener('click',nameHint)
 }
 
-export function updateSetup(mode:GameMode,count:number,look:Look){
+export function updateSetup(mode:ActiveMode,count:number,look:Look){
   const selected=el('games').querySelector<HTMLButtonElement>('[aria-pressed=true]')!
-  const players=count===1?'Solo':count+' players'
+  const players=count===1?'Solo':count+' people'
   const place=el('placeName').textContent!.split(',')[0].trim()
   el('selectedMode').textContent=games[mode]
   el('modeHint').textContent=selected.dataset.hint!

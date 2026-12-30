@@ -1,3 +1,4 @@
+import {activeModes} from '../shared/play'
 import type {Look} from '../shared/look'
 import type {Pupil} from './maths-round'
 import type {QuizPass} from './maths-pass'
@@ -76,11 +77,11 @@ export function dress(look:Look,worn:Outfit):CostumedLook{
   return next
 }
 
-export const modes=['ducks','chaos','apocalypse'] as const
+export const modes=activeModes
 export type RewardMode=typeof modes[number]
 export const medalNames=['','Bronze','Silver','Gold','Diamond']
 export const medalGoals={
-  ducks:[0,5,15,30],chaos:[0,10,25,45],apocalypse:[0,3,5,8]
+  chaos:[0,10,25,45],apocalypse:[0,3,5,8]
 }
 export const medalPrizes=[6,10,15,25]
 type RecordBook=Record<RewardMode,number>
@@ -107,7 +108,7 @@ export function readRewards(p:Pupil):Rewards{
   const stars=valid(r.stars)?r.stars:0
   const worn:Outfit={}
   for(const item of collection)if(item.stars<=stars&&r.worn?.[item.slot]===item.id)worn[item.slot]=item.id
-  const best:RecordBook={ducks:-1,chaos:-1,apocalypse:-1}
+  const best:RecordBook={chaos:-1,apocalypse:-1}
   for(const m of modes){
     const n=r.best?.[m]
     if(valid(n))best[m]=n
@@ -147,8 +148,7 @@ export function awardGame(pass:QuizPass|undefined,mode:RewardMode,score:number,d
   if(data.day!==day){data.day=day;data.today=[]}
   if(!data.today.includes(mode)){
     data.today.push(mode)
-    if(data.today.length===2)parts.push(['Two modes today',8])
-    if(data.today.length===3)parts.push(['All three modes today',15])
+    if(data.today.length===modes.length)parts.push(['Both modes today',23])
   }
   data.games++
   data.lastQuiz=pass.date

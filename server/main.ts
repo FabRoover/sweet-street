@@ -7,10 +7,10 @@ import { resolve } from 'node:path'
 import { example,search,makeTown,refreshBuildings } from './maps.js'
 import { Chase } from './simulation.js'
 import type {Town} from '../shared/types.js'
-import {gameMode,names,playerCount,type Seat,type Move,type GameMode,type MapChoice} from '../shared/play.js'
+import {activeMode,isActiveMode,runnerCount,names,playerCount,type Seat,type Move,type ActiveMode,type MapChoice} from '../shared/play.js'
 import {Director} from '../shared/reel.js'
 import {Bot} from '../shared/bot.js'
-import {boardPoints,displayName,validGame} from '../shared/scores.js'
+import {boardPoints,displayName} from '../shared/scores.js'
 import {cleanLook,defaultLook,lookKey,type Look} from '../shared/look.js'
 import {finishTicket,rankingRoutes,restore,stamp} from './rankings.js'
 import {DEFAULT_PACE,pace,RaceClock} from '../shared/pace.js'
@@ -33,7 +33,7 @@ class Match extends Room{
   maxMessagesPerSecond=36
   private town!:Town
   private match?:Chase
-  private mode:GameMode='classic'
+  private mode:ActiveMode='chaos'
   private director=new Director()
   private hostSeat:Seat=0
   private seats=new Map<string,Seat>()
@@ -43,7 +43,10 @@ class Match extends Room{
   private looks:(Look|null)[]=[]
   private nicknames:string[]=[]
   private absent=new Set<string>()
+  // Substitutes occupy a departed human's seat. The extra runner in a
+  // two-person game has no room seat, vote, nickname or score ticket.
   private bots=new Map<Seat,Bot>()
+  private extraRunner?:Bot
   private tickets:string[]=[]
   private result(client:Client){
     const seat=this.seats.get(client.sessionId)
@@ -125,6 +128,7 @@ class Match extends Room{
       if(!occupied.has(seat as Seat)){this.looks[seat]=null;this.nicknames[seat]=''}
     }
     this.match=undefined
+    this.extraRunner=undefined
     this.bots.clear()
     this.director=new Director()
     this.tickets=[]
@@ -176,8 +180,9 @@ class Match extends Room{
       const by=this.seats.get(client.sessionId)
       if(by===undefined||!editable(client,data?.mapVersion))return
       if(this.phase==='waiting'){
-        if(!validGame(data?.mode)||data.mode===this.mode)return
-        this.mode=data.mode
+        const mode=data?.mode
+        if(!isActiveMode(mode)||mode===this.mode)return
+        this.mode=mode
         this.mapVersion++
         this.ready.fill(false)
         this.lobby()
@@ -216,7 +221,9 @@ class Match extends Room{
       if(start){
         this.phase='live'
         this.ready=Array(this.maxClients).fill(false)
-        this.match=new Chase(this.town,Math.random,this.maxClients,this.mode)
+        this.match=new Chase(this.town,Math.random,runnerCount(this.maxClients),this.mode)
+        if(this.match.team)this.match.team.people=[...this.seats.values()]
+        this.extraRunner=this.maxClients===2?new Bot(this.match,2):undefined
         this.director=new Director()
         this.match.setSpeed(this.speed)
         this.raceClock.reset();this.tick=0
@@ -300,7 +307,7 @@ class Match extends Room{
     this.looks=Array(this.maxClients).fill(null)
     this.nicknames=Array(this.maxClients).fill('')
     this.speed=pace(opts.speed)
-    this.mode=gameMode(opts.mode)
+    this.mode=activeMode(opts.mode)
     do{this.roomId=Array.from({length:6},()=>alphabet[randomInt(alphabet.length)]).join('')}while(occupied.has(this.roomId))
     occupied.add(this.roomId)
     void this.setPrivate(true)
@@ -360,6 +367,7 @@ class Match extends Room{
       const match=this.match
       for(let i=0;i<steps;i++){
         const advanced=this.raceClock.step(match,()=>{
+          this.extraRunner?.update(.025)
           for(const bot of this.bots.values())bot.update(.025)
           match.step(.025)
         })
@@ -368,8 +376,10 @@ class Match extends Room{
           const end=this.match.frame()
           this.director.capture(end)
           const teamId=this.mode==='apocalypse'?randomUUID():undefined
-          // No signed multiplayer score is issued for a computer-assisted run.
-          this.tickets=this.bots.size?[]:end.players.map((_,seat)=>finishTicket(boardPoints(end,seat),this.maxClients,this.mode,seat,teamId,this.nicknames[seat],end))
+          // A disconnect substitute invalidates scores. The regular third
+          // runner in a two-person game never signs or approves a score.
+          this.tickets=this.bots.size?[]:this.nicknames.map((name,seat)=>
+            finishTicket(boardPoints(end,seat),this.maxClients,this.mode,seat,teamId,name,end))
           this.clients.forEach(c=>this.result(c))
           this.lobby()
           break
@@ -426,6 +436,9 @@ class Match extends Room{
       // onDrop reserves the seat first. Only an intentional leave or an
       // expired reconnect window gets here, never a brief connection loss.
       if(this.phase==='live'&&this.match){
+        // An absent player taking a reconnect timeout keeps their credit.
+        // A permanent CPU replacement cannot stand in for a human helper.
+        if(this.match.team)this.match.team.people=[...this.seats.values()]
         this.bots.set(seat,new Bot(this.match,seat))
         this.nicknames[seat]='CPU '+(seat+1)
       }

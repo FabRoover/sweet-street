@@ -1,4 +1,4 @@
-import type {Frame,GameMode} from './play.js'
+import type {Frame} from './play.js'
 
 export type SurvivalResult={millis:number;wave:number}
 export type Entry={name:string;points:number;mode:number;names?:string[]}&Partial<SurvivalResult>
@@ -16,9 +16,6 @@ export function survivalTime(millis:number){
 export function boardPoints(f:Frame,seat:number){
   if(f.mode==='ducks')return f.players[seat].score
   return f.team?f.players.reduce((total,p)=>total+(p.smashes??0),0):Math.round(f.players[seat].score*100)
-}
-export function validGame(game:unknown):game is GameMode{
-  return game==='ducks'||game==='classic'||game==='chaos'||game==='apocalypse'
 }
 export type SavedBoard={town:import('./types.js').Town;stamp?:string}
 export function displayName(raw:unknown){

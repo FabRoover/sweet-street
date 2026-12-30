@@ -32,12 +32,24 @@ export type Cheer='High Five'|'Heroic Rescue'|'Double Trouble'|'Jelly Rescue'|'B
 type Gain=Point & {id:number;who:Seat;until:number}
 export type Team={
   lives:number;max:number;wave:number;snacks:number;goal:number
+  helpers?:Seat[];solo?:Seat;people?:Seat[];heartsEarned?:number
+  healed?:{helpers:Seat[];until:number}
   rescues?:number[];bossesBeaten?:number
   jelly?:{seat:Seat;until:number}
-  cheer?:Point & {kind:Cheer;until:number;who:Seat;other?:Seat}
+  cheer?:Point & {kind:Cheer;until:number;who:Seat;other?:Seat;healed?:boolean;points?:number}
   energy?:(Gain & {amount:1|2})[]
   defeats?:(Gain & {kind:BossKind;healed:boolean})[]
 }
+// With friends, CPUs earn points but only people fill the two slots.
+// Solo counts the human and the first CPU partner. Reuse this for the HUD.
+export function creditSeats(team:Team){
+  const helpers=team.helpers??[]
+  if(team.people)return helpers.filter(i=>team.people!.includes(i)).slice(0,2)
+  if(team.solo===undefined)return helpers.slice(0,2)
+  const firstCPU=helpers.find(i=>i!==team.solo)
+  return helpers.filter(i=>i===team.solo||i===firstCPU)
+}
+export const helperCount=(team:Team)=>creditSeats(team).length
 export function waveBosses(wave:number):BossKind[]{
   if(wave%5)return []
   const order:BossKind[]=['count','donut','jelly','ice']

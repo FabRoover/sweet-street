@@ -1,4 +1,4 @@
-import type {Frame,GameMode,Notice} from '../shared/play'
+import {activeMode,type Frame,type GameMode,type Notice} from '../shared/play'
 import type {Town} from '../shared/types'
 import {arcade} from './arcade'
 import {BossCues,countdownOffset,soundFor} from './sound-plan'
@@ -159,13 +159,11 @@ export function duckMusic(value:boolean){
   else sync()
 }
 // Distinct asset URLs keep older cached scores out of new races.
-const themes:Record<GameMode,string>={
-  ducks:'strawberry-strut',chaos:'chaos',apocalypse:'disco-defenders',classic:'classic'
-}
+const themes={chaos:'chaos',apocalypse:'disco-defenders'}
 export function beginSound(mode:GameMode,town?:Town){
   bosses=new BossCues()
   recent.clear()
-  score.select(themes[mode])
+  score.select(themes[activeMode(mode)])
   scenery.select(soundscape(town))
 }
 export function music(racing:boolean,silent:boolean){

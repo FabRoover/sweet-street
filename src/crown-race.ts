@@ -38,12 +38,11 @@ export function crownRace(f:Frame,seat:Seat,labels:readonly string[]){
   for(let i=0;i<f.players.length;i++){
     if(i!==seat&&f.players[i].score>f.players[rival].score)rival=i
   }
-  const other=compact.matches&&!f.team&&f.holder>=0&&f.holder!==seat&&f.holder!==rival&&!f.landing
+  const other=compact.matches&&f.players.length===4&&!f.team&&f.holder>=0&&f.holder!==seat&&f.holder!==rival&&!f.landing
   if(carrier.hidden===other)carrier.hidden=!other
   if(other&&carrier.textContent!==labels[f.holder])carrier.textContent=labels[f.holder]
   const delta=Math.round(me.score*100)-Math.round(f.players[rival].score*100)
   const gapText=f.team||f.time<0?'':delta===0?'Tied':
-    f.flock?Math.abs(delta/100)+(delta>0?' ahead':' behind'):
     (Math.abs(delta)<10?'<0.1':(Math.abs(delta)/100).toFixed(1))+(delta>0?'s ahead':'s behind')
   if(clock.dataset.gap!==gapText){
     clock.dataset.gap=gapText
@@ -51,8 +50,6 @@ export function crownRace(f:Frame,seat:Seat,labels:readonly string[]){
   }
   for(const prize of awards){
     prize.node.classList.toggle('rival',!f.team&&rival===prize.seat)
-    const desc=f.flock?'Most berry points':'Most crown time'
-    if(prize.medallion.ariaLabel!==desc)prize.medallion.ariaLabel=desc
     const active=leader===prize.seat
     if(prize.medallion.hidden===active)prize.medallion.hidden=!active
   }
@@ -64,7 +61,7 @@ export function crownRace(f:Frame,seat:Seat,labels:readonly string[]){
     previous=-1;announceUntil=photoUntil=0
   }
   last=t
-  if(f.team||f.flock||t<0||f.done)return ''
+  if(f.team||t<0||f.done)return ''
   if(leader>=0&&leader!==previous){
     if(previous>=0&&t>6)announceUntil=t+1.6
     previous=leader

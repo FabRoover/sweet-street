@@ -61,7 +61,7 @@ test('survival ranks by exact time, then total smashes, with an independent four
   assert.deepEqual(await read(3),[])
 })
 
-test('solo survival derives the time, wave and both runners’ smashes from the replay',async t=>{
+test('solo survival derives time, wave and three runners’ smashes with one human opt-in',async t=>{
   const {submit,read}=await start(t)
   const recording={game,seat:0,seed:2,ticks:0,moves:[],paces:[[0,1.5]]}
   const {match,step}=recordedRace(await example(),0,2,game)
@@ -69,11 +69,14 @@ test('solo survival derives the time, wave and both runners’ smashes from the 
   while(!match.done&&recording.ticks<72000){step();recording.ticks++}
   assert.ok(match.done)
   const f=match.frame(),points=boardPoints(f,0)
+  assert.equal(f.players.length,3)
+  assert.ok(f.players.slice(1).every(p=>p.smashes>0))
+  assert.equal(points,f.players.reduce((sum,p)=>sum+p.smashes,0))
   const body={game,name:'Rocket',example:true,recording,points,wave:99,millis:999999}
   await submit({...body,recording:{...recording,ticks:undefined}},400)
   await submit({...body,recording:{...recording,ticks:recording.ticks+1}},400)
   const {entries}=await submit(body)
-  assert.deepEqual(entries,[{mode:1,names:['Rocket','Eloise (CPU)'],name:'Rocket & Eloise (CPU)',points,wave:f.team.wave,millis:Math.round(f.time*1000)}])
+  assert.deepEqual(entries,[{mode:1,names:['Rocket','2 CPUs'],name:'Rocket & 2 CPUs',points,wave:f.team.wave,millis:Math.round(f.time*1000)}])
   assert.deepEqual(await read(1),entries)
   assert.deepEqual(await read(1,true),[])
   assert.ok(validRun({...recording,ticks:120000,moves:[[99999,{type:'dash'}]]}))

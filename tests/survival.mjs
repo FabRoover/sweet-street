@@ -71,6 +71,9 @@ test('a High Five boosts both runners once per crossing, then Heroic Rescue give
   place(a,-3).moving=true;place(b,3).moving=true
   run(g,.025)
   assert.equal(g.team.cheer.kind,'High Five')
+  assert.equal(g.team.cheer.points,2)
+  assert.deepEqual(g.team.helpers,[0,1])
+  assert.deepEqual(g.frame().team.energy.map(e=>[e.who,e.amount]),[[0,1],[1,1]])
   assert.equal(a.boost,2.5)
   assert.equal(b.boost,2.5)
   run(g,3)
@@ -86,7 +89,7 @@ test('a High Five boosts both runners once per crossing, then Heroic Rescue give
   assert.deepEqual(before.team.rescues,[0,0])
   assert.equal(before.team.energy,undefined)
   assert.deepEqual(g.frame().team.energy.map(e=>[e.who,e.amount]),[[0,2],[0,2]])
-  assert.equal(g.team.snacks,4)
+  assert.equal(g.team.snacks,6)
   assert.equal(g.team.lives,4)
   assert.equal(g.frame().players[0].smashes,1)
 })
@@ -111,14 +114,116 @@ test('a friend can Dash through jelly, the CPU helps, and the trap never lasts o
   assert.deepEqual(g.team.rescues,[0,1])
   assert.equal(g.girls[0].stun,0)
   assert.ok(g.girls[0].immune>0)
-  assert.equal(g.team.snacks,2)
-  assert.deepEqual(g.frame().team.energy.map(e=>[e.who,e.amount]),[[1,2]])
+  assert.equal(g.team.snacks,0)
+  assert.equal(g.team.lives,5)
+  assert.equal(g.team.heartsEarned,1)
+  assert.equal(g.team.cheer.healed,true)
+  assert.equal(g.frame().team.energy,undefined)
+  assert.equal(old.team.lives,4)
   assert.equal(old.team.jelly.seat,0)
   const alone=trapped()
   run(alone,4)
   assert.equal(alone.team.jelly,undefined)
   assert.equal(alone.girls[0].stun,0)
   assert.equal(alone.team.lives,4)
+})
+
+test('one player can fill a heart but a second helper must finish it, even on the next wave',()=>{
+  for(const count of [2,3,4]){
+    const g=game(count)
+    for(let i=0;i<10;i++)g.restore(0,2,g.girls[0])
+    const before=g.frame().team
+    assert.equal(before.snacks,8)
+    assert.equal(before.energy.length,4)
+    assert.equal(before.lives,5)
+    assert.deepEqual(before.helpers,[0])
+    jump(g,2)
+    g.restore(count-1,1,g.girls[count-1])
+    assert.equal(g.team.lives,6)
+    assert.equal(g.team.snacks,1)
+    assert.deepEqual(g.team.helpers,[count-1])
+    assert.deepEqual(g.team.healed.helpers,[0,count-1])
+    assert.deepEqual(before.helpers,[0])
+    assert.equal(before.lives,5)
+    for(let i=0;i<8;i++)g.restore(count-1,1,g.girls[count-1])
+    assert.equal(g.team.lives,6)
+  }
+})
+
+test('solo requires the human and a partner on each meter, even when both CPUs contribute',async()=>{
+  const {recordedRace}=await import('../build/shared/record.js')
+  for(const seat of [0,1]){
+    const {match:g}=recordedRace(street,seat,29,'apocalypse')
+    assert.equal(g.team.solo,seat)
+    for(let i=0;i<8;i++){
+      const other=i%2?2:1-seat
+      g.restore(other,2,g.girls[other])
+    }
+    assert.equal(g.team.snacks,8)
+    assert.equal(g.team.lives,5)
+    g.restore(seat,1,g.girls[seat])
+    assert.equal(g.team.lives,6)
+    assert.deepEqual(g.team.helpers,[seat])
+    assert.equal(g.team.heartsEarned,1)
+  }
+})
+
+test('with friends CPUs earn points but it takes two people to finish a refill',()=>{
+  for(const seats of [[0,1],[0,2,3],[1,3]]){
+    const g=game(seats.length===2&&seats[0]===0?3:4)
+    const cpu=g.seats.find(i=>!seats.includes(i))
+    g.team.people=seats
+    for(let i=0;i<4;i++)g.restore(cpu,2,g.girls[cpu])
+    assert.equal(g.team.snacks,8)
+    g.restore(seats[0],1,g.girls[seats[0]])
+    g.cheer('High Five',cpu,g.girls[cpu],seats[0])
+    assert.equal(g.team.lives,5)
+    g.restore(seats.at(-1),1,g.girls[seats.at(-1)])
+    assert.deepEqual(g.team.healed.helpers,[seats[0],seats.at(-1)])
+    assert.equal(g.team.lives,6)
+    assert.equal(g.team.snacks,1)
+    assert.equal(g.team.heartsEarned,1)
+  }
+})
+
+test('a High Five is a two-person contribution and cannot be farmed by standing together',()=>{
+  const g=game(3)
+  const [a,b,c]=g.girls
+  place(a,-2).moving=true;place(b,2).moving=true;place(c,100)
+  g.team.snacks=6;g.team.helpers=[0]
+  g.teamStep()
+  assert.equal(g.team.lives,6)
+  assert.equal(g.team.snacks,0)
+  assert.deepEqual(g.team.helpers,[])
+  assert.equal(g.team.cheer.points,2)
+  g.teamStep()
+  assert.equal(g.team.snacks,0)
+  place(b,50).moving=true;g.teamStep()
+  place(b,2).moving=true;g.teamStep()
+  assert.equal(g.team.snacks,0)
+  g.time=9;g.teamStep()
+  assert.equal(g.team.snacks,0)
+  place(b,50).moving=true;g.teamStep()
+  place(b,2).moving=true;g.teamStep()
+  assert.equal(g.team.snacks,2)
+})
+
+test('jelly rescue refunds once, preserves a partial meter and cannot overfill, revive or rescue late',()=>{
+  for(const scenario of ['normal','full','out','late']){
+    const g=trapped()
+    const t=g.team
+    t.snacks=3;t.helpers=[0]
+    if(scenario==='full'){t.lives=t.max-1}
+    if(scenario==='out')t.lives=0
+    if(scenario==='late')g.time=t.jelly.until
+    place(g.girls[1],g.girls[0].x)
+    g.crackJelly(1);g.crackJelly(1)
+    assert.equal(t.lives,({normal:5,full:t.max,out:0,late:4})[scenario])
+    assert.equal(t.heartsEarned??0,scenario==='late'||scenario==='out'?0:1)
+    assert.equal(t.snacks,scenario==='full'?0:3)
+    assert.deepEqual(t.helpers,scenario==='full'?[]:[0])
+    assert.equal(t.rescues[1],t.heartsEarned??0)
+  }
 })
 
 test('shields still intercept a sweet and a distant teammate never causes a jelly trap',()=>{

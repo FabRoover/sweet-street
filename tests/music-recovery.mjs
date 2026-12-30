@@ -44,12 +44,12 @@ function player(){
     fn()
     await flush()
   }
-  function start(mode='ducks'){api.beginSound(mode);api.music(true,false)}
+  function start(mode='chaos'){api.beginSound(mode);api.music(true,false)}
   return {api,music,start,requests,played,timers,events,document,next}
 }
 
 test('each mode loads its own packaged score and recovers after a connection error',async()=>{
-  const tracks={ducks:'strawberry-strut',chaos:'chaos',apocalypse:'disco-defenders',classic:'classic'}
+  const tracks={chaos:'chaos',apocalypse:'disco-defenders'}
   for(const [mode,theme] of Object.entries(tracks)){
     const {start,requests,played,next,timers}=player()
     start(mode)
@@ -106,7 +106,7 @@ test('late decoding cannot replace a fresh loop even after switching back to the
   const stale=Promise.withResolvers()
   requests[0].reply(stale.promise)
   await flush()
-  start('ducks')
+  start('apocalypse')
   start('chaos')
   assert.equal(requests[1].signal.aborted,true)
   requests[2].reply('new')

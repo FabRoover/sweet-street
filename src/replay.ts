@@ -1,13 +1,10 @@
-import type {Frame,Duckling} from '../shared/play'
+import type {Frame} from '../shared/play'
 import type {Reel} from '../shared/reel'
 import type {View} from './view'
 import type {Point} from '../shared/types'
 import {describeReplay,quiet} from './commentary'
 
 const cap:Record<string,string>={
-  deliver:'One smoothie, extra giggles!',snatch:'Berry burglary! Look at that getaway!',
-  protect:'That vegetable deserves a medal!',scatter:'The berries have legged it!',
-  follow:'A very small fan club.',golden:'Five points in one golden berry!',
   chaosBoss:'Two hits. One boss. One spectacular moustache.',
   hen:'The first chicken in low Earth orbit!',rooster:'That chicken can see over the rooftops!',
   guards:'Three enormous bodyguards. Zero tiny shoes.',
@@ -52,13 +49,7 @@ function tween(a:Frame,b:Frame,at:number):Frame{
   const n=Math.min(1,Math.max(0,(at-a.time)/(b.time-a.time||1)))
   const mix=<T extends Point>(p:T,q?:T)=>!q||Math.hypot(p.x-q.x,p.y-q.y)>22?p:
     {...p,x:p.x+(q.x-p.x)*n,y:p.y+(q.y-p.y)*n}
-  let flock=a.flock
-  if(flock&&b.flock){
-    const next=new Map([...b.flock.loose,...b.flock.lines.flat()].map(d=>[d.id,d]))
-    const move=(d:Duckling)=>mix(d,next.get(d.id))
-    flock={...flock,loose:flock.loose.map(move),lines:flock.lines.map(line=>line.map(move))}
-  }
-  return {...a,flock,time:at,players:a.players.map((p,i)=>mix(p,b.players[i])),
+  return {...a,time:at,players:a.players.map((p,i)=>mix(p,b.players[i])),
     pieces:a.pieces.map((p,i)=>p.hidden||b.pieces[i]?.hidden?p:mix(p,b.pieces[i])),
     doubles:a.doubles?.map((p,i)=>mix(p,b.doubles?.[i])),duck:a.duck&&mix(a.duck,b.duck),
     rolling:a.rolling?.map((p,i)=>mix(p,b.rolling?.[i])),
@@ -71,8 +62,7 @@ export class Replay{
   private length:number
   constructor(private reel:Reel,private view:View,names:string[]){
     const {focus,frames,moment,at}=reel
-    // A goal can land on the very last tick. Leave its points and splash
-    // on screen long enough to play out, even with no subsequent frames.
+    // Let a last-tick steal play out, even with no subsequent frames.
     this.length=Math.max(2.1,Math.max(frames[frames.length-1].time,at+.95)-frames[0].time)
     document.body.dataset.replay='true'
     box.hidden=false
@@ -98,9 +88,8 @@ export class Replay{
     }
     const a=frames[Math.max(0,this.index)],b=frames[this.index+1]
     let frame=b?tween(a,b,at):{...a,time:at}
-    if(frame.mode==='chaos'||frame.flock){
-      // Duck events travel with the frame that recorded them. Only some
-      // Chaos events have a separate timestamp. Retain both across draws.
+    if(frame.mode==='chaos'){
+      // Keep the original event time across repeated slow-motion draws.
       const events=frames.slice(0,this.index+1).flatMap(q=>
         q.events.filter(e=>at-(e.when??q.time)<1.15))
       frame={...frame,events}

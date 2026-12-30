@@ -1,5 +1,5 @@
 import {games,chooseMode} from './modes'
-import type {GameMode,Lobby,Seat} from '../shared/play'
+import {activeMode,type ActiveMode,type GameMode,type Lobby,type Seat} from '../shared/play'
 import './lounge.css'
 
 const get=(id:string)=>document.getElementById(id)!
@@ -13,19 +13,19 @@ export function closeChoices(){
   modeBox.close();sizeBox.close()
 }
 
-export function chooseGame(active:GameMode,pick:(mode:GameMode)=>void){
+export function chooseGame(active:GameMode,pick:(mode:ActiveMode)=>void){
   // Guests can join directly without opening the solo mode picker first.
   chooseMode(active)
   const choices=Array.from(document.querySelectorAll<HTMLButtonElement>('#games [data-game]'))
   get('roomGames').replaceChildren(...choices.map(b=>{
-    const mode=b.dataset.game as GameMode
+    const mode=activeMode(b.dataset.game)
     const row=document.createElement('button')
     const text=document.createElement('span'),hint=document.createElement('small')
     row.dataset.choice=mode
     hint.textContent=b.dataset.hint!
     text.append(games[mode],hint)
     row.append(b.querySelector('img')!.cloneNode(),text)
-    row.disabled=active===mode
+    row.disabled=activeMode(active)===mode
     row.onclick=()=>{modeBox.close();pick(mode)}
     return row
   }))
@@ -49,10 +49,12 @@ export function waiting(m:Lobby,seat:Seat,labels:string[]){
   }
   const names=labels.filter((_,i)=>m.seats[i]&&!m.ready[i]&&i!==seat)
   const remaining=names.length>1?names.slice(0,-1).join(', ')+' and '+names.at(-1):names[0]
-  write('waitingTitle',full?'Ready to play?':total+' of '+count+' players')
+  write('waitingTitle',full?(count===2?'2 people + 1 CPU':'Ready to play?'):total+' of '+count+' people')
+  const start=total===2?'2 people + 1 CPU':total+' people'
   write('roomStatus',m.paused?'Reconnecting… Everyone keeps their spot.':
-    early?(names.length?'Start with '+total+' or invite more. Friends still tap Ready.':'Friends ready! Start now or invite more.'):
-    missing&&total>1&&m.host!==undefined?labels[m.host]+' can start with '+total+' or invite more.':
+    early?'Start with '+start+' or invite more. '+(names.length?'Friends still tap Ready.':'Friends ready!'):
+    missing&&total>1&&m.host!==undefined?labels[m.host]+' can start with '+start+' or invite more.':
+    missing&&count===2?'Invite 1 friend. A CPU joins you both.':
     missing?'Waiting for '+missing+(missing===1?' friend':' friends'):
     !names.length?'Everyone else is ready!':(ready?'Waiting for ':'Getting ready · ')+remaining)
   for(let i=0;i<count;i++){
@@ -83,5 +85,6 @@ export function rematch(m:Lobby,seat:Seat,labels:string[]){
   button('again').disabled=m.paused
   write('again',m.ready[seat]?'Undo ready':ready?'Join rematch':'Play again')
   get('partyResult').hidden=!(ready||left)
-  write('partyResult',ready?'Waiting for '+missing.join(', '):left?(m.bots?.some(Boolean)?'CPU helped · unranked. ':'')+'Next game · '+count+' players':'')
+  const next=count===2?'2 people + 1 CPU':count+' people'
+  write('partyResult',ready?'Waiting for '+missing.join(', '):left?(m.bots?.some(Boolean)?'CPU took over · unranked. ':'')+'Next game · '+next:'')
 }

@@ -42,14 +42,9 @@ export function guide(f:Frame,seat:Seat,landing:boolean,labels:readonly string[]
   const team=f.team
   const badge=chip.querySelector('img')!
   badge.hidden=!!team
-  const icon=f.flock?'./icons/berry-buddy.svg':'./icons/crown.png'
-  if(badge.getAttribute('src')!==icon)badge.src=icon
-  hearts(f)
+  hearts(f,seat)
   const left=team?Math.max(0,team.wave*waveSeconds-Math.max(0,f.time)):0
-  const line=f.flock?.lines[seat],value=line?.reduce((sum,d)=>sum+(d.gold?5:1),0)??0
-  const cue=line?
-    {label:!line.length?'Collect berries':line.length+' following · '+value+(value===1?' pt':' pts'),seconds:0,progress:0,warning:!!line.length&&f.time>=110}:
-    team?
+  const cue=team?
     {label:'Wave '+team.wave,seconds:Math.ceil(left),progress:Math.min(1,left/waveSeconds),warning:team.lives<=2}:
     f.time>=0&&landing&&f.holder<0?
     {label:'Crown landed!',seconds:0,progress:0,warning:true}:
@@ -81,7 +76,7 @@ export function guide(f:Frame,seat:Seat,landing:boolean,labels:readonly string[]
   write(dashTitle,label)
   write(dashKey,status)
   const tip=!team&&!start&&ready&&!running&&!me.stun&&!me.revenge?me.dashTip:''
-  if(!team)dashAction(tip==='snatch'?'Steal berries!':tip==='steal'?'Steal!':tip==='shield'?'Break shield':tip==='smash'?'Smash!':'',tip)
+  if(!team)dashAction(tip==='steal'?'Steal!':tip==='shield'?'Break shield':tip==='smash'?'Smash!':'',tip)
 
   queueButton(f,seat,touch,labels)
   const remaining=me.shield||0
@@ -107,29 +102,14 @@ export function hint(f:Frame,seat:Seat,dashed:boolean){
   if(f.time<1.5)return touch?'Swipe to steer · Tap a street':'Steer with arrows · Click a street'
   if(me.burst>0)return ''
   if(me.shield>0&&me.shield<=2)return 'Shield fading! Grab veg'
-  if(f.flock){
-    const ducks=f.flock.lines[seat]
-    if(me.shield>shieldDuration-2)return 'Veg blocks one hit or theft'
-    if(me.dashTip==='snatch')return 'Dash to steal this berry and all behind it!'
-    if(ducks.length&&f.time>109)return 'Quick! Get to a blender!'
-    if(ducks.length&&f.time<10&&f.flock.poolBonus?.[seat]?.some(Boolean))
-      return (touch?'Tap':'Click')+' a new blender for +2!'
-    if(f.time<6||ducks.length&&me.score===0&&f.time%12<4)
-      return ducks.length?(touch?'Tap':'Click')+' Blender to score!':'Lead berries to a juice blender'
-    if(f.time>=10&&f.time<14)return 'Dash through their first berry to take the lot!'
-    if(f.time>=14&&f.time<18)return 'Watch your tail! Sweets can snap your line'
-    if(f.time>=18&&f.time<21)return 'Veg shields your whole line'
-    return ''
-  }
   if(me.shield>shieldDuration-2)return f.team?'Shield blocks a sweet':'Shield blocks a hit or steal'
-  if(f.mode&&f.mode!=='classic'){
-    const extra=powerHint(f,seat)
-    if(extra)return extra
-    if(f.event||document.getElementById('powerIntro'))return ''
-  }
+  const extra=powerHint(f,seat)
+  if(extra)return extra
+  if(f.event||document.getElementById('powerIntro'))return ''
+  if(f.team&&f.time>=2&&f.time<5)return 'Grab food +1 · Smash sweets +2'
   if(!dashed&&f.time<7)return touch?'Dash through sweets!':'Space to smash sweets!'
   if(f.team){
-    if(f.time>=7&&f.time<11)return 'Heal together · Snacks +1 · Smashes +2'
+    if(f.time>=7&&f.time<11)return 'Run past a friend for +2 and speed!'
     return ''
   }
   if(f.time>=7&&f.time<10&&f.holder>=0&&f.holder!==seat)return 'Dash into the wearer to steal!'

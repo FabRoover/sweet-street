@@ -6,7 +6,6 @@ import {drawFlat} from './flat'
 import {playground} from './playground'
 import {coach} from './commentary'
 import {teamLesson} from './team-lesson'
-import {duckLesson} from './duck-lesson'
 import './practice.css'
 
 const corners=[{x:-24,y:24},{x:-24,y:-24},{x:24,y:-24},{x:24,y:24}]
@@ -28,8 +27,8 @@ const tile:Town={
 }
 // Practice uses the game's street painter and runner portraits but only
 // local input. A lap is four streets, with a safe stop at each lesson.
-export function learn(mode:GameMode='ducks'){
-  const team=mode==='apocalypse',chaos=mode==='chaos'
+export function learn(mode:GameMode='chaos'){
+  const team=mode==='apocalypse',chaos=!team
   if(document.getElementById('streetLesson'))return
   const dialog=document.createElement('dialog')
   dialog.id='streetLesson'
@@ -81,16 +80,15 @@ export function learn(mode:GameMode='ducks'){
     const top=team&&!wide?35:0
     const tall=chaos&&h>w*1.09
     const room=w-(tall?10:chaos?Math.min(93,w*.24):wide?90:0),high=h-(wide||chaos?0:60)-top
-    const compact=chaos||wide&&!team
-    scale=Math.max(1,Math.min(room/86,high/(compact?78:68)))
-    size=Math.min(81,Math.max(compact?32:42,14*scale))
+    scale=Math.max(1,Math.min(room/86,high/(chaos?78:68)))
+    size=Math.min(81,Math.max(chaos?32:42,14*scale))
     x=room*.5;y=top+high*(tall?.45:.5)+size*.42
     board.width=Math.round(w*ratio);board.height=Math.round(h*ratio)
     c.setTransform(ratio,0,0,ratio,0,0)
     goal.style.width=Math.max(44,size*.96)+'px'
   }
   const lesson:(ReturnType<typeof teamLesson>&{tapMarker?:(p:Point)=>boolean;use?:()=>void;free?:()=>void})=
-    (chaos?playground:team?teamLesson:duckLesson)({
+    (chaos?playground:teamLesson)({
     dialog,c,steps,title,hint,dash,goal,token,runners,spot,
     get seat(){return seat},
     get size(){return size},

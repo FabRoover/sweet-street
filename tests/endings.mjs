@@ -30,7 +30,7 @@ function stage(){
 }
 
 test('all podiums wait out hidden tabs, absorb stalls and announce once before replay',()=>{
-  for(const [mode,cue,badge] of [['ducks','duckWin','golden-berry'],['chaos','bow','crown'],['apocalypse','pudding','team-heart']]){
+  for(const [mode,cue,badge] of [['chaos','bow','crown'],['apocalypse','pudding','team-heart']]){
     const {api,document,node,played,connect}=stage()
     const ending=new api.Finale({cue,heading:'Finished',featured:[0],stat:'',line:''},['Clara'],['face'],mode,mode,true)
     document.hidden=true
@@ -45,37 +45,37 @@ test('all podiums wait out hidden tabs, absorb stalls and announce once before r
     for(let i=0;i<44;i++)assert.equal(ending.draw(100),false)
     assert.equal(ending.draw(100),true)
     assert.equal(played.length,1)
-    assert.equal(played[0].split('-')[0],mode==='ducks'?'whistle':cue)
+    assert.equal(played[0].split('-')[0],cue)
     ending.stop()
     assert.ok(node('finale').hidden)
   }
 })
 
-test('duck points and splashes play through the last tick, without changing the recorded frames',()=>{
+test('Chaos blocks and steals play through the last tick, without changing the recorded frames',()=>{
   const {api}=stage()
   const director=new Director()
-  const f={mode:'ducks',pieces:[],players:[{x:0,y:0}],holder:-1,crown:{x:0,y:0},flock:{lines:[[]],loose:[]}}
+  const f={mode:'chaos',pieces:[],players:[{x:0,y:0},{x:1,y:1},{x:4,y:3}],holder:0,crown:{x:0,y:0}}
   for(let i=1185;i<=1200;i++){
-    const events=i===1200?[{id:2,who:0,what:'deliver',points:5}]:i===1190?[{id:1,who:0,what:'protect'}]:[]
+    const events=i===1200?[{id:2,who:0,what:'steal'}]:i===1190?[{id:1,who:0,what:'block'}]:[]
     director.capture({...f,time:i/10,events})
   }
   const clip=director.clip,original=JSON.stringify(clip)
   const seen=[]
-  const replay=new api.Replay(clip,{start(){},render(_,ms,frame){
+  const replay=new api.Replay(clip,{start(){},burst(){},render(_,ms,frame){
     for(const event of frame.events)seen.push([event.what,frame.time])
   }},['Clara'])
   let done=false
   for(let i=0;i<80&&!done;i++)done=replay.draw(100)
   assert.ok(done)
-  assert.ok(seen.some(([type])=>type==='protect'))
-  assert.ok(seen.some(([type,time])=>type==='deliver'&&time>120.85))
+  assert.ok(seen.some(([type])=>type==='block'))
+  assert.ok(seen.some(([type,time])=>type==='steal'&&time>120.85))
   assert.equal(JSON.stringify(clip),original)
 })
 
-test('team replay calls describe the highlight and missing duck audio gets a replay call',()=>{
+test('team replay calls describe the highlight and an unknown highlight gets a replay call',()=>{
   const {api,connect,played}=stage()
   connect()
-  for(const moment of ['bossDown','doubleTrouble','jellyRescue','highFive','heal','deliver'])
+  for(const moment of ['bossDown','doubleTrouble','jellyRescue','highFive','heal','unknown'])
     api.describeReplay(moment)
   assert.deepEqual(played.map(name=>name.split('-')[0]),['bossDown','teamHit','rescue','highFive','heal','replay'])
 })

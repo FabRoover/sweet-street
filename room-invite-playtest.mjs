@@ -34,7 +34,7 @@ try{
   await host.waitForFunction(()=>!!document.querySelector('#demo')?.onclick)
   await tap(host,'#demo')
   await tap(host,'#chooseMode')
-  await tap(host,'#games [data-game=ducks]')
+  await tap(host,'#games [data-game=chaos]')
   await tap(host,'#choosePlayers')
   await tap(host,'[data-count="2"]')
   await tap(host,'#create')
@@ -60,13 +60,13 @@ try{
   await both(pages,async p=>{
     await p.locator('#paired').waitFor()
     assert.equal(await p.textContent('#roomCode'),code)
-    assert.match(await p.textContent('#roomGame'),/Berry Bonkers/)
+    assert.match(await p.textContent('#roomGame'),/Chaos/)
     assert.equal(new URL(p.url()).searchParams.has('join'),false)
   })
   assert.ok(!await guest.isVisible('#roomCapacity'))
   for(const n of [4,3,4]){
     await tap(host,'#roomCapacity [data-size="'+n+'"]')
-    await both(pages,p=>p.waitForFunction(n=>document.getElementById('waitingTitle').textContent==='2 of '+n+' players',n))
+    await both(pages,p=>p.waitForFunction(n=>document.getElementById('waitingTitle').textContent==='2 of '+n+' people',n))
     assert.equal(await host.innerText('#roomCode'),code)
   }
   assert.equal(await host.innerText('#shrinkRoom'),'Start with 2')
@@ -77,8 +77,12 @@ try{
   await host.waitForFunction(()=>document.getElementById('ready').textContent==='Undo ready')
   await tap(guest,'#ready')
   await both(pages,p=>p.locator('body[data-state=play] #dash').waitFor())
+  await both(pages,async p=>{
+    assert.equal(await p.locator('#scores .score').count(),3)
+    assert.equal(await p.locator('#scores .score[data-cpu=true] small').getAttribute('aria-label'),'Pip · CPU')
+  })
   await both(pages,p=>p.waitForFunction(()=>document.querySelector('#timer')?.textContent==='1:49'))
-  if(process.env.STREET_TEST_SHOTS)await host.screenshot({path:process.env.STREET_TEST_SHOTS+'/flock.png'})
+  if(process.env.STREET_TEST_SHOTS)await host.screenshot({path:process.env.STREET_TEST_SHOTS+'/chaos.png'})
   assert.deepEqual(errors,[])
-  console.log('Invite, host resize, Start with 2, guest Ready and Berry Bonkers passed. No messages or scores sent.')
+  console.log('Invite, host resize, Start with 2, guest Ready and Chaos passed. No messages or scores sent.')
 }finally{await browser.close()}

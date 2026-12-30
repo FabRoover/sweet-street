@@ -15,8 +15,14 @@ export const shieldDuration = 8
 export const stealProtection = 3
 export const names = ['Clara','Eloise','Pip','Sunny']
 export type Seat = 0 | 1 | 2 | 3
-export type GameMode='ducks'|'classic'|'chaos'|'apocalypse'
-export const gameMode=(m:unknown):GameMode=>m==='ducks'||m==='chaos'||m==='apocalypse'?m:'classic'
+export const activeModes=['chaos','apocalypse'] as const
+export type ActiveMode=typeof activeModes[number]
+// Historical records and saved setups can reference retired modes. Only
+// setup may fall back to Chaos. A retired score must never be relabelled.
+export type GameMode=ActiveMode|'ducks'|'classic'
+export const isActiveMode=(value:unknown):value is ActiveMode=>activeModes.some(m=>m===value)
+export const activeMode=(value:unknown):ActiveMode=>isActiveMode(value)?value:'chaos'
+export const runnerCount=(people:number)=>Math.max(3,people)
 export type Power='banana'|'chicken'|'toot'|'giant'|'bubble'|'vacuum'|'clones'
 export type Combo='hen'|'blast'|'guards'|'pop'|'rooster'
 export type Happening='rain'|'frenzy'|'jelly'|'duck'|'tiny'|'disco'

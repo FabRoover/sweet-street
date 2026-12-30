@@ -5,6 +5,7 @@ import { Chase } from '../build/server/simulation.js'
 import { example } from '../build/server/maps.js'
 import { DURATION, COUNTDOWN, JUMP, shieldDuration } from '../build/shared/play.js'
 import { distance } from '../build/shared/roads.js'
+import { recordedRace } from '../build/shared/record.js'
 
 const dt = .025
 const fork = {
@@ -27,6 +28,137 @@ function advance(game, bot, ticks) {
   }
 }
 
+function teamStreet(people){
+  // The far end is the only connection between the two decks.
+  const town={...fork,nodes:[{x:-130,y:0},{x:130,y:0},{x:-130,y:5},{x:130,y:5}],
+    edges:[{a:0,b:1},{a:1,b:3},{a:2,b:3,bridge:true}]}
+  const game=new Chase(town,seeded(5),people?.includes(3)?4:3,'apocalypse')
+  game.time=10
+  game.nextHunt=Infinity
+  if(people)game.team.people=people
+  else game.team.solo=0
+  for(const p of [...game.pieces,...game.availablePowers])p.rest=Infinity
+  const place=(p,x,over=false)=>Object.assign(p,{a:over?2:0,b:over?3:1,x,y:over?5:0,rest:0,moving:false,path:[]})
+  place(game.girls[0],0);place(game.girls[1],25);place(game.girls[2],-90)
+  const bots=game.girls.map((_,i)=>i).filter(i=>!(people??[0]).includes(i))
+    .map(seat=>new Bot(game,seat,()=>.5))
+  const calls=[],input=game.input.bind(game)
+  game.input=(seat,move)=>{calls.push({seat,...move});input(seat,move)}
+  const run=ticks=>{
+    for(let i=0;i<ticks;i++){
+      for(const bot of bots)bot.update(dt)
+      game.step(dt)
+    }
+  }
+  return {game,place,run,calls}
+}
+
+test('only the reachable, Dash-ready volunteer rescues a jelly trap, regardless of bot order',()=>{
+  for(const obstacle of ['bridge','cooldown','longer route']){
+    const {game,place,run,calls}=teamStreet()
+    const [human,a,b]=game.girls
+    human.stun=4
+    game.team.jelly={seat:0,until:game.time+4}
+    place(a,10,obstacle==='bridge')
+    if(obstacle==='cooldown')a.cooldown=4.5
+    if(obstacle==='longer route')place(a,46)
+    place(b,-32)
+    const hearts=game.team.lives
+    run(8)
+    assert.deepEqual(calls.filter(m=>m.type==='dash').map(m=>m.seat),[2],obstacle)
+    assert.equal(human.stun>0,true)
+    run(32)
+    assert.equal(game.team.jelly,undefined)
+    assert.equal(game.team.cheer.kind,'Jelly Rescue')
+    assert.equal(game.team.lives,hearts+1)
+    assert.equal(human.stun,0)
+    assert.ok(calls.every(m=>m.seat!==0))
+  }
+})
+
+test('a CPU can complete a full heart with a moving human through a real High Five',()=>{
+  const {game,run,calls}=teamStreet()
+  Object.assign(game.team,{helpers:[1,2],snacks:game.team.goal})
+  const hearts=game.team.lives
+  game.input(0,{type:'go',x:100,y:0})
+  run(42)
+  assert.equal(game.team.lives,hearts+1)
+  assert.equal(game.team.cheer.kind,'High Five')
+  assert.ok(game.team.healed.helpers.includes(0))
+  assert.equal(calls.filter(c=>c.type==='dash').length,0)
+  assert.equal(calls.filter(c=>c.seat===0).length,1)
+})
+
+test('while waiting for the human, leave their nearest reachable snack and hold Royal Vacuum',()=>{
+  const {game,place,run,calls}=teamStreet()
+  Object.assign(game.team,{helpers:[1,2],snacks:game.team.goal})
+  const food=game.pieces.filter(p=>!p.enemy)
+  place(food[0],0,true)
+  place(food[1],15)
+  // A second fruit just beyond the first must not pull the CPU through it.
+  place(food[2],-24)
+  game.girls[1].queue.push('vacuum')
+  run(33)
+  assert.ok(game.girls[1].x>25)
+  assert.equal(food[1].rest,0)
+  assert.deepEqual(game.girls[1].queue,['vacuum'])
+  assert.ok(!calls.some(c=>c.type==='power'||c.seat===0))
+})
+
+test('two-human co-op preserves food for the missing player, even with a CPU on the meter',()=>{
+  for(const helpers of [[2],[0,2]]){
+    const {game,place,run,calls}=teamStreet([0,1])
+    Object.assign(game.team,{helpers,snacks:game.team.goal})
+    place(game.girls[0],-95)
+    place(game.girls[1],0)
+    place(game.girls[2],25)
+    const snacks=game.pieces.filter(p=>!p.enemy)
+    place(snacks[0],-89)
+    place(snacks[1],15)
+    place(snacks[2],-24)
+    game.girls[2].queue.push('vacuum')
+    run(33)
+    assert.ok(game.girls[2].x>25)
+    assert.equal(snacks[1].rest,0)
+    assert.deepEqual(game.girls[2].queue,['vacuum'])
+    assert.ok(calls.every(c=>c.seat===2))
+  }
+})
+
+test('a substitute seeks a High Five with the missing human instead of an already credited runner',()=>{
+  const {game,place,run,calls}=teamStreet([1,3])
+  const hearts=game.team.lives
+  Object.assign(game.team,{helpers:[0,1,2],snacks:game.team.goal})
+  place(game.girls[0],25)
+  place(game.girls[1],45)
+  place(game.girls[3],0)
+  game.input(1,{type:'go',x:120,y:0})
+  game.input(3,{type:'go',x:120,y:0})
+  run(42)
+  assert.ok(calls.some(c=>c.seat===0&&c.type==='go'&&c.x<25))
+  assert.equal(game.team.cheer.kind,'High Five')
+  assert.equal(game.team.lives,hearts+1)
+  assert.ok(game.team.healed.helpers.includes(3))
+})
+
+test('the co-op bot follows an alerted boss beyond the usual attack range',()=>{
+  const {game,place,run,calls}=teamStreet()
+  game.time=270-dt
+  game.step(dt)
+  const [near,alerted]=game.bosses
+  place(near,-17)
+  place(alerted,48)
+  place(game.girls[0],48)
+  place(game.girls[1],0)
+  game.input(0,{type:'dash'})
+  run(8)
+  assert.ok(calls.some(m=>m.seat===1&&m.type==='go'&&m.x===48))
+  assert.ok(calls.some(m=>m.seat===1&&m.type==='dash'))
+  run(38)
+  assert.equal(game.team.cheer.kind,'Double Trouble')
+  assert.equal(near.hp,near.max)
+})
+
 function closePass(seat, mode='classic', town=fork, count=2, holder=1-seat) {
   const game = new Chase(town, seeded(19), count, mode)
   for (const p of game.pieces) p.rest = DURATION + 10
@@ -42,10 +174,34 @@ function closePass(seat, mode='classic', town=fork, count=2, holder=1-seat) {
 
 test('a substitute in any seat recognises the actual crown holder in a larger race',()=>{
   for(const count of [3,4])for(let seat=0;seat<count;seat++){
-    const {game}=closePass(seat,'classic',fork,count,(seat+2)%count)
+    const {game}=closePass(seat,'chaos',fork,count,(seat+2)%count)
     advance(game,new Bot(game,seat,()=>.05),28)
     assert.equal(game.holder,seat)
     assert.ok(game.events.some(e=>e.what==='steal'&&e.who===seat))
+  }
+})
+
+for(const game of ['chaos','apocalypse'])test(game+' solo has two active independent bots and never takes over the human',async()=>{
+  const town=await example()
+  for(const human of [0,1]){
+    // Exercise an extended survival run with the human idle so both bots
+    // get opportunities to use their Dash before the shared hearts run out.
+    const {match,step}=recordedRace(town,human,game==='apocalypse'?6:2,game)
+    const actions=match.girls.map(()=>[])
+    const input=match.input.bind(match)
+    match.input=(seat,move)=>{actions[seat].push(move.type);input(seat,move)}
+    match.setSpeed(1.5)
+    for(let tick=0;tick<(COUNTDOWN+DURATION)*40&&!match.done;tick++)step()
+    assert.equal(actions.length,3)
+    assert.deepEqual(actions[human],[])
+    assert.notDeepEqual(actions[1-human],actions[2])
+    for(const seat of [1-human,2]){
+      assert.ok(actions[seat].filter(type=>type==='go').length>20)
+      assert.ok(actions[seat].includes('dash'))
+      assert.ok(actions[seat].includes('power'))
+      const runner=match.frame().players[seat]
+      assert.ok(game==='chaos'?runner.score>0:runner.smashes>0)
+    }
   }
 })
 

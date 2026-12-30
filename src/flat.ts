@@ -18,7 +18,6 @@ import { drawPantheon } from './flat-pantheon'
 import { drawPulls } from './bonuses'
 import {drawFlatBosses} from './survival'
 import { streetTarget } from './landing'
-import {flatFlock} from './duck-view'
 import { pickupWindow } from './pickups'
 import { actorWindows,hazardWindows,pieceSize,type ActorWindow } from './actor-windows'
 
@@ -247,10 +246,9 @@ function overpasses(ctx:Brush,paths:Lanes,project:Project,scale:number,frame?:Fr
   if(!paths.decks.length)return
   ctx.save()
   if(frame){
-    const goal=frame.flock?undefined:streetTarget(frame)
+    const goal=streetTarget(frame)
     const points=[...frame.players,...frame.pieces,...frame.powers??[]].filter(p=>!p.hidden) as Point[]
     if(goal)points.push(goal)
-    if(frame.flock)points.push(...frame.flock.pools,...frame.flock.loose,...frame.flock.lines.flat())
     for(const p of points){
       if(!paths.decks.some(q=>{
         if(p.road===q.road)return false
@@ -907,7 +905,7 @@ function fadeScenery(ctx: Brush, points: Point[], scale: number, goal: Point|und
   ctx.restore()
 }
 
-function landscape(ctx: Brush, town: Town, frame: Frame | undefined, project: Project, scale: number, actorZoom: number,seat:number,flockBoxes:ActorWindow[]) {
+function landscape(ctx: Brush, town: Town, frame: Frame | undefined, project: Project, scale: number, actorZoom: number,seat:number) {
   const ratio = ctx.getTransform().a || 1
   const w = ctx.canvas.width / ratio, h = ctx.canvas.height / ratio
   const anchor = project(zero)
@@ -983,11 +981,10 @@ function landscape(ctx: Brush, town: Town, frame: Frame | undefined, project: Pr
   ctx.drawImage(layer.canvas, x, y, width, height)
   ctx.restore()
   if (frame && layer.floor) {
-    const goal=frame.flock?undefined:streetTarget(frame)
+    const goal=streetTarget(frame)
     const prizes=frame.powers?.filter(p=>!p.hidden).map(p=>project(p))??[]
     const actors=actorWindows(frame.pieces,project,scale*actorZoom,w,h)
     actors.push(...hazardWindows(frame,project,scale))
-    if(flockBoxes.length)actors.push(...flockBoxes)
     fadeScenery(ctx, frame.players.map(p => project(p)), scale, goal&&project(goal),prizes,actors)
     revealLanes(ctx,town,project(frame.players[seat]),anchor,scale)
     // Work from the camera towards the ground. Opaque walls hide street
@@ -996,7 +993,6 @@ function landscape(ctx: Brush, town: Town, frame: Frame | undefined, project: Pr
     drawWorld(ctx, frame, project, scale)
     drawPulls(ctx, frame, project, scale)
     drawActors(ctx, frame, project, scale * actorZoom, false)
-    if(frame.flock)flatFlock(ctx,frame.flock,project,scale,actorZoom,reducedMotion.matches?0:frame.time)
     const count=attendants(frame)
     for(let n=0;n<count;n++){
       const q=project(escort(frame.players[frame.holder],actorZoom,n))
@@ -1026,9 +1022,9 @@ function icon(ctx: Brush, kind: Kind, x: number, y: number, size: number) {
 
 /** Isometric street view for devices without WebGL. */
 export function drawFlat(ctx: Brush, town: Town, frame: Frame | undefined, project: Project, scale: number,
-  hideCrown = false, looks?: Look[], actorZoom = 1, seat=0,flockBoxes:ActorWindow[]=[]): void {
+  hideCrown = false, looks?: Look[], actorZoom = 1, seat=0): void {
   ctx.save()
-  landscape(ctx, streetLayout(town), frame, project, scale, actorZoom,seat,flockBoxes)
+  landscape(ctx, streetLayout(town), frame, project, scale, actorZoom,seat)
   ctx.restore()
   if (!frame) return
   drawFlatBosses(ctx,frame,project,scale)
@@ -1039,7 +1035,7 @@ export function drawFlat(ctx: Brush, town: Town, frame: Frame | undefined, proje
     ctx.drawImage(img,x-size/2,y-size*(.86+.04*Math.sin(17*frame.time+q.facing)),size,size)
   }
   drawActors(ctx, frame, project, scale * actorZoom, true, looks)
-  if (!hideCrown&&!frame.team&&!frame.flock) {
+  if (!hideCrown&&!frame.team) {
     ctx.save()
     const carried = frame.holder >= 0
     const p=frame.players[frame.holder],zoom=actorZoom*(carried?scaleOf(p,frame):1)

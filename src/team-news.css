@@ -27,7 +27,9 @@
 #teamNews div{min-width:0;display:grid;gap:.12em}
 #teamNews.goal{padding:.38em .82em .46em}
 #teamNews.goal div{display:block}
-#teamNews.goal :is(b,span){display:none}
+#teamNews.goal b{display:none}
+#teamNews.goal span{display:block;color:#a5ffea;margin-top:.18em}
+#play #hint[data-team=assist]{--accent:#ffea80;--bg:#342179}
 #teamNews canvas{width:4.6em;min-width:0;flex:none;height:auto;filter:drop-shadow(0 2px 1px #2817476b)}
 #teamNews b{font-size:.94em;letter-spacing:.02em;color:#bafffe}
 #teamNews strong{font:400 1.45em/1.02 var(--head);color:#ffec74;text-shadow:0 2px #331349;text-wrap:balance}
@@ -49,6 +51,11 @@
 #play #hint[data-team=danger]{--bg:#ae0d45;--accent:#fff8c8}
 #play #hint[data-team=jelly]{--bg:#9e177d;--accent:#ffabf2}
 #play #hint[data-team=good]{--bg:#006665;--accent:#a0ffde}
+#play #hint[data-team=radio]{--bg:#392374;--accent:#ffdc5b}
+#play #hint[data-team=radio]::before{
+  content:'';display:inline-block;width:1em;height:1em;margin-right:.28em;vertical-align:-.14em;
+  background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect fill='%23ffdc5b' x='8' y='1' width='8' height='14' rx='4'/%3E%3Cpath d='M4 10a8 8 0 0 0 16 0M12 18v4m-4 0h8' fill='none' stroke='%23ffdc5b' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E")
+}
 #dash.helpNow:enabled{outline:4px solid #fff998;box-shadow:0 0 0 7px #6b37c6,0 0 26px #ffec3e}
 @media(prefers-reduced-motion:no-preference){
   #dash.helpNow:enabled svg{animation:helpSoon .42s ease-in-out infinite alternate}

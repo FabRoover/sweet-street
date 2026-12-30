@@ -8,7 +8,6 @@ import {lookup} from '../shared/places'
 import {extractPostcode,lookupPostcode} from '../shared/postcode'
 import {DURATION,names,shieldDuration,type Seat,type Frame,type Lobby,type Move,type Notice} from '../shared/play'
 import {View} from './view'
-import {berryCall} from './duck-view'
 import {DEFAULT_PACE,pace} from '../shared/pace'
 import {guide,hint} from './guide'
 import {teamNews} from './team-news'
@@ -21,15 +20,14 @@ import {position} from '../shared/mercator'
 import {latestBuildings} from './saved-refresh'
 import {bossPoster,closeBossPoster} from './boss-show'
 import {beginSound,effect,music,playNotice,raceSound,routeMusic} from './music'
-import {gameMode,type GameMode} from '../shared/play'
+import {activeMode,type ActiveMode,type GameMode} from '../shared/play'
 import type {Finish} from '../shared/reel'
 import {Replay} from './replay'
 import {Finale} from './finale'
 import {recap} from '../shared/recap'
 import {TrophyRun,showTrophies,announcePrize} from './trophies'
-import {antics,comment,berryEffect,dashCount,loadBerries,loadVoice,quiet,resetVoice,silence} from './commentary'
+import {antics,comment,dashCount,loadVoice,loadTeamVoice,quiet,resetVoice,silence} from './commentary'
 import {games,explain,roomRules,specials,chooseMode,extraMessage} from './modes'
-import {stopBerryStory} from './berry-story'
 import {cleanLook,defaultLook,seatColors,lookKey,presetIndex,type Look} from '../shared/look'
 import {face,characterCard,choicesFor,privateLook,takenInRoom} from './characters'
 import {boardPoints,survivalTime,displayName,type Entry,type ScoreReply} from '../shared/scores'
@@ -83,13 +81,13 @@ let swipeTimer=0
 let keys=new Set<string>()
 let dashed=false,landing=-1
 let raceSpeed=DEFAULT_PACE
-let game:GameMode='ducks'
+let game:ActiveMode='chaos'
 let replay:Replay|undefined
 let finale:Finale|undefined
 let lastFinish:Finish|undefined
 for(const b of document.querySelectorAll<HTMLButtonElement>('#games [data-game]')){
   b.onclick=()=>{
-    game=gameMode(b.dataset.game)
+    game=activeMode(b.dataset.game)
     refreshSetup()
     loadVoice(engine)
     fx('pickup')
@@ -99,7 +97,10 @@ let custom:Look|null=null
 try{custom=cleanLook(JSON.parse(localStorage.getItem('street.selected')||'null'))}catch{}
 let localLook=custom,preferredSeat:Seat=0
 let labels=names.slice(),faces:string[]=[]
-let playerTotal=2
+// Leaderboard categories and invitations count people, not simulated runners.
+let playerTotal=3,humanTotal=1
+const fillSlot=(i:number)=>solo?i!==seat:i>=humanTotal
+const runnerLabel=(i:number)=>labels[i]+(i===seat?' · YOU':fillSlot(i)?' · CPU':'')
 let lastLobby:Lobby|undefined
 let mapPick:{previous:Board;from:Mode;heading:string;message:string}|undefined
 const mapVote=el('mapVote') as HTMLDialogElement
@@ -220,7 +221,6 @@ function audio(){
   silence(silent)
   playing()
   input('masterSound').checked=!silent
-  stopBerryStory()
   input('music').disabled=input('ambience').disabled=input('talk').disabled=silent
   set('audio',icons(silent?'muted':'sound'))
   btn('audio').ariaLabel=silent?'Turn sound on':'Mute sound'
@@ -242,13 +242,11 @@ function veil(open:boolean){
 }
 function close(){
   if(modal==='loader')stopLoading()
-  if(modal==='rules')stopBerryStory()
   modal='';veil(false);playing()
   returnFocus?.focus({preventScroll:true});returnFocus=null
 }
 function popup(what:string,heading:string,message='',canClose=true){
   if(modal==='loader')stopLoading()
-  if(modal==='rules')stopBerryStory()
   if(what==='loader')startLoading(canClose)
   if(solo||what==='result')quiet()
   if(!modal)returnFocus=document.activeElement as HTMLElement
@@ -309,7 +307,7 @@ function leave(){
   const old=room;room=undefined
   if(old){old.reconnection.enabled=false;void old.leave()}
   current=undefined;board=undefined;solo=undefined;paused=false;keys.clear();start=undefined;toast('')
-  lastLobby=undefined;localLook=custom;playerTotal=2
+  lastLobby=undefined;localLook=custom;playerTotal=3;humanTotal=1
   for(const d of document.querySelectorAll<HTMLDialogElement>('dialog[open]'))closeDialog(d)
   seat=preferredSeat;mode('home')
 }
@@ -682,11 +680,10 @@ async function openSaved(data:Board,name:string,origin?:MapOrigin){
 btn('myMaps').onclick=()=>openLibrary(selection?.origin.kind==='library'?selection.origin.position:undefined)
 function refreshSetup(){
   if(state!=='preview')return
-  if(game==='ducks')loadBerries()
   const soloGame=countChoice===1
-  const opponent=names[1-seat]
-  title('soloOpponent',(game==='apocalypse'?'With ':'Race ')+opponent)
-  title('opponent',soloGame?(game==='apocalypse'?'Team up with ':'Race against ')+opponent+' (CPU)':'One device per player')
+  title('soloOpponent','2 CPU players')
+  title('opponent',soloGame?(game==='apocalypse'?'Team up with 2 CPUs':'Race against 2 CPUs'):
+    countChoice===2?'You, 1 friend & 1 CPU':'One device per person')
   input('playerName').placeholder=myDefault()
   chooseMode(game)
   for(const b of document.querySelectorAll<HTMLButtonElement>('[data-count]')){
@@ -741,10 +738,22 @@ for(const b of document.querySelectorAll<HTMLButtonElement>('[data-count]')){
 }
 btn('library').onclick=btn('roomDesign').onclick=showCharacters
 btn('wardrobeClose').onclick=()=>wardrobe.close()
-function roster(looks:(Look|null)[],count:number,nicknames:string[]=[]){
+function roster(looks:(Look|null)[],count:number,nicknames:string[]=[],racing=false){
   playerTotal=count
   const list=Array.from({length:count},(_,i)=>i===seat?localLook:looks[i]??null)
   labels=list.map((_,i)=>displayName(nicknames[i])||(i===seat?nickname:'')||fallback(i,list[i]))
+  if(racing){
+    // A human may have kept Pip or Sunny when a larger room shrank.
+    const humans=labels.flatMap((name,i)=>fillSlot(i)?[]:[{name,look:list[i]??defaultLook(i)}])
+    const available=names.map((_,i)=>i).filter(i=>!humans.some(h=>presetIndex(h.look)===i))
+    for(let i=0;i<count;i++)if(fillSlot(i)){
+      const distinct=available.filter(j=>!humans.some(h=>h.name.toLowerCase()===names[j].toLowerCase()))
+      const chosen=distinct.includes(i)?i:distinct[0]??available[0]
+      available.splice(available.indexOf(chosen),1)
+      list[i]=defaultLook(chosen)
+      labels[i]=names[chosen]
+    }
+  }
   const rendered=raceLook(localLook??defaultLook(seat))
   faces=list.map((look,i)=>face(i===seat?rendered:look??defaultLook(i)))
   view?.setLooks(list,labels,{seat,look:rendered})
@@ -1024,9 +1033,8 @@ function lobby(m:Lobby){
   }
   if(state!=='waiting')return
   if(m.mode){
-    game=gameMode(m.mode)
+    game=activeMode(m.mode)
     loadVoice(engine)
-    if(game==='ducks')loadBerries()
   }
   title('roomGame',games[game]+(game==='apocalypse'?' · Co-op':''))
   if(board)title('roomPlace',nearbyName(board.town))
@@ -1107,7 +1115,7 @@ async function connect(code?:string){
     r.onMessage('roomSolo',({stamp}:{stamp:string})=>{
       if(room!==r||!board||state!=='waiting')return
       // A host can have inherited the room from a friend and be playing
-      // from seat 3 or 4. Keep their character in the two-seat solo game.
+      // from seat 3 or 4. Keep their character in the solo game.
       const chosen=localLook??defaultLook(seat),preset=presetIndex(chosen)
       seat=preset===1?1:preset===0?0:seat===1?1:0
       localLook=preset===seat?null:chosen
@@ -1155,19 +1163,20 @@ function begin(f:Frame){
   for(const d of document.querySelectorAll<HTMLDialogElement>('dialog[open]'))closeDialog(d)
   finale?.stop();finale=undefined
   replay?.stop();replay=undefined;lastFinish=undefined
-  game=gameMode(f.mode);resetVoice()
+  game=activeMode(f.mode);resetVoice()
   trophies=new TrophyRun(board?.town)
   loadVoice(engine)
+  if(f.team)loadTeamVoice()
   document.body.dataset.game=game
   document.body.dataset.replay='false'
   dashed=false;landing=-Infinity;posted=undefined;ticket=''
   playerTotal=f.players.length
+  humanTotal=solo?1:lastLobby?.seats.length??playerTotal
   if(board&&ownMap){
     const label=board.place?nearbyName(board.town):el('placeName').textContent||'Covent Garden'
-    void rememberRun(board,label,{game,count:solo?1:playerTotal,look:localLook??defaultLook(seat)})
+    void rememberRun(board,label,{game,count:humanTotal,look:localLook??defaultLook(seat)})
   }
-  if(solo)roster([],playerTotal)
-  else roster(lastLobby?.looks??[],playerTotal,lastLobby?.nicknames)
+  roster(solo?[]:lastLobby?.looks??[],playerTotal,solo?[]:lastLobby?.nicknames,true)
   el('scores').dataset.total=String(playerTotal)
   document.body.classList.toggle('partyRace',playerTotal>2)
   for(let i=0;i<4;i++){
@@ -1181,20 +1190,20 @@ function begin(f:Frame){
     p.querySelector('img')!.src=faces[i]
     const tag=p.querySelector('small')!
     const long=Array.from(labels[i]).length>6
-    const fullName=labels[i]+(i===seat?' · YOU':solo?' · CPU':'')
-    tag.textContent=long||f.team&&playerTotal>2?labels[i]:fullName
+    const fullName=runnerLabel(i)
+    tag.textContent=labels[i]
     if(long&&!f.team)fitScoreName(tag,labels[i])
     tag.setAttribute('aria-label',fullName)
     tag.dataset.length=long?'long':'short'
     p.dataset.self=String(i===seat)
-    p.dataset.cpu=String(!!solo&&i!==seat)
+    p.dataset.cpu=String(fillSlot(i))
   }
   beginSound(game,board?.town)
   current=f;notice=0;keys.clear();start=undefined;lastCount='';hideBanner=0;turnAt=0
   set('exit',icons(solo?'pause':'roomMenu'))
   btn('exit').ariaLabel=btn('exit').title=solo?'Pause game':'Room menu'
   title('raceCall','');duelUntil=0;show('banner',false);mode('play')
-  btn('dash').title=game==='ducks'?'Dash through a rival’s berry line to steal berries or smash sweets (Space)':game==='apocalypse'?'Dash through sweets (Space)':'Dash through sweets or into a rival to steal the crown (Space)'
+  btn('dash').title=game==='apocalypse'?'Dash through sweets (Space)':'Dash through sweets or into a rival to steal the crown (Space)'
   ;(document.activeElement as HTMLElement)?.blur()
   view!.start(f,seat)
   hud(f)
@@ -1221,7 +1230,7 @@ function pickAgain(){
 }
 function pauseSolo(){
   keys.clear();resetSteering();view?.steering(0,0)
-  popup('resume','Race paused','You’re '+labels[seat]+'. The computer is '+names[1-seat]+'.')
+  popup('resume','Race paused','You’re '+labels[seat]+'. '+labels.filter((_,i)=>fillSlot(i)).join(' and ')+' are CPU players.')
 }
 async function loadBoard(mode:number,kind:GameMode,endless=false){
   const signal=AbortSignal.timeout(116000)
@@ -1231,7 +1240,7 @@ async function loadBoard(mode:number,kind:GameMode,endless=false){
   return (await r.json() as {entries:Entry[]}).entries
 }
 btn('rankings').onclick=()=>rankings(loadBoard,1,undefined,game)
-btn('seeRanks').onclick=()=>rankings(loadBoard,solo?1:playerTotal,undefined,game)
+btn('seeRanks').onclick=()=>rankings(loadBoard,humanTotal,undefined,game)
 const submitScore=el('sendScore').querySelector('button[type=submit]')! as HTMLButtonElement
 el('sendScore').onsubmit=async e=>{
   e.preventDefault()
@@ -1261,7 +1270,7 @@ el('sendScore').onsubmit=async e=>{
     posted=reply.entries
     title('postHint',game==='apocalypse'?'Posted! '+survivalTime(Math.round(result.time*1000))+' · '+points+' smashed.':'Score posted as '+name+'!')
     submitScore.textContent='Posted!'
-    if(!replay&&!document.querySelector('dialog[open]:not(.rankBoard)'))rankings(loadBoard,solo?1:playerTotal,posted,game)
+    if(!replay&&!document.querySelector('dialog[open]:not(.rankBoard)'))rankings(loadBoard,humanTotal,posted,game)
   }catch(e){
     if(!stillHere())return
     title('postHint',readable(e));submitScore.disabled=false;submitScore.textContent='Try again'
@@ -1300,8 +1309,8 @@ function finish(f:Finish){
   if(state==='result'&&current)return
   const pass=finishMathsGame?.()
   finishMathsGame=undefined
-  const mark=f.team?f.team.wave:game==='chaos'?Math.floor(boardPoints(f,seat)/100):boardPoints(f,seat)
-  showRewardResult(game==='classic'?undefined:awardGame(pass,game,mark))
+  const mark=f.team?f.team.wave:Math.floor(boardPoints(f,seat)/100)
+  showRewardResult(awardGame(pass,game,mark))
   lastFinish=f
   void trophies?.complete(f,seat)
   ticket=f.ticket||''
@@ -1313,13 +1322,14 @@ function finish(f:Finish){
   const heading=coop?'Wave '+coop.wave+' reached!':winners.length>1?'It’s a tie!':won?'You won!':labels[winners[0]]+' wins!'
   const smashes=coop?boardPoints(f,seat):0
   const survived=coop?'Survived '+survivalTime(Math.round(f.time*1000)):''
-  const summary=coop?survived+' · '+smashes+' sweets smashed together':game==='chaos'?'Chaos · Time wearing the crown':game==='ducks'?'Berry Bonkers · Points at juice blenders':''
+  const earned=coop?.heartsEarned??0
+  const summary=coop?survived+' · '+smashes+' smashed · '+earned+' heart'+(earned===1?'':'s')+' restored':'Chaos · Time wearing the crown'
   popup('result',heading,summary,false)
   show('sendScore',!!solo||!!ticket);show('seeRanks')
   show('watchReel',!!f.reel?.frames.length)
   el('result').classList.toggle('coop',!!coop)
   const template=(el('awardCard') as HTMLTemplateElement).content.firstElementChild!
-  el('resultCards').ariaLabel=f.flock?'Berry points and titles':coop?'Smashes and titles':'Race titles and crown times'
+  el('resultCards').ariaLabel=coop?'Smashes and titles':'Race titles and crown times'
   const cards=scores.map((t,i)=>{
     const card=template.cloneNode(true) as HTMLElement
     card.id='resultCard'+i
@@ -1327,15 +1337,13 @@ function finish(f:Finish){
     card.classList.toggle('localAward',i===seat)
     card.classList.toggle('won',coop?won:t===best)
     card.querySelector('img')!.src=faces[i]
-    card.querySelector('span')!.textContent=labels[i]+(i===seat?' · YOU':solo?' · CPU':'')
-    card.querySelector('em')!.textContent=coop||!f.players[i].smashes?'':f.players[i].smashes+' smashed'
+    card.querySelector('span')!.textContent=runnerLabel(i)
+    const saves=coop?.rescues?.[i]??0
+    card.querySelector('em')!.textContent=coop?(saves?saves+' rescue'+(saves===1?'':'s'):''):
+      f.players[i].smashes?f.players[i].smashes+' smashed':''
     const time=card.querySelector('b')!
-    if(f.flock){
-      const badge=card.querySelector('.awardScore img')! as HTMLImageElement
-      badge.src='./icons/berry-buddy.svg';badge.alt='Berry points'
-    }
     time.id='result'+i
-    time.textContent=coop?(f.players[i].smashes??0)+' smashed':f.flock?t+' pt'+(t===1?'':'s'):(t/100).toFixed(2)+'s'
+    time.textContent=coop?(f.players[i].smashes??0)+' smashed':(t/100).toFixed(2)+'s'
     const award=f.awards?.[i]
     card.querySelector('.awardTitle')!.textContent=award?.title??''
     card.querySelector('.awardReason')!.textContent=award?.reason??''
@@ -1346,7 +1354,7 @@ function finish(f:Finish){
   const limit=solo?.scoreLimit
   submitScore.disabled=!!limit
   title('postHint',limit||(coop&&!solo?'Optional · Team time, smashes and names go public when everyone agrees.':
-    'Optional · Share '+(coop?'team time and smashes':'your score')+' publicly as '+labels[seat]+(coop?' with '+names[1-seat]+' (CPU)':'')+'.'))
+    'Optional · Share '+(coop?'team time and smashes':'your score')+' publicly as '+labels[seat]+(coop?' with 2 CPUs':'')+'.'))
   show('again',!!room||!!solo);show('resultSetup',!!room||!!solo)
   show('resultMap',!!room||!!solo)
   btn('again').disabled=!solo&&!room
@@ -1363,16 +1371,12 @@ function event(e:Notice,f:Frame){
   const count=dashCount(e,f)
   if(count&&e.who===seat)trophies?.track(f,seat,count)
   comment(f,e,seat)
-  const sounded=!!f.flock&&berryEffect(e,seat,f.time)||playNotice(e,seat)
+  const sounded=playNotice(e,seat)
   antics(f,seat,e)
   const self=e.who===seat
   const who=self?'You':labels[e.who]
-  const number=e.count??1,berryMessage=f.flock?berryCall(e,seat,labels):''
-  const text={
-    follow:e.gold?'Golden berry! Worth 5 at a blender!':'',
-    deliver:(self?'Smoothie! +':who+' banked ')+(e.points??number)+' pt'+((e.points??number)===1?'':'s')+'!'+(e.poolBonus?' (includes +2)':''),
+  const messages:Partial<Record<Notice['what'],string>>={
     travel:who+' got 2 powers!',
-    snatch:berryMessage,scatter:berryMessage,protect:berryMessage,
     fake:'Pffft! A cheeky fake!',power:extraMessage(e,f,seat,labels),slip:'Banana spin!',splat:extraMessage(e,f,seat,labels),
     heal:'Team heart restored!',wave:'Wave '+f.team?.wave+'!',
     grab:self?'You have it! Run!':who+' has the crown!',
@@ -1381,30 +1385,26 @@ function event(e:Notice,f:Frame){
     collect:extraMessage(e,f,seat,labels),
     jump:'Crown landed! Race for it!',
     drop:e.at?'Boing! Crown on the loose!':who+' dropped the crown!',hit:f.team?.jelly?.seat===e.who?'Stuck in jelly!':f.players[e.who].revenge?'Free Revenge Dash!':'Stunned by a sweet!',save:'Shield blocked a hit!',
-    fruit:f.flock?'Apple! Faster for 4s':'Fruit! Faster for 4s',veg:f.flock?'Berry shield! '+shieldDuration+'s':'Shield up! '+shieldDuration+'s',dash:'',smash:count?['','POW!','Double crunch!','Sugar stampede!','Four in one Dash!','Dentist’s delight!'][Math.min(count,5)]:e.sweet==='choco'?'Chocolate smashed!':'Candy smashed!'
-  }[e.what]
+    fruit:'Fruit! Faster for 4s',veg:'Shield up! '+shieldDuration+'s',dash:'',smash:count?['','POW!','Double crunch!','Sugar stampede!','Four in one Dash!','Dentist’s delight!'][Math.min(count,5)]:e.sweet==='choco'?'Chocolate smashed!':'Candy smashed!'
+  }
+  const text=messages[e.what]
   if(e.what==='jump'){landing=f.time+1.1;view?.crownJump(e.who,f.time,e.at)}
   if(e.what==='dash'&&self)dashed=true
   if(e.what==='smash'||e.snack)view?.impact(e,f)
   // Royal Vacuum can gather several snacks in one tick.
   if(e.snack||f.team&&e.what==='wave')return
-  if(e.what==='follow'&&!e.gold)return
-  const hit=e.what==='hit'||e.what==='drop'||e.what==='scatter'
-  const duel=e.what==='steal'||e.what==='block'||e.what==='snatch'
+  const hit=e.what==='hit'||e.what==='drop'
+  const duel=e.what==='steal'||e.what==='block'
   const big=duel||['grab','drop','jump','heal','wave','travel'].includes(e.what)
   if((self||big||e.target===seat||(e.what==='power'&&e.power==='chicken'))&&text&&
-      (berryMessage||hit||big&&!f.flock||f.time>=duelUntil)){
-    // Let the player see both the scare and the green catch marks, even
-    // when another pickup or a town event arrives on the very next tick.
-    const readTime=e.what==='scatter'?3.1:e.what==='snatch'?2.7:1.9
-    if(berryMessage)duelUntil=f.time+readTime
-    else if(duel)duelUntil=f.time+1.8
+      (hit||big||f.time>=duelUntil)){
+    if(duel)duelUntil=f.time+1.8
     el('banner').dataset.call=e.what
-    title('raceCall',text);hideBanner=f.time+(berryMessage?readTime:duel?2.05:e.what==='jump'?2.25:e.what==='smash'?(count>1?1.5:.9):hit?.8:1.45)
+    title('raceCall',text);hideBanner=f.time+(duel?2.05:e.what==='jump'?2.25:e.what==='smash'?(count>1?1.5:.9):hit?.8:1.45)
     if(!sounded)fx(hit?'hit':'pickup',big?1:1.25)
   }
   const tint=e.what==='block'?'#63edff':hit?'#ff684b':big?'#ffdf35':seatColors[e.who]
-  if(!['follow','snatch','deliver','scatter','protect','smash','veg'].includes(e.what))view?.burst(e.at??f.players[e.who],tint)
+  if(!['smash','veg'].includes(e.what))view?.burst(e.at??f.players[e.who],tint)
 }
 function hud(f:Frame){
   if(f.intro){
@@ -1422,7 +1422,7 @@ function hud(f:Frame){
   for(let i=0;i<f.players.length;i++){
     const a=el('p'+i)
     a.classList.toggle('holder',f.holder===i)
-    const score=f.team?'×'+(f.players[i].smashes??0):f.flock?f.players[i].score+(f.players[i].score===1?' pt':' pts'):f.players[i].score.toFixed(1)+'s'
+    const score=f.team?'×'+(f.players[i].smashes??0):f.players[i].score.toFixed(1)+'s'
     if(a.querySelector('b')!.textContent!==score)a.querySelector('b')!.textContent=score
   }
   const me=f.players[seat]
@@ -1644,7 +1644,7 @@ btn('exit').onclick=()=>{
     scores.className='roomTimes'
     for(const [i,p] of current.players.entries()){
       const score=document.createElement('span')
-      score.textContent=labels[i]+' · '+(current.flock?p.score+(p.score===1?' pt':' pts'):p.score.toFixed(1)+'s')
+      score.textContent=runnerLabel(i)+' · '+p.score.toFixed(1)+'s'
       scores.append(score)
     }
     el('message').append(scores)
@@ -1685,13 +1685,11 @@ btn('help').onclick=rules
 showTrophies()
 installRewards(()=>localLook??defaultLook(seat))
 btn('learn').onclick=btn('practice').onclick=btn('teamPractice').onclick=async(event)=>{
-  stopBerryStory()
   const lesson=event.currentTarget===btn('practice')?
-    document.querySelector<HTMLElement>('[data-rule][aria-pressed="true"]')?.dataset.rule as GameMode:game
+    activeMode(document.querySelector<HTMLElement>('[data-rule][aria-pressed="true"]')?.dataset.rule):game
   const from=state,previous=modal
   const {learn}=await import('./practice')
   if(state===from&&modal===previous&&(state==='home'||state==='preview'||modal==='rules')){
-    stopBerryStory()
     learn(lesson)
   }
 }
@@ -1756,7 +1754,7 @@ new Phaser.Game({type:Phaser.CANVAS,parent:'game-engine',width:1,height:1,transp
   scene:Street,input:{keyboard:false,mouse:false,touch:false},fps:{target:60,smoothStep:false}})
 homePicks(openSaved,(data,label,setup)=>{
   if(state!=='home'||mapPick||modal||room)return
-  game=setup.game;countChoice=setup.count
+  game=activeMode(setup.game);countChoice=setup.count
   const preset=presetIndex(setup.look)
   seat=preset===1?1:0
   localLook=preset===seat?null:setup.look

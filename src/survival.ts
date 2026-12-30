@@ -289,6 +289,98 @@ function cheer(c:Pen,p:Point,age:number,r:number){
   c.restore()
 }
 
+// A mint star is meter energy. Only the solid pink heart awards a life.
+// Keep these at shoe level, clear of faces, labels and boss warnings.
+function prize(c:Pen,p:Point,points:number,heart:boolean,pop:number){
+  c.save();c.translate(p.x,p.y);c.scale(pop,pop)
+  if(heart){
+    path(c,'M0 15 C-29 -2 -12 -22 0 -10 C12 -22 29 -2 0 15Z','#ff3471',ink,3)
+    path(c,'M-11 -5 Q-10 -10 -6 -9','',cream,2.5)
+  }else{
+    path(c,'M0 -17 L6 -9 L17 -7 L12 3 L11 14 L0 11 L-11 14 L-12 3 L-17 -7 L-6 -9Z','#63ffcf','#164657',3)
+    path(c,'M-11 -5 L-4 -7 L0 -12','',cream,2)
+  }
+  if(points){
+    c.font='17px "Lilita One",sans-serif'
+    if(heart){c.strokeStyle='#a20e4f';c.lineWidth=2;c.strokeText('+1',0,1)}
+    c.fillStyle=heart?cream:ink;c.fillText('+'+points,0,1)
+  }else{
+    // Still boost both runners when there is no room for more energy.
+    path(c,'M-7 -4 L-2 1 L-7 6 M1 -4 L6 1 L1 6','',ink,3)
+  }
+  c.restore()
+}
+
+function highFive(c:Pen,a:Point,b:Point,age:number,moving:boolean,street:StreetOverlay){
+  // The link stretches with both runners, then dissolves before it can
+  // span the playfield or look like a route to follow.
+  const d=Math.hypot(a.x-b.x,a.y-b.y)
+  if(d>245)return
+  c.save()
+  clearFaces(c,street)
+  c.globalAlpha*=Math.min(1,(245-d)/75)
+  const bend=Math.min(28,d*.29)
+  c.beginPath();c.moveTo(a.x,a.y)
+  c.quadraticCurveTo((a.x+b.x)/2,(a.y+b.y)/2+bend,b.x,b.y)
+  c.strokeStyle='#104553';c.lineWidth=8;c.stroke()
+  c.strokeStyle='#38e8c2';c.lineWidth=5;c.stroke()
+  c.strokeStyle=cream;c.lineWidth=1.6;c.stroke()
+  const u=moving?Math.min(1,age*1.15):.33
+  for(const t of [u,1-u]){
+    c.save()
+    c.translate(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t+2*t*(1-t)*bend)
+    path(c,'M0 -9 L3 -3 L9 0 L3 3 L0 9 L-3 3 L-9 0 L-3 -3Z','#fff181','#164657',1.6)
+    c.restore()
+  }
+  c.restore()
+}
+
+function teamwork(c:Pen,f:Frame,project:(p:Point)=>Point,r:number,moving:boolean,street?:StreetOverlay){
+  const event=f.team?.cheer
+  if(!event||event.kind==='Boss Down'||event.until<=f.time)return
+  const age=Math.max(0,1.8+f.time-event.until)
+  if(event.kind==='Double Trouble'){
+    if(moving)cheer(c,project(event),age,r)
+    return
+  }
+  const pair=event.kind==='High Five',jelly=event.kind==='Jelly Rescue'
+  const a=project(f.players[event.who]),b=event.other===undefined?undefined:project(f.players[event.other])
+  const occupied=street?.occupied??[]
+  // Most waves have no boss, so the view hasn't needed face boxes yet.
+  const avoid=street?.avoid.length?street.avoid:f.players.map(p=>{
+    const {x,y}=project(p)
+    return {x,y:y-r*.8,w:r*.74,h:r*.93}
+  })
+  function position(p:Point,side:number,shift=0){
+    const mark={x:p.x,y:p.y+24,w:19,h:18}
+    const blocked=(q:Box)=>Math.abs(mark.x-q.x)<q.w+mark.w&&Math.abs(mark.y-q.y)<q.h+mark.h
+    for(const offset of [side*shift,side*24,-side*24,side*44,-side*44]){
+      mark.x=p.x+offset
+      if(!avoid.some(blocked)&&!occupied.some(blocked))break
+      mark.x=p.x+side*shift
+    }
+    occupied.push(mark)
+    return mark
+  }
+  c.save()
+  c.globalAlpha*=Math.min(1,(1.8-age)*3)
+  const pop=moving?1+.18*Math.sin(Math.PI*Math.min(1,age*3.2)):1
+  const points=event.points??0
+  if(pair&&b){
+    // Split the pair evenly while both runners are on the same spot.
+    const side=a.x<=b.x?-1:1,spread=Math.max(0,46-Math.abs(a.x-b.x))/2
+    const first=position(a,side,spread),second=position(b,-side,spread)
+    highFive(c,first,second,age,moving,{avoid,occupied})
+    prize(c,first,points>0?1:0,false,pop)
+    prize(c,second,points>1?1:0,false,pop)
+  }else{
+    if(moving)cheer(c,project(event),age,r)
+    if(jelly&&event.healed)prize(c,position(b??project(event),1),1,true,pop)
+    else if(points)prize(c,position(a,-1),points,false,pop)
+  }
+  c.restore()
+}
+
 function fireworks(c:Pen,p:Point,age:number,r:number){
   const u=Math.min(1,age/1.45)
   if(u<=0||u>=1)return
@@ -372,6 +464,6 @@ export function drawSurvival(c:Pen,f:Frame,project:(p:Point)=>Point,scale:number
   }
   if(t)for(const d of team?.defeats??[])fireworks(c,project(d),f.time-d.until+defeatLife,r)
   if(team?.jelly)trapped(c,project(f.players[team.jelly.seat]),r,team.jelly.until-f.time,t)
-  if(t&&team?.cheer&&team.cheer.kind!=='Boss Down')cheer(c,project(team.cheer),1.8+f.time-team.cheer.until,r)
+  if(team?.cheer)teamwork(c,f,project,r,!!t,street)
   c.restore()
 }

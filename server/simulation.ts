@@ -2,7 +2,7 @@ import { Roads, distance, sameRoad, type Track, type Direction } from '../shared
 import { withShortcuts } from '../shared/shortcuts.js'
 import { pace } from '../shared/pace.js'
 import { waveSeconds, waveAt, waveGoal, wavePace, waveBosses, hurtDelay, doubleTroubleWindow,
-  energyLife, defeatLife, bossHealth, wavePopulation, maxPopulation, startingHearts, type Cheer, type Boss, type BossKind } from '../shared/survival.js'
+  energyLife, defeatLife, bossHealth, wavePopulation, maxPopulation, startingHearts, creditSeats, type Cheer, type Boss, type BossKind } from '../shared/survival.js'
 import { DuckRace } from '../shared/ducks.js'
 import { StreetVisits,destination,invitation,trail,type Stop } from '../shared/trips.js'
 import { Highlights, raceAwards } from '../shared/awards.js'
@@ -595,11 +595,7 @@ export class Chase {
         t.bossesBeaten=(t.bossesBeaten??0)+1
         // The boss heart is extra, even if the finishing hit just filled
         // the meter. Retain partial energy until the last missing heart.
-        const healed=t.lives>0&&t.lives<t.max
-        if(healed){
-          t.lives++
-          if(t.lives===t.max)t.snacks=0
-        }
+        const healed=this.addHeart()
         t.defeats=[...(t.defeats??[]),{...this.pos(b),id:++this.gainId,who:i,kind:b.boss,healed,
           until:seconds(this.time+defeatLife)}]
         if(!both)this.cheer('Boss Down',i,b)
@@ -633,11 +629,16 @@ export class Chase {
   }
   private cheer(kind:Cheer,who:Seat,at:Track,other?:Seat){
     if(!this.team)return
-    this.team.cheer={kind,who,other,...this.pos(at),until:seconds(this.time+1.8)}
+    const t=this.team
+    const result=kind==='Jelly Rescue'?{healed:this.addHeart()}:
+      kind==='High Five'?{points:this.restore(who,2,at,other)}:
+      kind==='Heroic Rescue'?{points:this.restore(who,2,at)}:{}
     if(kind==='Heroic Rescue'||kind==='Jelly Rescue'){
-      this.team.rescues![who]++
-      this.restore(who,2,at)
+      t.rescues![who]++
     }
+    // A crossing during a rescue still counts, without covering up its message.
+    if(kind==='High Five'&&t.cheer&&t.cheer.until>this.time)return
+    t.cheer={kind,who,other,...this.pos(at),...result,until:seconds(this.time+1.8)}
   }
   private heroicRescue(i:Seat,sweet:Mover){
     if(this.time<this.nextDamage)return
@@ -650,6 +651,7 @@ export class Chase {
   private teamStep(){
     const team=this.team!
     if(team.cheer&&team.cheer.until<=this.time)delete team.cheer
+    if(team.healed&&team.healed.until<=this.time)delete team.healed
     if(team.jelly&&team.jelly.until<=this.time)delete team.jelly
     // Replace, never mutate, the short-lived lists shared with replay frames.
     if(team.energy&&team.energy[0].until<=this.time){
@@ -672,28 +674,52 @@ export class Chase {
       if((this.highFives.get(pair)??0)>this.time)continue
       this.highFives.set(pair,this.time+8)
       p.boost=Math.max(2.5,p.boost);q.boost=Math.max(2.5,q.boost)
-      if(!team.cheer)this.cheer('High Five',i,p,j)
+      this.cheer('High Five',i,p,j)
     }
   }
   private crackJelly(i:Seat){
     const jelly=this.team?.jelly
-    if(!jelly||i===jelly.seat)return
+    if(!jelly||i===jelly.seat||jelly.until<=this.time||this.done)return
     const q=this.girls[jelly.seat]
     if(!this.roads.within(this.girls[i],q,8))return
     delete this.team!.jelly
     q.stun=0;q.immune=1.5
     this.cheer('Jelly Rescue',i,q,jelly.seat)
   }
-  private restore(i:Seat,amount:1|2,at:Track){
+  // Jelly rescues and boss victories return a whole heart independently
+  // of the next one being filled. There is no banking at full health.
+  private addHeart(){
     const t=this.team
-    if(!t||!t.lives||t.lives===t.max)return
-    t.energy=[...(t.energy??[]),{...this.pos(at),id:++this.gainId,who:i,amount,until:seconds(this.time+energyLife)}]
-    t.snacks+=amount
-    if(t.snacks>=t.goal){
-      t.snacks-=t.goal;t.lives++
-      if(t.lives===t.max)t.snacks=0
+    if(!t||!t.lives||t.lives>=t.max)return false
+    t.lives++
+    t.heartsEarned=(t.heartsEarned??0)+1
+    if(t.lives===t.max){t.snacks=0;t.helpers=[]}
+    return true
+  }
+  private restore(i:Seat,amount:1|2,at:Track,partner?:Seat){
+    const t=this.team
+    if(!t||!t.lives||t.lives>=t.max)return 0
+    // Treat a High Five as one shared action, independent of seat order.
+    // Replace arrays so previously captured replay frames stay unchanged.
+    const people=partner===undefined?[i]:[i,partner]
+    t.helpers=[...new Set([...(t.helpers??[]),...people])]
+    const credited=creditSeats(t)
+    const ready=credited.length===2
+    const gain=ready&&t.lives+1<t.max?amount:Math.min(amount,t.goal-t.snacks)
+    if(gain>0){
+      const token=(who:Seat,p:Track,n:1|2)=>({...this.pos(p),id:++this.gainId,who,amount:n,until:seconds(this.time+energyLife)})
+      const gains=partner===undefined?[token(i,at,gain===2?2:1)]:people.slice(0,gain).map(who=>token(who,this.girls[who],1))
+      t.energy=[...(t.energy??[]),...gains]
+      t.snacks+=gain
+    }
+    if(ready&&t.snacks>=t.goal){
+      t.healed={helpers:credited,until:seconds(this.time+1.8)}
+      t.snacks-=t.goal
+      t.helpers=t.snacks?people.slice(-t.snacks):[]
+      this.addHeart()
       this.notice(i,'heal')
     }
+    return gain
   }
   private draw(picks:Seat[]){
     if(picks.length===this.girls.length)return this.tie

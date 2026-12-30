@@ -2,8 +2,8 @@ import type Phaser from 'phaser'
 import type {Frame,Notice} from '../shared/play'
 import {accent,duckMusic,effect,routeEffect,setArcade,stopEffects} from './music'
 import {booth,freshEnd,originalEnd} from './booth'
-import {BerryCues} from './berry-cues'
 import {nextBoss} from './team-timing'
+import {teamClips,teamRadio} from './team-radio'
 import {bossIntroSeconds,bossIntroSettle,waveSeconds} from '../shared/survival'
 import {DURATION,JUMP_WARNING} from '../shared/play'
 import {directions,travelCall} from './explore-cues'
@@ -42,60 +42,16 @@ try{
 }catch{}
 let engine:Phaser.Scene|undefined
 let announcer:Phaser.Sound.BaseSound|undefined
+let teammates:Phaser.Sound.BaseSound|undefined
+let radioLoading=false
 let streetVoice:Phaser.Sound.BaseSound|undefined
 export const loadingLineCount=8
 let exploreVoice:Phaser.Sound.BaseSound|undefined
 let lastDirection=''
-let berries:AudioBuffer|undefined,berryVoice:Phaser.Sound.BaseSound|undefined
-let loadingBerries=false,lastPop=-1,pickups=0
-// Shorter takes release the music as soon as the last word has finished.
-// Each four-second slot is trimmed to the lines that fit the current game.
-const berryLengths=[
-  .78,3.85,3.85,1.57,2.82,3.85,3.34,2,.99,1.38,2.23,1.81,1.74,1.19,
-  3.85,3.85,1.73,3.85,3.85,1.65,3.85,3.85,2.17,3.85,3.33,3.34,2.02,3.85,
-  1.87,3.85,3.56,2.21,1.47,3.85,3.30,2.57,1.65,3.15,3.82,3.82
-]
-const tripLengths:Record<number,number>={0:2.82,1:1.38,2:1.83,3:3.34,4:2.32,5:1.65,22:1.54}
-const calls:Record<string,number[]>={
-  start:[28,6,7],follow:[30,8,9],nigel:[29],golden:[32,10,11],parade:[31,27],
-  deliver:[12,13,14,15],snatch:[16,17,18,19],family:[33,17],protect:[20,21],broccoli:[34,20,21],
-  scatter:[35,22,23],green:[38],last:[24],sprint:[36,24],duckWin:[37,25],duckTie:[26],interview:[39]
-}
-export function loadBerries(){
-  const scene=engine
-  if(!scene||loadingBerries)return
-  loadingBerries=true
-  scene.load.once('filecomplete-audio-berry-booth',()=>{
-    const mic=berryVoice=scene.sound.add('berry-booth')
-    berryLengths.forEach((duration,i)=>mic.addMarker({name:'berries'+i,start:i*4+(i===36?2.145:0),duration}))
-    mic.on('complete',restoreMusic)
-    if(coachStep>=22&&coachStep<=27)coach(coachStep)
-  })
-  scene.load.audio('berry-booth','./sound/berry-booth.mp3?v=2')
-  if(audio){
-    scene.load.once('filecomplete-audio-berries',()=>{berries=scene.cache.audio.get('berries')})
-    scene.load.audio('berries','./sound/berries.mp3')
-  }
-  scene.load.start()
-}
-function berryCall(cue:string){
-  if(!canTalk()||!berryVoice||speaking())return false
-  const tag='berries-'+cue
-  let bag=takes.get(tag)
-  if(!bag?.length){
-    bag=calls[cue].slice()
-    takes.set(tag,bag)
-  }
-  const options=bag.length>1?bag.filter(i=>i!==recent[tag]):bag
-  const take=recent[tag]===undefined&&bag[0]>=28?bag[0]:options[Math.floor(Math.random()*options.length)]
-  if(!berryVoice.play('berries'+take,{volume:1}))return false
-  bag.splice(bag.indexOf(take),1);remember(tag,take);duckMusic(true)
-  return true
-}
 let lesson:Phaser.Sound.BaseSound|undefined
 let front=-1
 let introduction='',defeat=0,announcedWave=0
-let prizeCall='',prizeAt=0,cheerAt=-1,jellyAt=-1,bossWave=-1
+let prizeCall='',prizeAt=0,cheerAt=-1,bossWave=-1
 let smashRun:number[]=[],dashTime:number[]=[],nextQuip='',playQuipAt=Infinity
 let nextDouble=0
 let coachStep=-1
@@ -151,7 +107,7 @@ export function loadVoice(scene?:Phaser.Scene){
   scene.load.audio('streets','./sound/streets.mp3')
   scene.load.once('filecomplete-audio-explore',()=>{
     const mic=exploreVoice=scene.sound.add('explore')
-    for(const id of Object.values(directions).flat())mic.addMarker({name:'trip'+id,start:id*4,duration:tripLengths[id]??3.92})
+    for(const id of Object.values(directions).flat())mic.addMarker({name:'trip'+id,start:id*4,duration:3.92})
     mic.on('complete',restoreMusic)
   })
   scene.load.audio('explore','./sound/explore.mp3?v=2')
@@ -164,7 +120,21 @@ export function loadVoice(scene?:Phaser.Scene){
   scene.load.start()
   if(coachStep>=0)coach(coachStep)
 }
-const speaking=()=>announcer?.isPlaying||lesson?.isPlaying||streetVoice?.isPlaying||berryVoice?.isPlaying||exploreVoice?.isPlaying
+export function loadTeamVoice(){
+  const scene=engine
+  if(!scene||teammates||radioLoading)return
+  radioLoading=true
+  scene.load.once('filecomplete-audio-team-radio',()=>{
+    const mic=teammates=scene.sound.add('team-radio')
+    for(const [cue,clips] of Object.entries(teamClips)){
+      clips.forEach(([start,duration],i)=>mic.addMarker({name:cue+'-'+i,start,duration}))
+    }
+    mic.on('complete',restoreMusic)
+  })
+  scene.load.audio('team-radio','./sound/team-radio.mp3')
+  scene.load.start()
+}
+const speaking=()=>announcer?.isPlaying||teammates?.isPlaying||lesson?.isPlaying||streetVoice?.isPlaying||exploreVoice?.isPlaying
 export function loadingLine(index:number){
   if(canTalk()&&!speaking()&&streetVoice?.play('street'+index,{volume:1}))duckMusic(true)
 }
@@ -176,18 +146,12 @@ function restoreMusic(){
 }
 function stopSpeaking(){
   pending=undefined;prizeCall=nextQuip=''
-  berryRace.clear()
-  announcer?.stop();lesson?.stop();streetVoice?.stop();berryVoice?.stop();exploreVoice?.stop();restoreMusic()
+  teamRadio.clear();teammates?.stop()
+  announcer?.stop();lesson?.stop();streetVoice?.stop();exploreVoice?.stop();restoreMusic()
 }
 export function quiet(){stopEffects();stopSpeaking()}
 export function celebrate(){if(!off)accent('victory')}
 export function verdict(cue:string){
-  if(cue==='duckWin'||cue==='duckTie'){
-    if(cue==='duckWin'&&heard.has('nigel')&&berryCall('interview'))return true
-    if(berryCall(cue))return true
-    // The separate Berry Bonkers commentary may still be downloading.
-    return speak(cue==='duckTie'?'tie':'whistle')
-  }
   return speak(cue)
 }
 export function silence(mute:boolean){
@@ -196,16 +160,16 @@ export function silence(mute:boolean){
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)quiet()})
 export function resetVoice(){
+  teamRadio.reset()
   introduction='';lastDirection='';defeat=announcedWave=0;front=-1
-  smashRun=[];dashTime=[];prizeCall=nextQuip='';cheerAt=jellyAt=bossWave=-1;playQuipAt=Infinity;nextDouble=0
-  // Rest the strawberry gag (and its podium callback) on the next rematch.
-  berryRace=new BerryCues(!heard.has('nigel'),!heard.has('green'));previousBerry='';duels=0
-  coachStep=-1;lastPop=-1;pickups=0
+  smashRun=[];dashTime=[];prizeCall=nextQuip='';cheerAt=bossWave=-1;playQuipAt=Infinity;nextDouble=0
+  duels=0;coachStep=-1
   quiet();last=-10;heard.clear();started=false;soundAt=-5;duckAt=-1
 }
 function speak(name:string){
-  const key=aliases[name]??name,clips=booth[key]
-  if(!clips||!announcer||!canTalk()||speaking())return false
+  const key=aliases[name]??name,clips=teamClips[key]??booth[key]
+  const mic=teamClips[key]?teammates:announcer
+  if(!clips||!mic||!canTalk()||speaking())return false
   let bag=takes.get(key)
   if(!bag?.length){
     bag=clips.map((_,i)=>i)
@@ -225,7 +189,7 @@ function speak(name:string){
   }
   if(!pool.length)pool=options
   const take=pool[Math.floor(Math.random()*pool.length)]
-  if(!announcer.play(key+'-'+take,{volume:1}))return false
+  if(!mic.play(key+'-'+take,{volume:1}))return false
   bag.splice(bag.indexOf(take),1)
   if(key==='double'){
     previous.set(key,take)
@@ -241,11 +205,6 @@ const loadingLessons=new Set<string>()
 export function coach(step:number){
   coachStep=step
   stopSpeaking()
-  if(step>=22&&step<28){
-    loadBerries()
-    if(canTalk()&&berryVoice?.play('berries'+(step-22),{volume:1}))duckMusic(true)
-    return
-  }
   const scene=engine,pack=lessons.find(([,a,b])=>step>=a&&step<b)
   if(!pack||!scene||!canTalk())return
   const [key,first]=pack
@@ -284,7 +243,7 @@ export function dashCount(e:Notice,f:Frame){
   return run
 }
 function stadiumCue(f:Frame,e?:Notice){
-  const team=f.team,c=team?.cheer,trap=team?.jelly
+  const team=f.team,c=team?.cheer
   if(e){
     if((e.what==='hit'||e.what==='drop')&&f.players[e.who].revenge)return 'revenge'
     return ''
@@ -314,7 +273,6 @@ function stadiumCue(f:Frame,e?:Notice){
     if(c.kind==='Heroic Rescue'||c.kind==='Jelly Rescue')return 'rescue'
     if(c.kind==='High Five'&&team!.wave===1)return 'highFive'
   }
-  if(trap&&trap.until!==jellyAt){jellyAt=trap.until;return 'jellyHelp'}
   if(!team&&f.bosses?.length&&bossWave!==0&&f.mode!=='chaos'){
     bossWave=0
     return f.bosses.length>1?'pair':'boss'
@@ -342,7 +300,6 @@ export function describeReplay(moment:string){
   // After a busy crown race introduce the slow motion instead of
   // announcing another steal the players have just heard live.
   if(duels>=3&&['steal','block','pop'].includes(moment))return introduceReplay()
-  if(['deliver','snatch','scatter','protect','golden','follow'].includes(moment)&&berryCall(moment))return true
   if(teamReplay[moment]&&speak(teamReplay[moment]))return true
   if(moment==='chaosBoss')return speak('moustache')
   if(moment==='pop'&&speak('steal'))return true
@@ -366,64 +323,23 @@ export function antics(f:Frame,seat:number,e?:Notice){
     soundAt=f.time
   }
 }
-// A quick run of pickups gets short pops. Leave gaps in the commentary
-// for blender deliveries, golden berries and steals.
-let berryRace=new BerryCues()
-let previousBerry=''
-function berryComment(f:Frame,e:Notice|undefined,seat:Seat){
-  if(!canTalk()||f.time<0||f.done||f.time>=DURATION-4)return
-  if(f.time>=DURATION-14){
-    if(!e&&f.time>=DURATION-10&&f.time<DURATION-9&&!heard.has('last')){
-      if(berryCall(f.flock!.lines[seat].length?'sprint':'last'))heard.add('last')
-    }
-    return
-  }
-  if(!started&&!e&&f.time<3){
-    if(berryCall('start')){started=true;last=f.time}
-    return
-  }
-  if(e)berryRace.event(f,e,seat,heard,last,previousBerry)
-  const cue=berryRace.ready(f,last)
-  if(cue&&berryCall(cue)){
-    previousBerry=cue
-    heard.add(cue);last=f.time;berryRace.clear()
-  }
-}
-export function berryEffect(e:Notice,seat:number,time:number){
-  if(!berries||off||document.hidden||e.who!==seat&&e.target!==seat)return false
-  const index=e.what==='follow'?(e.gold?1:0):e.what==='snatch'?2:e.what==='deliver'?3:
-    e.what==='scatter'?4:e.what==='protect'?5:-1
-  if(index<0)return false
-  // Never swallow a rare golden berry's sparkle during a chain of pickups.
-  if(index===0&&time-lastPop<.28)return true
-  if(index<2)lastPop=time
-  const slot=index===0&&pickups++%4===0?6:index
-  return effect(berries,index===0?.58:.84,index===0?1+(e.id%5)*.045:1,slot*2,1.65)
-}
 // A marker only speaks while it is useful. If another line is finishing,
 // try again on the next frame without adding stale directions to a queue.
 function explainTrip(f:Frame,seat:Seat,e?:Notice){
   if(!exploreVoice||!canTalk())return false
   const call=travelCall(f,seat,e)
   if(!call||lastDirection===call.key||heard.has('trip-'+call.cue))return false
-  if(call.cue==='pool'&&!f.flock?.lines[seat].length)return false
   if(speaking()||f.time-last<4)return false
   const bag=directions[call.cue],tag='directions-'+call.cue
   const i=((previous.get(tag)??-1)+1)%bag.length
   if(!exploreVoice.play('trip'+bag[i],{volume:1}))return false
   previous.set(tag,i);lastDirection=call.key;last=f.time
-  if(call.cue==='bank'||call.cue==='pool'||call.cue==='chestWon'||call.cue==='jump')heard.add('trip-'+call.cue)
-  berryRace.clear();prizeCall=nextQuip=''
+  if(call.cue==='chestWon'||call.cue==='jump')heard.add('trip-'+call.cue)
+  prizeCall=nextQuip=''
   duckMusic(true)
   return true
 }
 export function comment(f:Frame,e?:Notice,seat:Seat=0){
-  if(f.flock){
-    loadBerries()
-    berryRace.observe(f)
-    if(!explainTrip(f,seat,e))berryComment(f,e,seat)
-    return
-  }
   if(f.time<0||f.done||!f.team&&f.time>=DURATION-3.5)return
   if(f.intro){
     // Game time is frozen. Use the room's slide clock so a late reconnect
@@ -456,7 +372,20 @@ export function comment(f:Frame,e?:Notice,seat:Seat=0){
     return
   }
   if(f.team){
-    if(prizeCall==='jellyHelp'&&!f.team.jelly)prizeCall=''
+    const trap=f.team.jelly
+    if(trap){
+      prizeCall=nextQuip=''
+      if(trap.seat===seat||trap.until-f.time<2.1)return
+    }
+    if(canTalk()&&!speaking()&&teamRadio.play(f,seat,e,f.time-last,
+      key=>key==='jellyDash'&&!teammates?!!trap&&trap.until-f.time>=3.4&&speak('jellyHelp'):speak(key))){
+      announcedWave=f.team.wave
+      if(f.team.cheer)cheerAt=f.team.cheer.until
+      if(f.team.healed)heard.add('heal')
+      last=f.time;prizeCall=nextQuip=''
+      return
+    }
+    if(trap)return
     if(e?.what==='wave'&&[2,4,6].includes(f.team.wave))return
   }
   if(!pending&&!prizeCall&&!f.team?.jelly&&!f.team?.defeats?.length&&explainTrip(f,seat,e))return

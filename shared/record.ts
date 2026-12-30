@@ -2,8 +2,8 @@ import { Chase } from '../server/simulation.js'
 import { Bot } from './bot.js'
 import { withShortcuts } from './shortcuts.js'
 import { pace } from './pace.js'
-import { COUNTDOWN, DURATION, validRoad, type Move, type Seat, type GameMode } from './play.js'
-import { boardPoints, validGame } from './scores.js'
+import { activeMode, isActiveMode, runnerCount, COUNTDOWN, DURATION, validRoad, type Move, type Seat, type GameMode } from './play.js'
+import { boardPoints } from './scores.js'
 import type { Town } from './types.js'
 
 export type Action=[number,Move]
@@ -16,19 +16,27 @@ const raceTicks=(DURATION+COUNTDOWN)*40
 // The local game and multiplayer matches have no survival time limit.
 const survivalTicks=(3600+COUNTDOWN)*40
 export const moveLimit=(game?:GameMode)=>game==='apocalypse'?40000:maxMoves
-// Give the bot and the simulation a reproducible stream for score checks.
-export function recordedRace(town:Town,seat:Seat,seed:number,mode:GameMode='classic'){
+// Separate streams keep one bot's decisions from consuming another runner's
+// random draws. The browser and score verifier update both in seat order.
+function stream(seed:number){
   let state=seed>>>0
-  const random=()=>((state=(Math.imul(1664525,state)+1013904223)>>>0)/4294967296)
-  const match=new Chase(town,random,2,mode)
-  const bot=new Bot(match,seat===0?1:0,random)
-  return {match,step:()=>{bot.update(.025);match.step(.025)}}
+  return ()=>((state=(Math.imul(1664525,state)+1013904223)>>>0)/4294967296)
+}
+export function recordedRace(town:Town,seat:Seat,seed:number,mode:GameMode='chaos'){
+  if(seat!==0&&seat!==1)throw Error('Invalid solo seat')
+  const match=new Chase(town,stream(seed),runnerCount(1),activeMode(mode))
+  if(match.team)match.team.solo=seat
+  const bots=match.girls.map((_,i)=>i as Seat).filter(i=>i!==seat)
+    .map(i=>new Bot(match,i,stream(seed^Math.imul(i+1,0x9e3779b9))))
+  return {match,step:()=>{
+    for(const bot of bots)bot.update(.025)
+    match.step(.025)
+  }}
 }
 export function validRun(r:Recording,edgeCount?:number){
   if(!r||![0,1].includes(r.seat)||!Number.isInteger(r.seed)||r.seed<0||r.seed>4294967295||
     !Array.isArray(r.moves)||r.moves.length>moveLimit(r.game))return false
-  // Only older Classic recordings can omit the game.
-  if(r.game!==undefined&&!validGame(r.game))return false
+  if(r.game!==undefined&&!isActiveMode(r.game))return false
   const endless=r.game==='apocalypse'
   const limit=endless?survivalTicks:raceTicks
   if(r.ticks!==undefined&&(!Number.isInteger(r.ticks)||r.ticks<=0||r.ticks>limit))return false

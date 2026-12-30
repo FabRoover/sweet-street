@@ -1,8 +1,8 @@
 import {createHmac,randomBytes,randomUUID,timingSafeEqual} from 'node:crypto'
 import type {Application} from 'express'
 import type {Town} from '../shared/types.js'
-import {boardPoints,compareRanks,displayName,survivalResult,validGame,type Entry,type ScoreReply,type SurvivalResult} from '../shared/scores.js'
-import {names,type GameMode,type Frame} from '../shared/play.js'
+import {boardPoints,compareRanks,displayName,survivalResult,type Entry,type ScoreReply,type SurvivalResult} from '../shared/scores.js'
+import {isActiveMode,type ActiveMode,type Frame} from '../shared/play.js'
 import {replayFinish,type Recording} from '../shared/record.js'
 import {example} from './maps.js'
 
@@ -20,8 +20,10 @@ export function restore(saved:{town?:Town;stamp?:unknown}){
   if(!saved?.town||!equal(saved.stamp,stamp(saved.town)))throw Error('This saved map needs refreshing. Build it again to invite friends.')
   return saved.town
 }
-type Score={game:GameMode;mode:number;points:number;id:string;seat:number;nickname?:string;survival?:SurvivalResult}
-export function finishTicket(points:number,mode:number,game:GameMode='classic',seat=0,id:string=randomUUID(),nickname='',end?:Pick<Frame,'time'|'team'>){
+// Never reinterpret a retired score as a Chaos result. The archived tables
+// stay intact, with only active boards exposed to the game.
+type Score={game:ActiveMode;mode:number;points:number;id:string;seat:number;nickname?:string;survival?:SurvivalResult}
+export function finishTicket(points:number,mode:number,game:ActiveMode='chaos',seat=0,id:string=randomUUID(),nickname='',end?:Pick<Frame,'time'|'team'>){
   // Validated nicknames cannot contain the field separator. Leave the old
   // format intact for older clients that only name their runner at the end.
   const name=displayName(nickname),survival=game==='apocalypse'&&end?survivalResult(end):undefined
@@ -32,9 +34,9 @@ export function finishTicket(points:number,mode:number,game:GameMode='classic',s
 export function readTicket(ticket:string):Score|undefined{
   if(typeof ticket!=='string'||ticket.length>208)return
   const parts=ticket.split('.')
-  if(![5,7,8,10].includes(parts.length)||!equal(parts.pop(),sign('finish:'+parts.join('.'))))return
-  const [id,mode,points,until,game='classic',seat='0',nickname,millis,wave]=parts
-  if(+until<Date.now()||!validGame(game)||![2,3,4].includes(+mode)||
+  if(![7,8,10].includes(parts.length)||!equal(parts.pop(),sign('finish:'+parts.join('.'))))return
+  const [id,mode,points,until,game,seat,nickname,millis,wave]=parts
+  if(+until<Date.now()||!isActiveMode(game)||![2,3,4].includes(+mode)||
     !Number.isInteger(+seat)||+seat<0||+seat>=+mode)return
   const score:Score={mode:+mode,points:+points,id,game,seat:+seat,nickname:nickname||undefined}
   if(millis!==undefined){
@@ -45,8 +47,8 @@ export function readTicket(ticket:string):Score|undefined{
 }
 
 const local=new Map<string,Map<string,Entry>>()
-const boardKey=(game:GameMode,mode:number,endless:boolean)=>(endless?'survival':game)+':'+mode
-async function scores(game:GameMode,mode:number,endless:boolean,score?:Score,players?:string[]):Promise<Entry[]>{
+const boardKey=(game:ActiveMode,mode:number,endless:boolean)=>(endless?'survival':game)+':'+mode
+async function scores(game:ActiveMode,mode:number,endless:boolean,score?:Score,players?:string[]):Promise<Entry[]>{
   if(!database||!key){
     if(process.env.RENDER)throw Error('The leaderboard is unavailable.')
     // LAN edition. All browsers joining this process share the same table.
@@ -58,15 +60,12 @@ async function scores(game:GameMode,mode:number,endless:boolean,score?:Score,pla
     }
     return [...rows.values()].sort(compareRanks).slice(0,25)
   }
-  const classic=game==='classic'
-  const rpc=game==='ducks'?'street_duck_ranks':endless?'street_survival_ranks':classic?'street_ranks':'street_party_ranks'
+  const rpc=endless?'street_survival_ranks':'street_party_ranks'
   const response=await fetch(database+'/rest/v1/rpc/'+rpc,{
     method:'POST',signal:AbortSignal.timeout(9500),
     headers:{apikey:key,'Content-Type':'application/json'},
     body:JSON.stringify({passcode:secret,category:mode,run_id:score?.id??null,
       ...(endless?{roster:players??null,elapsed_ms:score?.survival?.millis??null,wave_no:score?.survival?.wave??null,smashes:score?.points??null}:
-        game==='ducks'?{nickname:players?.[0]??null,amount:score?.points??null}:
-        classic?{nickname:players?.[0]??null,centis:score?.points??null}:
         {game_kind:game,roster:players??null,amount:score?.points??null})})
   })
   if(!response.ok)throw Error('Score service unavailable')
@@ -114,9 +113,9 @@ async function teamReply(score:Score,name?:string):Promise<ScoreReply>{
 }
 export function rankingRoutes(app:Application){
   app.get('/api/ranks',async(req,res)=>{
-    const mode=Number(req.query.mode),game=req.query.game??'classic'
+    const mode=Number(req.query.mode),game=req.query.game??'chaos'
     const endless=req.query.endless==='1'
-    if(!validGame(game)||![1,2,3,4].includes(mode)||endless&&game!=='apocalypse'){res.status(400).end();return}
+    if(!isActiveMode(game)||![1,2,3,4].includes(mode)||endless&&game!=='apocalypse'){res.status(400).end();return}
     try{
       const bucket=boardKey(game,mode,endless)
       let data=cache.get(bucket)
@@ -148,20 +147,20 @@ export function rankingRoutes(app:Application){
       if(checking){res.status(429).json({error:'Checking another run. Try again in a moment.'});return}
       checking=true
       try{
-        const town=req.body.example===true?await example():restore(req.body)
         const r=req.body.recording as Recording
-        const game=r.game??'classic'
-        if(!validGame(game))throw Error('Unknown game')
+        const game=r.game
+        if(!isActiveMode(game)||game!==(req.body.game??'chaos'))throw Error('Unknown game')
+        const town=req.body.example===true?await example():restore(req.body)
         if(game==='apocalypse'&&r.ticks===undefined){
           res.status(400).json({error:'Reload Sweet Street to play endless survival.'});return
         }
         const end=await replayFinish(town,r)
         const points=boardPoints(end,r.seat),survival=survivalResult(end)
-        const prefix=survival?'run:survival:':game==='classic'?'run:':'run:'+game+':'
+        const prefix=survival?'run:survival:':'run:'+game+':'
         score={points,survival,mode:1,game,seat:r.seat,id:sign(prefix+r.seed+':'+r.seat+':'+stamp(town))}
       }catch{score=undefined}finally{checking=false}
     }
-    if(!score||score.game!==(req.body?.game??'classic')||score.points!==req.body?.points||!Number.isSafeInteger(score.points)||
+    if(!score||score.game!==(req.body?.game??'chaos')||score.points!==req.body?.points||!Number.isSafeInteger(score.points)||
         score.points<0||score.points>(score.survival?2147483647:score.game==='chaos'?13700:12000)){
       res.status(400).json({error:'We couldn’t verify this round. Try a fresh race.'});return
     }
@@ -169,7 +168,9 @@ export function rankingRoutes(app:Application){
       if(score.game==='apocalypse'&&score.mode>1){
         res.json(await teamReply(score,name));return
       }
-      const players=score.game==='apocalypse'?names.slice(0,2).map((n,i)=>i===score.seat?name:n+' (CPU)'):[name]
+      // The existing solo survival RPC requires two roster strings. Group
+      // the two computers in one label, keeping the human's own name first.
+      const players=score.game==='apocalypse'?[name,'2 CPUs']:[name]
       res.json(await publish(score,players))
     }catch{res.status(503).json({error:'Could not save your score. Try again in a moment.'})}
   })

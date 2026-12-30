@@ -27,11 +27,11 @@ export class Finale{
   private called=false
   constructor(private result:ReturnType<typeof recap>,names:string[],faces:string[],game:GameMode,mode:string,public auto:boolean){
     const {heading,featured,stat,line}=result
-    const team=game==='apocalypse', ducks=game==='ducks'
+    const team=game==='apocalypse'
     const title=heading||names[featured[0]]+' wins!'
-    screen.dataset.outcome=team?'team':ducks?'ducks':'crown'
+    screen.dataset.outcome=team?'team':'crown'
     const badge=get('finalCrown') as HTMLImageElement
-    badge.src='./icons/'+(team?'team-heart.svg':ducks?'golden-berry.svg#podium':'crown.png')
+    badge.src='./icons/'+(team?'team-heart.svg':'crown.png')
     call.textContent=team?'Out of hearts!':'Time’s up!'
     call.hidden=reduced.matches
     get('finalMode').textContent=mode

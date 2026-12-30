@@ -1,6 +1,7 @@
 import {asBoard,miniature,savedMap,savedMaps,type Board} from './extras'
 import {courseKey,mapChanges,recentMaps,type Setup} from './home-history'
 import {games} from './modes'
+import {activeMode} from '../shared/play'
 import {face} from './characters'
 import './home-picks.css'
 
@@ -56,14 +57,15 @@ export function homePicks(open:PickMap,play:Replay){
     }
   }
   function shortcut(choice:Choice,setup:Setup){
-    const {look,game,count}=setup
-    const action=count===1?'Play again':'Create room · '+count+' players'
+    const {look,count}=setup
+    const game=activeMode(setup.game)
+    const action=count===1?'Play again':'Create room · '+count+' people'
     again.title=[action,look.name,games[game],choice.label].join(' · ')
     again.querySelector('strong')!.textContent=action
     again.querySelector('b')!.textContent=look.name+' · '+games[game]
     again.querySelector('small')!.textContent=choice.label
     again.querySelector('img')!.src=face(look)
-    again.onclick=activate(choice,setup)
+    again.onclick=activate(choice,{...setup,game})
   }
   function tile(choice:Choice){
     const b=document.createElement('button')
@@ -98,7 +100,7 @@ export function homePicks(open:PickMap,play:Replay){
         if(!row)continue
         choice={board:asBoard(row),label:row.name}
       }else choice={board:record.board,label:record.label}
-      if(!again.onclick)shortcut(choice,record.setup.game==='classic'?{...record.setup,game:'ducks'}:record.setup)
+      if(!again.onclick)shortcut(choice,record.setup)
       if(!choices.has(record.id))choices.set(record.id,choice)
     }
     get('picksSteps').hidden=!choices.size
